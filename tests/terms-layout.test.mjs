@@ -46,6 +46,57 @@ test("keeps the term action queue compact without horizontal scrolling", async (
   assert.match(panel, /interiorCityLabel\(row\.city\)/);
 });
 
+test("counts the full billable queue and estimates its forecast", async () => {
+  const dashboard = await readFile(
+    `${root}/app/dashboard-client.tsx`,
+    "utf8",
+  );
+
+  const queueStart = dashboard.indexOf(
+    "const termDashboardBillableQueue = termCases.filter",
+  );
+  const queueBlock = dashboard.slice(
+    queueStart,
+    dashboard.indexOf("const termDashboardBillableQueueForecast", queueStart),
+  );
+  assert.match(queueBlock, /!row\.billed/);
+  assert.match(queueBlock, /!row\.nonBillable/);
+  assert.match(queueBlock, /row\.status === "Aguardando comparecimento"/);
+  assert.match(queueBlock, /row\.status === "Sem Status"/);
+
+  assert.match(
+    dashboard,
+    /termDashboardBillableQueueForecast =\s*termDashboardBillableQueue\.length \* termAverageBilledValue/,
+  );
+  assert.match(
+    dashboard,
+    /termAverageBilledValue = termDashboardNegotiated\.length\s*\? termDashboardAppliedBilledValue \/ termDashboardNegotiated\.length/,
+  );
+
+  const panelStart = dashboard.indexOf('title="Fila de ação dos termos"');
+  const panel = dashboard.slice(
+    panelStart,
+    dashboard.indexOf("</Panel>", panelStart),
+  );
+  assert.match(panel, /mostra até 15 O\.S\./);
+
+  const situationStart = dashboard.indexOf("Situação e prazos");
+  const situationPanel = dashboard.slice(
+    situationStart,
+    dashboard.indexOf("</section>", situationStart),
+  );
+  assert.match(situationPanel, /label="Faturáveis"/);
+  assert.match(
+    situationPanel,
+    /value=\{brNumber\(model\.termDashboardBillableQueue\)\}/,
+  );
+  assert.match(situationPanel, /label="Previsão de faturamento"/);
+  assert.match(
+    situationPanel,
+    /value=\{brCurrency\(model\.termDashboardBillableQueueForecast\)\}/,
+  );
+});
+
 test("clears all executive filters atomically and remounts the controls", async () => {
   const dashboard = await readFile(
     `${root}/app/dashboard-client.tsx`,

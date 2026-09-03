@@ -147,6 +147,15 @@ Registros de outras cidades são descartados antes dos cálculos. Quando uma bas
 - Valores faturados continuam consolidados uma única vez por NUMERO_OS.
 - Precedência: Negociação, Cancelada, Aguardando comparecimento e Outro.
 - Prazo: até 10 dias ou acima de 10 dias.
+- **Faturáveis** (card de Situação e prazos): termos ainda não faturados, com
+  status Aguardando comparecimento ou Sem Status, e sem motivo de isenção —
+  é a mesma regra do rótulo "Faturável" exibido na fila de ação, mas contando
+  a fila inteira em vez de só as primeiras 15 linhas mostradas na tabela.
+- **Previsão de faturamento**: estimativa, não valor já faturado. Multiplica
+  a quantidade de Faturáveis pelo valor médio faturado por termo no período
+  (total faturado das aplicações ÷ quantidade de termos faturados). Termos
+  ainda não faturados não têm valor próprio na base — por isso é uma média,
+  igual à lógica de "Potencial estimado" na aba Insights.
 
 ### Produtividade VCG
 

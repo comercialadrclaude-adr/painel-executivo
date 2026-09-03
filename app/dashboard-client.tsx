@@ -3429,6 +3429,18 @@ export default function DashboardClient() {
     const termDashboardAppliedBilledVcgValue = sumTermValuesByOs(
       termDashboardAppliedBilledVcg,
     );
+    const termDashboardBillableQueue = termCases.filter(
+      (row) =>
+        !row.billed &&
+        !row.nonBillable &&
+        (row.status === "Aguardando comparecimento" ||
+          row.status === "Sem Status"),
+    );
+    const termAverageBilledValue = termDashboardNegotiated.length
+      ? termDashboardAppliedBilledValue / termDashboardNegotiated.length
+      : 0;
+    const termDashboardBillableQueueForecast =
+      termDashboardBillableQueue.length * termAverageBilledValue;
     const termBillingOsForSelectedFront = new Set(
       termCasesAllPeriods.map((row) => row.os),
     );
@@ -3816,6 +3828,8 @@ export default function DashboardClient() {
       termDashboardWaitingExpired: termDashboardWaitingExpired.length,
       termDashboardNoStatus: termDashboardNoStatus.length,
       termDashboardNonBillable: termDashboardNonBillable.length,
+      termDashboardBillableQueue: termDashboardBillableQueue.length,
+      termDashboardBillableQueueForecast,
       termDashboardNegotiatedOnTime: termDashboardNegotiatedOnTime.length,
       termDashboardNegotiatedLate: termDashboardNegotiatedLate.length,
       termDashboardCritical: termDashboardCritical.length,
@@ -5933,6 +5947,20 @@ export default function DashboardClient() {
                     icon={FileQuestion}
                     tone="red"
                   />
+                  <KpiCard
+                    label="Faturáveis"
+                    value={brNumber(model.termDashboardBillableQueue)}
+                    note="Aguardando ou Sem Status, sem isenção · fila de ação completa"
+                    icon={CircleDollarSign}
+                    tone="green"
+                  />
+                  <KpiCard
+                    label="Previsão de faturamento"
+                    value={brCurrency(model.termDashboardBillableQueueForecast)}
+                    note="Estimativa: faturáveis pendentes × valor médio faturado por termo"
+                    icon={TrendingUp}
+                    tone="green"
+                  />
                 </div>
               </section>
               <div className="grid gap-5 xl:grid-cols-[1.15fr_.85fr]">
@@ -6172,7 +6200,7 @@ export default function DashboardClient() {
                 </Panel>
                 <Panel
                   title="Fila de ação dos termos"
-                  subtitle="Aguardando vencidos primeiro, depois Sem Status e maiores prazos"
+                  subtitle="Aguardando vencidos primeiro, depois Sem Status e maiores prazos · mostra até 15 O.S.; o card Faturáveis conta a fila completa"
                 >
                   <div className="overflow-hidden rounded-xl border border-slate-200 [&_[data-slot=table-container]]:overflow-x-hidden">
                   <Table className="table-fixed text-[12px] sm:text-[13px]">
