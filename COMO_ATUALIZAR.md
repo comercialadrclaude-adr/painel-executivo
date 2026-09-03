@@ -68,55 +68,62 @@ tenha um plano pago (Pro/Team/Enterprise) — em um plano gratuito, a página de
 configuração só oferece "tornar público" ou "fazer upgrade". Por isso a
 publicação deste painel não usa GitHub Pages.
 
-A plataforma usada é o **Cloudflare Pages**: publica sites estáticos a
-partir de um repositório privado de graça (o projeto já está pronto —
-`next.config.ts` gera um export estático em `out/`) **e** é a única das
-opções gratuitas que também protege o link publicado por e-mail (veja a
-seção seguinte). Vercel e Netlify fazem o deploy do repositório privado de
-graça também, mas hoje cobram (plano Pro ou superior) para restringir quem
-pode ver o site publicado — por isso não são a opção padrão aqui.
+A plataforma usada é o **Cloudflare** (Workers, com assets estáticos):
+publica sites estáticos a partir de um repositório privado de graça (o
+projeto já está pronto — `next.config.ts` gera um export estático em `out/`,
+e o `wrangler.jsonc` na raiz diz ao Cloudflare para servir essa pasta como
+arquivos estáticos) **e** é a única das opções gratuitas que também protege
+o link publicado por e-mail. Vercel e Netlify fazem o deploy do repositório
+privado de graça também, mas hoje cobram (plano Pro ou superior) para
+restringir quem pode ver o site publicado — por isso não são a opção padrão
+aqui.
 
-### Publicar no Cloudflare Pages
+**Não apague o `wrangler.jsonc` da raiz do projeto.** Sem ele, o Cloudflare
+tenta adivinhar sozinho como fazer o deploy e configura o projeto como um
+servidor Next.js completo (via `@opennextjs/cloudflare`) em vez de um site
+estático — o build quebra procurando arquivos que este app nunca gera,
+porque ele é 100% estático de propósito.
 
-1. Crie uma conta em [dash.cloudflare.com](https://dash.cloudflare.com) (dá
-   para usar o mesmo e-mail de sempre).
-2. No menu lateral, **Workers & Pages → Create → Pages → Connect to Git**.
-3. Autorize o acesso ao GitHub e escolha
-   `analistafjp-design/painel-executivo` (funciona com repositório privado).
-4. Configuração do build:
-   - Framework preset: **Next.js (Static HTML Export)** — se essa opção não
-     aparecer, configure manualmente:
+### Publicar no Cloudflare (Workers) e travar o acesso por e-mail
+
+A interface atual do Cloudflare já junta as duas coisas num único
+assistente:
+
+1. Crie uma conta em [dash.cloudflare.com](https://dash.cloudflare.com).
+2. No menu lateral, **Workers & Pages** (ou **Compute**) → **Create** →
+   conecte ao GitHub e escolha `analistafjp-design/painel-executivo`
+   (funciona com repositório privado).
+3. Configuração do build (o Cloudflare detecta Next.js e já preenche isso
+   sozinho — pode deixar como veio):
    - Build command: `npm run build`
-   - Build output directory: `out`
-5. **Save and Deploy**. O primeiro deploy sai em 1–2 minutos, com um endereço
-   `painel-executivo.pages.dev` (ou parecido).
+   - Deploy command: `npx wrangler deploy`
+4. Ainda nessa tela, **"Protect with Cloudflare Access"**: ative o toggle,
+   mude o **Scope** de "Previews only" para **"All traffic"** (senão só as
+   prévias ficam protegidas, e o site principal fica aberto) e clique em
+   **"+ Add policy"**:
+   - Se pedir para ativar o **Zero Trust**, escolha o plano **Free** (grátis
+     até 50 pessoas). Exige cartão cadastrado mesmo no plano gratuito —
+     aceita PayPal como alternativa.
+   - Escolha **"Email domain"** uma vez para cada domínio corporativo que
+     deve ter acesso (ex.: `aguasdorio.com.br`, `aegea.com.br` — cada
+     clique em "Email domain" cria uma política nova; apague as que
+     sobrarem vazias e a de "Cloudflare account" se aparecer, ela libera
+     mais gente do que o pretendido).
+5. Clique em **Deploy**. Acompanhe em **Deployments** — se o build falhar,
+   abra o deploy da lista (não o aviso "Latest build failed" do topo) para
+   ver o log completo.
 
-A partir daí, todo push em `main` publica uma nova versão automaticamente —
-o Cloudflare escuta o repositório diretamente, sem depender do
-`.github/workflows/ci.yml` (que continua existindo só para validar PRs antes
-do merge).
+A partir do primeiro deploy bem-sucedido, todo push na branch conectada
+publica uma nova versão automaticamente — o Cloudflare escuta o repositório
+diretamente, sem depender do `.github/workflows/ci.yml` (que continua
+existindo só para validar PRs antes do merge). **Confira em Settings qual
+branch está conectada** e ajuste para `main` depois que a PR de configuração
+for mesclada, se ainda estiver apontando para uma branch de trabalho.
 
-### Restringir quem pode acessar o painel publicado
-
-Por padrão, **qualquer pessoa com o link consegue abrir o painel** — o
-repositório ser privado não protege o site publicado, só o código-fonte.
-Para exigir e-mail autorizado antes de mostrar a página:
-
-1. No projeto do Pages, **Settings → Access policy → Enable**.
-2. Se pedir para ativar o **Zero Trust**, escolha o plano **Free** (grátis
-   até 50 pessoas). O Cloudflare exige um cartão cadastrado mesmo no plano
-   gratuito — aceita PayPal como alternativa.
-3. Isso cria uma aplicação de Access para o projeto. Abra o **Zero Trust →
-   Access → Applications**, encontre a aplicação do painel (pode vir uma
-   para o domínio principal e outra para deploys de preview — proteja as
-   duas) e edite a política:
-   - Ação: **Allow**.
-   - Regra: **Emails** (liste os e-mails de cada pessoa autorizada) ou
-     **Emails ending in** `@aegea...` (libera todo mundo com e-mail
-     corporativo, se preferir).
-4. Salve. A partir daí, ao abrir o link, a pessoa precisa digitar o e-mail e
-   um código de acesso enviado para ele — só quem estiver na lista consegue
-   ver o painel.
+Para conferir se a proteção pegou: abra o link publicado numa **janela
+anônima/privada** do navegador — deve pedir um e-mail antes de mostrar
+qualquer coisa do painel. Se abrir direto, o Scope provavelmente ainda está
+em "Previews only".
 
 Quer usar um domínio próprio, ou publicar em outro lugar (ex.: um servidor
 interno da AEGEA)? Qualquer host de arquivos estáticos serve: é só copiar o

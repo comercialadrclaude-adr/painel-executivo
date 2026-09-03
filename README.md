@@ -213,21 +213,22 @@ lint` e `npm test` (que inclui o build de produção). Um PR só deve ser
 mesclado com essa checagem verde.
 
 Para publicar o painel (o site que as pessoas acessam), a plataforma usada é
-o **Cloudflare Pages**, não o GitHub Pages: o GitHub só publica Pages a
+o **Cloudflare** (Workers, servindo `out/` como assets estáticos — veja
+`wrangler.jsonc` na raiz), não o GitHub Pages: o GitHub só publica Pages a
 partir de repositório **privado** em planos pagos, e este repositório fica
 privado porque guarda regras de negócio internas da AEGEA. O Cloudflare
-Pages publica a partir de repositório privado de graça — e, diferente de
+publica a partir de repositório privado de graça — e, diferente de
 Netlify/Vercel, ainda oferece controle de acesso por e-mail (Cloudflare
 Access) sem custo, para até 50 pessoas.
 
-1. Importe `analistafjp-design/painel-executivo` no Cloudflare Pages.
-   Framework: **Next.js**. Build command: `npm run build`. Output directory:
-   `out`.
-2. A partir do primeiro deploy, todo push em `main` publica uma nova versão
-   sozinho — sem passos manuais.
-3. Ative o **Cloudflare Access** para que só as pessoas autorizadas por
-   e-mail consigam abrir o painel — sem isso, o link fica público para
-   qualquer pessoa que o receber.
+1. Importe `analistafjp-design/painel-executivo` no Cloudflare (Workers &
+   Pages → Create). O `wrangler.jsonc` do repositório já diz como fazer o
+   build e o deploy — não é preciso reconfigurar isso manualmente.
+2. A partir do primeiro deploy, todo push na branch conectada publica uma
+   nova versão sozinho — sem passos manuais.
+3. Ative o **Cloudflare Access** (Scope: "All traffic") para que só as
+   pessoas autorizadas por e-mail consigam abrir o painel — sem isso, o
+   link fica público para qualquer pessoa que o receber.
 
 O passo a passo detalhado (incluindo o Access) está em
 [COMO_ATUALIZAR.md](COMO_ATUALIZAR.md), junto com o fluxo recomendado de
