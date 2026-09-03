@@ -1,0 +1,228 @@
+# Painel Executivo Interior Lagos
+
+Dashboard HTML integrado para Venda, Implantação, Faturamento, Termos e Produtividade VCG.
+
+## Como atualizar
+
+1. Abra o painel no Google Chrome ou Microsoft Edge.
+2. Na primeira utilização, clique em **Conectar pasta**.
+3. Escolha:
+
+```text
+C:\Users\fabio.passos\OneDrive - AEGEA Saneamento e Participações S.A\DashBoard - Interior
+```
+
+4. Autorize a leitura dos arquivos. A autorização fica gravada no navegador.
+5. Nas próximas vezes, clique apenas em **Atualizar dashboard**.
+6. Abra **Auditoria** e confirme quais bases foram reconhecidas.
+
+Os arquivos são processados apenas no navegador. Nenhuma planilha é enviada ao servidor.
+
+Depois da leitura, o painel seleciona automaticamente o mês mais recente encontrado na base de atividades. Para consultar outro período, escolha-o no filtro de mês; **Todos os meses** consolida todo o histórico carregado.
+
+Para termos, mantenha duas subpastas dentro de `DashBoard - Interior`:
+
+```text
+DashBoard - Interior/
+├── Faturamento Termos/  # data de negociação e valor
+└── Status Termos/       # situação e data de notificação
+```
+
+## Bases reconhecidas pelas colunas
+
+- **Atividades**: Tipo de Atividade, Status da Atividade e Recurso.
+- **Forms VCG**: Atualização realizada e Hora de conclusão.
+- **Faturamento Implantação**: Tipo de Solicitação, Ocorrência Encerramento e Nº Ligação.
+- **Faturamento Termos**: Nº O.S/NUMERO_OS, Data Negociação e Total; a pasta define esta função.
+- **Status Termos**: Nº O.S/NUMERO_OS, Situação e Data Notificação; a pasta define esta função.
+- **Atendimento**: Descrição do Serviço, Localidade e Usuário emitiu O.S.
+- **Cadastro**: NUM_LIGACAO e CIDADE.
+
+O nome do arquivo pode mudar. A estrutura das colunas é a referência principal.
+
+## Regras implementadas
+
+### Escopo territorial fixo
+
+Todos os indicadores, gráficos, tabelas e filtros consideram somente estas 12 cidades:
+
+- Aperibé — zona 2;
+- Cachoeiras de Macacu — zona 3;
+- Cambuci — zona 4;
+- Cantagalo — zona 5;
+- Casimiro de Abreu — zona 6;
+- Cordeiro — zona 7;
+- Duas Barras — zona 8;
+- Itaocara — zona 10;
+- Miracema — zona 13;
+- Rio Bonito — zona 14;
+- S.Fco. do Itabapoana — zona 15;
+- S.Sebastião do Alto — zona 17.
+
+Registros de outras cidades são descartados antes dos cálculos. Quando uma base traz somente o número da zona na coluna Localidade, o painel converte esse código para a cidade correspondente antes de filtrar.
+
+### Executado
+
+- Finalizada.
+- Encerrada com Ocorrência.
+
+### Venda comercial
+
+- Tipo: Venda Potenciais/Factíveis.
+- Status: Finalizada.
+- Exclui 114003 e 118048.
+- Exclui VCG, exceto 113001 em RIOVCGVENIN.
+- Cálculo: quantidade de linhas, igual a `COUNTROWS(Interior)`.
+- Antes da contagem, cópias repetidas da mesma atividade são removidas pela `Chave Atividade` ou pela combinação Data + Matrícula + Código + Recurso + Tipo + Status + Protocolo.
+- Cada linha entra somente no `AnoMes` correspondente à sua Data. Agosto de 2026 deve apresentar 215 vendas comerciais na base de referência.
+
+### Venda VCG
+
+- Equipes RIOVCGPOPIN, RIOVCGEXTIN e RIOVCGVENIN.
+- Status Finalizada.
+- Código 313001.
+- Cálculo: quantidade de linhas, igual a `COUNTROWS(Interior)`.
+
+### Implantação
+
+- Tipo de Atividade `Ligação de Água`.
+- Status `Finalizada`.
+- Matrícula preenchida.
+- Serviços e VCG são separados pela mesma regra de frente já usada no painel.
+- Contagem distinta de Matrícula em cada mês e frente.
+- Quando mais de um mês estiver selecionado, divide o realizado pela quantidade distinta de `AnoMes`.
+- Média diária Serviços = implantação de Serviços dividida pelos dias distintos com atividade finalizada em Serviços.
+- Média diária VCG = implantação VCG dividida pelos dias distintos com atividade finalizada em VCG.
+
+### Outros canais
+
+- Conta linhas da base Atendimento com ocorrência `0-Executado` e número de ligação preenchido.
+- Considera somente os cinco serviços informados, as 12 cidades e exclui Elba Silva Gregorio, Beatriz Tavares Magalhaes e Yandra da Silva Flor.
+- A base Atendimento tem prioridade na identificação dos arquivos para não ser confundida com a base de Faturamento.
+- O leitor procura a base Atendimento em todas as abas do arquivo e aceita os códigos 117002, 117081, 117076, 117045 e 117006 mesmo quando a descrição tiver diferenças de pontuação.
+- Arquivos de Atendimento com centenas de milhares de linhas são adicionados sem expansão de argumentos, evitando o erro `Maximum call stack size exceeded`.
+
+### Faturamento das implantações
+
+- Usa exclusivamente a **Data de Encerramento** para separar os meses.
+- Considera ocorrência `0-EXECUTADO` e os departamentos definidos na medida original.
+- Conta somente solicitações de **IMPLANTAÇÃO DE LIGAÇÃO DE ÁGUA**.
+- Exclui IMPLANTAÇÃO DE MATRÍCULA e qualquer IMPLANTAÇÃO DE LIGAÇÃO DE ESGOTO.
+- O mês do faturamento é definido exclusivamente pela `Data de Encerramento`.
+- Cruza o Nº Ligação com as matrículas finalizadas na mesma frente, mesmo quando a implantação ocorreu antes do mês do faturamento.
+- A correspondência da frente no faturamento é: `IMPLANTAÇÃO DE LIGAÇÃO ÁGUA` = Serviços; `VEM COM A GENTE` = VCG.
+- No arquivo de Serviços Avulsos, cada linha física de `LIG. AGUA` é um lançamento faturado independente. Matrículas repetidas são contadas e seus valores são somados, inclusive quando matrícula e valor são idênticos.
+- O card de faturamento mensal conta lançamentos com `Valor Parcela` maior que zero; não conta matrículas distintas.
+- No cruzamento operacional das implantações finalizadas, a matrícula continua representando uma única implantação. Quando houver vários lançamentos para ela, todos os valores são somados sem multiplicar a implantação.
+- Referência de agosto/2026: Serviços 97 faturadas, 73 não faturadas e R$ 139.573,44; VCG 11 faturadas, 11 não faturadas e R$ 14.002,56.
+
+### Adaptação de tela
+
+- Cabeçalho, filtros, cartões, gráficos e botões reorganizam-se em celular, tablet, notebook e monitor amplo.
+- Venda e Implantação compartilham uma única aba, mas permanecem em seções visuais independentes, com cores, títulos e indicadores próprios.
+- As médias diárias de Vendas, Implantação Serviços e Implantação VCG ficam em uma faixa compacta de apoio ao supervisor, fora dos cards principais.
+- **Faturamento deste mês** representa o valor das implantações realizadas no período selecionado; **Total faturado no mês** inclui todos os lançamentos da referência, inclusive implantações abertas em outros meses.
+- Implantações Social por cidade usa colunas agrupadas para comparar Serviços e VCG; em telas estreitas, somente o gráfico possui rolagem horizontal.
+- Vendas por origem usa colunas verticais para comparar Venda comercial, Faturável e Outros Canais.
+- A fila de ação dos termos combina informações relacionadas em seis colunas responsivas, sem barra de rolagem horizontal.
+- A matriz de aplicação e faturamento segue o padrão executivo com cabeçalho e total em azul, meses de aplicação por data e células zeradas em branco.
+- **Limpar filtros** redefine mês, cidade, frente e data VCG de forma atômica e preserva a visão sem filtros durante atualizações em segundo plano.
+- Tabelas extensas mantêm rolagem horizontal própria e não quebram o restante do dashboard.
+
+### Média de venda
+
+- Venda Geral = Venda Comercial + Venda VCG.
+- Média Venda / Dia = Venda Geral dividida pelos dias distintos com atividade finalizada.
+
+### Termos
+
+- Serviços: quantidade de linhas com 110013 ou 210013, executado e equipe não VCG.
+- VCG: quantidade de linhas com 310013, executado e RIOVCGEXTIN.
+- Cada aplicação é preservada na contagem, inclusive quando a mesma O.S. aparece
+  novamente; as duas fontes são cruzadas pelo número da O.S.
+- Datas e valores de faturamento vêm somente de **Faturamento Termos**.
+- Situações e notificações vêm somente de **Status Termos**.
+- **Valor faturado no mês** soma diretamente as O.S. da pasta **Faturamento Termos** pela Data Negociação e pelas 12 zonas, mesmo quando a aplicação ocorreu em outro mês.
+- **Valor destes termos** permanece restrito aos termos aplicados no período e localizados no faturamento.
+- Valores faturados continuam consolidados uma única vez por NUMERO_OS.
+- Precedência: Negociação, Cancelada, Aguardando comparecimento e Outro.
+- Prazo: até 10 dias ou acima de 10 dias.
+
+### Produtividade VCG
+
+- Equipes RIOVCGVENIN-001 a 004.
+- Códigos 302002 e 313001.
+- Período desde 01/07/2026.
+- Programados excluem paralisadas e canceladas.
+- O.S. percorridas: Finalizada ou Encerrada com Ocorrência.
+- Resultados: Novo cliente, Nome do bairro e Venda factível.
+- Economia e Troca de Titularidade entram nos Resultados do Forms.
+- O mês e o dia dos Resultados usam exclusivamente a coluna `Hora de conclusão` do Forms, preservando a data local sem conversão para UTC.
+- Quando a pasta contém exportações cumulativas do Forms, a mesma resposta é identificada por `ID + Hora de conclusão + Matrícula + Equipe` e prevalece a linha do arquivo mais recente. IDs reutilizados em meses diferentes permanecem como respostas distintas.
+- O filtro diário reúne as datas existentes nas O.S. e no Forms; assim, uma data com somente Resultados também fica disponível.
+- Com um mês selecionado, todos os indicadores da aba VCG usam somente as O.S. percorridas naquele mês e as respostas cuja `Hora de conclusão` pertence ao mesmo mês. A opção **Todos os meses** consolida tudo o que já foi realizado desde 01/07/2026.
+- Os faturáveis aparecem em barras horizontais compactas por origem: **Forms**, pela `Hora de conclusão`, e **Base Interior**, pelas O.S. 313001 finalizadas. O total consolidado deduz as matrículas presentes nas duas fontes para cada matrícula contar uma única vez.
+- O card **Melhorias e faturáveis consolidados** apresenta o ranking dos serviços informados no Forms em barras horizontais; a origem fica no subtítulo, sem repetir etiquetas em cada linha.
+- Troca de Titularidade, Alteração de Economia, Alteração de Categoria e Ajuste de Categoria permanecem no resultado e têm suas variações de escrita padronizadas.
+- Os cruzamentos que independem do filtro são preparados somente quando os arquivos mudam, reduzindo o tempo de resposta ao trocar mês, cidade, frente ou dia.
+
+### SLA
+
+- Em atraso: prazo anterior a hoje.
+- A vencer: prazo até três dias.
+- Finalizadas e Encerradas com Ocorrência são concluídas.
+- Canceladas não entram como atraso.
+
+## Estrutura da interface
+
+1. **Resumo executivo**: seis indicadores e quatro prioridades.
+2. **Venda & implantação**: canais, cidades, faturamento e SLA.
+3. **Termos**: produção, situação, prazo e fila de ação.
+4. **VCG**: produtividade, resultados e efetividade por equipe.
+5. **Auditoria**: arquivos, linhas, duplicidades e registros inválidos.
+
+## Transferência para outra pessoa
+
+A forma mais simples é compartilhar o endereço publicado do painel. A outra pessoa abre o endereço e escolhe a pasta de bases em seu próprio computador. Os caminhos locais não ficam gravados no sistema. Veja [COMO_ATUALIZAR.md](COMO_ATUALIZAR.md) para o passo a passo de publicação e atualização do código.
+
+## Desenvolvimento
+
+```bash
+npm ci
+npm run dev    # http://localhost:3000
+npm run lint
+npm test       # build de produção + testes automatizados
+```
+
+O leitor de Excel está incluído em `public/vendor/xlsx.full.min.js`, permitindo atualização sem depender de CDN.
+
+O painel é 100% estático (todo o processamento acontece no navegador de quem
+usa), então `npm run build` gera um export estático em `out/`. Para
+pré-visualizar esse build localmente:
+
+```bash
+npm run build
+npm start      # serve a pasta out/ em http://localhost:3000
+```
+
+## Publicação e integração contínua
+
+O repositório já inclui workflows do GitHub Actions:
+
+- **CI** (`.github/workflows/ci.yml`): a cada push ou pull request, roda
+  `npm run lint` e `npm test` (que inclui o build de produção). Um PR só deve
+  ser mesclado com esse checagem verde.
+- **Deploy** (`.github/workflows/deploy-pages.yml`): a cada push na branch
+  `main`, gera o build estático e publica no GitHub Pages automaticamente.
+
+Configuração única necessária no GitHub: em **Settings → Pages → Build and
+deployment**, defina **Source: GitHub Actions**. Depois disso, todo merge em
+`main` atualiza o endereço publicado sozinho, sem passos manuais.
+
+O painel também pode ser publicado em qualquer outro host de sites estáticos
+(Vercel, Netlify, Cloudflare Pages) apontando para este repositório — nenhuma
+configuração extra é necessária além da já existente em `next.config.ts`.
+
+Mais detalhes e o fluxo recomendado de alterações estão em
+[COMO_ATUALIZAR.md](COMO_ATUALIZAR.md) e em
+[PROMPT_PARA_CONTINUAR.md](PROMPT_PARA_CONTINUAR.md).
