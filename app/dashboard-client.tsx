@@ -5913,18 +5913,18 @@ export default function DashboardClient() {
                     tone="red"
                   />
                   <KpiCard
-                    label="Cancelados"
-                    value={brNumber(model.termDashboardCancelled)}
-                    note="Situação final da pasta Status Termos"
-                    icon={XCircle}
-                    tone="red"
-                  />
-                  <KpiCard
                     label="Sem Status"
                     value={brNumber(model.termDashboardNoStatus)}
                     note="O.S. não localizada na pasta Status Termos"
                     icon={FileQuestion}
                     tone="yellow"
+                  />
+                  <KpiCard
+                    label="Cancelados"
+                    value={brNumber(model.termDashboardCancelled)}
+                    note="Situação final da pasta Status Termos"
+                    icon={XCircle}
+                    tone="red"
                   />
                   <KpiCard
                     label="Isentos"
