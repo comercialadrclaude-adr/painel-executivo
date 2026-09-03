@@ -53,8 +53,8 @@ Fluxo de uma alteração:
 4. Abra um Pull Request. O GitHub Actions roda lint, build e testes
    automaticamente (`.github/workflows/ci.yml`) — só mescle com o resultado
    verde.
-5. Ao mesclar em `main`, o painel publicado é atualizado sozinho em poucos
-   minutos (`.github/workflows/deploy-pages.yml`).
+5. Ao mesclar em `main`, a plataforma de publicação (veja abaixo) detecta o
+   push e atualiza o painel publicado sozinha, em poucos minutos.
 
 Isso é o que muda **para melhor** em relação à cópia anterior: não é mais
 necessário reabrir o projeto em uma conta específica para publicar uma
@@ -62,12 +62,36 @@ correção — qualquer alteração aprovada em um Pull Request já sai publicad
 
 ## Onde o painel fica publicado
 
-- **GitHub Pages** (padrão deste repositório): publicado automaticamente a
-  cada push em `main`. Configuração única, feita uma vez em **Settings →
-  Pages → Build and deployment → Source: GitHub Actions**.
-- **Alternativas** (opcionais, sem configuração extra): Vercel, Netlify ou
-  Cloudflare Pages, apontando o serviço para este repositório — o build já é
-  um export estático (`next.config.ts`), compatível com qualquer um deles.
+Este repositório é **privado** (contém regras de negócio internas da AEGEA),
+e o **GitHub Pages não publica repositórios privados** a menos que a conta
+tenha um plano pago (Pro/Team/Enterprise) — em um plano gratuito, a página de
+configuração só oferece "tornar público" ou "fazer upgrade". Por isso a
+publicação deste painel não usa GitHub Pages.
+
+Use, em vez disso, **Vercel, Netlify ou Cloudflare Pages** — as três
+publicam sites estáticos a partir de um repositório privado de graça, e o
+projeto já está pronto para qualquer uma delas (`next.config.ts` já gera um
+export estático em `out/`). Passo a passo (idêntico nas três, só muda a
+plataforma):
+
+1. Crie uma conta na plataforma escolhida com o mesmo login do GitHub (ou
+   conecte sua conta do GitHub a ela).
+2. **Import Project** / **Add new site** → escolha
+   `analistafjp-design/painel-executivo`.
+3. Configuração do build (a plataforma costuma detectar Next.js sozinha):
+   - Build command: `npm run build`
+   - Output/publish directory: `out`
+4. Confirme. O primeiro deploy sai em 1–2 minutos, com um endereço do tipo
+   `painel-executivo.vercel.app` (ou `.netlify.app` / `.pages.dev`).
+
+A partir daí, todo push em `main` publica uma nova versão automaticamente —
+a plataforma escuta o repositório diretamente, sem depender do
+`.github/workflows/ci.yml` (que continua existindo só para validar PRs antes
+do merge).
+
+Quer usar um domínio próprio, ou publicar em outro lugar (ex.: um servidor
+interno da AEGEA)? Qualquer host de arquivos estáticos serve: é só copiar o
+conteúdo gerado por `npm run build` (pasta `out/`).
 
 Para compartilhar o painel com alguém, basta enviar o endereço publicado. A
 pessoa abre o link e escolhe a pasta de bases no próprio computador; nenhum
@@ -79,7 +103,7 @@ caminho local fica gravado no repositório ou no painel.
 - Regras de leitura, consolidação e deduplicação das planilhas.
 - Abas Resumo executivo, Vendas e Implantação, Termos, VCG e Auditoria.
 - Exportações em PDF e Excel.
-- Testes automatizados (`npm test`) e workflows de CI/CD (`.github/workflows`).
+- Testes automatizados (`npm test`) e o workflow de CI (`.github/workflows/ci.yml`).
 - O leitor de Excel (`public/vendor/xlsx.full.min.js`), vendorizado para não
   depender de CDN.
 

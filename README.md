@@ -207,22 +207,30 @@ npm start      # serve a pasta out/ em http://localhost:3000
 
 ## Publicação e integração contínua
 
-O repositório já inclui workflows do GitHub Actions:
+O repositório já inclui **CI** via GitHub Actions
+(`.github/workflows/ci.yml`): a cada push ou pull request, roda `npm run
+lint` e `npm test` (que inclui o build de produção). Um PR só deve ser
+mesclado com essa checagem verde.
 
-- **CI** (`.github/workflows/ci.yml`): a cada push ou pull request, roda
-  `npm run lint` e `npm test` (que inclui o build de produção). Um PR só deve
-  ser mesclado com esse checagem verde.
-- **Deploy** (`.github/workflows/deploy-pages.yml`): a cada push na branch
-  `main`, gera o build estático e publica no GitHub Pages automaticamente.
+Para publicar o painel (o site que as pessoas acessam), a recomendação é
+**Vercel, Netlify ou Cloudflare Pages**, não o GitHub Pages: essas três
+plataformas publicam sites estáticos a partir de um repositório **privado**
+de graça, enquanto o GitHub Pages só oferece isso em repositórios públicos ou
+em planos pagos (Pro/Team/Enterprise). Como este repositório contém regras de
+negócio internas da AEGEA, manter o repositório privado é o padrão.
 
-Configuração única necessária no GitHub: em **Settings → Pages → Build and
-deployment**, defina **Source: GitHub Actions**. Depois disso, todo merge em
-`main` atualiza o endereço publicado sozinho, sem passos manuais.
+Qualquer uma das três é "importar e pronto", sem precisar de arquivo de
+configuração adicional (o projeto já é um export estático — `next.config.ts`
+usa `output: "export"`):
 
-O painel também pode ser publicado em qualquer outro host de sites estáticos
-(Vercel, Netlify, Cloudflare Pages) apontando para este repositório — nenhuma
-configuração extra é necessária além da já existente em `next.config.ts`.
+1. Crie uma conta na plataforma escolhida e conecte-a à sua conta do GitHub.
+2. Importe o repositório `analistafjp-design/painel-executivo`.
+3. Framework: **Next.js**. Build command: `npm run build`. Output/publish
+   directory: `out`.
+4. A partir do primeiro deploy, todo push em `main` publica uma nova versão
+   sozinho — sem passos manuais.
 
-Mais detalhes e o fluxo recomendado de alterações estão em
-[COMO_ATUALIZAR.md](COMO_ATUALIZAR.md) e em
-[PROMPT_PARA_CONTINUAR.md](PROMPT_PARA_CONTINUAR.md).
+O passo a passo detalhado de cada plataforma está em
+[COMO_ATUALIZAR.md](COMO_ATUALIZAR.md), junto com o fluxo recomendado de
+alterações. Veja também [PROMPT_PARA_CONTINUAR.md](PROMPT_PARA_CONTINUAR.md)
+antes de mexer em regras de cálculo.
