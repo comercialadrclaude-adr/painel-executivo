@@ -1,0 +1,183 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import test from "node:test";
+import { fileURLToPath } from "node:url";
+
+const root = fileURLToPath(new URL("..", import.meta.url));
+
+test("combines sales and implantation while preserving separate sections", async () => {
+  const dashboard = await readFile(
+    `${root}/app/dashboard-client.tsx`,
+    "utf8",
+  );
+  const combinedStart = dashboard.indexOf(
+    'data-print-title="2. Vendas e Implantação"',
+  );
+  const combinedTab = dashboard.slice(
+    combinedStart,
+    dashboard.indexOf('value="termos"', combinedStart),
+  );
+
+  assert.match(dashboard, /Vendas e Implantação/);
+  assert.doesNotMatch(dashboard, /value="implantacoes"/);
+  assert.match(combinedTab, /id="sales-section-title"/);
+  assert.match(combinedTab, /id="implantation-section-title"/);
+  assert.match(combinedTab, /label="Total de vendas"/);
+  assert.match(combinedTab, /label="Implantações"/);
+  assert.match(
+    combinedTab,
+    /month === "all" \? "Total faturado" : "Total faturado no mês"/,
+  );
+  assert.match(combinedTab, /Faturamento deste mês/);
+});
+
+test("moves daily averages into the compact supervisor area", async () => {
+  const dashboard = await readFile(
+    `${root}/app/dashboard-client.tsx`,
+    "utf8",
+  );
+
+  assert.doesNotMatch(dashboard, /label="Média venda \/ dia"/);
+  assert.doesNotMatch(dashboard, /label="Média Serviços \/ dia"/);
+  assert.doesNotMatch(dashboard, /label="Média VCG \/ dia"/);
+  assert.match(dashboard, /id="supervisor-metrics-title"/);
+  assert.match(dashboard, /\["Vendas \/ dia", model\.avgSalesDay\]/);
+  assert.match(
+    dashboard,
+    /\["Implantação Serviços \/ dia", model\.avgImplServicesDay\]/,
+  );
+  assert.match(
+    dashboard,
+    /\["Implantação VCG \/ dia", model\.avgImplVcgDay\]/,
+  );
+});
+
+test("renders social implantations as a grouped column chart", async () => {
+  const dashboard = await readFile(
+    `${root}/app/dashboard-client.tsx`,
+    "utf8",
+  );
+  const panelStart = dashboard.indexOf(
+    'title="Implantações Social por cidade"',
+  );
+  const panel = dashboard.slice(
+    panelStart,
+    dashboard.indexOf("</Panel>", panelStart),
+  );
+
+  assert.match(panel, /data=\{model\.socialImplantationsByCity\}/);
+  assert.doesNotMatch(panel, /layout="vertical"/);
+  assert.match(panel, /<XAxis[\s\S]*dataKey="city"[\s\S]*type="category"/);
+  assert.match(panel, /<YAxis type="number"/);
+  assert.match(panel, /dataKey="services"[\s\S]*radius=\{\[6, 6, 0, 0\]\}/);
+  assert.match(panel, /dataKey="vcg"[\s\S]*radius=\{\[6, 6, 0, 0\]\}/);
+  assert.match(panel, /position="top"/);
+});
+
+test("renders sales origins as a column chart", async () => {
+  const dashboard = await readFile(
+    `${root}/app/dashboard-client.tsx`,
+    "utf8",
+  );
+  const panelStart = dashboard.indexOf('title="Vendas por origem"');
+  const panel = dashboard.slice(
+    panelStart,
+    dashboard.indexOf("</Panel>", panelStart),
+  );
+
+  assert.match(panel, /data=\{model\.salesByFront\}/);
+  assert.doesNotMatch(panel, /layout="vertical"/);
+  assert.match(panel, /<XAxis[\s\S]*dataKey="name"[\s\S]*type="category"/);
+  assert.match(panel, /<YAxis type="number"/);
+  assert.match(panel, /radius=\{\[8, 8, 0, 0\]\}/);
+  assert.match(panel, /position="top"/);
+});
+
+test("uses fluid card grids without squeezing status labels", async () => {
+  const dashboard = await readFile(
+    `${root}/app/dashboard-client.tsx`,
+    "utf8",
+  );
+  const css = await readFile(`${root}/app/globals.css`, "utf8");
+
+  assert.match(dashboard, /front-status-layout grid gap-3/);
+  assert.match(dashboard, /front-status-metrics mt-3 grid gap-2/);
+  assert.match(dashboard, /implantation-summary-metrics/);
+  assert.match(dashboard, /dashboard-kpi-grid/);
+  assert.match(css, /\.front-status-layout[\s\S]*auto-fit[\s\S]*28rem/);
+  assert.match(css, /\.front-status-metrics[\s\S]*auto-fit[\s\S]*8rem/);
+  assert.match(css, /\.dashboard-kpi-grid[\s\S]*auto-fit/);
+  assert.match(css, /word-break:\s*normal/);
+});
+
+test("counts Faturável in the executive sales total", async () => {
+  const dashboard = await readFile(
+    `${root}/app/dashboard-client.tsx`,
+    "utf8",
+  );
+  const summaryStart = dashboard.indexOf('data-print-title="1. Resumo Executivo"');
+  const summary = dashboard.slice(
+    summaryStart,
+    dashboard.indexOf('data-print-title="2. Vendas e Implantação"', summaryStart),
+  );
+
+  assert.match(summary, /label="Total de vendas"/);
+  assert.match(summary, /value=\{brNumber\(model\.salesTotal\)\}/);
+  assert.match(summary, /Comercial \+.*Faturável/);
+});
+
+test("uses a balanced implantation card grid", async () => {
+  const [dashboard, css] = await Promise.all([
+    readFile(`${root}/app/dashboard-client.tsx`, "utf8"),
+    readFile(`${root}/app/globals.css`, "utf8"),
+  ]);
+
+  assert.match(dashboard, /implantation-kpi-grid grid gap-3/);
+  assert.match(
+    css,
+    /@media \(min-width: 1280px\)[\s\S]*\.implantation-kpi-grid[\s\S]*repeat\(4,/,
+  );
+});
+
+test("renders the implantation city ranking as vertical columns", async () => {
+  const dashboard = await readFile(
+    `${root}/app/dashboard-client.tsx`,
+    "utf8",
+  );
+  const panelStart = dashboard.indexOf(
+    'title="Ranking de implantações por cidade"',
+  );
+  const panel = dashboard.slice(
+    panelStart,
+    dashboard.indexOf("</Panel>", panelStart),
+  );
+
+  assert.match(panel, /data=\{model\.byCity\}/);
+  assert.doesNotMatch(panel, /layout="vertical"/);
+  assert.match(panel, /<XAxis[\s\S]*dataKey="city"[\s\S]*type="category"/);
+  assert.match(panel, /<YAxis[\s\S]*type="number"/);
+  assert.match(panel, /radius=\{\[8, 8, 0, 0\]\}/);
+  assert.match(panel, /position="top"/);
+});
+
+test("stacks the full-width implantation ranking above the status panel", async () => {
+  const dashboard = await readFile(
+    `${root}/app/dashboard-client.tsx`,
+    "utf8",
+  );
+  const ranking = dashboard.indexOf(
+    'title="Ranking de implantações por cidade"',
+  );
+  const status = dashboard.indexOf(
+    'title="Situação das implantações finalizadas"',
+  );
+  const wrapper = dashboard.slice(
+    dashboard.lastIndexOf('<div className="grid', ranking),
+    ranking,
+  );
+
+  assert.ok(ranking > 0);
+  assert.ok(status > ranking);
+  assert.match(wrapper, /className="grid gap-5"/);
+  assert.doesNotMatch(wrapper, /grid-cols/);
+});

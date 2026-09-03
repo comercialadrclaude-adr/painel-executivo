@@ -1,0 +1,72 @@
+# Prompt para continuar o Painel Executivo Interior Lagos
+
+Use este texto — ou peça para quem for editar o projeto (uma pessoa ou um
+assistente de IA) ler este arquivo — antes de mexer em qualquer cálculo deste
+repositório.
+
+## Prompt
+
+Você está trabalhando no **Painel Executivo Interior Lagos**, um dashboard
+operacional que processa arquivos Excel e CSV diretamente no navegador.
+
+Antes de alterar qualquer cálculo:
+
+1. Preserve as abas, filtros, exportações e regras que já funcionam.
+2. Não use valores fixos para corrigir cartões.
+3. Calcule os resultados sempre a partir das bases carregadas.
+4. Deduplicate Atividades pelo ID da Atividade e Forms pelo ID da resposta.
+5. Ao consolidar Faturável, conte a matrícula uma vez por mês e desconte a
+   interseção entre Forms e Base Interior.
+6. Mantenha a distinção visual entre respostas do Forms, matrículas únicas e
+   total consolidado.
+7. Preserve a responsividade para computador, tablet e celular.
+8. Execute os testes antes de publicar.
+9. Só publique depois que os totais de conferência estiverem coerentes.
+
+### Regras principais da aba VCG
+
+- Período válido a partir de julho de 2026.
+- Equipes: RIOVCGVENIN-001, 002, 003 e 004.
+- O.S. percorridas: códigos 302002 ou 313001 com status Finalizada ou Encerrada
+  com Ocorrência, sem duplicar o ID da atividade.
+- Resultados do Forms: respostas únicas pela Hora de conclusão e pelo ID.
+- Serviços exibidos: Ajuste de Endereço, Ajuste de Contato, Faturável, Troca de
+  Titularidade, Alteração de Economia, Alteração/Ajuste de Categoria, Negociação
+  e demais resultados válidos existentes na base.
+- Ajuste de Endereço reúne Nome do Bairro, Endereço e Número da Porta.
+- Ajuste de Contato reúne Telefone e E-mail.
+- IDs 14 e 18, matrículas 103283264 e 103283261, são Ajuste de Endereço.
+- Faturável no Forms pode ter mais respostas do que matrículas únicas.
+- Base Interior faturável: código 313001 finalizado, por matrícula única.
+- Total faturável: matrículas únicas do Forms + Base Interior − matrículas que
+  aparecem nas duas origens.
+- Efetividade: Resultados do Forms ÷ O.S. percorridas.
+- O ranking de implantações ocupa toda a largura; a situação das implantações
+  fica abaixo dele.
+
+### Regras de implantação e faturamento
+
+- Implantação executada: Ligação de Água finalizada, por matrícula distinta.
+- Social não entra no backlog de faturamento.
+- Backlog: finalizada, não Social, nome válido e ainda sem faturamento.
+- Clientes sem cadastro: finalizadas sem faturamento e sem nome válido.
+- Em mês encerrado, o grupo de implantações deve permanecer fechado: o backlog
+  pode diminuir quando houver faturamento, mas não pode receber implantações
+  acrescentadas posteriormente.
+- Mostrar quantidade e valor faturados no mês, incluindo separação das
+  implantações realizadas em meses anteriores.
+
+### Regras de segurança para alterações
+
+- Não remova critérios existentes sem explicar o impacto.
+- Não altere o arquivo de origem do usuário.
+- Não conte o mesmo arquivo exportado pelo próprio dashboard como nova fonte.
+- Mantenha a aba Auditoria e as conferências de coerência.
+- Em caso de divergência, apresente registros, matrículas únicas, interseção e
+  total consolidado separadamente.
+
+Faça somente as mudanças solicitadas, valide os cálculos e publique pelo fluxo
+do repositório Git: branch própria, commit descritivo, push e pull request.
+Confira se o CI (lint, build e testes) fica verde antes de considerar a
+mudança concluída — veja COMO_ATUALIZAR.md.
+
