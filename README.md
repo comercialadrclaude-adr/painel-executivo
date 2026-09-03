@@ -212,25 +212,24 @@ O repositório já inclui **CI** via GitHub Actions
 lint` e `npm test` (que inclui o build de produção). Um PR só deve ser
 mesclado com essa checagem verde.
 
-Para publicar o painel (o site que as pessoas acessam), a recomendação é
-**Vercel, Netlify ou Cloudflare Pages**, não o GitHub Pages: essas três
-plataformas publicam sites estáticos a partir de um repositório **privado**
-de graça, enquanto o GitHub Pages só oferece isso em repositórios públicos ou
-em planos pagos (Pro/Team/Enterprise). Como este repositório contém regras de
-negócio internas da AEGEA, manter o repositório privado é o padrão.
+Para publicar o painel (o site que as pessoas acessam), a plataforma usada é
+o **Cloudflare Pages**, não o GitHub Pages: o GitHub só publica Pages a
+partir de repositório **privado** em planos pagos, e este repositório fica
+privado porque guarda regras de negócio internas da AEGEA. O Cloudflare
+Pages publica a partir de repositório privado de graça — e, diferente de
+Netlify/Vercel, ainda oferece controle de acesso por e-mail (Cloudflare
+Access) sem custo, para até 50 pessoas.
 
-Qualquer uma das três é "importar e pronto", sem precisar de arquivo de
-configuração adicional (o projeto já é um export estático — `next.config.ts`
-usa `output: "export"`):
-
-1. Crie uma conta na plataforma escolhida e conecte-a à sua conta do GitHub.
-2. Importe o repositório `analistafjp-design/painel-executivo`.
-3. Framework: **Next.js**. Build command: `npm run build`. Output/publish
-   directory: `out`.
-4. A partir do primeiro deploy, todo push em `main` publica uma nova versão
+1. Importe `analistafjp-design/painel-executivo` no Cloudflare Pages.
+   Framework: **Next.js**. Build command: `npm run build`. Output directory:
+   `out`.
+2. A partir do primeiro deploy, todo push em `main` publica uma nova versão
    sozinho — sem passos manuais.
+3. Ative o **Cloudflare Access** para que só as pessoas autorizadas por
+   e-mail consigam abrir o painel — sem isso, o link fica público para
+   qualquer pessoa que o receber.
 
-O passo a passo detalhado de cada plataforma está em
+O passo a passo detalhado (incluindo o Access) está em
 [COMO_ATUALIZAR.md](COMO_ATUALIZAR.md), junto com o fluxo recomendado de
 alterações. Veja também [PROMPT_PARA_CONTINUAR.md](PROMPT_PARA_CONTINUAR.md)
 antes de mexer em regras de cálculo.

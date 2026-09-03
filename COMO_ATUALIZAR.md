@@ -68,34 +68,66 @@ tenha um plano pago (Pro/Team/Enterprise) — em um plano gratuito, a página de
 configuração só oferece "tornar público" ou "fazer upgrade". Por isso a
 publicação deste painel não usa GitHub Pages.
 
-Use, em vez disso, **Vercel, Netlify ou Cloudflare Pages** — as três
-publicam sites estáticos a partir de um repositório privado de graça, e o
-projeto já está pronto para qualquer uma delas (`next.config.ts` já gera um
-export estático em `out/`). Passo a passo (idêntico nas três, só muda a
-plataforma):
+A plataforma usada é o **Cloudflare Pages**: publica sites estáticos a
+partir de um repositório privado de graça (o projeto já está pronto —
+`next.config.ts` gera um export estático em `out/`) **e** é a única das
+opções gratuitas que também protege o link publicado por e-mail (veja a
+seção seguinte). Vercel e Netlify fazem o deploy do repositório privado de
+graça também, mas hoje cobram (plano Pro ou superior) para restringir quem
+pode ver o site publicado — por isso não são a opção padrão aqui.
 
-1. Crie uma conta na plataforma escolhida com o mesmo login do GitHub (ou
-   conecte sua conta do GitHub a ela).
-2. **Import Project** / **Add new site** → escolha
-   `analistafjp-design/painel-executivo`.
-3. Configuração do build (a plataforma costuma detectar Next.js sozinha):
+### Publicar no Cloudflare Pages
+
+1. Crie uma conta em [dash.cloudflare.com](https://dash.cloudflare.com) (dá
+   para usar o mesmo e-mail de sempre).
+2. No menu lateral, **Workers & Pages → Create → Pages → Connect to Git**.
+3. Autorize o acesso ao GitHub e escolha
+   `analistafjp-design/painel-executivo` (funciona com repositório privado).
+4. Configuração do build:
+   - Framework preset: **Next.js (Static HTML Export)** — se essa opção não
+     aparecer, configure manualmente:
    - Build command: `npm run build`
-   - Output/publish directory: `out`
-4. Confirme. O primeiro deploy sai em 1–2 minutos, com um endereço do tipo
-   `painel-executivo.vercel.app` (ou `.netlify.app` / `.pages.dev`).
+   - Build output directory: `out`
+5. **Save and Deploy**. O primeiro deploy sai em 1–2 minutos, com um endereço
+   `painel-executivo.pages.dev` (ou parecido).
 
 A partir daí, todo push em `main` publica uma nova versão automaticamente —
-a plataforma escuta o repositório diretamente, sem depender do
+o Cloudflare escuta o repositório diretamente, sem depender do
 `.github/workflows/ci.yml` (que continua existindo só para validar PRs antes
 do merge).
 
+### Restringir quem pode acessar o painel publicado
+
+Por padrão, **qualquer pessoa com o link consegue abrir o painel** — o
+repositório ser privado não protege o site publicado, só o código-fonte.
+Para exigir e-mail autorizado antes de mostrar a página:
+
+1. No projeto do Pages, **Settings → Access policy → Enable**.
+2. Se pedir para ativar o **Zero Trust**, escolha o plano **Free** (grátis
+   até 50 pessoas). O Cloudflare exige um cartão cadastrado mesmo no plano
+   gratuito — aceita PayPal como alternativa.
+3. Isso cria uma aplicação de Access para o projeto. Abra o **Zero Trust →
+   Access → Applications**, encontre a aplicação do painel (pode vir uma
+   para o domínio principal e outra para deploys de preview — proteja as
+   duas) e edite a política:
+   - Ação: **Allow**.
+   - Regra: **Emails** (liste os e-mails de cada pessoa autorizada) ou
+     **Emails ending in** `@aegea...` (libera todo mundo com e-mail
+     corporativo, se preferir).
+4. Salve. A partir daí, ao abrir o link, a pessoa precisa digitar o e-mail e
+   um código de acesso enviado para ele — só quem estiver na lista consegue
+   ver o painel.
+
 Quer usar um domínio próprio, ou publicar em outro lugar (ex.: um servidor
 interno da AEGEA)? Qualquer host de arquivos estáticos serve: é só copiar o
-conteúdo gerado por `npm run build` (pasta `out/`).
+conteúdo gerado por `npm run build` (pasta `out/`) — mas confira se esse
+outro lugar também tem alguma forma de restringir o acesso, já que o painel
+em si não tem login embutido.
 
-Para compartilhar o painel com alguém, basta enviar o endereço publicado. A
-pessoa abre o link e escolhe a pasta de bases no próprio computador; nenhum
-caminho local fica gravado no repositório ou no painel.
+Para compartilhar o painel com alguém já autorizada, basta enviar o endereço
+publicado. A pessoa abre o link, confirma o e-mail (se o Access estiver
+ativo) e escolhe a pasta de bases no próprio computador; nenhum caminho
+local fica gravado no repositório ou no painel.
 
 ## O que está no repositório
 
