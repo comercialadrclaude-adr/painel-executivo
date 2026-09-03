@@ -11,7 +11,7 @@ test("combines sales and implantation while preserving separate sections", async
     "utf8",
   );
   const combinedStart = dashboard.indexOf(
-    'data-print-title="2. Vendas e Implantação"',
+    'data-print-title="3. Vendas e Implantação"',
   );
   const combinedTab = dashboard.slice(
     combinedStart,
@@ -118,12 +118,33 @@ test("counts Faturável in the executive sales total", async () => {
   const summaryStart = dashboard.indexOf('data-print-title="1. Resumo Executivo"');
   const summary = dashboard.slice(
     summaryStart,
-    dashboard.indexOf('data-print-title="2. Vendas e Implantação"', summaryStart),
+    dashboard.indexOf('data-print-title="2. Insights e oportunidades"', summaryStart),
   );
 
   assert.match(summary, /label="Total de vendas"/);
   assert.match(summary, /value=\{brNumber\(model\.salesTotal\)\}/);
   assert.match(summary, /Comercial \+.*Faturável/);
+});
+
+test("turns operational data into prioritized process and revenue insights", async () => {
+  const dashboard = await readFile(
+    `${root}/app/dashboard-client.tsx`,
+    "utf8",
+  );
+  const insightsStart = dashboard.indexOf(
+    'data-print-title="2. Insights e oportunidades"',
+  );
+  const insights = dashboard.slice(
+    insightsStart,
+    dashboard.indexOf('data-print-title="3. Vendas e Implantação"', insightsStart),
+  );
+
+  assert.match(dashboard, /value="insights"/);
+  assert.match(insights, /Plano de ação priorizado/);
+  assert.match(insights, /Casos com receita destravável/);
+  assert.match(insights, /Estimativa: casos recuperáveis × ticket médio faturado/);
+  assert.match(insights, /Causa observada, ação recomendada e impacto esperado/);
+  assert.match(dashboard, /realizedBilledValue \/ model\.realizedBilled/);
 });
 
 test("uses a balanced implantation card grid", async () => {

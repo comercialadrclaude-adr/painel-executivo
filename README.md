@@ -176,10 +176,15 @@ Registros de outras cidades são descartados antes dos cálculos. Quando uma bas
 ## Estrutura da interface
 
 1. **Resumo executivo**: seis indicadores e quatro prioridades.
-2. **Venda & implantação**: canais, cidades, faturamento e SLA.
-3. **Termos**: produção, situação, prazo e fila de ação.
-4. **VCG**: produtividade, resultados e efetividade por equipe.
-5. **Auditoria**: arquivos, linhas, duplicidades e registros inválidos.
+2. **Insights e oportunidades**: casos com receita destravável, potencial
+   estimado, ganho possível na conversão VCG, plano de ação priorizado e
+   cidades abaixo da média de vendas.
+3. **Venda & implantação**: canais, cidades, faturamento e SLA.
+4. **Termos**: produção, situação, prazo e fila de ação.
+5. **VCG**: produtividade, resultados e efetividade por equipe.
+6. **Auditoria**: arquivos, linhas, duplicidades e registros inválidos —
+   acesso pelo botão discreto ao lado das exportações, fora da navegação
+   principal por abas.
 
 ## Transferência para outra pessoa
 

@@ -18,6 +18,7 @@ import {
   Filter,
   FolderOpen,
   Gauge,
+  Lightbulb,
   MapPin,
   RefreshCw,
   SearchCheck,
@@ -25,6 +26,7 @@ import {
   TrendingUp,
   UploadCloud,
   Users,
+  Wrench,
   XCircle,
 } from "lucide-react";
 import {
@@ -3839,6 +3841,13 @@ export default function DashboardClient() {
       byCity,
       teams,
       formServices,
+      formServicesVisible: formServices
+        .filter((item) => item.name !== "Ajuste de Endereço")
+        .map((item) =>
+          item.name === "Faturável" && item.uniqueMatriculas !== null
+            ? { ...item, value: item.uniqueMatriculas }
+            : item,
+        ),
       consistencyChecks,
       termAging,
       goals,
@@ -3873,11 +3882,96 @@ export default function DashboardClient() {
   ]);
 
   const hasData = store.files.length > 0;
+  const revenueInsights = useMemo(() => {
+    const averageTicket = model.realizedBilled
+      ? model.realizedBilledValue / model.realizedBilled
+      : 0;
+    const recoverableCases =
+      model.realizedBacklog + model.realizedWithoutRegistration;
+    const recoverableRevenue = recoverableCases * averageTicket;
+    const rankedTeams = [...model.teams]
+      .filter((team) => team.visited > 0)
+      .sort((a, b) => b.effectiveness - a.effectiveness);
+    const bestTeam = rankedTeams[0];
+    const conversionOpportunity = rankedTeams.reduce(
+      (sum, team) =>
+        sum +
+        Math.max(
+          0,
+          Math.floor(team.visited * (bestTeam?.effectiveness ?? 0)) -
+            team.results,
+        ),
+      0,
+    );
+    const cityAverage = model.salesByCity.length
+      ? model.salesByCity.reduce((sum, item) => sum + item.value, 0) /
+        model.salesByCity.length
+      : 0;
+    const citiesBelowAverage = model.salesByCity.filter(
+      (item) => item.value < cityAverage,
+    );
+
+    return {
+      averageTicket,
+      recoverableCases,
+      recoverableRevenue,
+      conversionOpportunity,
+      citiesBelowAverage,
+      actions: [
+        {
+          priority: model.realizedBacklog > 0 ? "Alta" : "Monitorar",
+          title: "Converter backlog em faturamento",
+          finding: `${brNumber(model.realizedBacklog)} implantação${model.realizedBacklog === 1 ? "" : "ões"} finalizada${model.realizedBacklog === 1 ? "" : "s"}, com cliente válido e ainda sem faturamento.`,
+          action:
+            "Criar uma rotina diária por matrícula, responsável e data de finalização até a confirmação do lançamento.",
+          impact:
+            averageTicket > 0
+              ? `Potencial estimado de ${brCurrency(model.realizedBacklog * averageTicket)}, usando o ticket médio realizado de ${brCurrency(averageTicket)}.`
+              : "O ganho financeiro poderá ser estimado assim que houver faturamentos com valor na seleção.",
+        },
+        {
+          priority:
+            model.realizedWithoutRegistration > 0 ? "Alta" : "Monitorar",
+          title: "Eliminar bloqueios de cadastro",
+          finding: `${brNumber(model.realizedWithoutRegistration)} cliente${model.realizedWithoutRegistration === 1 ? "" : "s"} sem nome válido para seguir ao faturamento.`,
+          action:
+            "Tratar o cadastro antes do fechamento da atividade e devolver inconsistências à equipe de origem no mesmo dia.",
+          impact:
+            averageTicket > 0
+              ? `Receita destravável estimada em ${brCurrency(model.realizedWithoutRegistration * averageTicket)}.`
+              : "Reduz retrabalho e antecipa o ciclo de faturamento.",
+        },
+        {
+          priority: model.termDashboardCritical > 0 ? "Alta" : "Média",
+          title: "Atacar termos parados",
+          finding: `${brNumber(model.termDashboardCritical)} termo${model.termDashboardCritical === 1 ? "" : "s"} aguardando comparecimento há mais de 15 dias.`,
+          action:
+            "Separar a fila por idade, cidade e responsável; priorizar contato ativo nos casos mais antigos.",
+          impact:
+            "Encurta o tempo entre aplicação, negociação e faturamento e reduz perda por abandono.",
+        },
+        {
+          priority: conversionOpportunity > 0 ? "Média" : "Monitorar",
+          title: "Replicar a melhor conversão VCG",
+          finding: bestTeam
+            ? `${bestTeam.team} lidera a efetividade com ${brPercent(bestTeam.effectiveness)}.`
+            : "Ainda não há O.S. percorridas suficientes para comparar as equipes.",
+          action:
+            "Comparar abordagem, roteiro e registro da equipe líder com as demais e acompanhar a evolução semanal.",
+          impact:
+            conversionOpportunity > 0
+              ? `Até ${brNumber(conversionOpportunity)} resultado${conversionOpportunity === 1 ? " adicional" : "s adicionais"} se as equipes alcançarem a melhor taxa observada.`
+              : "Mantém o padrão da equipe de melhor desempenho visível para toda a operação.",
+        },
+      ],
+    };
+  }, [model]);
   const periodLabel =
     month === "all" ? "todos os meses" : monthLabel(month);
   const activeTabLabel =
     {
       resumo: "Resumo executivo",
+      insights: "Insights e oportunidades",
       vendas: "Vendas e Implantação",
       termos: "Termos",
       vcg: "VCG",
@@ -4324,6 +4418,16 @@ export default function DashboardClient() {
                   )}
                   {exportingExcel ? "Gerando Excel..." : "Exportar Excel"}
                 </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="w-full whitespace-nowrap text-white/60 hover:bg-white/10 hover:text-white xl:w-auto"
+                  onClick={() => setActiveTab("auditoria")}
+                  data-no-print
+                >
+                  <SearchCheck />
+                  Auditoria
+                </Button>
               </>
             ) : null}
             {savedFolder || hasData ? (
@@ -4566,11 +4670,11 @@ export default function DashboardClient() {
                 VCG
               </TabsTrigger>
               <TabsTrigger
-                value="auditoria"
+                value="insights"
                 className={DASHBOARD_TAB_CLASS}
               >
-                <SearchCheck />
-                Auditoria
+                <Lightbulb />
+                Insights
               </TabsTrigger>
             </TabsList>
             <TabsContent
@@ -4803,10 +4907,123 @@ export default function DashboardClient() {
             </TabsContent>
             <TabsContent
               forceMount={exportingPdf ? true : undefined}
+              value="insights"
+              className="space-y-5"
+              data-print-section
+              data-print-title="2. Insights e oportunidades"
+            >
+              <div className="grid gap-3 md:grid-cols-3">
+                <KpiCard
+                  label="Casos com receita destravável"
+                  value={brNumber(revenueInsights.recoverableCases)}
+                  note={`${brNumber(model.realizedBacklog)} no backlog · ${brNumber(model.realizedWithoutRegistration)} sem cadastro`}
+                  icon={CircleDollarSign}
+                  tone="green"
+                />
+                <KpiCard
+                  label="Potencial estimado"
+                  value={
+                    revenueInsights.averageTicket > 0
+                      ? brCurrency(revenueInsights.recoverableRevenue)
+                      : "Aguardando base"
+                  }
+                  note="Estimativa: casos recuperáveis × ticket médio faturado"
+                  icon={TrendingUp}
+                />
+                <KpiCard
+                  label="Ganho possível na conversão VCG"
+                  value={brNumber(revenueInsights.conversionOpportunity)}
+                  note="Resultados adicionais ao alcançar a melhor taxa observada"
+                  icon={Target}
+                />
+              </div>
+
+              <Alert className="border-sky-200 bg-sky-50">
+                <Lightbulb className="text-[#0B3B66]" />
+                <AlertTitle>Como interpretar</AlertTitle>
+                <AlertDescription>
+                  Os valores são diagnósticos calculados com a seleção atual. Estimativas usam o ticket médio efetivamente faturado e não substituem previsão contábil.
+                </AlertDescription>
+              </Alert>
+
+              <Panel
+                title="Plano de ação priorizado"
+                subtitle="Causa observada, ação recomendada e impacto esperado"
+              >
+                <div className="grid gap-4 xl:grid-cols-2">
+                  {revenueInsights.actions.map((insight) => (
+                    <article
+                      key={insight.title}
+                      className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5"
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="flex min-w-0 items-center gap-3">
+                          <span className="rounded-xl bg-[#EAF2F8] p-2.5 text-[#0B3B66]">
+                            <Wrench className="size-5" />
+                          </span>
+                          <h3 className="text-base font-bold text-[#071F38]">
+                            {insight.title}
+                          </h3>
+                        </div>
+                        <Badge
+                          className={
+                            insight.priority === "Alta"
+                              ? "bg-red-100 text-red-800 hover:bg-red-100"
+                              : insight.priority === "Média"
+                                ? "bg-amber-100 text-amber-800 hover:bg-amber-100"
+                                : "bg-slate-100 text-slate-700 hover:bg-slate-100"
+                          }
+                        >
+                          {insight.priority}
+                        </Badge>
+                      </div>
+                      <div className="mt-4 space-y-3 text-sm leading-6">
+                        <div>
+                          <p className="font-semibold text-slate-700">O que os dados mostram</p>
+                          <p className="text-slate-600">{insight.finding}</p>
+                        </div>
+                        <div>
+                          <p className="font-semibold text-slate-700">Ação recomendada</p>
+                          <p className="text-slate-600">{insight.action}</p>
+                        </div>
+                        <div className="rounded-xl bg-emerald-50 px-3 py-2.5 text-emerald-900">
+                          <strong>Impacto: </strong>{insight.impact}
+                        </div>
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              </Panel>
+
+              <Panel
+                title="Cidades abaixo da média de vendas"
+                subtitle="Sinal para revisar cobertura, abordagem e geração de oportunidades"
+              >
+                {revenueInsights.citiesBelowAverage.length ? (
+                  <div className="flex flex-wrap gap-2">
+                    {revenueInsights.citiesBelowAverage.map((item) => (
+                      <Badge
+                        key={item.name}
+                        variant="outline"
+                        className="px-3 py-2 text-sm"
+                      >
+                        {item.name}: {brNumber(item.value)}
+                      </Badge>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-sm text-slate-600">
+                    Não há cidades abaixo da média na seleção atual.
+                  </p>
+                )}
+              </Panel>
+            </TabsContent>
+            <TabsContent
+              forceMount={exportingPdf ? true : undefined}
               value="vendas"
               className="space-y-5"
               data-print-section
-              data-print-title="2. Vendas e Implantação"
+              data-print-title="3. Vendas e Implantação"
             >
               <section
                 className="space-y-5 rounded-3xl border border-sky-100 bg-sky-50/30 p-3 sm:p-5"
@@ -5546,7 +5763,7 @@ export default function DashboardClient() {
               value="termos"
               className="space-y-5"
               data-print-section
-              data-print-title="3. Termos Aplicados"
+              data-print-title="4. Termos Aplicados"
             >
               <section className="space-y-3" aria-labelledby="terms-production-title">
                 <div>
@@ -6088,7 +6305,7 @@ export default function DashboardClient() {
               value="vcg"
               className="space-y-5"
               data-print-section
-              data-print-title="4. Cadastro e Venda VCG"
+              data-print-title="5. Cadastro e Venda VCG"
             >
               <div className="flex flex-col gap-4 rounded-2xl bg-[#35558D] px-4 py-4 text-white sm:flex-row sm:items-center sm:justify-between sm:px-6">
                 <div>
@@ -6142,9 +6359,9 @@ export default function DashboardClient() {
                   tone="green"
                 />
                 <KpiCard
-                  label="Faturáveis do Forms — respostas"
-                  value={brNumber(model.vcgFaturableFormRecords)}
-                  note={`${brNumber(model.vcgFaturableForms)} matrículas únicas · ${brNumber(model.vcgFaturableFormRecords - model.vcgFaturableForms)} respostas repetem matrícula · ${periodLabel}`}
+                  label="Faturáveis do Forms — matrículas únicas"
+                  value={brNumber(model.vcgFaturableForms)}
+                  note={`${brNumber(model.vcgFaturableFormRecords - model.vcgFaturableForms)} resposta${model.vcgFaturableFormRecords - model.vcgFaturableForms === 1 ? "" : "s"} repetida${model.vcgFaturableFormRecords - model.vcgFaturableForms === 1 ? "" : "s"} desconsiderada${model.vcgFaturableFormRecords - model.vcgFaturableForms === 1 ? "" : "s"} · ${periodLabel}`}
                   icon={FileSpreadsheet}
                   tone="green"
                 />
@@ -6157,7 +6374,7 @@ export default function DashboardClient() {
                 <KpiCard
                   label="Total de faturáveis"
                   value={brNumber(model.vcgFaturable)}
-                  note={`${brNumber(model.vcgFaturableForms)} Forms + ${brNumber(model.vcgFaturableOs)} Base − ${brNumber(model.vcgFaturableOverlap)} nas duas = ${brNumber(model.vcgFaturable)} matrículas`}
+                  note={`${brNumber(model.vcgFaturableForms)} matrículas únicas Forms + ${brNumber(model.vcgFaturableOs)} Base − ${brNumber(model.vcgFaturableOverlap)} presentes nas duas fontes = ${brNumber(model.vcgFaturable)} matrículas únicas`}
                   icon={CircleDollarSign}
                   tone="green"
                 />
@@ -6257,11 +6474,11 @@ export default function DashboardClient() {
                       : `${dateLabel(parseDate(vcgDay))} · origem: Forms`
                   }
                 >
-                  {model.formServices.length ? (
+                  {model.formServicesVisible.length ? (
                     <div className="space-y-4">
-                      {model.formServices.map((item) => {
+                      {model.formServicesVisible.map((item) => {
                         const max = Math.max(
-                          ...model.formServices.map((row) => row.value),
+                          ...model.formServicesVisible.map((row) => row.value),
                           1,
                         );
                         return (
@@ -6282,7 +6499,7 @@ export default function DashboardClient() {
                             </div>
                             <Progress
                               value={(item.value / max) * 100}
-                              className={`h-2.5 bg-slate-200 ${item.name === "Ajuste de Endereço" ? "[&_[data-slot=progress-indicator]]:bg-[#3B78B9]" : item.name === "Faturável" ? "[&_[data-slot=progress-indicator]]:bg-[#17A897]" : "[&_[data-slot=progress-indicator]]:bg-[#2E8B57]"}`}
+                              className={`h-2.5 bg-slate-200 ${item.name === "Faturável" ? "[&_[data-slot=progress-indicator]]:bg-[#17A897]" : "[&_[data-slot=progress-indicator]]:bg-[#2E8B57]"}`}
                             />
                           </div>
                         );
