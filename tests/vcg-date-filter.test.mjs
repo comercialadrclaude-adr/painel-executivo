@@ -144,7 +144,7 @@ test("deduplicates Forms snapshots by the response ID", async () => {
     "utf8",
   );
 
-  assert.match(dashboard, /const PARSER_VERSION = 10/);
+  assert.match(dashboard, /const PARSER_VERSION = 11/);
   assert.match(dashboard, /if \(explicitId\) return `ID\|\$\{explicitId\}`/);
   assert.match(dashboard, /formDate\(row\)\?\.getTime\(\)/);
   assert.match(dashboard, /formMatricula\(row\) \|\| "SEM MATRICULA"/);

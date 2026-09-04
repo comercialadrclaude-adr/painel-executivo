@@ -176,6 +176,18 @@ A diferença entre os dois é exibida decomposta na própria tela: quantos
 foram faturados em outro mês e quantos estão marcados como faturados sem
 data de negociação registrada.
 
+### Uma aba fantasma não pode derrubar o arquivo inteiro
+
+O SheetJS às vezes lista o nome de uma aba em `SheetNames` sem
+materializá-la em `Sheets` — uma aba de gráfico, uma dialog sheet, uma
+particularidade de `.xls` antigo. Ler `sheet["!ref"]` nesse caso lançava
+`Cannot read properties of undefined (reading '!ref')` sem tratamento
+dentro do laço de abas, o que abortava a leitura do **arquivo inteiro**:
+um export de Atendimento perdeu todas as suas ~360.000 linhas por causa de
+uma segunda aba vazia ao lado da aba real com os dados. A leitura agora
+ignora só essa aba (registrando um aviso na Auditoria) e continua lendo o
+resto do arquivo normalmente.
+
 ## Regras implementadas
 
 ### Escopo territorial fixo

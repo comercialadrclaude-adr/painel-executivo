@@ -845,7 +845,13 @@ function resolveTermSourceKind(rows: Row[], path: string): SourceKind {
 // "Resposta Adicional Posterior JSON" e "Body Adicional Executado" — sem
 // isso, os meses cujo código não cai em "Serviço adicionais resposta"
 // continuariam com termos faltando até o arquivo mudar de tamanho ou data.
-const PARSER_VERSION = 10;
+// A versão 11 refaz o cache porque uma aba fantasma (listada pelo SheetJS
+// sem conteúdo materializado) derrubava a leitura do arquivo inteiro com
+// "Cannot read properties of undefined (reading '!ref')" — um arquivo de
+// Atendimento perdia todas as suas linhas por causa de uma segunda aba
+// vazia ao lado da aba real. Sem essa versão, o arquivo já marcado como
+// erro no cache só seria lido de novo se mudasse de tamanho ou data.
+const PARSER_VERSION = 11;
 
 function appendRows<T>(target: T[], rows: T[]) {
   rows.forEach((row) => target.push(row));
@@ -974,6 +980,25 @@ async function parseSelectedFile(
     >();
     for (const sheetName of wb.SheetNames) {
       const sheet = wb.Sheets[sheetName];
+      // SheetJS occasionally lists a sheet's name in `SheetNames` without
+      // materializing it in `Sheets` — a chart sheet, a dialog sheet, or a
+      // legacy .xls quirk. Reading `sheet["!ref"]` then threw
+      // "Cannot read properties of undefined (reading '!ref')" and the
+      // exception, uncaught inside this loop, aborted the *whole file*:
+      // an Atendimento export with a real, readable data sheet lost every
+      // one of its ~360.000 rows because a second, phantom sheet sat next
+      // to it. Skipping just this sheet keeps every other sheet in the
+      // same file intact.
+      if (!sheet) {
+        parsed.files.push({
+          name: `${file.name} · ${sheetName}`,
+          kind: "Não reconhecido",
+          rows: 0,
+          status: "warning",
+          note: "Aba sem conteúdo legível (ignorada)",
+        });
+        continue;
+      }
       const sheetRef = (sheet as { ["!ref"]?: string })["!ref"];
       const declaredRange = sheetRef
         ? XLSX.utils.decode_range(sheetRef)

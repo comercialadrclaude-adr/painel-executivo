@@ -275,6 +275,32 @@ test("samples header rows instead of parsing whole sheets 31 times", async () =>
   );
 });
 
+test("skips a phantom sheet instead of losing the whole file", async () => {
+  const dashboard = await dashboardSource();
+
+  // SheetJS can list a sheet's name in wb.SheetNames without materializing
+  // it in wb.Sheets (a chart sheet, a dialog sheet, a legacy .xls quirk).
+  // Reading sheet["!ref"] then threw "Cannot read properties of undefined
+  // (reading '!ref')" uncaught inside the sheet loop — which aborted the
+  // *entire file*, so an Atendimento export lost every one of its ~360.000
+  // rows because a second, empty sheet sat next to the real one. The guard
+  // must skip just that sheet and keep reading the rest of the file.
+  const loopStart = dashboard.indexOf(
+    "for (const sheetName of wb.SheetNames) {",
+  );
+  const guardEnd = dashboard.indexOf(
+    'const sheetRef = (sheet as { ["!ref"]?: string })["!ref"];',
+    loopStart,
+  );
+  const guard = dashboard.slice(loopStart, guardEnd);
+  assert.match(guard, /if \(!sheet\) \{/);
+  assert.match(guard, /status: "warning"/);
+  assert.match(guard, /note: "Aba sem conteúdo legível \(ignorada\)"/);
+  assert.match(guard, /continue;/);
+
+  assert.match(dashboard, /const PARSER_VERSION = 11/);
+});
+
 test("reads only as far as a sheet's real cells, not its declared range", async () => {
   const dashboard = await dashboardSource();
 
@@ -439,10 +465,17 @@ test("discards Atendimento rows at parse time that no calculation would ever use
   assert.doesNotMatch(parseBlock, /rows\.filter\(isOtherChannelAttendanceRow\)/);
 
   // The audit trail must keep reporting the file's real row count — the
-  // number of rows read, not the number kept.
+  // number of rows read, not the number kept. Search from after the
+  // phantom-sheet guard's own `parsed.files.push({}` so that one — which
+  // always reports 0 rows for a sheet that was never read — isn't picked
+  // up here instead.
+  const sheetRefStart = dashboard.indexOf(
+    'const sheetRef = (sheet as { ["!ref"]?: string })["!ref"];',
+    parseStart,
+  );
   const auditPush = dashboard.slice(
-    dashboard.indexOf("parsed.files.push({", parseStart),
-    dashboard.indexOf('if (kind === "Atividades")', parseStart),
+    dashboard.indexOf("parsed.files.push({", sheetRefStart),
+    dashboard.indexOf('if (kind === "Atividades")', sheetRefStart),
   );
   assert.match(auditPush, /rows: total,/);
   assert.doesNotMatch(auditPush, /rows: rows\.length,/);
@@ -458,7 +491,7 @@ test("discards Atendimento rows at parse time that no calculation would ever use
 
   // A cache written before this filter existed must be redone, or it would
   // keep holding the untrimmed file until it next changes size or date.
-  assert.match(dashboard, /const PARSER_VERSION = 10;/);
+  assert.match(dashboard, /const PARSER_VERSION = 11;/);
 });
 
 test("builds sheet rows in one pass and skips the cell payloads nothing reads", async () => {
