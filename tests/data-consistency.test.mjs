@@ -312,3 +312,30 @@ test("reuses the mount effect's cache read instead of loading it twice on startu
   assert.match(effectBlock, /const \[cached, handle\] = await Promise\.all/);
   assert.match(effectBlock, /existingCache: cached,/);
 });
+
+test("skips re-rendering the startup sync when nothing actually changed", async () => {
+  const dashboard = await dashboardSource();
+  const start = dashboard.indexOf("async function loadFiles(");
+  const block = dashboard.slice(start, dashboard.indexOf("\n  }\n", start));
+
+  // `prepared`'s useMemo (the full-history cross-referencing every KPI
+  // reads from) keys off `store` by reference, so calling applyDataStore()
+  // a second time with an equivalent-but-new DataStore — after the mount
+  // effect already rendered options.existingCache once — would make that
+  // whole computation run twice back-to-back for no reason. That mattered
+  // even after loadFiles() stopped reading the cache twice, because it is
+  // the recomputation itself, not just holding the raw rows twice, that
+  // spiked memory during the automatic "Verificando arquivos novos ou
+  // alterados..." check.
+  assert.match(
+    block,
+    /const nothingChanged = processed === 0 && removed\.length === 0/,
+  );
+  assert.match(
+    block,
+    /if \(!\(options\.existingCache && nothingChanged\)\) applyDataStore\(next\);/,
+  );
+  // The activities-recognized check must still run every time, changed or
+  // not — only the expensive re-render is conditional.
+  assert.match(block, /if \(!next\.activities\.length\)/);
+});

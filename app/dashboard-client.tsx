@@ -2411,7 +2411,21 @@ export default function DashboardClient() {
           "Os dados foram atualizados, mas o navegador não conseguiu guardar a cópia local. Confira o espaço disponível no computador.",
         );
       const next = combineCachedFiles(nextFiles, loadedAt, rootName);
-      applyDataStore(next);
+      // The automatic startup sync already rendered options.existingCache
+      // once, a moment ago, via the mount effect's own applyDataStore()
+      // call. If nothing here actually changed, `next` holds the exact
+      // same rows as what is already in `store` — just wrapped in a new
+      // DataStore object. Calling applyDataStore() again would still make
+      // `prepared`'s useMemo (the heaviest cross-referencing over the full
+      // history, see below) recompute a second time back-to-back, before
+      // the first pass's now-unreferenced structures have any chance to be
+      // garbage-collected. That back-to-back recomputation — not leftover
+      // duplicate row data, already fixed above — is what could still
+      // spike memory right when the "Verificando arquivos novos ou
+      // alterados..." check runs, so skip the redundant render entirely
+      // when there is truly nothing new to show.
+      const nothingChanged = processed === 0 && removed.length === 0;
+      if (!(options.existingCache && nothingChanged)) applyDataStore(next);
       setCacheStatus(
         processed
           ? `${processed} arquivo${processed > 1 ? "s" : ""} atualizado${processed > 1 ? "s" : ""} · ${reused} reaproveitado${reused !== 1 ? "s" : ""}`

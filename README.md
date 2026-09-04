@@ -72,6 +72,14 @@ conferência), o que pesava mais quanto mais meses já estivessem
 acumulados no cache — justamente o cenário de quem já usa o painel há
 algum tempo e só volta a abrir a aba no dia seguinte.
 
+Além disso, essa mesma conferência automática só redesenha o painel se
+algo realmente mudou (arquivo novo, alterado ou removido). Sem essa
+checagem, o painel recalcularia do zero — duas vezes seguidas, uma pela
+tela que já estava aberta e outra pela própria conferência — todos os
+cruzamentos pesados que ficam prontos uma única vez por carregamento
+(`prepared`, em `app/dashboard-client.tsx`), mesmo quando nada mudou desde
+a última vez.
+
 Cada linha lida de uma planilha só é guardada na memória do navegador (e no
 cache local) com as colunas que o painel realmente usa em algum cálculo,
 indicador ou regra de classificação — não com uma cópia completa de todas
