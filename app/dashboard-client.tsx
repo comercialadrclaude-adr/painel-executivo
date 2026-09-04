@@ -2084,6 +2084,7 @@ export default function DashboardClient() {
   const inputRef = useRef<HTMLInputElement>(null);
   const resetCacheOnInputRef = useRef(false);
   const filtersTouchedRef = useRef(false);
+  const latestKnownMonthRef = useRef("");
   const [store, setStore] = useState<DataStore>(EMPTY);
   const [filters, setFilters] = useState(DEFAULT_EXECUTIVE_FILTERS);
   const [filterResetVersion, setFilterResetVersion] = useState(0);
@@ -2113,7 +2114,6 @@ export default function DashboardClient() {
       loadClosedImplantationSnapshots(next.rootName),
     );
     setClosedImplantationRoot(next.rootName);
-    if (filtersTouchedRef.current) return;
     const dates = next.activities
       .filter((row) => isInteriorCity(activityCity(row)))
       .map(activityDate)
@@ -2122,10 +2122,20 @@ export default function DashboardClient() {
       (latest, date) => Math.max(latest, date.getTime()),
       0,
     );
-    setFilters({
-      ...DEFAULT_EXECUTIVE_FILTERS,
-      month: latestDate ? monthKey(new Date(latestDate)) : "all",
-    });
+    const latestMonth = latestDate ? monthKey(new Date(latestDate)) : "";
+    // A newer month appearing (e.g. after adding files for a month that
+    // didn't exist before) must select it automatically even when the user
+    // already touched a filter earlier in the session — otherwise
+    // "Atualizar dashboard" silently keeps everyone on the old month and
+    // the freshly added data never shows up on its own.
+    const hasNewerMonth = latestMonth > latestKnownMonthRef.current;
+    if (!filtersTouchedRef.current || hasNewerMonth) {
+      setFilters({
+        ...DEFAULT_EXECUTIVE_FILTERS,
+        month: latestMonth || "all",
+      });
+    }
+    latestKnownMonthRef.current = latestMonth;
   }
 
   useEffect(() => {

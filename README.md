@@ -18,7 +18,7 @@ C:\Users\fabio.passos\OneDrive - AEGEA Saneamento e Participações S.A\DashBoar
 
 Os arquivos são processados apenas no navegador. Nenhuma planilha é enviada ao servidor.
 
-Depois da leitura, o painel seleciona automaticamente o mês mais recente encontrado na base de atividades. Para consultar outro período, escolha-o no filtro de mês; **Todos os meses** consolida todo o histórico carregado.
+Depois da leitura, o painel seleciona automaticamente o mês mais recente encontrado na base de atividades. Isso vale tanto na primeira leitura quanto sempre que **Atualizar dashboard** encontrar um mês mais novo do que qualquer um já carregado antes — mesmo que algum filtro já tenha sido alterado na sessão. Para consultar outro período, escolha-o no filtro de mês; **Todos os meses** consolida todo o histórico carregado.
 
 Para termos, mantenha duas subpastas dentro de `DashBoard - Interior`:
 

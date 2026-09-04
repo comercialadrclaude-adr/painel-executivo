@@ -202,3 +202,33 @@ test("stacks the full-width implantation ranking above the status panel", async 
   assert.match(wrapper, /className="grid gap-5"/);
   assert.doesNotMatch(wrapper, /grid-cols/);
 });
+
+test("selects a newly loaded month even after the user already touched a filter", async () => {
+  const dashboard = await readFile(
+    `${root}/app/dashboard-client.tsx`,
+    "utf8",
+  );
+
+  assert.match(dashboard, /const latestKnownMonthRef = useRef\(""\)/);
+
+  const applyStart = dashboard.indexOf("function applyDataStore(next: DataStore) {");
+  const applyBlock = dashboard.slice(
+    applyStart,
+    dashboard.indexOf("\n  }\n", applyStart),
+  );
+
+  // Adding files for a month that didn't exist before must switch to it
+  // automatically, not just on the very first load of the session.
+  assert.match(
+    applyBlock,
+    /const hasNewerMonth = latestMonth > latestKnownMonthRef\.current/,
+  );
+  assert.match(
+    applyBlock,
+    /if \(!filtersTouchedRef\.current \|\| hasNewerMonth\)/,
+  );
+  assert.match(applyBlock, /latestKnownMonthRef\.current = latestMonth/);
+  // Re-loading the same latest month after the user picked a filter must
+  // NOT reset their choice back to the defaults.
+  assert.doesNotMatch(applyBlock, /^\s*if \(filtersTouchedRef\.current\) return;/m);
+});
