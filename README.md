@@ -47,6 +47,21 @@ encontrada. Isso evita reprocessar arquivos com dezenas de milhares de
 linhas repetidas vezes e ficar sem memória no navegador ao acumular vários
 meses na pasta.
 
+Ao processar uma pasta com muitos arquivos novos ou alterados (por exemplo,
+depois de inserir vários meses anteriores de uma vez), o painel grava os
+dados no armazenamento local do navegador em pequenos lotes — a cada 5
+arquivos — em vez de acumular tudo em memória para gravar de uma só vez no
+final. Isso reduz o pico de memória usado durante a atualização e, mais
+importante, garante que cada arquivo já processado fique salvo
+definitivamente assim que seu lote é gravado: se o navegador fechar a aba
+por falta de memória no meio de uma importação muito grande, os arquivos
+dos lotes já gravados **não** precisam ser reprocessados na tentativa
+seguinte — só o que ainda não tinha sido salvo. Para bases muito grandes
+(vários anos de histórico), importar em algumas etapas — por exemplo, um
+grupo de meses por vez, clicando em **Atualizar dashboard** entre um grupo
+e outro — é a forma mais confiável de carregar tudo sem esbarrar no limite
+de memória da aba.
+
 ## Regras implementadas
 
 ### Escopo territorial fixo

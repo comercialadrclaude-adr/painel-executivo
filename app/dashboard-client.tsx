@@ -1873,6 +1873,14 @@ const FOLDER_DB = "painel-executivo-interior";
 const FOLDER_STORE = "folder-handles";
 const FILE_CACHE_STORE = "parsed-files";
 const CACHE_META_STORE = "cache-meta";
+// A bulk import can bring in many months of files in one go. Writing every
+// changed file through one shared IndexedDB transaction makes the browser
+// hold a structured-clone of each of them until the whole batch finishes —
+// that pile-up is what ran the tab out of memory once enough months of
+// data had built up. Flushing a few files at a time keeps that peak
+// bounded and, just as important, means files already flushed survive a
+// crash later in the same import instead of the whole batch being lost.
+const CACHE_WRITE_BATCH_SIZE = 5;
 function openFolderDb() {
   return new Promise<IDBDatabase>((resolve, reject) => {
     const request = indexedDB.open(FOLDER_DB, 2);
@@ -2261,8 +2269,32 @@ export default function DashboardClient() {
       const existingByPath = new Map(
         existing.files.map((cached) => [cached.path, cached]),
       );
+      const rootName =
+        options.rootName || existing.meta?.rootName || "Pasta selecionada";
+      const loadedAt = new Date();
+      let cacheWriteFailed = false;
+      async function flushCacheBatch(
+        write: CachedFileData[],
+        remove: string[],
+        clear = false,
+      ) {
+        try {
+          await syncDashboardCache({
+            write,
+            remove,
+            clear,
+            meta: { loadedAt, rootName },
+          });
+        } catch {
+          cacheWriteFailed = true;
+        }
+      }
+      // Clear the store up front, once, in its own tiny transaction —
+      // never as part of the batches below, or a reset would wipe out the
+      // very files this same run already flushed.
+      if (options.resetCache) await flushCacheBatch([], [], true);
       const nextFiles: CachedFileData[] = [];
-      const changedFiles: CachedFileData[] = [];
+      let pendingWrite: CachedFileData[] = [];
       let reused = 0;
       let processed = 0;
       for (const [index, input] of selected.entries()) {
@@ -2283,33 +2315,24 @@ export default function DashboardClient() {
           );
         const parsed = await parseSelectedFile(input, XLSX);
         nextFiles.push(parsed);
-        changedFiles.push(parsed);
+        pendingWrite.push(parsed);
         processed += 1;
+        if (pendingWrite.length >= CACHE_WRITE_BATCH_SIZE) {
+          await flushCacheBatch(pendingWrite, []);
+          pendingWrite = [];
+        }
       }
       const activePaths = new Set(nextFiles.map((cached) => cached.path));
       const removed = existing.files
         .filter((cached) => !activePaths.has(cached.path))
         .map((cached) => cached.path);
-      const loadedAt = new Date();
-      const rootName =
-        options.rootName || existing.meta?.rootName || "Pasta selecionada";
-      const next = combineCachedFiles(nextFiles, loadedAt, rootName);
-      try {
-        await syncDashboardCache({
-          write: changedFiles,
-          remove: removed,
-          clear: Boolean(options.resetCache),
-          meta: {
-            loadedAt,
-            rootName,
-          },
-        });
-        void navigator.storage?.persist?.().catch(() => false);
-      } catch {
+      await flushCacheBatch(pendingWrite, removed);
+      void navigator.storage?.persist?.().catch(() => false);
+      if (cacheWriteFailed)
         setMessage(
           "Os dados foram atualizados, mas o navegador não conseguiu guardar a cópia local. Confira o espaço disponível no computador.",
         );
-      }
+      const next = combineCachedFiles(nextFiles, loadedAt, rootName);
       applyDataStore(next);
       setCacheStatus(
         processed

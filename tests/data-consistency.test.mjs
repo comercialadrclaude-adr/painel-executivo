@@ -234,3 +234,35 @@ test("samples header rows instead of parsing whole sheets 31 times", async () =>
     /if \(winningHeaderRow !== -1\) selectedRows = parseRows\(winningHeaderRow\)/,
   );
 });
+
+test("flushes the IndexedDB cache in small batches while a folder loads", async () => {
+  const dashboard = await dashboardSource();
+
+  // A big backlog import must never hand every changed file to one
+  // IndexedDB transaction — that pile-up of structured clones is what ran
+  // the tab out of memory once several months of data were added at once.
+  assert.match(dashboard, /const CACHE_WRITE_BATCH_SIZE = 5/);
+
+  const start = dashboard.indexOf("async function loadFiles(");
+  const block = dashboard.slice(start, dashboard.indexOf("\n  }\n", start));
+
+  assert.match(block, /async function flushCacheBatch/);
+  assert.match(
+    block,
+    /if \(pendingWrite\.length >= CACHE_WRITE_BATCH_SIZE\)/,
+  );
+  assert.match(block, /await flushCacheBatch\(pendingWrite, \[\]\);/);
+  // A reset must clear the store once, up front, before any batch is
+  // written — never bundled into the final flush, or it would erase the
+  // batches this same run already saved.
+  assert.match(
+    block,
+    /if \(options\.resetCache\) await flushCacheBatch\(\[\], \[\], true\);/,
+  );
+  assert.match(block, /await flushCacheBatch\(pendingWrite, removed\);/);
+  assert.doesNotMatch(block, /write: changedFiles/);
+
+  // Whatever finished parsing before a crash must already be on disk, so a
+  // retry resumes instead of reprocessing the whole folder from scratch.
+  assert.match(block, /nextFiles\.push\(parsed\);\s*pendingWrite\.push\(parsed\);/);
+});
