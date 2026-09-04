@@ -132,11 +132,52 @@ test("normalizedRow only forwards allowlisted columns, keeping export metadata s
 
   assert.match(block, /const normalizedKey = norm\(key\)/);
   assert.match(block, /NORMALIZED_ROW_KEEP_KEYS\.has\(normalizedKey\)/);
-  assert.match(block, /output\[normalizedKey\] = value/);
+  // As colunas que carregam o código do termo são, em duas delas, blobs
+  // inteiros de JSON/XML. Só os marcadores que as regras leem ficam
+  // guardados; o resto da coluna não entra na memória nem no cache.
+  assert.match(
+    block,
+    /TERM_SERVICE_COLUMN_KEYS\.has\(normalizedKey\)\s*\?\s*termServiceMarkers\(value\)\s*:\s*value/,
+  );
   // The four source-tracking fields are set unconditionally, outside the
   // allowlisted copy loop — they must never depend on the keep list.
   assert.match(block, /__FILE: file/);
   assert.match(block, /__SHEET: sheet/);
   assert.match(block, /__PATH: path/);
   assert.match(block, /__FILE_MODIFIED: fileModified/);
+});
+
+test("reads the applied-term code from every column that can carry it", async () => {
+  const dashboard = await dashboardSource();
+
+  // O código do termo (110013/210013 para Serviços, 310013 para VCG) não
+  // vem sempre na mesma coluna: conferido linha a linha numa base de 2026,
+  // janeiro a junho traziam só em "Resposta Adicional Posterior JSON",
+  // julho só em "Body Adicional Executado" e agosto/setembro em ambas.
+  // Ler apenas "Serviço adicionais resposta" perdia 64 termos do ano.
+  const start = dashboard.indexOf("function termServiceResponse(row: Row) {");
+  assert.ok(start > 0, "termServiceResponse not found");
+  const block = dashboard.slice(start, dashboard.indexOf("\n}\n", start));
+  assert.match(block, /"Serviço adicionais resposta", "Servicos adicionais resposta"/);
+  assert.match(block, /"Resposta Adicional Posterior JSON"/);
+  assert.match(block, /"Body Adicional Executado"/);
+  assert.match(block, /\.join\(" "\)/);
+
+  // As três regras que dependem desse código têm de usar o mesmo helper,
+  // para não voltarem a divergir entre si.
+  for (const fn of [
+    "function appliedTermFront",
+    "function isTermService",
+    "function isTermVcg",
+  ]) {
+    const fnStart = dashboard.indexOf(fn);
+    assert.ok(fnStart > 0, `${fn} not found`);
+    const fnBlock = dashboard.slice(fnStart, dashboard.indexOf("\n}\n", fnStart));
+    assert.match(fnBlock, /termServiceResponse\(row\)/);
+  }
+
+  // Guardar esses blobs inteiros custaria mais memória que o resto da base
+  // junta, então só os marcadores lidos pelas regras ficam retidos.
+  assert.match(dashboard, /const TERM_SERVICE_MARKERS = \/110013\|210013\|310013\|RIOVCGEXTIN\/g/);
+  assert.match(dashboard, /"RESPOSTA ADICIONAL POSTERIOR JSON", "BODY ADICIONAL EXECUTADO",/);
 });

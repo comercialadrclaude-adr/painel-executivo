@@ -477,12 +477,32 @@ const NORMALIZED_ROW_KEEP_KEYS = new Set([
   "OCORRENCIA ENCERRAMENTO", "RECURSO", "REFERENCIA DE LEITURA", "RESULTADO",
   "RUBRICA", "SERVICO", "SERVICO ADICIONAIS RESPOSTA", "SERVICO REALIZADO",
   "SERVICOS ADICIONAIS RESPOSTA", "SIT TERMO", "SITUACAO",
+  "RESPOSTA ADICIONAL POSTERIOR JSON", "BODY ADICIONAL EXECUTADO",
   "SITUACAO DO TERMO", "SITUACAO LIGACAO", "STATUS", "STATUS DA ATIVIDADE",
   "TIPO", "TIPO DE ATIVIDADE", "TIPO DE MUDANCA", "TIPO DE SOLICITACAO",
   "TIPO SITUACAO", "TOTAL", "USUARIO EMITIU O S", "VAL TOTAL", "VALOR",
   "VALOR DO SERVICO", "VALOR PARCELA", "VALOR SERVICO", "VALOR SERVICO NUM",
   "VALOR TOTAL", "ZONA",
 ]);
+// As colunas que carregam o código do termo (ver termServiceResponse) são,
+// em duas delas, blobs inteiros de JSON ou XML com o histórico da
+// atividade — guardá-las por completo em cada linha custaria mais memória
+// do que todo o resto da base junta. Só três regras leem essas colunas
+// (appliedTermFront, isTermService e isTermVcg) e todas procuram apenas
+// estes marcadores, então é só isso que fica guardado. Uma coluna sem
+// nenhum deles vira null, o que também faz val() pular direto para a
+// próxima quando a linha traz o código em outra coluna.
+const TERM_SERVICE_COLUMN_KEYS = new Set([
+  "SERVICO ADICIONAIS RESPOSTA",
+  "SERVICOS ADICIONAIS RESPOSTA",
+  "RESPOSTA ADICIONAL POSTERIOR JSON",
+  "BODY ADICIONAL EXECUTADO",
+]);
+const TERM_SERVICE_MARKERS = /110013|210013|310013|RIOVCGEXTIN/g;
+function termServiceMarkers(value: unknown) {
+  const found = norm(value).match(TERM_SERVICE_MARKERS);
+  return found ? [...new Set(found)].join(" ") : null;
+}
 function normalizedRow(
   row: Record<string, unknown>,
   file: string,
@@ -498,8 +518,10 @@ function normalizedRow(
   };
   Object.entries(row).forEach(([key, value]) => {
     const normalizedKey = norm(key);
-    if (NORMALIZED_ROW_KEEP_KEYS.has(normalizedKey))
-      output[normalizedKey] = value;
+    if (!NORMALIZED_ROW_KEEP_KEYS.has(normalizedKey)) return;
+    output[normalizedKey] = TERM_SERVICE_COLUMN_KEYS.has(normalizedKey)
+      ? termServiceMarkers(value)
+      : value;
   });
   return output;
 }
@@ -819,7 +841,11 @@ function resolveTermSourceKind(rows: Row[], path: string): SourceKind {
 // qualquer forma — sem isso, um cache gravado antes desta versão continuaria
 // guardando o arquivo inteiro até a próxima vez que ele mudasse de tamanho ou
 // data de modificação.
-const PARSER_VERSION = 9;
+// A versão 10 refaz o cache para ler o código do termo também nas colunas
+// "Resposta Adicional Posterior JSON" e "Body Adicional Executado" — sem
+// isso, os meses cujo código não cai em "Serviço adicionais resposta"
+// continuariam com termos faltando até o arquivo mudar de tamanho ou data.
+const PARSER_VERSION = 10;
 
 function appendRows<T>(target: T[], rows: T[]) {
   rows.forEach((row) => target.push(row));
@@ -1265,9 +1291,7 @@ function termBillingValue(row: Row) {
 }
 function appliedTermFront(row: Row): "Serviços" | "VCG" | null {
   if (!isExecuted(row) || !isInteriorCity(activityCity(row))) return null;
-  const extra = norm(
-    val(row, "Serviço adicionais resposta", "Servicos adicionais resposta"),
-  );
+  const extra = termServiceResponse(row);
   if (extra.includes("310013")) return "VCG";
   if (
     (extra.includes("110013") || extra.includes("210013")) &&
@@ -1761,10 +1785,28 @@ function isWaterImplantationCharge(row: Row) {
 function serviceAvulsoConnection(row: Row) {
   return connectionKey(val(row, "N. da Ligacao", "N da Ligacao"));
 }
+// O código que marca um termo aplicado (110013/210013 para Serviços,
+// 310013 para VCG) não vem sempre na mesma coluna: dependendo de quando a
+// atividade foi exportada ele aparece em "Serviço adicionais resposta",
+// em "Resposta Adicional Posterior JSON" ou em "Body Adicional Executado".
+// Numa base de 2026 conferida linha a linha, os meses de janeiro a junho
+// traziam o código só na coluna JSON, julho só na Body, e agosto/setembro
+// em ambas — ler apenas a primeira delas perdia 64 termos do ano. As três
+// são consultadas e concatenadas, porque uma linha pode ter código em mais
+// de uma sem que sejam os mesmos.
+function termServiceResponse(row: Row) {
+  return [
+    norm(
+      val(row, "Serviço adicionais resposta", "Servicos adicionais resposta"),
+    ),
+    norm(val(row, "Resposta Adicional Posterior JSON")),
+    norm(val(row, "Body Adicional Executado")),
+  ]
+    .filter(Boolean)
+    .join(" ");
+}
 function isTermService(row: Row) {
-  const extra = norm(
-    val(row, "Serviço adicionais resposta", "Servicos adicionais resposta"),
-  );
+  const extra = termServiceResponse(row);
   return (
     isExecuted(row) &&
     (extra.includes("110013") || extra.includes("210013")) &&
@@ -1773,9 +1815,7 @@ function isTermService(row: Row) {
   );
 }
 function isTermVcg(row: Row) {
-  const extra = norm(
-    val(row, "Serviço adicionais resposta", "Servicos adicionais resposta"),
-  );
+  const extra = termServiceResponse(row);
   return isExecuted(row) && extra.includes("310013");
 }
 function isVisitedVcg(row: Row) {

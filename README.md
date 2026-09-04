@@ -120,6 +120,28 @@ planilha inteira nunca fica guardada em memória ou no cache. A contagem de
 linhas exibida na Auditoria continua mostrando o total real do arquivo;
 só o que fica guardado depois de lido é que é reduzido.
 
+### Termos: o código vem em colunas diferentes conforme o mês
+
+O que marca uma atividade como termo aplicado é o código do serviço
+adicional (110013/210013 para Serviços, 310013 para VCG). Esse código **não
+vem sempre na mesma coluna**: dependendo de quando a atividade foi
+exportada, ele aparece em `Serviço adicionais resposta`, em `Resposta
+Adicional Posterior JSON` ou em `Body Adicional Executado`.
+
+Conferido linha a linha contra uma base fechada de 2026 (2.459 termos):
+janeiro a junho traziam o código **só** na coluna JSON, julho **só** na
+Body, e agosto/setembro em ambas. Lendo apenas a primeira coluna, o painel
+encontrava 2.395 termos — 64 a menos, com janeiro fechando 270 em vez de
+295. Lendo as três, chega a 2.455; os 4 restantes são 2 atividades
+"Paralisada" (fora da regra de executadas, de propósito) e 2 sem código
+nenhum.
+
+Duas dessas colunas são blobs inteiros de JSON ou XML com o histórico da
+atividade. Guardá-las por completo em cada linha custaria mais memória que
+todo o resto da base junta, então só os marcadores que as regras realmente
+leem ficam retidos (`TERM_SERVICE_MARKERS`, em `app/dashboard-client.tsx`);
+o resto do conteúdo não entra na memória nem no cache.
+
 ### Meses encerrados e a coorte congelada
 
 Um mês já encerrado mantém a coorte de implantações como ela estava no

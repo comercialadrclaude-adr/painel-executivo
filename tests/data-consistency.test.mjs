@@ -458,7 +458,7 @@ test("discards Atendimento rows at parse time that no calculation would ever use
 
   // A cache written before this filter existed must be redone, or it would
   // keep holding the untrimmed file until it next changes size or date.
-  assert.match(dashboard, /const PARSER_VERSION = 9;/);
+  assert.match(dashboard, /const PARSER_VERSION = 10;/);
 });
 
 test("builds sheet rows in one pass and skips the cell payloads nothing reads", async () => {
