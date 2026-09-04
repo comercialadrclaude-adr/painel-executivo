@@ -116,3 +116,70 @@ test("clears all executive filters atomically and remounts the controls", async 
   assert.match(clearBlock, /setFilterResetVersion/);
   assert.match(dashboard, /key=\{`executive-filters-\$\{filterResetVersion\}`\}/);
 });
+
+test("never lets an empty frozen cohort hide a closed month", async () => {
+  const dashboard = await readFile(
+    `${root}/app/dashboard-client.tsx`,
+    "utf8",
+  );
+
+  // A coorte de um mês encerrado substitui inteiramente o dado ao vivo, e o
+  // merge só percorre os registros já gravados — nunca acrescenta os que
+  // aparecerem depois. Um snapshot gravado vazio (captura que rodou antes
+  // da base do mês estar carregada) zeraria aquele mês para sempre.
+  assert.match(
+    dashboard,
+    /const closedImplantationSnapshot =\s*storedClosedImplantationSnapshot\?\.records\.length\s*\?\s*storedClosedImplantationSnapshot\s*:\s*undefined/,
+  );
+  assert.match(dashboard, /existing = stored\?\.records\.length \? stored : undefined/);
+  assert.match(dashboard, /if \(!currentRecords\.length\) return;/);
+});
+
+test("shows term billing split by the month the term was applied", async () => {
+  const dashboard = await readFile(
+    `${root}/app/dashboard-client.tsx`,
+    "utf8",
+  );
+
+  // O faturamento de um termo costuma cair depois do mês da aplicação, então
+  // o total faturado no mês e o "aplicado e faturado no mesmo mês" nunca
+  // batem por natureza — a tela precisa mostrar essa divisão.
+  assert.match(dashboard, /const termApplicationMonthByOs = new Map<string, string>\(\)/);
+  assert.match(dashboard, /applicationMonth < billingMonth/);
+  assert.match(dashboard, /termBilledAppliedEarlierMonths \+= 1/);
+  assert.match(dashboard, /Aplicados no próprio mês/);
+  assert.match(dashboard, /Aplicados em meses anteriores/);
+  assert.match(dashboard, /value=\{brNumber\(model\.termBilledAppliedSameMonth\)\}|brNumber\(model\.termBilledAppliedSameMonth\)/);
+});
+
+test("explains the gap between the two applied-and-billed counters", async () => {
+  const dashboard = await readFile(
+    `${root}/app/dashboard-client.tsx`,
+    "utf8",
+  );
+
+  // "Aplicados neste mês e já faturados" conta faturamento em qualquer mês;
+  // "aplicados e faturados neste mês" exige o mesmo mês. Sem decompor a
+  // diferença os dois parecem o mesmo indicador dando números diferentes.
+  assert.match(dashboard, /const termAppliedBilledLaterMonth = termCases\.filter/);
+  assert.match(dashboard, /const termAppliedBilledWithoutDate = termCases\.filter/);
+  assert.match(dashboard, /Faturados em qualquer mês, inclusive depois/);
+  assert.match(dashboard, /Diferença para o número acima/);
+  assert.match(dashboard, /sem data de negociação registrada/);
+});
+
+test("leads the executive summary with term billing instead of the alert count", async () => {
+  const dashboard = await readFile(
+    `${root}/app/dashboard-client.tsx`,
+    "utf8",
+  );
+  const summaryStart = dashboard.indexOf('data-print-title="1. Resumo Executivo"');
+  const summary = dashboard.slice(
+    summaryStart,
+    dashboard.indexOf('data-print-title="2. Insights e oportunidades"', summaryStart),
+  );
+
+  assert.match(summary, /"Total faturado de termos"/);
+  assert.match(summary, /value=\{brCurrency\(model\.termDashboardNegotiatedValue\)\}/);
+  assert.doesNotMatch(summary, /label="Alertas críticos"/);
+});

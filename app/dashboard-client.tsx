@@ -3036,7 +3036,16 @@ export default function DashboardClient() {
     prepared.monthOptions.filter((key) => isClosedMonth(key)).forEach((key) => {
       const currentRecords =
           prepared.closedImplantationCandidates.get(key) ?? [],
-        existing = next[key];
+        stored = next[key],
+        // Um snapshot vazio não congela coorte nenhuma — só esconde o mês,
+        // porque a partir dele o painel para de olhar o dado ao vivo e o
+        // merge abaixo nunca acrescenta registro que apareça depois. Ele
+        // aparece quando a captura roda antes de a base do mês estar
+        // carregada (uma leitura interrompida no meio, por exemplo), então
+        // é tratado como "ainda não capturado" e regravado quando houver o
+        // que capturar.
+        existing = stored?.records.length ? stored : undefined;
+      if (!currentRecords.length) return;
       if (!existing) {
         next[key] = {
           version: CLOSED_IMPLANTATION_STORAGE_VERSION,
@@ -3101,11 +3110,22 @@ export default function DashboardClient() {
       criticalInvalid,
       duplicates,
     } = prepared;
-    const closedImplantationSnapshot =
+    // Um snapshot sem nenhum registro nunca é uma coorte legítima: significa
+    // que a captura aconteceu antes de a base daquele mês estar carregada
+    // (uma leitura interrompida no meio, por exemplo). Como a coorte fechada
+    // substitui inteiramente o dado ao vivo, tratá-lo como válido zeraria o
+    // mês para sempre — o merge só percorre os registros já gravados e nunca
+    // acrescenta os que aparecerem depois. Ignorá-lo devolve o dado real e
+    // deixa a captura acontecer de novo, agora com a base completa.
+    const storedClosedImplantationSnapshot =
       closedImplantationRoot === store.rootName &&
       month !== "all" &&
       isClosedMonth(month)
         ? closedImplantationSnapshots[month]
+        : undefined;
+    const closedImplantationSnapshot =
+      storedClosedImplantationSnapshot?.records.length
+        ? storedClosedImplantationSnapshot
         : undefined;
     const selectedClosedImplantationRecords =
       closedImplantationSnapshot?.records.filter(
@@ -3788,12 +3808,58 @@ export default function DashboardClient() {
       0,
     );
     const termDashboardBilledInPeriod = termBillingByOs.size;
+    // De tudo que foi faturado no período, separa o que já tinha sido
+    // aplicado num mês anterior — o faturamento de um termo costuma cair
+    // depois do mês em que ele foi aplicado, então o total do mês e o total
+    // "aplicado e faturado no mesmo mês" nunca batem por natureza.
+    const termApplicationMonthByOs = new Map<string, string>();
+    termCasesAllPeriods.forEach((row) => {
+      const os = row.os,
+        applicationMonth = monthKey(row.application);
+      if (!os || !applicationMonth) return;
+      const current = termApplicationMonthByOs.get(os);
+      if (!current || applicationMonth < current)
+        termApplicationMonthByOs.set(os, applicationMonth);
+    });
+    let termBilledAppliedSameMonth = 0,
+      termBilledAppliedEarlierMonths = 0,
+      termBilledAppliedEarlierValue = 0,
+      termBilledWithoutApplication = 0;
+    termBillingByOs.forEach((item, os) => {
+      const billingMonth = monthKey(termBillingDate(item.row)),
+        applicationMonth = termApplicationMonthByOs.get(os);
+      if (!applicationMonth || !billingMonth) {
+        termBilledWithoutApplication += 1;
+        return;
+      }
+      if (applicationMonth < billingMonth) {
+        termBilledAppliedEarlierMonths += 1;
+        termBilledAppliedEarlierValue += item.value;
+        return;
+      }
+      termBilledAppliedSameMonth += 1;
+    });
     const termAppliedAndNegotiatedSameMonth = termCases.filter(
       (row) =>
         row.billed &&
         row.application &&
         row.negotiation &&
         monthKey(row.application) === monthKey(row.negotiation),
+    ).length;
+    // Decompõe a diferença entre "aplicados neste mês e já faturados" e
+    // "aplicados e faturados neste mês": um termo aplicado no mês pode ter
+    // sido faturado só depois, e há casos marcados como faturados sem data
+    // de negociação registrada. Sem isso os dois números parecem o mesmo
+    // indicador dando resultados diferentes.
+    const termAppliedBilledLaterMonth = termCases.filter(
+      (row) =>
+        row.billed &&
+        row.application &&
+        row.negotiation &&
+        monthKey(row.application) !== monthKey(row.negotiation),
+    ).length;
+    const termAppliedBilledWithoutDate = termCases.filter(
+      (row) => row.billed && (!row.application || !row.negotiation),
     ).length;
     const termNegotiationDays = termDashboardNegotiated
       .map((row) => row.days)
@@ -4164,6 +4230,12 @@ export default function DashboardClient() {
       termDashboardAppliedBilledVcgValue,
       termDashboardNegotiatedValue,
       termDashboardBilledInPeriod,
+      termBilledAppliedSameMonth,
+      termBilledAppliedEarlierMonths,
+      termBilledAppliedEarlierValue,
+      termBilledWithoutApplication,
+      termAppliedBilledLaterMonth,
+      termAppliedBilledWithoutDate,
       termBillingSourceFiles,
       termBillingIgnoredRows,
       termAppliedAndNegotiatedSameMonth,
@@ -5052,11 +5124,15 @@ export default function DashboardClient() {
                   tone="green"
                 />
                 <KpiCard
-                  label="Alertas críticos"
-                  value={brNumber(model.termDashboardCritical)}
-                  note="Termos aguardando comparecimento há mais de 15 dias"
-                  icon={AlertTriangle}
-                  tone="red"
+                  label={
+                    month === "all"
+                      ? "Total faturado de termos"
+                      : "Termos faturados no mês"
+                  }
+                  value={brCurrency(model.termDashboardNegotiatedValue)}
+                  note={`${brNumber(model.termDashboardBilledInPeriod)} O.S. da pasta Faturamento Termos`}
+                  icon={FileCheck2}
+                  tone="green"
                 />
               </div>
               {model.goals ? (
@@ -6150,6 +6226,9 @@ export default function DashboardClient() {
                         <p className="text-xs font-bold uppercase tracking-[0.08em] text-emerald-800">
                           Aplicados neste mês e já faturados
                         </p>
+                        <p className="mt-1 text-xs leading-relaxed text-emerald-800/80">
+                          Faturados em qualquer mês, inclusive depois
+                        </p>
                         <p className="mt-2 text-3xl font-bold leading-none text-[#072F55] sm:text-4xl">
                           {brNumber(model.termDashboardNegotiated)}
                         </p>
@@ -6158,13 +6237,32 @@ export default function DashboardClient() {
                         <CheckCircle2 className="size-6" />
                       </span>
                     </div>
-                    <div className="mt-5 flex flex-col gap-1 border-t border-emerald-200 pt-4 sm:flex-row sm:items-end sm:justify-between sm:gap-4">
-                      <p className="text-sm text-emerald-900">
-                        Aplicados e faturados neste mês
-                      </p>
-                      <p className="text-2xl font-bold text-emerald-800">
-                        {brNumber(model.termAppliedAndNegotiatedSameMonth)}
-                      </p>
+                    <div className="mt-5 border-t border-emerald-200 pt-4">
+                      <div className="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between sm:gap-4">
+                        <p className="text-sm text-emerald-900">
+                          Aplicados e faturados neste mês
+                        </p>
+                        <p className="text-2xl font-bold text-emerald-800">
+                          {brNumber(model.termAppliedAndNegotiatedSameMonth)}
+                        </p>
+                      </div>
+                      {model.termAppliedBilledLaterMonth ||
+                      model.termAppliedBilledWithoutDate ? (
+                        <p className="mt-2 text-xs leading-relaxed text-emerald-900/80">
+                          Diferença para o número acima:{" "}
+                          {model.termAppliedBilledLaterMonth
+                            ? `${brNumber(model.termAppliedBilledLaterMonth)} faturado${model.termAppliedBilledLaterMonth === 1 ? "" : "s"} em outro mês`
+                            : ""}
+                          {model.termAppliedBilledLaterMonth &&
+                          model.termAppliedBilledWithoutDate
+                            ? " · "
+                            : ""}
+                          {model.termAppliedBilledWithoutDate
+                            ? `${brNumber(model.termAppliedBilledWithoutDate)} sem data de negociação registrada`
+                            : ""}
+                          .
+                        </p>
+                      ) : null}
                     </div>
                   </div>
 
@@ -6190,6 +6288,36 @@ export default function DashboardClient() {
                       <p className="mt-2 text-sm leading-relaxed text-slate-500">
                         {brNumber(model.termDashboardBilledInPeriod)} O.S. da pasta Faturamento Termos
                       </p>
+                      <div className="mt-4 space-y-2 border-t border-blue-200 pt-3">
+                        <div className="flex items-baseline justify-between gap-3">
+                          <p className="text-xs leading-snug text-slate-600">
+                            Aplicados no próprio mês
+                          </p>
+                          <p className="shrink-0 text-lg font-bold text-[#072F55] tabular-nums">
+                            {brNumber(model.termBilledAppliedSameMonth)}
+                          </p>
+                        </div>
+                        <div className="flex items-baseline justify-between gap-3">
+                          <p className="text-xs leading-snug text-slate-600">
+                            Aplicados em meses anteriores
+                          </p>
+                          <p className="shrink-0 text-lg font-bold text-[#072F55] tabular-nums">
+                            {brNumber(model.termBilledAppliedEarlierMonths)}
+                          </p>
+                        </div>
+                        {model.termBilledAppliedEarlierMonths ? (
+                          <p className="text-xs leading-relaxed text-slate-500">
+                            {brCurrency(model.termBilledAppliedEarlierValue)} vindos
+                            de meses anteriores
+                          </p>
+                        ) : null}
+                        {model.termBilledWithoutApplication ? (
+                          <p className="text-xs leading-relaxed text-slate-500">
+                            {brNumber(model.termBilledWithoutApplication)} sem data
+                            de aplicação localizada
+                          </p>
+                        ) : null}
+                      </div>
                     </div>
                   </div>
                 </div>

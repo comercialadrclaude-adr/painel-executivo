@@ -120,6 +120,40 @@ planilha inteira nunca fica guardada em memória ou no cache. A contagem de
 linhas exibida na Auditoria continua mostrando o total real do arquivo;
 só o que fica guardado depois de lido é que é reduzido.
 
+### Meses encerrados e a coorte congelada
+
+Um mês já encerrado mantém a coorte de implantações como ela estava no
+fechamento: registros acrescentados depois não entram, e um caso fechado só
+pode sair do Backlog ou virar Faturada, nunca voltar a aumentar o Backlog
+daquele mês. Essa coorte congelada **substitui** o dado ao vivo na tela.
+
+Por isso, uma captura vazia nunca é gravada nem considerada válida. Um
+snapshot sem nenhum registro não congela coorte alguma — só esconderia o mês
+inteiro, já que a partir dele o painel para de olhar o dado ao vivo e a
+mesclagem nunca acrescenta registro que apareça depois. Isso acontecia quando
+a captura rodava antes da base daquele mês estar carregada (uma leitura
+interrompida no meio, por exemplo), e o mês ficava zerado para sempre. Agora
+esse caso é tratado como "ainda não capturado": o dado real volta a aparecer
+e a coorte é gravada quando houver o que congelar.
+
+### Termos: faturamento do mês × mês de aplicação
+
+O faturamento de um termo costuma cair depois do mês em que ele foi
+aplicado. Por isso a aba Termos separa, dentro do que foi faturado no
+período, quanto veio de termos aplicados no próprio mês e quanto veio de
+meses anteriores (com o valor correspondente).
+
+Pela mesma razão, dois indicadores parecidos não batem — e não deveriam:
+
+- **Aplicados neste mês e já faturados**: aplicados no mês, faturados em
+  qualquer momento, inclusive depois.
+- **Aplicados e faturados neste mês**: exige que aplicação e negociação
+  caiam no mesmo mês.
+
+A diferença entre os dois é exibida decomposta na própria tela: quantos
+foram faturados em outro mês e quantos estão marcados como faturados sem
+data de negociação registrada.
+
 ## Regras implementadas
 
 ### Escopo territorial fixo
