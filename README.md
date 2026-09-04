@@ -97,6 +97,18 @@ futuro, ela precisa ser adicionada à lista de colunas mantidas
 automatizado (`tests/normalized-row-columns.test.mjs`) falha caso essa
 lista fique desatualizada em relação ao que o código realmente lê.
 
+Algumas planilhas que passam pelo Excel guardam um **intervalo declarado
+muito maior do que os dados reais** (o famoso `A1:XFD1048576`, deixado quando
+alguém seleciona colunas ou linhas inteiras e salva). O arquivo no disco quase
+não cresce, mas qualquer leitor que confie nesse intervalo passa a percorrer
+mais de um milhão de linhas por dezesseis mil colunas de nada. Medido aqui:
+um arquivo de 193 KB, com apenas 5.000 linhas de verdade, levava mais de dez
+minutos para ser lido; com o intervalo real deduzido das próprias células do
+arquivo, passou a levar **0,4 segundo**. Por isso o painel ignora o intervalo
+declarado e usa como limite a última célula que realmente existe — o ajuste só
+encolhe o intervalo, nunca o estende, então nenhuma linha ou coluna com dado
+se perde.
+
 A pasta **Atendimento** costuma ser, de longe, a mais pesada em bytes
 dentro de "DashBoard - Interior" — ela cobre todo tipo de contato do
 call center para a região inteira, embora o painel só use uma fatia bem
