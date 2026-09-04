@@ -62,6 +62,23 @@ grupo de meses por vez, clicando em **Atualizar dashboard** entre um grupo
 e outro — é a forma mais confiável de carregar tudo sem esbarrar no limite
 de memória da aba.
 
+Cada linha lida de uma planilha só é guardada na memória do navegador (e no
+cache local) com as colunas que o painel realmente usa em algum cálculo,
+indicador ou regra de classificação — não com uma cópia completa de todas
+as colunas da planilha de origem. Manter todas as colunas originais de
+todas as linhas de vários meses de histórico ao mesmo tempo era a maior
+causa restante de falta de memória num carregamento grande; descartar as
+colunas não usadas reduz bastante o espaço ocupado por cada linha sem
+mudar nenhuma conta. O efeito visível dessa escolha é só na função
+**Exportar Excel**: os arquivos exportados (Atividades, Forms_VCG,
+Faturamento, Termos etc.) agora trazem apenas as colunas que o painel usa,
+em vez de reproduzir cópia integral de todas as colunas da planilha
+original. Se uma coluna nova passar a ser necessária em algum cálculo
+futuro, ela precisa ser adicionada à lista de colunas mantidas
+(`NORMALIZED_ROW_KEEP_KEYS`, em `app/dashboard-client.tsx`) — um teste
+automatizado (`tests/normalized-row-columns.test.mjs`) falha caso essa
+lista fique desatualizada em relação ao que o código realmente lê.
+
 ## Regras implementadas
 
 ### Escopo territorial fixo

@@ -437,6 +437,52 @@ function interiorCityFromRow(row: Row, ...aliases: string[]) {
 function connectionKey(value: unknown) {
   return String(value ?? "").replace(/\D/g, "");
 }
+// Every normalized column key that some part of the app actually reads —
+// through val()/text() (which look up row[norm(alias)]) or through
+// classifyRows()'s own has() presence check. normalizedRow() below keeps
+// only these columns instead of a verbatim copy of every column in the
+// source spreadsheet, because holding every original column of every row
+// in memory — multiplied across many months of history — was the
+// dominant remaining cause of the browser tab running out of memory on a
+// large backlog import, even after the parsing and cache-write fixes.
+//
+// This list must stay a superset of every alias passed to val(), text()
+// or classifyRows()'s has(): the "keeps every column val()/text()/
+// classifyRows() actually reads" test in
+// tests/normalized-row-columns.test.mjs re-derives that alias set from
+// this same file at test time and fails if this list would drop one — so
+// a val/text alias for a new column needs its normalized form added here
+// too, or the test catches the gap before it ships.
+//
+// Visible trade-off: "Exportar Excel" (exportableRow) re-exports whatever
+// survives here, so exported sheets now carry only these columns instead
+// of a verbatim copy of the original spreadsheet's full column set.
+const NORMALIZED_ROW_KEEP_KEYS = new Set([
+  "ATUALIZACAO REALIZADA", "CATEGORIA", "CATEGORIA ATUAL",
+  "CATEGORIA DA LIGACAO", "CATEGORIA LIGACAO", "CHAVE ATIVIDADE", "CIDADE",
+  "CLIENTE", "COD PROTOCOLO ORIGEM", "COD ZONA", "CODIGO DA ZONA",
+  "CODIGO DESCRICAO", "CODIGO PROTOCOLO ORIGEM", "D CADASTRO CIDADE",
+  "DAT NEGOCIACAO", "DAT NOTIFICACAO", "DATA", "DATA DA NEGOCIACAO",
+  "DATA DA NOTIFICACAO", "DATA DE ENCERRAMENTO", "DATA ENCERRAMENTO",
+  "DATA ENCERRAMENTO DATA", "DATA FORMULARIO", "DATA NEGOCIACAO",
+  "DATA NOTIFICACAO", "DEPARTAMENTO", "DESC SITUACAO",
+  "DESCRICAO DO SERVICO", "DT ENCERRAMENTO", "EQUIPE", "HORA CONCLUSAO",
+  "HORA DA CONCLUSAO", "HORA DE CONCLUSAO", "ID", "ID ATIVIDADE",
+  "ID DA ATIVIDADE", "LOCALIDADE", "MATRICULA", "MELHORIA REALIZADA",
+  "N DA LIGACAO", "N DA SOLICITACAO", "N LIGACAO", "N O S", "NOM CLIENTE",
+  "NOME CLIENTE", "NOME DA LOCALIDADE", "NOME DEPARTAMENTO",
+  "NOME DO CLIENTE", "NOME DO INQUILINO", "NOME DO PROPRIETARIO",
+  "NOME DO PROPRIETARIO OU INQUILINO", "NOME DO SOLICITANTE", "NUM LIGACAO",
+  "NUMERO", "NUMERO DA SOLICITACAO", "NUMERO LIGACAO", "NUMERO OS",
+  "OCORRENCIA ENCERRAMENTO", "RECURSO", "REFERENCIA DE LEITURA", "RESULTADO",
+  "RUBRICA", "SERVICO", "SERVICO ADICIONAIS RESPOSTA", "SERVICO REALIZADO",
+  "SERVICOS ADICIONAIS RESPOSTA", "SIT TERMO", "SITUACAO",
+  "SITUACAO DO TERMO", "SITUACAO LIGACAO", "STATUS", "STATUS DA ATIVIDADE",
+  "TIPO", "TIPO DE ATIVIDADE", "TIPO DE MUDANCA", "TIPO DE SOLICITACAO",
+  "TIPO SITUACAO", "TOTAL", "USUARIO EMITIU O S", "VAL TOTAL", "VALOR",
+  "VALOR DO SERVICO", "VALOR PARCELA", "VALOR SERVICO", "VALOR SERVICO NUM",
+  "VALOR TOTAL", "ZONA",
+]);
 function normalizedRow(
   row: Record<string, unknown>,
   file: string,
@@ -451,7 +497,9 @@ function normalizedRow(
     __FILE_MODIFIED: fileModified,
   };
   Object.entries(row).forEach(([key, value]) => {
-    output[norm(key)] = value;
+    const normalizedKey = norm(key);
+    if (NORMALIZED_ROW_KEEP_KEYS.has(normalizedKey))
+      output[normalizedKey] = value;
   });
   return output;
 }
