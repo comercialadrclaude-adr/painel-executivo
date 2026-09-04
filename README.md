@@ -40,6 +40,13 @@ DashBoard - Interior/
 
 O nome do arquivo pode mudar. A estrutura das colunas é a referência principal.
 
+A linha do cabeçalho de cada aba é detectada automaticamente (até 30 linhas
+de deslocamento), usando só uma amostra da planilha para isso — a leitura
+completa da aba acontece uma única vez, depois que a linha certa já foi
+encontrada. Isso evita reprocessar arquivos com dezenas de milhares de
+linhas repetidas vezes e ficar sem memória no navegador ao acumular vários
+meses na pasta.
+
 ## Regras implementadas
 
 ### Escopo territorial fixo

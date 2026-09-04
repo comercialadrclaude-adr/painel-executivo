@@ -78,6 +78,10 @@ declare global {
           sheet: unknown,
           options: Record<string, unknown>,
         ) => Record<string, unknown>[];
+        decode_range: (ref: string) => {
+          s: { r: number; c: number };
+          e: { r: number; c: number };
+        };
         json_to_sheet: (
           rows: Record<string, unknown>[],
           options?: Record<string, unknown>,
@@ -819,15 +823,12 @@ async function parseSelectedFile(
       { sheetName: string; rows: Row[] }
     >();
     for (const sheetName of wb.SheetNames) {
-      let selectedRows: Row[] = [];
-      let selectedKind: SourceKind = "Não reconhecido";
-      for (let headerRow = 0; headerRow <= 30; headerRow += 1) {
-        const raw = XLSX.utils.sheet_to_json(wb.Sheets[sheetName], {
-          defval: null,
-          raw: true,
-          range: headerRow,
-        });
-        const rows = raw
+      const sheet = wb.Sheets[sheetName];
+      const sheetRef = (sheet as { ["!ref"]?: string })["!ref"];
+      const sheetRange = sheetRef ? XLSX.utils.decode_range(sheetRef) : null;
+      const parseRows = (range: unknown) =>
+        XLSX.utils
+          .sheet_to_json(sheet, { defval: null, raw: true, range })
           .filter((row) =>
             Object.values(row).some(
               (value) => value !== null && String(value).trim() !== "",
@@ -842,19 +843,47 @@ async function parseSelectedFile(
               file.lastModified,
             ),
           );
-        if (!rows.length) continue;
-        if (!selectedRows.length) selectedRows = rows;
-        const detectedKind = classifyRows(rows);
+      let selectedRows: Row[] = [];
+      let selectedKind: SourceKind = "Não reconhecido";
+      let recognizedHeaderRow = -1;
+      let firstNonEmptyHeaderRow = -1;
+      for (let headerRow = 0; headerRow <= 30; headerRow += 1) {
+        // classifyRows only looks at the first 25 rows, and the term-folder
+        // ratio check just needs a representative slice, so a bounded
+        // sample is enough to pick the header row here. Parsing the whole
+        // sheet at every one of the 31 candidate header rows is what ran
+        // the browser tab out of memory once enough months of data (tens
+        // of thousands of rows per sheet) piled up in the Interior folder.
+        const sampleRange = sheetRange
+          ? {
+              s: { r: headerRow, c: sheetRange.s.c },
+              e: {
+                r: Math.min(sheetRange.e.r, headerRow + 100),
+                c: sheetRange.e.c,
+              },
+            }
+          : headerRow;
+        const sample = parseRows(sampleRange);
+        if (!sample.length) continue;
+        if (firstNonEmptyHeaderRow === -1) firstNonEmptyHeaderRow = headerRow;
+        const detectedKind = classifyRows(sample);
         const kind =
           detectedKind === "Acompanhamento Termos"
-            ? resolveTermSourceKind(rows, input.path)
+            ? resolveTermSourceKind(sample, input.path)
             : detectedKind;
         if (kind !== "Não reconhecido") {
-          selectedRows = rows;
+          recognizedHeaderRow = headerRow;
           selectedKind = kind;
           break;
         }
       }
+      // Only now — once the right header row is known — parse the sheet in
+      // full, exactly once, instead of on every candidate header row above.
+      const winningHeaderRow =
+        recognizedHeaderRow !== -1
+          ? recognizedHeaderRow
+          : firstNonEmptyHeaderRow;
+      if (winningHeaderRow !== -1) selectedRows = parseRows(winningHeaderRow);
       if (
         selectedKind === "Não reconhecido" &&
         selectedRows.length &&

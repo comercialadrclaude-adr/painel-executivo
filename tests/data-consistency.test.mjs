@@ -203,3 +203,34 @@ test("freezes closed implantation cohorts while allowing backlog to fall", async
   assert.match(dashboard, /Registros acrescentados depois/);
   assert.match(dashboard, /monthlyClosureApplied/);
 });
+
+test("samples header rows instead of parsing whole sheets 31 times", async () => {
+  const dashboard = await dashboardSource();
+  const start = dashboard.indexOf("for (const sheetName of wb.SheetNames) {");
+  const block = dashboard.slice(
+    start,
+    dashboard.indexOf("if (!recognized.size) {", start),
+  );
+
+  // Detecting the header row must read a bounded slice of the sheet — not
+  // the whole thing — or a large monthly export (tens of thousands of
+  // rows) gets parsed up to 31 times just to find where the header is,
+  // which is what ran real sessions out of memory once enough months of
+  // data piled up in the Interior folder.
+  assert.match(block, /XLSX\.utils\.decode_range/);
+  assert.match(block, /r: Math\.min\(sheetRange\.e\.r, headerRow \+ 100\)/);
+  assert.match(block, /const sample = parseRows\(sampleRange\)/);
+  assert.match(block, /classifyRows\(sample\)/);
+  assert.match(block, /resolveTermSourceKind\(sample, input\.path\)/);
+
+  // The full sheet must be parsed only once, for the winning header row —
+  // not inside the 0..30 candidate loop.
+  const loopStart = block.indexOf("for (let headerRow = 0;");
+  const loopEnd = block.indexOf("\n      }\n", loopStart);
+  const loopBody = block.slice(loopStart, loopEnd);
+  assert.doesNotMatch(loopBody, /parseRows\(headerRow\)/);
+  assert.match(
+    block.slice(loopEnd),
+    /if \(winningHeaderRow !== -1\) selectedRows = parseRows\(winningHeaderRow\)/,
+  );
+});
