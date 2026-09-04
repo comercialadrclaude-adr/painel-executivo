@@ -871,6 +871,40 @@ function isOtherChannelAttendanceRow(row: Row): boolean {
   );
 }
 
+// Written over each raw sheet row once it has been normalized, so the
+// original SheetJS object can be collected while the pass is still
+// running instead of only after the whole sheet finishes.
+const EMPTY_SHEET_ROW: Record<string, unknown> = {};
+
+const CELL_ADDRESS = /^([A-Z]+)(\d+)$/;
+// Excel routinely leaves a sheet's declared range ("!ref") spanning the
+// entire worksheet — up to A1:XFD1048576 — after someone selects whole
+// columns or rows, formats them and saves. The file on disk barely grows,
+// but any reader that trusts "!ref" then walks a million rows by sixteen
+// thousand columns of nothing: a 1,8 MB export measured here took almost
+// 30 seconds to read, against 17 seconds for a genuine 78 MB one. The
+// sheet's own cell addresses are the ground truth, so this narrows the
+// declared range down to where data actually stops. It only ever shrinks
+// the range — a cell living outside "!ref" is left exactly as SheetJS
+// would have treated it — so no real row or column can be lost.
+function actualSheetBounds(sheet: unknown) {
+  let lastRow = -1;
+  let lastColumn = -1;
+  for (const address in sheet as Record<string, unknown>) {
+    if (address.charCodeAt(0) === 33) continue; // "!ref", "!margins", ...
+    const parsed = CELL_ADDRESS.exec(address);
+    if (!parsed) continue;
+    const row = Number(parsed[2]) - 1;
+    if (row > lastRow) lastRow = row;
+    let column = 0;
+    for (let index = 0; index < parsed[1].length; index += 1)
+      column = column * 26 + (parsed[1].charCodeAt(index) - 64);
+    column -= 1;
+    if (column > lastColumn) lastColumn = column;
+  }
+  return { lastRow, lastColumn };
+}
+
 async function parseSelectedFile(
   input: SelectedFile,
   XLSX: NonNullable<Window["XLSX"]>,
@@ -897,34 +931,86 @@ async function parseSelectedFile(
       type: "array",
       cellDates: true,
       raw: preserveCsvValues,
+      // SheetJS defaults cellHTML to true, building an HTML string for
+      // every single cell in the workbook, and cellFormula to true,
+      // keeping each formula's source text. The dashboard reads neither —
+      // only the cell's value — so on a 30 MB sheet these two defaults
+      // alone allocate millions of strings that are never looked at.
+      // cellText is deliberately left on: sheet_to_json can fall back to
+      // the formatted text, and turning it off could change a value.
+      cellHTML: false,
+      cellFormula: false,
     });
     if (!wb.SheetNames.length) throw new Error("Sem planilha legível");
     const recognized = new Map<
       SourceKind,
-      { sheetName: string; rows: Row[] }
+      { sheetName: string; rows: Row[]; total: number }
     >();
     for (const sheetName of wb.SheetNames) {
       const sheet = wb.Sheets[sheetName];
       const sheetRef = (sheet as { ["!ref"]?: string })["!ref"];
-      const sheetRange = sheetRef ? XLSX.utils.decode_range(sheetRef) : null;
-      const parseRows = (range: unknown) =>
-        XLSX.utils
-          .sheet_to_json(sheet, { defval: null, raw: true, range })
-          .filter((row) =>
-            Object.values(row).some(
+      const declaredRange = sheetRef
+        ? XLSX.utils.decode_range(sheetRef)
+        : null;
+      const sheetRange = declaredRange
+        ? (() => {
+            const { lastRow, lastColumn } = actualSheetBounds(sheet);
+            return lastRow < 0
+              ? declaredRange
+              : {
+                  s: declaredRange.s,
+                  e: {
+                    r: Math.min(declaredRange.e.r, lastRow),
+                    c: Math.min(declaredRange.e.c, lastColumn),
+                  },
+                };
+          })()
+        : null;
+      // Walks a range in a single pass, dropping each raw SheetJS row as
+      // soon as it has been normalized and letting `keep` discard rows the
+      // dashboard would never use anyway. The previous version chained
+      // .filter().map(), which meant three full-size arrays existed at the
+      // same time — sheet_to_json's output, the non-empty filter's output
+      // and the normalized result — before a single row could be freed. On
+      // a 30 MB sheet that alone is enough to run the tab out of memory,
+      // no matter how little of it ends up being kept afterwards.
+      // `total` still counts every non-empty row read, so Auditoria keeps
+      // reporting the file's real size even when `keep` throws most of it
+      // away.
+      const parseRows = (
+        range: unknown,
+        keep: (row: Row) => boolean = () => true,
+      ): { rows: Row[]; total: number } => {
+        const raw = XLSX.utils.sheet_to_json(sheet, {
+          defval: null,
+          raw: true,
+          range,
+        });
+        const rows: Row[] = [];
+        let total = 0;
+        for (let index = 0; index < raw.length; index += 1) {
+          const source = raw[index];
+          raw[index] = EMPTY_SHEET_ROW;
+          if (
+            !Object.values(source).some(
               (value) => value !== null && String(value).trim() !== "",
-            ),
+            )
           )
-          .map((row) =>
-            normalizedRow(
-              row,
-              file.name,
-              sheetName,
-              input.path,
-              file.lastModified,
-            ),
+            continue;
+          total += 1;
+          const row = normalizedRow(
+            source,
+            file.name,
+            sheetName,
+            input.path,
+            file.lastModified,
           );
+          if (keep(row)) rows.push(row);
+        }
+        return { rows, total };
+      };
       let selectedRows: Row[] = [];
+      let selectedRowsRead = 0;
       let selectedKind: SourceKind = "Não reconhecido";
       let recognizedHeaderRow = -1;
       let firstNonEmptyHeaderRow = -1;
@@ -944,7 +1030,7 @@ async function parseSelectedFile(
               },
             }
           : headerRow;
-        const sample = parseRows(sampleRange);
+        const sample = parseRows(sampleRange).rows;
         if (!sample.length) continue;
         if (firstNonEmptyHeaderRow === -1) firstNonEmptyHeaderRow = headerRow;
         const detectedKind = classifyRows(sample);
@@ -964,7 +1050,32 @@ async function parseSelectedFile(
         recognizedHeaderRow !== -1
           ? recognizedHeaderRow
           : firstNonEmptyHeaderRow;
-      if (winningHeaderRow !== -1) selectedRows = parseRows(winningHeaderRow);
+      // Atendimento is known from the sample above, before the full read,
+      // so its rows can be discarded as they are normalized instead of
+      // building the whole sheet first and filtering afterwards. This is
+      // the only kind whose useful slice is a tiny fraction of the file
+      // (see isOtherChannelAttendanceRow) and, in practice, by far the
+      // largest source folder.
+      if (winningHeaderRow !== -1) {
+        // Passing the range as a plain number would make sheet_to_json read
+        // through to the end of the declared "!ref" — the very range the
+        // clamp above exists to ignore. Spelling the bounds out keeps the
+        // header row exactly where it was found while stopping at the last
+        // row that actually holds a cell.
+        const read = parseRows(
+          sheetRange
+            ? {
+                s: { r: winningHeaderRow, c: sheetRange.s.c },
+                e: { r: sheetRange.e.r, c: sheetRange.e.c },
+              }
+            : winningHeaderRow,
+          selectedKind === "Atendimento"
+            ? isOtherChannelAttendanceRow
+            : undefined,
+        );
+        selectedRows = read.rows;
+        selectedRowsRead = read.total;
+      }
       if (
         selectedKind === "Não reconhecido" &&
         selectedRows.length &&
@@ -978,7 +1089,11 @@ async function parseSelectedFile(
         selectedKind = "Forms VCG";
       }
       if (selectedKind !== "Não reconhecido" && !recognized.has(selectedKind))
-        recognized.set(selectedKind, { sheetName, rows: selectedRows });
+        recognized.set(selectedKind, {
+          sheetName,
+          rows: selectedRows,
+          total: selectedRowsRead,
+        });
     }
     if (!recognized.size) {
       parsed.files.push({
@@ -990,7 +1105,7 @@ async function parseSelectedFile(
       });
       return parsed;
     }
-    for (const [kind, { sheetName, rows }] of recognized) {
+    for (const [kind, { sheetName, rows, total }] of recognized) {
       const termFolderExpected =
         kind === "Faturamento Termos" || kind === "Status Termos";
       const pathFolders = input.path.split("/").slice(0, -1).map(norm);
@@ -1000,7 +1115,10 @@ async function parseSelectedFile(
       parsed.files.push({
         name: `${file.name} · ${sheetName}`,
         kind,
-        rows: rows.length,
+        // The real number of rows read from the file, not the number kept
+        // — Atendimento keeps only its "Outros canais" slice, and the
+        // audit trail must still show what the file actually contained.
+        rows: total,
         status: inExpectedTermFolder ? "ok" : "warning",
         note: inExpectedTermFolder
           ? `Aba ${sheetName} · ${kind}`
@@ -1011,15 +1129,9 @@ async function parseSelectedFile(
       if (kind === "Faturamento Implantação") appendRows(parsed.billing, rows);
       if (kind === "Faturamento Termos") appendRows(parsed.termBilling, rows);
       if (kind === "Status Termos") appendRows(parsed.termStatus, rows);
-      // Auditoria still reports the file's real row count (rows.length,
-      // above) — only what gets held in memory/cache is narrowed down,
-      // so nothing about what the user sees was read from the file
-      // becomes less transparent.
-      if (kind === "Atendimento")
-        appendRows(
-          parsed.attendance,
-          rows.filter(isOtherChannelAttendanceRow),
-        );
+      // Already narrowed to isOtherChannelAttendanceRow during the read
+      // above, so nothing is filtered a second time here.
+      if (kind === "Atendimento") appendRows(parsed.attendance, rows);
       if (kind === "Cadastro") appendRows(parsed.cadastro, rows);
     }
   } catch (error) {
@@ -2016,12 +2128,14 @@ async function getCachedDashboard() {
   const result = await new Promise<{
     files: CachedFileData[];
     meta: CacheMeta | null;
+    staleDropped: boolean;
   }>((resolve, reject) => {
     const transaction = db.transaction(
       [FILE_CACHE_STORE, CACHE_META_STORE],
       "readonly",
     );
     const files: CachedFileData[] = [];
+    let staleDropped = false;
     // A cursor hands off one cached file at a time instead of asking
     // IndexedDB to deserialize every one of them into a single array
     // before returning any of it, the way getAll() does. Now that a crash
@@ -2036,7 +2150,16 @@ async function getCachedDashboard() {
     filesCursorRequest.onsuccess = () => {
       const cursor = filesCursorRequest.result;
       if (!cursor) return;
-      files.push(cursor.value as CachedFileData);
+      const cached = cursor.value as CachedFileData;
+      // A file cached by an older parser can never be reused: loadFiles()
+      // re-reads it from disk anyway because its parserVersion no longer
+      // matches. Keeping it here would mean holding an entire outdated
+      // copy of the history in memory — and rendering it — while every
+      // file is being re-read to replace it, which is exactly the peak
+      // that a PARSER_VERSION bump used to create. Dropping it right at
+      // the cursor means the old copy is never materialized at all.
+      if (cached?.parserVersion === PARSER_VERSION) files.push(cached);
+      else staleDropped = true;
       cursor.continue();
     };
     const metaRequest = transaction
@@ -2046,6 +2169,7 @@ async function getCachedDashboard() {
       resolve({
         files,
         meta: (metaRequest.result as CacheMeta | undefined) ?? null,
+        staleDropped,
       });
     transaction.onerror = () => reject(transaction.error);
   });
@@ -2349,7 +2473,11 @@ export default function DashboardClient() {
       // automatic startup sync (open the tab with a folder already
       // authorized), never on a manual "Atualizar dashboard" click, which
       // has no earlier read to reuse.
-      existingCache?: { files: CachedFileData[]; meta: CacheMeta | null };
+      existingCache?: {
+        files: CachedFileData[];
+        meta: CacheMeta | null;
+        staleDropped: boolean;
+      };
     } = {},
   ) {
     const XLSX = window.XLSX;
@@ -2383,7 +2511,7 @@ export default function DashboardClient() {
     setMessage(null);
     try {
       const existing = options.resetCache
-        ? { files: [] as CachedFileData[], meta: null }
+        ? { files: [] as CachedFileData[], meta: null, staleDropped: false }
         : (options.existingCache ?? (await getCachedDashboard()));
       const existingByPath = new Map(
         existing.files.map((cached) => [cached.path, cached]),
@@ -2410,8 +2538,13 @@ export default function DashboardClient() {
       }
       // Clear the store up front, once, in its own tiny transaction —
       // never as part of the batches below, or a reset would wipe out the
-      // very files this same run already flushed.
-      if (options.resetCache) await flushCacheBatch([], [], true);
+      // very files this same run already flushed. A cache left behind by
+      // an older parser gets the same treatment: every entry in it is
+      // about to be re-read anyway, so clearing it now reclaims the disk
+      // it was holding instead of leaving orphans behind for files that
+      // meanwhile disappeared from the folder.
+      if (options.resetCache || existing.staleDropped)
+        await flushCacheBatch([], [], true);
       const nextFiles: CachedFileData[] = [];
       let pendingWrite: CachedFileData[] = [];
       let reused = 0;
@@ -2428,10 +2561,14 @@ export default function DashboardClient() {
           reused += 1;
           continue;
         }
-        if (!options.background)
-          setCacheStatus(
-            `Processando arquivo ${index + 1} de ${selected.length}...`,
-          );
+        // Shown during the automatic startup sync too, not just manual
+        // updates. It used to sit on "Verificando arquivos novos ou
+        // alterados..." for the whole run, so when a browser gave up
+        // mid-way there was no way — for the user or for anyone reading a
+        // screenshot of it — to tell which file it had reached.
+        setCacheStatus(
+          `Processando arquivo ${index + 1} de ${selected.length} · ${input.file.name}`,
+        );
         const parsed = await parseSelectedFile(input, XLSX);
         nextFiles.push(parsed);
         pendingWrite.push(parsed);

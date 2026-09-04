@@ -216,8 +216,20 @@ test("reads the cached dashboard with a cursor instead of one bulk getAll()", as
   // no longer discarding progress on a crash mid-import.
   assert.match(block, /\.openCursor\(\)/);
   assert.match(block, /cursor\.continue\(\)/);
-  assert.match(block, /files\.push\(cursor\.value/);
+  assert.match(block, /const cached = cursor\.value as CachedFileData/);
   assert.doesNotMatch(block, /\.getAll\(\)/);
+
+  // A file cached by an older parser is going to be re-read from disk
+  // anyway (loadFiles compares parserVersion), so materializing it here
+  // would mean holding — and rendering — a whole outdated copy of the
+  // history while its replacement is being read. Bumping PARSER_VERSION
+  // used to create exactly that double peak.
+  assert.match(
+    block,
+    /if \(cached\?\.parserVersion === PARSER_VERSION\) files\.push\(cached\);/,
+  );
+  assert.match(block, /else staleDropped = true;/);
+  assert.match(block, /staleDropped,/);
 });
 
 test("samples header rows instead of parsing whole sheets 31 times", async () => {
@@ -245,10 +257,46 @@ test("samples header rows instead of parsing whole sheets 31 times", async () =>
   const loopEnd = block.indexOf("\n      }\n", loopStart);
   const loopBody = block.slice(loopStart, loopEnd);
   assert.doesNotMatch(loopBody, /parseRows\(headerRow\)/);
+  assert.match(block.slice(loopEnd), /if \(winningHeaderRow !== -1\) \{/);
+  assert.match(block.slice(loopEnd), /const read = parseRows\(/);
+  assert.match(block.slice(loopEnd), /selectedRows = read\.rows;/);
+
+  // The full read must spell its bounds out rather than pass the header
+  // row as a bare number: that form makes sheet_to_json run to the end of
+  // the declared "!ref", which is exactly the inflated range the clamp
+  // below exists to ignore.
   assert.match(
     block.slice(loopEnd),
-    /if \(winningHeaderRow !== -1\) selectedRows = parseRows\(winningHeaderRow\)/,
+    /s: \{ r: winningHeaderRow, c: sheetRange\.s\.c \}/,
   );
+  assert.match(
+    block.slice(loopEnd),
+    /e: \{ r: sheetRange\.e\.r, c: sheetRange\.e\.c \}/,
+  );
+});
+
+test("reads only as far as a sheet's real cells, not its declared range", async () => {
+  const dashboard = await dashboardSource();
+
+  // Excel leaves "!ref" spanning the whole worksheet after someone selects
+  // entire columns/rows and saves. Trusting it makes a reader walk a
+  // million empty rows: measured here, a 1,8 MB export with 5.000 real
+  // rows took 28,8s to read against 17s for a genuine 78 MB one.
+  const boundsStart = dashboard.indexOf("function actualSheetBounds(");
+  assert.ok(boundsStart > 0, "actualSheetBounds not found");
+  const bounds = dashboard.slice(
+    boundsStart,
+    dashboard.indexOf("\n}\n", boundsStart),
+  );
+  assert.match(bounds, /address\.charCodeAt\(0\) === 33/);
+  assert.match(bounds, /if \(row > lastRow\) lastRow = row;/);
+  assert.match(bounds, /if \(column > lastColumn\) lastColumn = column;/);
+
+  // Clamping must only ever shrink the range — never extend it past what
+  // SheetJS itself would have read.
+  assert.match(dashboard, /r: Math\.min\(declaredRange\.e\.r, lastRow\)/);
+  assert.match(dashboard, /c: Math\.min\(declaredRange\.e\.c, lastColumn\)/);
+  assert.match(dashboard, /lastRow < 0\s*\?\s*declaredRange/);
 });
 
 test("flushes the IndexedDB cache in small batches while a folder loads", async () => {
@@ -273,7 +321,7 @@ test("flushes the IndexedDB cache in small batches while a folder loads", async 
   // batches this same run already saved.
   assert.match(
     block,
-    /if \(options\.resetCache\) await flushCacheBatch\(\[\], \[\], true\);/,
+    /if \(options\.resetCache \|\| existing\.staleDropped\)\s*await flushCacheBatch\(\[\], \[\], true\);/,
   );
   assert.match(block, /await flushCacheBatch\(pendingWrite, removed\);/);
   assert.doesNotMatch(block, /write: changedFiles/);
@@ -379,17 +427,25 @@ test("discards Atendimento rows at parse time that no calculation would ever use
     parseStart,
     dashboard.indexOf('if (kind === "Cadastro")', parseStart),
   );
+  // The filter has to run *while* the sheet is being read, not on a
+  // finished array of every row in the file: building the whole thing
+  // first is the allocation that has to be avoided, not just the version
+  // of it that gets retained afterwards.
   assert.match(
     parseBlock,
-    /appendRows\(\s*parsed\.attendance,\s*rows\.filter\(isOtherChannelAttendanceRow\),\s*\)/,
+    /selectedKind === "Atendimento"\s*\?\s*isOtherChannelAttendanceRow\s*:\s*undefined/,
   );
-  // The audit trail must keep reporting the file's real row count — only
-  // what's kept in memory afterward is narrowed down.
+  assert.match(parseBlock, /appendRows\(parsed\.attendance, rows\);/);
+  assert.doesNotMatch(parseBlock, /rows\.filter\(isOtherChannelAttendanceRow\)/);
+
+  // The audit trail must keep reporting the file's real row count — the
+  // number of rows read, not the number kept.
   const auditPush = dashboard.slice(
     dashboard.indexOf("parsed.files.push({", parseStart),
     dashboard.indexOf('if (kind === "Atividades")', parseStart),
   );
-  assert.match(auditPush, /rows: rows\.length,/);
+  assert.match(auditPush, /rows: total,/);
+  assert.doesNotMatch(auditPush, /rows: rows\.length,/);
 
   assert.match(
     dashboard,
@@ -403,4 +459,32 @@ test("discards Atendimento rows at parse time that no calculation would ever use
   // A cache written before this filter existed must be redone, or it would
   // keep holding the untrimmed file until it next changes size or date.
   assert.match(dashboard, /const PARSER_VERSION = 9;/);
+});
+
+test("builds sheet rows in one pass and skips the cell payloads nothing reads", async () => {
+  const dashboard = await dashboardSource();
+  const start = dashboard.indexOf("async function parseSelectedFile(");
+  const block = dashboard.slice(
+    start,
+    dashboard.indexOf("\n}\n", start),
+  );
+
+  // .filter().map() over sheet_to_json's output means three full-size
+  // arrays are alive at the same moment — the raw rows, the non-empty
+  // ones and the normalized ones — before a single row can be freed. One
+  // 30 MB sheet is enough for that to run the tab out of memory on its
+  // own, however little of it is kept in the end.
+  assert.doesNotMatch(block, /\.sheet_to_json\([\s\S]{0,120}\)\s*\.filter\(/);
+  assert.match(block, /const raw = XLSX\.utils\.sheet_to_json\(/);
+  assert.match(block, /raw\[index\] = EMPTY_SHEET_ROW;/);
+  assert.match(block, /if \(keep\(row\)\) rows\.push\(row\);/);
+  assert.match(block, /return \{ rows, total \};/);
+
+  // SheetJS builds an HTML rendering and keeps the formula source for
+  // every cell by default; the dashboard reads neither. cellText stays on
+  // — sheet_to_json can fall back to the formatted text, so switching it
+  // off could change a value.
+  assert.match(block, /cellHTML: false,/);
+  assert.match(block, /cellFormula: false,/);
+  assert.doesNotMatch(block, /cellText: false/);
 });
