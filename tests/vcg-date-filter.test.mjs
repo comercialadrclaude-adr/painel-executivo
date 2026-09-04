@@ -115,7 +115,7 @@ test("prepares source joins only when the loaded files change", async () => {
 
   assert.match(
     preparation,
-    /buildTermCases\(\s*scopedActivities,\s*store\.termStatus,\s*store\.termBilling,\s*\)/,
+    /buildTermCases\(\s*scopedActivities,\s*store\.termStatus,\s*store\.termBilling,\s*store\.termReference,\s*\)/,
   );
   assert.match(preparation, /deduplicateForms\(store\.forms\)/);
   assert.match(preparation, /}, \[store\]\);/);
@@ -144,7 +144,7 @@ test("deduplicates Forms snapshots by the response ID", async () => {
     "utf8",
   );
 
-  assert.match(dashboard, /const PARSER_VERSION = 11/);
+  assert.match(dashboard, /const PARSER_VERSION = 12/);
   assert.match(dashboard, /if \(explicitId\) return `ID\|\$\{explicitId\}`/);
   assert.match(dashboard, /formDate\(row\)\?\.getTime\(\)/);
   assert.match(dashboard, /formMatricula\(row\) \|\| "SEM MATRICULA"/);

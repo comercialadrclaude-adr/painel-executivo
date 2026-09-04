@@ -188,6 +188,39 @@ uma segunda aba vazia ao lado da aba real com os dados. A leitura agora
 ignora só essa aba (registrando um aviso na Auditoria) e continua lendo o
 resto do arquivo normalmente.
 
+### Termos: preenchendo o que os arquivos antigos não têm
+
+Os exports diários de Atividades em formato antigo (nomeados
+`Atividades-CENTRALIZADA_*` e `Atividades-CENTRALIZADA - IN_*`, usados até
+março/2026) guardam o código do termo em colunas que ainda não foram
+totalmente mapeadas — ao contrário do formato atual (`Atividades-INTERIOR_*`),
+cujas três colunas já são lidas. Sem esses arquivos antigos em mãos para
+completar o mapeamento, o painel aceita uma segunda fonte, manual: uma
+planilha do tipo "Total de Termos" (qualquer nome de arquivo começando com
+essas palavras, ex.: `Total_de_Termos__2026.xlsx`), com as mesmas colunas de
+um export de Atividades, cobrindo um período maior de uma vez.
+
+Colocada em qualquer lugar dentro da pasta selecionada, essa planilha:
+
+- **não** entra em `store.activities` — só em `store.termReference`, para
+  não inflar Venda, Implantação, SLA ou qualquer métrica de equipe com essas
+  mesmas linhas contadas de novo;
+- em `buildTermCases`, só **preenche uma O.S. que nenhum export diário
+  capturou** — nunca substitui uma O.S. que os arquivos ao vivo já
+  reconheceram. O critério é o número de O.S. (`Cód. Protocolo Origem`), não
+  o `ID da Atividade`: são identificadores diferentes, e um deles pode ser
+  numerado de outro jeito entre a planilha manual e os exports diários — usar
+  o `ID da Atividade` para decidir "isso já existe" arriscaria contar a
+  mesma O.S. duas vezes;
+- cada caso que só existe por causa dela fica marcado (`fromReference`), e a
+  contagem aparece tanto na aba Auditoria ("Termos de referência") quanto
+  como nota abaixo da matriz "Mês de aplicação × mês de faturamento" na aba
+  Termos — para deixar claro que parte do total não vem dos arquivos
+  mensais.
+
+Meses futuros — cobertos por exports novos no formato atual — continuam
+vindo inteiramente dos arquivos ao vivo, sem precisar dessa planilha.
+
 ## Regras implementadas
 
 ### Escopo territorial fixo

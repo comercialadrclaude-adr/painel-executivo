@@ -131,6 +131,7 @@ type SourceKind =
   | "Acompanhamento Termos"
   | "Atendimento"
   | "Cadastro"
+  | "Termos Referência"
   | "Não reconhecido";
 type FileAudit = {
   name: string;
@@ -147,6 +148,7 @@ type DataStore = {
   termStatus: Row[];
   attendance: Row[];
   cadastro: Row[];
+  termReference: Row[];
   files: FileAudit[];
   loadedAt: Date | null;
   rootName: string;
@@ -168,6 +170,7 @@ type CachedFileData = {
   termStatus: Row[];
   attendance: Row[];
   cadastro: Row[];
+  termReference: Row[];
   files: FileAudit[];
 };
 type CacheMeta = {
@@ -205,6 +208,10 @@ type TermCase = {
   value: number;
   nonBillable: boolean;
   nonBillableReason: string;
+  // true quando nenhum export diário de Atividades continha esta O.S. e o
+  // caso só existe porque a planilha "Total de Termos" carregada preencheu
+  // a lacuna — ver buildTermCases.
+  fromReference: boolean;
 };
 type SalesRecord = {
   key: string;
@@ -276,6 +283,7 @@ const EMPTY: DataStore = {
   termStatus: [],
   attendance: [],
   cadastro: [],
+  termReference: [],
   files: [],
   loadedAt: null,
   rootName: "",
@@ -851,7 +859,11 @@ function resolveTermSourceKind(rows: Row[], path: string): SourceKind {
 // Atendimento perdia todas as suas linhas por causa de uma segunda aba
 // vazia ao lado da aba real. Sem essa versão, o arquivo já marcado como
 // erro no cache só seria lido de novo se mudasse de tamanho ou data.
-const PARSER_VERSION = 11;
+// A versão 12 refaz o cache para reconhecer um arquivo "Total de Termos"
+// pelo nome como a nova fonte "Termos Referência" — sem isso, um exemplar
+// já lido antes desta versão continuaria classificado como "Atividades"
+// (poluindo Venda/Implantação/SLA) até mudar de tamanho ou data.
+const PARSER_VERSION = 12;
 
 function appendRows<T>(target: T[], rows: T[]) {
   rows.forEach((row) => target.push(row));
@@ -871,6 +883,7 @@ function emptyCachedFile(input: SelectedFile): CachedFileData {
     termStatus: [],
     attendance: [],
     cadastro: [],
+    termReference: [],
     files: [],
   };
 }
@@ -944,6 +957,17 @@ async function parseSelectedFile(
   const parsed = emptyCachedFile(input);
   const file = input.file;
   const normalizedFileName = norm(file.name);
+  // Um export "Total de Termos" é uma planilha de Atividades como qualquer
+  // outra pelas colunas — "Tipo de Atividade", "Status da Atividade",
+  // "Recurso" — mas é uma curadoria manual, feita fora do fluxo diário, que
+  // cobre um ano inteiro de termos de uma vez. Tratada como Atividades
+  // normal ela inflaria Venda/Implantação/SLA com 2 mil e tantas linhas
+  // repetidas; por isso o nome do arquivo tira essa planilha do caminho de
+  // classificação por colunas antes de chegar em classifyRows, e suas
+  // linhas seguem só para store.termReference — usadas exclusivamente para
+  // completar, em buildTermCases, os termos que os exports diários (em
+  // formatos antigos) não capturam. Ver a seção sobre isso no README.
+  const isTermReferenceFile = normalizedFileName.startsWith("TOTAL DE TERMOS");
   if (
     normalizedFileName.startsWith("DADOS PAINEL EXECUTIVO") ||
     normalizedFileName.startsWith("AUDITORIA PAINEL")
@@ -1085,8 +1109,9 @@ async function parseSelectedFile(
         if (!sample.length) continue;
         if (firstNonEmptyHeaderRow === -1) firstNonEmptyHeaderRow = headerRow;
         const detectedKind = classifyRows(sample);
-        const kind =
-          detectedKind === "Acompanhamento Termos"
+        const kind = isTermReferenceFile
+          ? "Termos Referência"
+          : detectedKind === "Acompanhamento Termos"
             ? resolveTermSourceKind(sample, input.path)
             : detectedKind;
         if (kind !== "Não reconhecido") {
@@ -1184,6 +1209,8 @@ async function parseSelectedFile(
       // above, so nothing is filtered a second time here.
       if (kind === "Atendimento") appendRows(parsed.attendance, rows);
       if (kind === "Cadastro") appendRows(parsed.cadastro, rows);
+      if (kind === "Termos Referência")
+        appendRows(parsed.termReference, rows);
     }
   } catch (error) {
     parsed.files.push({
@@ -1210,6 +1237,7 @@ function combineCachedFiles(
     termStatus: [],
     attendance: [],
     cadastro: [],
+    termReference: [],
     files: [],
     loadedAt,
     rootName,
@@ -1222,6 +1250,7 @@ function combineCachedFiles(
     appendRows(next.termStatus, cached.termStatus);
     appendRows(next.attendance, cached.attendance);
     appendRows(next.cadastro, cached.cadastro);
+    appendRows(next.termReference, cached.termReference ?? []);
     appendRows(next.files, cached.files);
   });
   return next;
@@ -1534,14 +1563,21 @@ function buildTermCases(
   activities: Row[],
   statusRows: Row[],
   billingRows: Row[],
+  // Uma planilha "Total de Termos" carregada pelo usuário: uma curadoria
+  // manual que cobre um ano inteiro de termos de uma vez, usada só para
+  // completar os casos que os exports diários (em formatos antigos, sem o
+  // código do termo em nenhuma das colunas lidas) nunca capturaram. Ver
+  // "Termos: preenchendo o que os arquivos antigos não têm" no README.
+  referenceRows: Row[] = [],
 ): TermCase[] {
   const appliedCases: Array<{
     key: string;
     os: string;
     appliedRows: Row[];
+    fromReference: boolean;
   }> = [];
-  activities.forEach((row, index) => {
-    if (!appliedTermFront(row)) return;
+  const toAppliedCase = (row: Row, index: number, fromReference: boolean) => {
+    if (!appliedTermFront(row)) return null;
     const os = termOsKey(
       val(
         row,
@@ -1551,16 +1587,31 @@ function buildTermCases(
         "Numero OS",
       ),
     );
-    if (!os) return;
+    if (!os) return null;
     const applicationId =
       text(row, "ID da Atividade", "ID Atividade", "Chave Atividade") ||
       activityDedupKey(row) ||
       String(index);
-    appliedCases.push({
-      key: `${os}|${applicationId}`,
-      os,
-      appliedRows: [row],
-    });
+    return { key: `${os}|${applicationId}`, os, appliedRows: [row], fromReference };
+  };
+  // O número de O.S. ("Cód. Protocolo Origem") é o identificador estável
+  // entre as duas fontes — o mesmo protocolo em qualquer export do sistema.
+  // "ID da Atividade" já não tem essa garantia: pode ser numerado de outra
+  // forma na planilha de referência do que nos exports diários, então usá-lo
+  // para decidir se uma linha da referência é "nova" arriscaria contar o
+  // mesmo caso duas vezes. A referência só preenche uma O.S. que a fonte ao
+  // vivo não capturou nenhuma vez; nunca acrescenta a uma que já capturou.
+  const liveOs = new Set<string>();
+  activities.forEach((row, index) => {
+    const item = toAppliedCase(row, index, false);
+    if (!item) return;
+    liveOs.add(item.os);
+    appliedCases.push(item);
+  });
+  referenceRows.forEach((row, index) => {
+    const item = toAppliedCase(row, index, true);
+    if (!item || liveOs.has(item.os)) return;
+    appliedCases.push(item);
   });
 
   const statusByOs = new Map<string, Row[]>();
@@ -1597,7 +1648,7 @@ function buildTermCases(
     return 0;
   };
 
-  return appliedCases.map(({ key, os, appliedRows }) => {
+  return appliedCases.map(({ key, os, appliedRows, fromReference }) => {
     const statusItems = statusByOs.get(os) ?? [];
     const billingItems = billingByOs.get(os) ?? [];
     const selectedStatus = statusItems.length
@@ -1718,6 +1769,7 @@ function buildTermCases(
       value: negotiatedValues.length ? Math.max(...negotiatedValues) : 0,
       nonBillable: Boolean(nonBillableReason),
       nonBillableReason,
+      fromReference,
     };
   });
 }
@@ -2967,6 +3019,7 @@ export default function DashboardClient() {
       scopedActivities,
       store.termStatus,
       store.termBilling,
+      store.termReference,
     );
     const termBillingCandidates = store.termBilling.filter(
       (row) => termBillingDate(row) && isInteriorCity(termBillingCity(row)),
@@ -4012,6 +4065,13 @@ export default function DashboardClient() {
       ]),
     );
     const termMatrixTotal = termCasesAllPeriods.length;
+    // Quantos dos casos acima só existem porque a planilha "Total de Termos"
+    // preencheu uma O.S. que nenhum export diário de Atividades capturou —
+    // ver buildTermCases. Mostrado na Auditoria para deixar claro que parte
+    // do total não vem dos arquivos mensais.
+    const termCasesFromReference = termCasesAllPeriods.filter(
+      (row) => row.fromReference,
+    ).length;
 
     const trend = [...months]
       .sort()
@@ -4311,6 +4371,7 @@ export default function DashboardClient() {
       termMatrixRows,
       termMatrixColumnTotals,
       termMatrixTotal,
+      termCasesFromReference,
       trend,
       byCity,
       teams,
@@ -6669,6 +6730,13 @@ export default function DashboardClient() {
                     Nenhum termo aplicado foi encontrado para os filtros atuais.
                   </p>
                 )}
+                {model.termCasesFromReference ? (
+                  <p className="mt-3 text-xs text-slate-500">
+                    Inclui {brNumber(model.termCasesFromReference)} O.S. que
+                    nenhum export diário de Atividades continha — completadas
+                    pela planilha de referência carregada (ver aba Auditoria).
+                  </p>
+                ) : null}
               </Panel>
               <div className="grid gap-5 xl:grid-cols-[.72fr_1.28fr]">
                 <Panel
@@ -7147,6 +7215,17 @@ export default function DashboardClient() {
                   value={brNumber(store.termStatus.length)}
                   note="Situações e notificações"
                   icon={ClipboardCheck}
+                />
+                <KpiCard
+                  label="Termos de referência"
+                  value={brNumber(store.termReference.length)}
+                  note={
+                    model.termCasesFromReference
+                      ? `${brNumber(model.termCasesFromReference)} O.S. completadas por não estar em nenhum export diário`
+                      : "Planilha de referência não carregada"
+                  }
+                  icon={FileCheck2}
+                  tone={store.termReference.length ? "green" : undefined}
                 />
               </div>
               <Panel

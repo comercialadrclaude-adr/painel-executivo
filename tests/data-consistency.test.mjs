@@ -81,7 +81,7 @@ test("keeps term billing and term status in separate folder sources", async () =
   assert.match(dashboard, /appendRows\(parsed\.termStatus, rows\)/);
   assert.match(
     dashboard,
-    /buildTermCases\(\s*scopedActivities,\s*store\.termStatus,\s*store\.termBilling,\s*\)/,
+    /buildTermCases\(\s*scopedActivities,\s*store\.termStatus,\s*store\.termBilling,\s*store\.termReference,\s*\)/,
   );
   assert.match(dashboard, /const negotiations = billingItems/);
   assert.match(dashboard, /const notifications = statusItems/);
@@ -298,7 +298,7 @@ test("skips a phantom sheet instead of losing the whole file", async () => {
   assert.match(guard, /note: "Aba sem conteúdo legível \(ignorada\)"/);
   assert.match(guard, /continue;/);
 
-  assert.match(dashboard, /const PARSER_VERSION = 11/);
+  assert.match(dashboard, /const PARSER_VERSION = 12/);
 });
 
 test("reads only as far as a sheet's real cells, not its declared range", async () => {
@@ -491,7 +491,7 @@ test("discards Atendimento rows at parse time that no calculation would ever use
 
   // A cache written before this filter existed must be redone, or it would
   // keep holding the untrimmed file until it next changes size or date.
-  assert.match(dashboard, /const PARSER_VERSION = 11;/);
+  assert.match(dashboard, /const PARSER_VERSION = 12;/);
 });
 
 test("builds sheet rows in one pass and skips the cell payloads nothing reads", async () => {
