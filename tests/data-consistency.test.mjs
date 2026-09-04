@@ -204,6 +204,22 @@ test("freezes closed implantation cohorts while allowing backlog to fall", async
   assert.match(dashboard, /monthlyClosureApplied/);
 });
 
+test("reads the cached dashboard with a cursor instead of one bulk getAll()", async () => {
+  const dashboard = await dashboardSource();
+  const start = dashboard.indexOf("async function getCachedDashboard()");
+  const block = dashboard.slice(start, dashboard.indexOf("\n}\n", start));
+
+  // getAll() hands IndexedDB every cached file to deserialize into one
+  // array before any of it comes back; a cursor deserializes one record
+  // at a time instead, which matters once the cache holds many months of
+  // history — exactly what the batched writes above now make possible by
+  // no longer discarding progress on a crash mid-import.
+  assert.match(block, /\.openCursor\(\)/);
+  assert.match(block, /cursor\.continue\(\)/);
+  assert.match(block, /files\.push\(cursor\.value/);
+  assert.doesNotMatch(block, /\.getAll\(\)/);
+});
+
 test("samples header rows instead of parsing whole sheets 31 times", async () => {
   const dashboard = await dashboardSource();
   const start = dashboard.indexOf("for (const sheetName of wb.SheetNames) {");
@@ -265,4 +281,34 @@ test("flushes the IndexedDB cache in small batches while a folder loads", async 
   // Whatever finished parsing before a crash must already be on disk, so a
   // retry resumes instead of reprocessing the whole folder from scratch.
   assert.match(block, /nextFiles\.push\(parsed\);\s*pendingWrite\.push\(parsed\);/);
+});
+
+test("reuses the mount effect's cache read instead of loading it twice on startup", async () => {
+  const dashboard = await dashboardSource();
+
+  const loadFilesStart = dashboard.indexOf("async function loadFiles(");
+  const loadFilesBlock = dashboard.slice(
+    loadFilesStart,
+    dashboard.indexOf("\n  }\n", loadFilesStart),
+  );
+  assert.match(loadFilesBlock, /existingCache\?:/);
+  assert.match(
+    loadFilesBlock,
+    /options\.existingCache \?\? \(await getCachedDashboard\(\)\)/,
+  );
+
+  // The automatic background sync on startup already has a fresh cache
+  // snapshot from the effect's own getCachedDashboard() call a moment
+  // earlier — nothing writes to the cache in between, so loadFiles must
+  // reuse that snapshot instead of deserializing every cached file a
+  // second time while the first copy (already in `store`, rendered) is
+  // still alive. Without this, every return visit with a folder already
+  // authorized held the whole cached history in memory twice at once.
+  const effectStart = dashboard.indexOf("useEffect(() => {\n    let active = true;");
+  const effectBlock = dashboard.slice(
+    effectStart,
+    dashboard.indexOf("}, []);", effectStart),
+  );
+  assert.match(effectBlock, /const \[cached, handle\] = await Promise\.all/);
+  assert.match(effectBlock, /existingCache: cached,/);
 });

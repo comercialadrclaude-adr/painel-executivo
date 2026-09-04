@@ -62,6 +62,16 @@ grupo de meses por vez, clicando em **Atualizar dashboard** entre um grupo
 e outro — é a forma mais confiável de carregar tudo sem esbarrar no limite
 de memória da aba.
 
+Ao abrir o painel numa aba nova com uma pasta já autorizada antes, ele lê o
+cache salvo e, em seguida, confirma sozinho se algum arquivo mudou desde a
+última vez — sem exigir clique em nada. Essa confirmação automática reusa
+os dados já lidos do cache em vez de lê-los de novo do zero: reler tudo uma
+segunda vez faria o navegador manter duas cópias de todo o histórico
+salvo na memória ao mesmo tempo (a que já está na tela e a da própria
+conferência), o que pesava mais quanto mais meses já estivessem
+acumulados no cache — justamente o cenário de quem já usa o painel há
+algum tempo e só volta a abrir a aba no dia seguinte.
+
 Cada linha lida de uma planilha só é guardada na memória do navegador (e no
 cache local) com as colunas que o painel realmente usa em algum cálculo,
 indicador ou regra de classificação — não com uma cópia completa de todas

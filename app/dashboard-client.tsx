@@ -1980,13 +1980,30 @@ async function getCachedDashboard() {
       [FILE_CACHE_STORE, CACHE_META_STORE],
       "readonly",
     );
-    const filesRequest = transaction.objectStore(FILE_CACHE_STORE).getAll();
+    const files: CachedFileData[] = [];
+    // A cursor hands off one cached file at a time instead of asking
+    // IndexedDB to deserialize every one of them into a single array
+    // before returning any of it, the way getAll() does. Now that a crash
+    // mid-import no longer wipes out files already saved (see
+    // syncDashboardCache's batching above), the cache can hold more
+    // months of history than any one run ever had live in memory at
+    // once — so this single bulk read, on every page load, became its
+    // own source of memory pressure just to open the dashboard.
+    const filesCursorRequest = transaction
+      .objectStore(FILE_CACHE_STORE)
+      .openCursor();
+    filesCursorRequest.onsuccess = () => {
+      const cursor = filesCursorRequest.result;
+      if (!cursor) return;
+      files.push(cursor.value as CachedFileData);
+      cursor.continue();
+    };
     const metaRequest = transaction
       .objectStore(CACHE_META_STORE)
       .get("latest");
     transaction.oncomplete = () =>
       resolve({
-        files: (filesRequest.result as CachedFileData[] | undefined) ?? [],
+        files,
         meta: (metaRequest.result as CacheMeta | undefined) ?? null,
       });
     transaction.onerror = () => reject(transaction.error);
@@ -2256,6 +2273,7 @@ export default function DashboardClient() {
             await loadFiles(await collectDirectoryFiles(handle), {
               rootName: handle.name,
               background: true,
+              existingCache: cached,
             });
             return;
           }
@@ -2279,6 +2297,18 @@ export default function DashboardClient() {
       resetCache?: boolean;
       rootName?: string;
       background?: boolean;
+      // Lets a caller that already has a fresh cache snapshot (e.g. the
+      // mount effect below, right after its own getCachedDashboard() call)
+      // hand it over instead of making loadFiles read the exact same data
+      // back out of IndexedDB again a moment later. Nothing else writes to
+      // the cache in between, so re-reading it would just deserialize the
+      // same rows a second time — doubling, for as long as the previous
+      // render's store is still alive, how much of the cached history sits
+      // in memory at once. That doubling only ever showed up on the
+      // automatic startup sync (open the tab with a folder already
+      // authorized), never on a manual "Atualizar dashboard" click, which
+      // has no earlier read to reuse.
+      existingCache?: { files: CachedFileData[]; meta: CacheMeta | null };
     } = {},
   ) {
     const XLSX = window.XLSX;
@@ -2313,7 +2343,7 @@ export default function DashboardClient() {
     try {
       const existing = options.resetCache
         ? { files: [] as CachedFileData[], meta: null }
-        : await getCachedDashboard();
+        : (options.existingCache ?? (await getCachedDashboard()));
       const existingByPath = new Map(
         existing.files.map((cached) => [cached.path, cached]),
       );
