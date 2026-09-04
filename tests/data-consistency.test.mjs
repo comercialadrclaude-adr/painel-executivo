@@ -339,3 +339,68 @@ test("skips re-rendering the startup sync when nothing actually changed", async 
   // not — only the expensive re-render is conditional.
   assert.match(block, /if \(!next\.activities\.length\)/);
 });
+
+test("discards Atendimento rows at parse time that no calculation would ever use", async () => {
+  const dashboard = await dashboardSource();
+
+  // Atendimento exports cover every kind of customer contact for the whole
+  // region; the dashboard only ever needs the sliver that represents an
+  // implantation done through this secondary channel. Real folders have
+  // shown this category alone can dwarf every other source combined
+  // (hundreds of MB across a handful of files) while the matching rows are
+  // a rounding error — so the filter has to run at parse time, not just
+  // when a KPI reads store.attendance later, or that whole file stays in
+  // memory and in the cache for nothing.
+  const predicateStart = dashboard.indexOf(
+    "function isOtherChannelAttendanceRow(row: Row): boolean {",
+  );
+  const predicateBlock = dashboard.slice(
+    predicateStart,
+    dashboard.indexOf("\n}\n", predicateStart),
+  );
+  assert.ok(predicateStart > 0, "isOtherChannelAttendanceRow not found");
+  assert.match(predicateBlock, /"0 EXECUTADO"/);
+  assert.match(predicateBlock, /OTHER_CHANNEL_SERVICES\.has\(service\)/);
+  assert.match(
+    predicateBlock,
+    /OTHER_CHANNEL_SERVICE_CODES\.has\(serviceCode\)/,
+  );
+  assert.match(predicateBlock, /isInteriorCity\(location\)/);
+  assert.match(predicateBlock, /!EXCLUDED_ATTENDANCE_USERS\.includes\(user\)/);
+  // Defined once, used at parse time and again at calculation time — never
+  // re-inlined as a second copy that could drift from the first.
+  assert.ok(
+    predicateStart < dashboard.indexOf("async function parseSelectedFile("),
+    "the predicate must be defined before parseSelectedFile uses it",
+  );
+
+  const parseStart = dashboard.indexOf("async function parseSelectedFile(");
+  const parseBlock = dashboard.slice(
+    parseStart,
+    dashboard.indexOf('if (kind === "Cadastro")', parseStart),
+  );
+  assert.match(
+    parseBlock,
+    /appendRows\(\s*parsed\.attendance,\s*rows\.filter\(isOtherChannelAttendanceRow\),\s*\)/,
+  );
+  // The audit trail must keep reporting the file's real row count — only
+  // what's kept in memory afterward is narrowed down.
+  const auditPush = dashboard.slice(
+    dashboard.indexOf("parsed.files.push({", parseStart),
+    dashboard.indexOf('if (kind === "Atividades")', parseStart),
+  );
+  assert.match(auditPush, /rows: rows\.length,/);
+
+  assert.match(
+    dashboard,
+    /store\.attendance\.filter\(isOtherChannelAttendanceRow\)/,
+  );
+  assert.doesNotMatch(
+    dashboard,
+    /store\.attendance\.filter\(\(row\) => \{/,
+  );
+
+  // A cache written before this filter existed must be redone, or it would
+  // keep holding the untrimmed file until it next changes size or date.
+  assert.match(dashboard, /const PARSER_VERSION = 9;/);
+});

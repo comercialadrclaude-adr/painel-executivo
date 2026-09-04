@@ -97,6 +97,17 @@ futuro, ela precisa ser adicionada à lista de colunas mantidas
 automatizado (`tests/normalized-row-columns.test.mjs`) falha caso essa
 lista fique desatualizada em relação ao que o código realmente lê.
 
+A pasta **Atendimento** costuma ser, de longe, a mais pesada em bytes
+dentro de "DashBoard - Interior" — ela cobre todo tipo de contato do
+call center para a região inteira, embora o painel só use uma fatia bem
+pequena dela (implantações feitas por esse canal secundário, já filtradas
+pelo mesmo critério que a aba Vendas e Implantação mostra em "Outros
+canais"). Por isso, as linhas de Atendimento que não se encaixam nesse
+critério são descartadas já na leitura do arquivo, não só depois — a
+planilha inteira nunca fica guardada em memória ou no cache. A contagem de
+linhas exibida na Auditoria continua mostrando o total real do arquivo;
+só o que fica guardado depois de lido é que é reduzido.
+
 ## Regras implementadas
 
 ### Escopo territorial fixo

@@ -814,7 +814,12 @@ function resolveTermSourceKind(rows: Row[], path: string): SourceKind {
 
 // A versão 8 refaz uma única vez o cache para separar faturamento e status dos
 // termos pelas pastas corretas e aplicar a tabela oficial de cidade por zona.
-const PARSER_VERSION = 8;
+// A versão 9 refaz o cache mais uma vez para descartar, já na leitura, as
+// linhas de Atendimento que isOtherChannelAttendanceRow nunca usaria de
+// qualquer forma — sem isso, um cache gravado antes desta versão continuaria
+// guardando o arquivo inteiro até a próxima vez que ele mudasse de tamanho ou
+// data de modificação.
+const PARSER_VERSION = 9;
 
 function appendRows<T>(target: T[], rows: T[]) {
   rows.forEach((row) => target.push(row));
@@ -836,6 +841,34 @@ function emptyCachedFile(input: SelectedFile): CachedFileData {
     cadastro: [],
     files: [],
   };
+}
+
+// Atendimento (call-center attendance) exports cover every kind of
+// customer contact for the whole region, but the dashboard only ever
+// needs the tiny slice that represents an implantation done through this
+// secondary channel — the same criteria "otherChannelRows" below already
+// filtered by. In real folders this slice can be a small fraction of a
+// percent of the file: one region's Atendimento exports alone measured
+// hundreds of MB across a handful of files, dwarfing every other source
+// combined, while still boiling down to what fits in a rounding error
+// once this filter runs. Applying the exact same predicate right when a
+// file is parsed — not only later, every time the dashboard recomputes —
+// means the discarded rows are never kept in memory or written to the
+// cache in the first place.
+function isOtherChannelAttendanceRow(row: Row): boolean {
+  const service = norm(val(row, "DESCRIÇÃO DO SERVIÇO")),
+    location = norm(val(row, "LOCALIDADE")),
+    user = norm(val(row, "USUÁRIO EMITIU O.S.")),
+    serviceCode = service.match(/^\d{6}/)?.[0] ?? "";
+  return (
+    norm(val(row, "OCORRENCIA_ENCERRAMENTO", "Ocorrência Encerramento")) ===
+      "0 EXECUTADO" &&
+    text(row, "Nº LIGAÇÃO", "Numero Ligacao", "NUM_LIGACAO") !== "" &&
+    (OTHER_CHANNEL_SERVICES.has(service) ||
+      OTHER_CHANNEL_SERVICE_CODES.has(serviceCode)) &&
+    isInteriorCity(location) &&
+    !EXCLUDED_ATTENDANCE_USERS.includes(user)
+  );
 }
 
 async function parseSelectedFile(
@@ -978,7 +1011,15 @@ async function parseSelectedFile(
       if (kind === "Faturamento Implantação") appendRows(parsed.billing, rows);
       if (kind === "Faturamento Termos") appendRows(parsed.termBilling, rows);
       if (kind === "Status Termos") appendRows(parsed.termStatus, rows);
-      if (kind === "Atendimento") appendRows(parsed.attendance, rows);
+      // Auditoria still reports the file's real row count (rows.length,
+      // above) — only what gets held in memory/cache is narrowed down,
+      // so nothing about what the user sees was read from the file
+      // becomes less transparent.
+      if (kind === "Atendimento")
+        appendRows(
+          parsed.attendance,
+          rows.filter(isOtherChannelAttendanceRow),
+        );
       if (kind === "Cadastro") appendRows(parsed.cadastro, rows);
     }
   } catch (error) {
@@ -2664,23 +2705,14 @@ export default function DashboardClient() {
       0,
       serviceAvulsoCandidates.length - serviceAvulsoRows.length,
     );
+    // store.attendance is already narrowed to this exact criteria at parse
+    // time (see isOtherChannelAttendanceRow), so this filter is normally a
+    // no-op pass over an already-tiny array — kept here anyway so a cache
+    // entry saved by an older version of the parser (before that filter
+    // existed) still produces the correct result instead of silently
+    // including rows it never should have.
     const otherChannelRows = uniqueRows(
-      store.attendance.filter((row) => {
-        const service = norm(val(row, "DESCRIÇÃO DO SERVIÇO")),
-          location = norm(val(row, "LOCALIDADE")),
-          user = norm(val(row, "USUÁRIO EMITIU O.S.")),
-          serviceCode = service.match(/^\d{6}/)?.[0] ?? "";
-        return (
-          norm(
-            val(row, "OCORRENCIA_ENCERRAMENTO", "Ocorrência Encerramento"),
-          ) === "0 EXECUTADO" &&
-          text(row, "Nº LIGAÇÃO", "Numero Ligacao", "NUM_LIGACAO") !== "" &&
-          (OTHER_CHANNEL_SERVICES.has(service) ||
-            OTHER_CHANNEL_SERVICE_CODES.has(serviceCode)) &&
-          isInteriorCity(location) &&
-          !EXCLUDED_ATTENDANCE_USERS.includes(user)
-        );
-      }),
+      store.attendance.filter(isOtherChannelAttendanceRow),
       attendanceKey,
     );
     const eligibleBillingRows = store.billing.filter((row) => {
