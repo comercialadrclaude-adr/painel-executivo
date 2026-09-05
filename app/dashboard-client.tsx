@@ -1354,6 +1354,30 @@ function appliedTermFront(row: Row): "Serviços" | "VCG" | null {
     return "Serviços";
   return null;
 }
+// Só para linhas de "Termos Referência": o usuário já validou manualmente
+// que toda linha dessa planilha é um termo de verdade, então aqui não se
+// decide *se* é um termo (appliedTermFront faz isso para os exports diários,
+// e não deve mudar — já validado mês a mês contra dados reais) — só *qual*
+// frente. Isso importa porque, de 2.459 linhas de referência, 4 não
+// passavam por appliedTermFront: 2 tinham "Paralisada" como status (não
+// "Finalizada"/"Encerrada com Ocorrência") e outras 2 tinham o código
+// 110013 aplicado por uma equipe "RIOVCGEXTIN" — barradas pelo
+// `!activityTeam(row).includes("VCG")` acima, que existe para não
+// classificar como Serviços um caso que já é VCG por outro motivo, mas que
+// aqui descartava um 110013 genuinamente aplicado por uma equipe VCG.
+function isInteriorTermReferenceRow(row: Row) {
+  return isInteriorCity(activityCity(row));
+}
+function referenceTermFront(row: Row): "Serviços" | "VCG" {
+  const extra = termServiceResponse(row);
+  if (extra.includes("310013")) return "VCG";
+  if (extra.includes("110013") || extra.includes("210013")) return "Serviços";
+  // As duas linhas "Paralisada" não tinham nenhum dos códigos acima —
+  // "Resposta Adicional Posterior JSON" veio vazio e o marcador procurado
+  // em "Body Adicional Executado" não é um dos quatro reconhecidos — mas a
+  // equipe (RIOVCGEXTIN) já denuncia a frente sem precisar do código.
+  return activityTeam(row).includes("VCG") ? "VCG" : "Serviços";
+}
 function isGenericTermRequester(value: unknown) {
   const requester = norm(value);
   return [
@@ -1577,7 +1601,14 @@ function buildTermCases(
     fromReference: boolean;
   }> = [];
   const toAppliedCase = (row: Row, index: number, fromReference: boolean) => {
-    if (!appliedTermFront(row)) return null;
+    // Exports diários: appliedTermFront decide *se* é um termo (status
+    // executado + código reconhecido) — regra validada mês a mês contra
+    // dados reais, não deve mudar. Planilha de referência: o usuário já
+    // validou cada linha manualmente, então só falta confirmar a cidade;
+    // referenceTermFront só decide qual frente, nunca recusa a linha.
+    if (fromReference) {
+      if (!isInteriorTermReferenceRow(row)) return null;
+    } else if (!appliedTermFront(row)) return null;
     const os = termOsKey(
       val(
         row,
@@ -1713,7 +1744,9 @@ function buildTermCases(
             : "Aguardando vencido"
           : status;
     const front: "Serviços" | "VCG" = appliedRows.some(
-      (row) => appliedTermFront(row) === "VCG",
+      (row) =>
+        (fromReference ? referenceTermFront(row) : appliedTermFront(row)) ===
+        "VCG",
     )
       ? "VCG"
       : "Serviços";
@@ -4749,6 +4782,7 @@ export default function DashboardClient() {
           Valor: record.value,
           Isento: record.nonBillable ? "Sim" : "Não",
           "Motivo da isenção": record.nonBillableReason,
+          Origem: record.fromReference ? "Referência" : "Ao vivo",
         })),
       );
       appendSheet(

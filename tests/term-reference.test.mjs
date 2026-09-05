@@ -164,3 +164,76 @@ test("bumps PARSER_VERSION so a file already cached as Atividades gets reclassif
     /A versão 12 refaz o cache para reconhecer um arquivo "Total de Termos"/,
   );
 });
+
+// Conferido diretamente contra Total_de_Termos__2026.xlsx (2.459 linhas): a
+// regra normal (appliedTermFront) só reconhecia 2.455 — 2 linhas com status
+// "Paralisada" e 2 com o código 110013 aplicado por uma equipe cujo nome
+// contém "VCG" (RIOVCGEXTIN) ficavam de fora. O usuário já validou que as
+// 2.459 são termos de verdade; só falta decidir a frente de cada uma.
+test("accepts every reference row as a term, deciding only the front", async () => {
+  const dashboard = await dashboardSource();
+
+  const referenceFrontStart = dashboard.indexOf(
+    "function referenceTermFront(row: Row): \"Serviços\" | \"VCG\" {",
+  );
+  assert.ok(referenceFrontStart > 0, "referenceTermFront not found");
+  const referenceFrontBlock = dashboard.slice(
+    referenceFrontStart,
+    dashboard.indexOf("\n}\n", referenceFrontStart),
+  );
+  // Ao contrário de appliedTermFront, 110013/210013 valem mesmo quando a
+  // equipe tem "VCG" no nome — é exatamente o caso que appliedTermFront
+  // descartava.
+  assert.doesNotMatch(referenceFrontBlock, /!activityTeam\(row\)\.includes\("VCG"\)/);
+  assert.match(referenceFrontBlock, /extra\.includes\("310013"\)/);
+  assert.match(
+    referenceFrontBlock,
+    /extra\.includes\("110013"\) \|\| extra\.includes\("210013"\)/,
+  );
+  // Sem nenhum código reconhecido (as duas linhas "Paralisada", cujo JSON de
+  // resposta não chegou a ser preenchido), cai para a equipe.
+  assert.match(
+    referenceFrontBlock,
+    /return activityTeam\(row\)\.includes\("VCG"\) \? "VCG" : "Serviços";/,
+  );
+
+  const gateStart = dashboard.indexOf("function isInteriorTermReferenceRow(row: Row) {");
+  assert.ok(gateStart > 0, "isInteriorTermReferenceRow not found");
+  assert.match(
+    dashboard.slice(gateStart, dashboard.indexOf("\n}\n", gateStart)),
+    /return isInteriorCity\(activityCity\(row\)\);/,
+  );
+
+  // toAppliedCase: linhas ao vivo continuam exigindo appliedTermFront
+  // (status executado + código) exatamente como antes — essa regra já foi
+  // validada mês a mês contra dados reais e não deve mudar. Linhas de
+  // referência só exigem a cidade.
+  const toAppliedStart = dashboard.indexOf(
+    "const toAppliedCase = (row: Row, index: number, fromReference: boolean) => {",
+  );
+  const toAppliedBlock = dashboard.slice(toAppliedStart, toAppliedStart + 900);
+  assert.match(
+    toAppliedBlock,
+    /if \(fromReference\) \{\s*\n\s*if \(!isInteriorTermReferenceRow\(row\)\) return null;\s*\n\s*\} else if \(!appliedTermFront\(row\)\) return null;/,
+  );
+
+  // A frente final também tem que consultar o resolvedor certo por origem —
+  // senão toda O.S. só-referência cairia em "Serviços" por padrão, porque
+  // appliedTermFront sempre devolve null para essas linhas.
+  assert.match(
+    dashboard,
+    /\(fromReference \? referenceTermFront\(row\) : appliedTermFront\(row\)\) ===\s*\n\s*"VCG"/,
+  );
+});
+
+test("flags each Termos export row with where it came from", async () => {
+  const dashboard = await dashboardSource();
+  const sheetStart = dashboard.indexOf('appendSheet(\n        "Termos",');
+  assert.ok(sheetStart > 0, "Termos export sheet not found");
+  const sheetBlock = dashboard.slice(sheetStart, dashboard.indexOf(");", sheetStart));
+
+  assert.match(
+    sheetBlock,
+    /Origem: record\.fromReference \? "Referência" : "Ao vivo",/,
+  );
+});

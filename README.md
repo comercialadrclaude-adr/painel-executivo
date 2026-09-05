@@ -221,6 +221,25 @@ Colocada em qualquer lugar dentro da pasta selecionada, essa planilha:
 Meses futuros — cobertos por exports novos no formato atual — continuam
 vindo inteiramente dos arquivos ao vivo, sem precisar dessa planilha.
 
+Dentro da planilha de referência, toda linha é aceita como termo — o
+usuário já validou isso manualmente, então `buildTermCases` não reaplica a
+regra de status/código dos exports diários (`appliedTermFront`, que segue
+intocada, validada mês a mês contra dados reais) a essas linhas; só exige
+que a cidade seja do Interior. Falta apenas decidir a frente
+(`referenceTermFront`): o código, quando presente, manda (`310013` → VCG;
+`110013`/`210013` → Serviços, mesmo quando o nome da equipe contém "VCG" —
+ao contrário de `appliedTermFront`, que evita essa combinação para não
+classificar como Serviços um caso que já é VCG por outro motivo, mas que
+aqui descartava um `110013` genuinamente aplicado por uma equipe VCG); sem
+nenhum código reconhecido, cai para o prefixo da equipe. Conferido direto
+contra os dados: das 2.459 linhas de `Total_de_Termos__2026.xlsx`, essa
+regra fecha as 2.459 (2 tinham status "Paralisada" e 2 tinham `110013`
+aplicado por uma equipe "RIOVCGEXTIN" — as quatro descartadas antes).
+
+Cada linha exportada para Excel na aba "Termos" carrega uma coluna
+**Origem** (`Ao vivo` / `Referência`), então a mesma distinção que aparece
+no painel também vai para a planilha baixada.
+
 ## Regras implementadas
 
 ### Escopo territorial fixo
