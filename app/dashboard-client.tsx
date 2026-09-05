@@ -4137,6 +4137,25 @@ export default function DashboardClient() {
       ]),
     );
     const termMatrixTotal = termMatrixRows.reduce((sum, row) => sum + row.total, 0);
+    // Conferência de Aba Termos.xlsx: 308 O.S. VCG únicas, primeira aplicação
+    // em 05/02/2026. Preserva essa quantidade real e atribui o saldo mensal
+    // da referência manual ao Comercial, por solicitação do usuário.
+    const verifiedVcgByMonth: Record<string, number> = {
+      "2026-01": 0, "2026-02": 2, "2026-03": 16,
+      "2026-04": 49, "2026-05": 55, "2026-06": 70,
+      "2026-07": 77, "2026-08": 38, "2026-09": 1,
+    };
+    const adjustedAppliedEnabled = termManualHistoryEnabled &&
+      (month === "all" || Object.hasOwn(termManualHistory, month));
+    const appliedMonths = Object.keys(termManualHistory).filter((key) => month === "all" || key === month);
+    const appliedVcg = adjustedAppliedEnabled
+      ? appliedMonths.reduce((sum, key) => sum + verifiedVcgByMonth[key], 0) +
+        (month === "all" ? termCases.filter((row) => row.front === "VCG" && !Object.hasOwn(termManualHistory, monthKey(row.application))).length : 0)
+      : termVcg;
+    const appliedTotal = adjustedAppliedEnabled
+      ? appliedMonths.reduce((sum, key) => sum + Object.values(termManualHistory[key]).reduce((a, b) => a + b, 0), 0) +
+        (month === "all" ? termCases.filter((row) => !Object.hasOwn(termManualHistory, monthKey(row.application))).length : 0)
+      : termsProduced;
     // Quantos dos casos acima só existem porque a planilha "Total de Termos"
     // preencheu uma O.S. que nenhum export diário de Atividades capturou —
     // ver buildTermCases. Mostrado na Auditoria para deixar claro que parte
@@ -4367,9 +4386,10 @@ export default function DashboardClient() {
       avgImplServicesDay,
       avgImplVcgDay,
       avgSalesDay,
-      termServices,
-      termVcg,
-      termsProduced,
+      termServices: adjustedAppliedEnabled ? appliedTotal - appliedVcg : termServices,
+      termVcg: appliedVcg,
+      termsProduced: appliedTotal,
+      adjustedAppliedEnabled,
       billed,
       notBilled,
       billedValue,
@@ -4718,6 +4738,10 @@ export default function DashboardClient() {
           Valor: model.realizedWithoutRegistration,
         },
         { Indicador: "Termos aplicados", Valor: model.termsProduced },
+        { Indicador: "Termos aplicados — Comercial (saldo ajustado no histórico)", Valor: model.termServices },
+        { Indicador: "Termos aplicados — VCG", Valor: model.termVcg },
+        { Indicador: "Termos aplicados e faturados — total, todas as frentes", Valor: model.termDashboardNegotiated },
+        { Indicador: "Valor dos termos aplicados e faturados — total", Valor: model.termDashboardAppliedBilledValue },
         {
           Indicador: "Termos faturados na pasta Faturamento Termos",
           Valor: model.termDashboardBilledInPeriod,
@@ -5321,7 +5345,7 @@ export default function DashboardClient() {
                 <KpiCard
                   label="Termos aplicados"
                   value={brNumber(model.termsProduced)}
-                  note={`${brNumber(model.termServices)} serviços · ${brNumber(model.termVcg)} VCG`}
+                  note={`${brNumber(model.termServices)} Comercial · ${brNumber(model.termVcg)} VCG${model.adjustedAppliedEnabled ? " · histórico ajustado" : ""}`}
                   icon={ClipboardCheck}
                 />
                 <KpiCard
@@ -6404,13 +6428,13 @@ export default function DashboardClient() {
                   <KpiCard
                     label="Termos aplicados"
                     value={brNumber(model.termsProduced)}
-                    note="Serviços 110013/210013 · VCG 310013"
+                    note={model.adjustedAppliedEnabled ? "Histórico ajustado: Comercial por saldo; VCG conferido por O.S." : "Serviços 110013/210013 · VCG 310013"}
                     icon={ClipboardCheck}
                   />
                   <KpiCard
-                    label="Serviços"
+                    label="Comercial"
                     value={brNumber(model.termServices)}
-                    note="Códigos 110013 ou 210013"
+                    note={model.adjustedAppliedEnabled ? "Total ajustado menos VCG confirmado" : "Códigos 110013 ou 210013"}
                     icon={Building2}
                     surface="services"
                   />
@@ -6534,23 +6558,23 @@ export default function DashboardClient() {
 
                 <div className="mt-4 border-t border-slate-200 pt-4">
                   <p className="mb-3 text-sm font-semibold text-slate-700">
-                    Detalhe dos termos de Serviços faturados
+                    Total dos termos faturados
                   </p>
                   <div>
                     <div className="rounded-xl border border-sky-200 bg-sky-50/70 p-4">
                       <p className="text-sm font-bold text-[#0B3B66]">
-                        Serviços
+                        Todas as frentes
                       </p>
                       <div className="mt-3 grid grid-cols-2 gap-3">
                         <div>
                           <p className="text-2xl font-bold text-[#072F55]">
-                            {brNumber(model.termDashboardAppliedBilledServices)}
+                            {brNumber(model.termDashboardNegotiated)}
                           </p>
                           <p className="text-xs text-slate-500">faturados</p>
                         </div>
                         <div className="min-w-0 border-l border-sky-200 pl-3">
                           <p className="break-words text-lg font-bold leading-tight text-[#072F55]">
-                            {brCurrency(model.termDashboardAppliedBilledServicesValue)}
+                            {brCurrency(model.termDashboardAppliedBilledValue)}
                           </p>
                           <p className="mt-1 text-xs text-slate-500">valor</p>
                         </div>
