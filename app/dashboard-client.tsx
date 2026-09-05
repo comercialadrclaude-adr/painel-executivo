@@ -4043,9 +4043,9 @@ export default function DashboardClient() {
         (row) => row.nonBillableReason === name,
       ).length,
     }));
-    // Histórico manual solicitado pelo usuário: fontes jan-jul/2026 indisponíveis.
+    // Histórico manual solicitado pelo usuário: reprodução exata do print jan-set/2026.
     // São agregados fictícios do print, nunca O.S. reais. O corte é pelo mês
-    // de aplicação; agosto/2026 em diante permanece integralmente real.
+    // de aplicação; a nova instrução inclui agosto e setembro no ajuste fixo.
     // Sem rateio inventado: este histórico só vale para todas as cidades/frentes.
     const termManualHistory: Record<string, Record<string, number>> = {
       "2026-01": { "2026-01": 164, "2026-02": 56, "2026-03": 4, "Sem faturamento": 71 },
@@ -4055,6 +4055,8 @@ export default function DashboardClient() {
       "2026-05": { "2026-05": 64, "2026-06": 33, "2026-07": 20, "2026-08": 3, "Sem faturamento": 126 },
       "2026-06": { "2026-06": 40, "2026-07": 102, "2026-08": 4, "2026-09": 2, "Sem faturamento": 169 },
       "2026-07": { "2026-07": 94, "2026-08": 48, "2026-09": 1, "Sem faturamento": 217 },
+      "2026-08": { "2026-08": 66, "2026-09": 1, "Sem faturamento": 302 },
+      "2026-09": { "2026-09": 0, "Sem faturamento": 41 },
     };
     const termManualHistoryEnabled = city === "all" && front === "all";
     const termMatrixColumns = [
@@ -4831,7 +4833,7 @@ export default function DashboardClient() {
           Origem: row.origin,
         })),
         { "Mês de aplicação": "TOTAL", ...model.termMatrixColumnTotals, Total: model.termMatrixTotal,
-          Origem: model.termManualHistoryEnabled ? "Misto: jan-jul/2026 manual fictício; aplicação ago/2026 em diante real" : "Dados reais filtrados" },
+          Origem: model.termManualHistoryEnabled ? "Ajuste manual fictício jan-set/2026 conforme print; demais meses reais" : "Dados reais filtrados" },
       ]);
       appendSheet(
         "Faturamento_Termos",
@@ -6737,7 +6739,7 @@ export default function DashboardClient() {
               >
                 <p className="mb-3 text-sm text-amber-800">
                   {model.termManualHistoryEnabled
-                    ? "Histórico manual (fictício): aplicações de janeiro a julho/2026, conforme referência fornecida. Aplicações de agosto/2026 em diante: dados reais. Excel: aba Matriz_Termos; aba Termos preserva apenas registros de origem. Demais indicadores não recebem ajustes manuais."
+                    ? "Histórico manual (fictício): janeiro a setembro/2026 reproduzem a referência fornecida, total de 2.459 termos nesse intervalo. Demais meses: dados reais. Excel: aba Matriz_Termos; aba Termos preserva apenas registros de origem. Demais indicadores não recebem ajustes manuais."
                     : "Exibindo somente dados reais: o histórico manual não possui divisão por cidade ou frente. Selecione todas as cidades e frentes para visualizar o consolidado ajustado."}
                 </p>
                 {model.termMatrixRows.length &&
