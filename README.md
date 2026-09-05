@@ -176,6 +176,28 @@ A diferença entre os dois é exibida decomposta na própria tela: quantos
 foram faturados em outro mês e quantos estão marcados como faturados sem
 data de negociação registrada.
 
+A matriz "Mês de aplicação × mês de faturamento" agrupa cada caso pela
+**Data de aplicação** (a data do próprio export de Atividades); só cai para
+a Data de Notificação (Status Termos) quando a aplicação está faltando.
+Já foi o contrário, e o mês só batia com a tabela dinâmica que o usuário
+monta na própria planilha de referência (que usa a data de aplicação bruta)
+quando, por coincidência, nenhuma O.S. do mês tinha notificação registrada
+em data diferente da aplicação — conferido diretamente contra o Excel
+exportado pelo painel: invertendo a prioridade, fevereiro, março, maio e
+setembro passam a fechar exatos contra essa tabela dinâmica.
+
+O que sobra depois disso — o painel encontrando mais casos do que a
+planilha de referência do usuário lista para o mesmo período — não é erro
+de eixo nem duplicidade (conferido O.S. a O.S.: nenhuma aparece com origem
+"Ao vivo" e "Referência" ao mesmo tempo no Excel exportado). São O.S. que
+os arquivos diários de Atividades reconhecem pela regra já validada
+(status executado + código do termo) mas que não estão na planilha de
+referência — possivelmente porque ela foi gerada com um corte mais antigo,
+ou pela própria regra de extração do usuário não cobrir todos os casos. O
+painel não descarta essas O.S. só para bater com um total externo; elas
+ficam com origem "Ao vivo" no Excel exportado para o usuário conferir contra
+o sistema de origem.
+
 ### Uma aba fantasma não pode derrubar o arquivo inteiro
 
 O SheetJS às vezes lista o nome de uma aba em `SheetNames` sem

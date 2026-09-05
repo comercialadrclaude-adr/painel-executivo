@@ -237,3 +237,38 @@ test("flags each Termos export row with where it came from", async () => {
     /Origem: record\.fromReference \? "Referência" : "Ao vivo",/,
   );
 });
+
+// Conferido contra o Excel exportado pelo próprio painel (2.472 casos,
+// jan-set/2026): agrupar a matriz por Data Notificação (quando existe) em
+// vez da Data de aplicação fazia maio fechar em 243 contra os 246 que uma
+// tabela dinâmica pela data de aplicação bruta mostra — e o usuário monta
+// essa mesma tabela dinâmica na planilha dele para conferir o painel.
+// Invertendo a prioridade, maio (e fevereiro, março e setembro) fecham
+// exatamente; o que sobra depois disso é O.S. que os arquivos ao vivo
+// encontram e a planilha de referência do usuário não lista — dado
+// novo, não erro de eixo.
+test("groups the term matrix by application date first, notification only as fallback", async () => {
+  const dashboard = await dashboardSource();
+  const matrixStart = dashboard.indexOf(
+    "const termMatrixApplicationMonths = [",
+  );
+  assert.ok(matrixStart > 0, "termMatrixApplicationMonths not found");
+  const matrixBlock = dashboard.slice(
+    matrixStart,
+    dashboard.indexOf("const termMatrixRows = termMatrixApplicationMonths.map(", matrixStart) + 400,
+  );
+
+  assert.match(
+    matrixBlock,
+    /monthKey\(row\.application \?\? row\.notification\)/,
+  );
+  assert.doesNotMatch(
+    matrixBlock,
+    /monthKey\(row\.notification \?\? row\.application\)/,
+  );
+
+  assert.match(
+    dashboard,
+    /subtitle="Aplicação pela Data do Interior \(ou Data Notificação do Status Termos, quando a primeira faltar\)/,
+  );
+});

@@ -4056,10 +4056,16 @@ export default function DashboardClient() {
       )
     )
       termMatrixColumns.push("Sem faturamento");
+    // A data de aplicação (do próprio export de Atividades) manda; a
+    // notificação (Status Termos) só entra quando a aplicação está
+    // faltando. Antes era o contrário, e o mês só batia com o pivô que o
+    // usuário monta na própria planilha de referência (que usa a data de
+    // aplicação bruta) quando, por coincidência, nenhuma O.S. do mês tinha
+    // notificação registrada em data diferente da aplicação.
     const termMatrixApplicationMonths = [
       ...new Set(
         termCasesAllPeriods
-          .map((row) => monthKey(row.notification ?? row.application))
+          .map((row) => monthKey(row.application ?? row.notification))
           .filter(Boolean),
       ),
     ].sort();
@@ -4067,7 +4073,7 @@ export default function DashboardClient() {
       (applicationMonth) => {
         const applicationRows = termCasesAllPeriods.filter(
           (row) =>
-            monthKey(row.notification ?? row.application) === applicationMonth,
+            monthKey(row.application ?? row.notification) === applicationMonth,
         );
         const values = Object.fromEntries(
           termMatrixColumns.map((billingMonth) => [
@@ -6685,7 +6691,7 @@ export default function DashboardClient() {
               </div>
               <Panel
                 title="Mês de aplicação × mês de faturamento"
-                subtitle="Aplicação pela Data Notificação (Status Termos) ou Data do Interior × data do Faturamento Termos"
+                subtitle="Aplicação pela Data do Interior (ou Data Notificação do Status Termos, quando a primeira faltar) × data do Faturamento Termos"
               >
                 {model.termMatrixRows.length &&
                 model.termMatrixColumns.length ? (
