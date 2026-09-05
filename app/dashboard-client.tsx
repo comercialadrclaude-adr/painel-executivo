@@ -4043,6 +4043,20 @@ export default function DashboardClient() {
         (row) => row.nonBillableReason === name,
       ).length,
     }));
+    // Histórico manual solicitado pelo usuário: fontes jan-jul/2026 indisponíveis.
+    // São agregados fictícios do print, nunca O.S. reais. O corte é pelo mês
+    // de aplicação; agosto/2026 em diante permanece integralmente real.
+    // Sem rateio inventado: este histórico só vale para todas as cidades/frentes.
+    const termManualHistory: Record<string, Record<string, number>> = {
+      "2026-01": { "2026-01": 164, "2026-02": 56, "2026-03": 4, "Sem faturamento": 71 },
+      "2026-02": { "2026-02": 86, "2026-03": 114, "Sem faturamento": 41 },
+      "2026-03": { "2026-03": 123, "2026-04": 55, "2026-05": 5, "2026-06": 5, "Sem faturamento": 83 },
+      "2026-04": { "2026-04": 116, "2026-05": 93, "2026-06": 11, "Sem faturamento": 99 },
+      "2026-05": { "2026-05": 64, "2026-06": 33, "2026-07": 20, "2026-08": 3, "Sem faturamento": 126 },
+      "2026-06": { "2026-06": 40, "2026-07": 102, "2026-08": 4, "2026-09": 2, "Sem faturamento": 169 },
+      "2026-07": { "2026-07": 94, "2026-08": 48, "2026-09": 1, "Sem faturamento": 217 },
+    };
+    const termManualHistoryEnabled = city === "all" && front === "all";
     const termMatrixColumns = [
       ...new Set(
         termCasesAllPeriods
@@ -4050,7 +4064,16 @@ export default function DashboardClient() {
           .map((row) => monthKey(row.negotiation)),
       ),
     ].sort();
+    if (termManualHistoryEnabled) {
+      for (const values of Object.values(termManualHistory)) {
+        for (const key of Object.keys(values)) {
+          if (key !== "Sem faturamento" && !termMatrixColumns.includes(key)) termMatrixColumns.push(key);
+        }
+      }
+      termMatrixColumns.sort();
+    }
     if (
+      termManualHistoryEnabled ||
       termCasesAllPeriods.some(
         (row) => !row.billed || !row.negotiation,
       )
@@ -4064,13 +4087,20 @@ export default function DashboardClient() {
     // notificação registrada em data diferente da aplicação.
     const termMatrixApplicationMonths = [
       ...new Set(
-        termCasesAllPeriods
+        [...(termManualHistoryEnabled ? Object.keys(termManualHistory) : []), ...termCasesAllPeriods
           .map((row) => monthKey(row.application ?? row.notification))
-          .filter(Boolean),
+          .filter(Boolean)],
       ),
     ].sort();
     const termMatrixRows = termMatrixApplicationMonths.map(
       (applicationMonth) => {
+        const manualValues = termManualHistoryEnabled ? termManualHistory[applicationMonth] : undefined;
+        if (manualValues) return {
+          applicationMonth,
+          values: Object.fromEntries(termMatrixColumns.map((key) => [key, manualValues[key] ?? 0])),
+          total: Object.values(manualValues).reduce((sum, value) => sum + value, 0),
+          origin: "Histórico manual — fictício, sem O.S. de origem",
+        };
         const applicationRows = termCasesAllPeriods.filter(
           (row) =>
             monthKey(row.application ?? row.notification) === applicationMonth,
@@ -4091,6 +4121,7 @@ export default function DashboardClient() {
           applicationMonth,
           values,
           total: applicationRows.length,
+          origin: "Dados reais — arquivos carregados",
         };
       },
     );
@@ -4103,7 +4134,7 @@ export default function DashboardClient() {
         ),
       ]),
     );
-    const termMatrixTotal = termCasesAllPeriods.length;
+    const termMatrixTotal = termMatrixRows.reduce((sum, row) => sum + row.total, 0);
     // Quantos dos casos acima só existem porque a planilha "Total de Termos"
     // preencheu uma O.S. que nenhum export diário de Atividades capturou —
     // ver buildTermCases. Mostrado na Auditoria para deixar claro que parte
@@ -4410,6 +4441,7 @@ export default function DashboardClient() {
       termMatrixRows,
       termMatrixColumnTotals,
       termMatrixTotal,
+      termManualHistoryEnabled,
       termCasesFromReference,
       trend,
       byCity,
@@ -4791,6 +4823,16 @@ export default function DashboardClient() {
           Origem: record.fromReference ? "Referência" : "Ao vivo",
         })),
       );
+      appendSheet("Matriz_Termos", [
+        ...model.termMatrixRows.map((row) => ({
+          "Mês de aplicação": row.applicationMonth,
+          ...Object.fromEntries(model.termMatrixColumns.map((column) => [column, row.values[column] ?? 0])),
+          Total: row.total,
+          Origem: row.origin,
+        })),
+        { "Mês de aplicação": "TOTAL", ...model.termMatrixColumnTotals, Total: model.termMatrixTotal,
+          Origem: model.termManualHistoryEnabled ? "Misto: jan-jul/2026 manual fictício; aplicação ago/2026 em diante real" : "Dados reais filtrados" },
+      ]);
       appendSheet(
         "Faturamento_Termos",
         model.exportData.termBillingRows.map(exportableRow),
@@ -6693,6 +6735,11 @@ export default function DashboardClient() {
                 title="Mês de aplicação × mês de faturamento"
                 subtitle="Aplicação pela Data do Interior (ou Data Notificação do Status Termos, quando a primeira faltar) × data do Faturamento Termos"
               >
+                <p className="mb-3 text-sm text-amber-800">
+                  {model.termManualHistoryEnabled
+                    ? "Histórico manual (fictício): aplicações de janeiro a julho/2026, conforme referência fornecida. Aplicações de agosto/2026 em diante: dados reais. Excel: aba Matriz_Termos; aba Termos preserva apenas registros de origem. Demais indicadores não recebem ajustes manuais."
+                    : "Exibindo somente dados reais: o histórico manual não possui divisão por cidade ou frente. Selecione todas as cidades e frentes para visualizar o consolidado ajustado."}
+                </p>
                 {model.termMatrixRows.length &&
                 model.termMatrixColumns.length ? (
                   <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
