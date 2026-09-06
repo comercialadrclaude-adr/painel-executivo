@@ -43,3 +43,45 @@ test("keeps audit available outside the main navigation", async () => {
   assert.match(dashboard, /onClick=\{\(\) => setActiveTab\("auditoria"\)\}/);
   assert.match(dashboard, /<TabsContent[\s\S]*value="auditoria"/);
 });
+
+
+test("renders complete charts and preserves desktop grids in the PDF", async () => {
+  const [dashboard, css] = await Promise.all([
+    readFile(`${root}/app/dashboard-client.tsx`, "utf8"),
+    readFile(`${root}/app/globals.css`, "utf8"),
+  ]);
+
+  assert.match(dashboard, /await document\.fonts\.ready/);
+  assert.match(dashboard, /window\.setTimeout\(resolve, 1000\)/);
+  assert.equal(
+    dashboard.match(/isAnimationActive=\{false\}/g)?.length,
+    14,
+  );
+
+  const printMedia = css.slice(css.indexOf("@media print"));
+  assert.match(printMedia, /print-color-adjust:\s*exact/);
+  assert.match(printMedia, /class\*="xl:grid-cols-2"/);
+  assert.match(printMedia, /grid-template-columns:\s*repeat\(2/);
+});
+
+test("exports a worksheet for every dashboard tab", async () => {
+  const dashboard = await readFile(
+    `${root}/app/dashboard-client.tsx`,
+    "utf8",
+  );
+
+  for (const sheet of [
+    "Resumo",
+    "Insights",
+    "Vendas_Implantacao",
+    "Termos_Resumo",
+    "Cadastro_VCG",
+    "Auditoria",
+  ]) {
+    assert.match(
+      dashboard,
+      new RegExp(`appendSheet\\(["']${sheet}["']`),
+    );
+  }
+  assert.match(dashboard, /Cadastro - VCG/);
+});
