@@ -4712,7 +4712,7 @@ export default function DashboardClient() {
       insights: "Insights e oportunidades",
       vendas: "Vendas e Implantação",
       termos: "Termos",
-      vcg: "VCG",
+      vcg: "Cadastro - VCG",
       auditoria: "Auditoria",
     }[activeTab] ?? "Resumo executivo";
   const activeFilters = [
@@ -4744,13 +4744,17 @@ export default function DashboardClient() {
       window.removeEventListener("afterprint", finishExport);
     };
     window.addEventListener("afterprint", finishExport, { once: true });
+    await document.fonts.ready;
     await new Promise<void>((resolve) =>
       window.requestAnimationFrame(() =>
         window.requestAnimationFrame(() => resolve()),
       ),
     );
     window.dispatchEvent(new Event("resize"));
-    await new Promise<void>((resolve) => window.setTimeout(resolve, 500));
+    // Aguarda os ResponsiveContainer recalcularem todas as abas montadas
+    // antes de abrir a impressão. As animações dos gráficos ficam desativadas
+    // para que barras e linhas já estejam completas na captura do navegador.
+    await new Promise<void>((resolve) => window.setTimeout(resolve, 1000));
     window.print();
     window.setTimeout(finishExport, 250);
   }
@@ -4895,6 +4899,98 @@ export default function DashboardClient() {
           Indicador: "Serviço Avulso — linhas de cópias ignoradas",
           Valor: model.serviceAvulsoIgnoredRows,
         },
+      ]);
+      appendSheet("Insights", [
+        {
+          Seção: "Indicadores",
+          Indicador: "Casos com receita destravável",
+          Valor: revenueInsights.recoverableCases,
+        },
+        {
+          Seção: "Indicadores",
+          Indicador: "Potencial estimado",
+          Valor: revenueInsights.recoverableRevenue,
+        },
+        {
+          Seção: "Indicadores",
+          Indicador: "Ganho possível na conversão VCG",
+          Valor: revenueInsights.conversionOpportunity,
+        },
+        ...revenueInsights.actions.map((insight) => ({
+          Seção: "Plano de ação",
+          Indicador: insight.title,
+          Prioridade: insight.priority,
+          Diagnóstico: insight.finding,
+          "Ação recomendada": insight.action,
+          Impacto: insight.impact,
+        })),
+        ...revenueInsights.citiesBelowAverage.map((item) => ({
+          Seção: "Cidades abaixo da média",
+          Indicador: item.name,
+          Valor: item.value,
+        })),
+      ]);
+      appendSheet("Vendas_Implantacao", [
+        { Seção: "Vendas", Indicador: "Total de vendas", Valor: model.salesTotal },
+        { Seção: "Vendas", Indicador: "Venda comercial", Valor: model.commercial },
+        { Seção: "Vendas", Indicador: "Faturável", Valor: model.vcgSales },
+        { Seção: "Vendas", Indicador: "Outros Canais", Valor: model.otherSales },
+        ...model.salesByTeam.map((item) => ({
+          Seção: "Ranking de vendas por equipe",
+          Indicador: item.name,
+          Valor: item.value,
+        })),
+        ...model.salesByCity.map((item) => ({
+          Seção: "Ranking de vendas por cidade",
+          Indicador: item.name,
+          Valor: item.value,
+        })),
+        { Seção: "Implantação", Indicador: "Total", Valor: model.implantationTotal },
+        { Seção: "Implantação", Indicador: "Serviços", Valor: model.implServices },
+        { Seção: "Implantação", Indicador: "VCG", Valor: model.implVcg },
+        { Seção: "Implantação", Indicador: "Faturadas", Valor: model.realizedBilled },
+        { Seção: "Implantação", Indicador: "Não faturadas - Social", Valor: model.realizedSocial },
+        { Seção: "Implantação", Indicador: "Backlog", Valor: model.realizedBacklog },
+        { Seção: "Implantação", Indicador: "Clientes sem cadastro", Valor: model.realizedWithoutRegistration },
+        { Seção: "Faturamento", Indicador: "Valor faturado", Valor: model.billedValue },
+      ]);
+      appendSheet("Termos_Resumo", [
+        { Indicador: "Termos aplicados", Valor: model.termsProduced },
+        { Indicador: "Comercial", Valor: model.termServices },
+        { Indicador: "VCG", Valor: model.termVcg },
+        { Indicador: "Aplicados neste mês e já faturados", Valor: model.termDashboardNegotiated },
+        { Indicador: "Valor destes termos", Valor: model.termDashboardAppliedBilledValue },
+        { Indicador: "Termos faturados no período", Valor: model.termDashboardBilledInPeriod },
+        { Indicador: "Valor faturado no período", Valor: model.termDashboardNegotiatedValue },
+        { Indicador: "Aguardando no prazo", Valor: model.termDashboardWaitingOnTime },
+        { Indicador: "Aguardando vencidos", Valor: model.termDashboardWaitingExpired },
+        { Indicador: "Sem Status", Valor: model.termDashboardNoStatus },
+        { Indicador: "Cancelados", Valor: model.termDashboardCancelled },
+        { Indicador: "Isentos", Valor: model.termDashboardNonBillable },
+        { Indicador: "Faturáveis", Valor: model.termDashboardBillableQueue },
+        { Indicador: "Previsão de faturamento", Valor: model.termDashboardBillableQueueForecast },
+      ]);
+      appendSheet("Cadastro_VCG", [
+        { Seção: "Indicadores", Indicador: "O.S. percorridas", Valor: model.visited },
+        { Seção: "Indicadores", Indicador: "Resultados do Forms", Valor: model.results },
+        { Seção: "Indicadores", Indicador: "Matrículas únicas faturáveis", Valor: model.vcgFaturable },
+        { Seção: "Indicadores", Indicador: "Efetividade (%)", Valor: model.effectiveness * 100 },
+        ...model.formServicesVisible.map((item) => ({
+          Seção: "Melhorias e faturáveis",
+          Indicador: item.name,
+          Valor: item.value,
+        })),
+        ...model.teams.map((team) => ({
+          Seção: "Equipes",
+          Indicador: team.team,
+          "O.S. percorridas": team.visited,
+          "Média de O.S./dia": team.averageDay,
+          Exec: team.exec,
+          Exoc: team.exoc,
+          Resultados: team.results,
+          Faturáveis: team.faturable,
+          "Efetividade (%)": team.effectiveness * 100,
+        })),
       ]);
       appendSheet(
         "Atividades",
@@ -5586,7 +5682,7 @@ export default function DashboardClient() {
                 >
                   <div className="h-[260px] sm:h-[300px]">
                     <ResponsiveContainer width="100%" height="100%">
-                      <LineChart
+                      <Line isAnimationActive={false}Chart
                         data={model.trend}
                         margin={{ top: 15, right: 10, left: -20 }}
                       >
@@ -5595,19 +5691,19 @@ export default function DashboardClient() {
                         <YAxis tick={{ fontSize: 11 }} />
                         <Tooltip content={<ChartTip />} />
                         <Legend wrapperStyle={{ fontSize: 11 }} />
-                        <Line
+                        <Line isAnimationActive={false}
                           type="monotone"
                           dataKey="Vendas"
                           stroke={COLORS.blue2}
                           strokeWidth={3}
                         />
-                        <Line
+                        <Line isAnimationActive={false}
                           type="monotone"
                           dataKey="Implantações"
                           stroke={COLORS.green}
                           strokeWidth={3}
                         />
-                        <Line
+                        <Line isAnimationActive={false}
                           type="monotone"
                           dataKey="Termos"
                           stroke={COLORS.cyan}
@@ -5861,7 +5957,7 @@ export default function DashboardClient() {
                 >
                   <div className="h-[300px] sm:h-[340px]">
                     <ResponsiveContainer width="100%" height="100%">
-                      <BarChart
+                      <Bar isAnimationActive={false}Chart
                         data={model.salesByTeam}
                         layout="vertical"
                         margin={{ left: 28, right: 42 }}
@@ -5875,7 +5971,7 @@ export default function DashboardClient() {
                           tick={{ fontSize: 10 }}
                         />
                         <Tooltip content={<ChartTip />} />
-                        <Bar dataKey="value" name="Vendas" fill={COLORS.blue2} radius={[0, 6, 6, 0]}>
+                        <Bar isAnimationActive={false} dataKey="value" name="Vendas" fill={COLORS.blue2} radius={[0, 6, 6, 0]}>
                           <LabelList dataKey="value" position="right" className="fill-slate-700 text-[10px]" />
                         </Bar>
                       </BarChart>
@@ -5889,7 +5985,7 @@ export default function DashboardClient() {
                 >
                   <div className="h-[300px] sm:h-[340px]">
                     <ResponsiveContainer width="100%" height="100%">
-                      <BarChart
+                      <Bar isAnimationActive={false}Chart
                         data={model.salesByCity}
                         layout="vertical"
                         margin={{ left: 28, right: 42 }}
@@ -5903,7 +5999,7 @@ export default function DashboardClient() {
                           tick={{ fontSize: 10 }}
                         />
                         <Tooltip content={<ChartTip />} />
-                        <Bar dataKey="value" name="Vendas" fill={COLORS.cyan} radius={[0, 6, 6, 0]}>
+                        <Bar isAnimationActive={false} dataKey="value" name="Vendas" fill={COLORS.cyan} radius={[0, 6, 6, 0]}>
                           <LabelList dataKey="value" position="right" className="fill-slate-700 text-[10px]" />
                         </Bar>
                       </BarChart>
@@ -5919,7 +6015,7 @@ export default function DashboardClient() {
                 >
                   <div className="h-[280px] sm:h-[320px]">
                     <ResponsiveContainer width="100%" height="100%">
-                      <BarChart
+                      <Bar isAnimationActive={false}Chart
                         data={model.salesByFront}
                         margin={{ top: 28, right: 18, bottom: 12, left: -10 }}
                       >
@@ -5932,7 +6028,7 @@ export default function DashboardClient() {
                         />
                         <YAxis type="number" allowDecimals={false} width={40} />
                         <Tooltip content={<ChartTip />} />
-                        <Bar
+                        <Bar isAnimationActive={false}
                           dataKey="value"
                           name="Vendas"
                           radius={[8, 8, 0, 0]}
@@ -6082,7 +6178,7 @@ export default function DashboardClient() {
                 >
                   <div className="h-[300px] sm:h-[350px]">
                     <ResponsiveContainer width="100%" height="100%">
-                      <BarChart
+                      <Bar isAnimationActive={false}Chart
                         data={model.byCity}
                         margin={{ top: 28, right: 12, bottom: 76, left: 4 }}
                       >
@@ -6109,7 +6205,7 @@ export default function DashboardClient() {
                           tick={{ fontSize: 10 }}
                         />
                         <Tooltip content={<ChartTip />} />
-                        <Bar
+                        <Bar isAnimationActive={false}
                           dataKey="implantations"
                           name="Implantações"
                           fill={COLORS.green}
@@ -6450,7 +6546,7 @@ export default function DashboardClient() {
                 <div className="overflow-x-auto pb-2">
                   <div className="h-[340px] min-w-[780px] sm:h-[390px]">
                     <ResponsiveContainer width="100%" height="100%">
-                      <BarChart
+                      <Bar isAnimationActive={false}Chart
                         data={model.socialImplantationsByCity}
                         margin={{ top: 28, right: 18, bottom: 58, left: -10 }}
                       >
@@ -6471,7 +6567,7 @@ export default function DashboardClient() {
                           align="right"
                           wrapperStyle={{ fontSize: 11, top: 0 }}
                         />
-                        <Bar
+                        <Bar isAnimationActive={false}
                           dataKey="services"
                           name="Serviços"
                           fill={COLORS.blue2}
@@ -6483,7 +6579,7 @@ export default function DashboardClient() {
                             className="fill-slate-700 text-[10px]"
                           />
                         </Bar>
-                        <Bar
+                        <Bar isAnimationActive={false}
                           dataKey="vcg"
                           name="VCG"
                           fill={COLORS.green}
@@ -6790,7 +6886,7 @@ export default function DashboardClient() {
                 >
                   <div className="h-[280px]">
                     <ResponsiveContainer width="100%" height="100%">
-                      <BarChart
+                      <Bar isAnimationActive={false}Chart
                         data={model.termStatusDistribution}
                         layout="vertical"
                         margin={{ top: 8, right: 38, left: 12, bottom: 8 }}
@@ -6807,7 +6903,7 @@ export default function DashboardClient() {
                           tick={{ fontSize: 11 }}
                         />
                         <Tooltip content={<ChartTip />} />
-                        <Bar
+                        <Bar isAnimationActive={false}
                           dataKey="value"
                           name="Termos"
                           radius={[0, 6, 6, 0]}
@@ -7225,7 +7321,7 @@ export default function DashboardClient() {
                 >
                   <div className="h-[210px] sm:h-[230px]">
                     <ResponsiveContainer width="100%" height="100%">
-                      <BarChart
+                      <Bar isAnimationActive={false}Chart
                         data={model.termNonBillableReasons}
                         margin={{ top: 26, right: 18, left: -12, bottom: 4 }}
                       >
@@ -7242,7 +7338,7 @@ export default function DashboardClient() {
                         />
                         <YAxis allowDecimals={false} />
                         <Tooltip content={<ChartTip />} />
-                        <Bar
+                        <Bar isAnimationActive={false}
                           dataKey="value"
                           name="O.S."
                           fill={COLORS.red}
@@ -7498,7 +7594,7 @@ export default function DashboardClient() {
                         />
                         <Tooltip content={<ChartTip />} />
                         <Legend wrapperStyle={{ fontSize: 11 }} />
-                        <Bar
+                        <Bar isAnimationActive={false}
                           yAxisId="count"
                           dataKey="visited"
                           name="O.S. percorridas"
@@ -7510,7 +7606,7 @@ export default function DashboardClient() {
                             className="fill-slate-700 text-[10px]"
                           />
                         </Bar>
-                        <Bar
+                        <Bar isAnimationActive={false}
                           yAxisId="count"
                           dataKey="results"
                           name="Resultados"
@@ -7522,7 +7618,7 @@ export default function DashboardClient() {
                             className="fill-slate-700 text-[10px]"
                           />
                         </Bar>
-                        <Line
+                        <Line isAnimationActive={false}
                           yAxisId="percent"
                           type="monotone"
                           dataKey="effectivenessPct"
