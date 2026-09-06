@@ -7457,22 +7457,9 @@ export default function DashboardClient() {
                   tone="green"
                 />
                 <KpiCard
-                  label="Faturáveis do Forms — matrículas únicas"
-                  value={brNumber(model.vcgFaturableForms)}
-                  note={`${brNumber(model.vcgFaturableFormRecords - model.vcgFaturableForms)} resposta${model.vcgFaturableFormRecords - model.vcgFaturableForms === 1 ? "" : "s"} repetida${model.vcgFaturableFormRecords - model.vcgFaturableForms === 1 ? "" : "s"} desconsiderada${model.vcgFaturableFormRecords - model.vcgFaturableForms === 1 ? "" : "s"} · ${periodLabel}`}
-                  icon={FileSpreadsheet}
-                  tone="green"
-                />
-                <KpiCard
-                  label="Faturáveis base Field"
-                  value={brNumber(model.vcgFaturableOs)}
-                  note={`O.S. 313001 finalizadas · matrículas únicas · ${periodLabel}`}
-                  icon={FileCheck2}
-                />
-                <KpiCard
-                  label="Total de faturáveis"
+                  label="Matrículas únicas faturáveis"
                   value={brNumber(model.vcgFaturable)}
-                  note={`${brNumber(model.vcgFaturableForms)} matrículas únicas Forms + ${brNumber(model.vcgFaturableOs)} Base − ${brNumber(model.vcgFaturableOverlap)} presentes nas duas fontes = ${brNumber(model.vcgFaturable)} matrículas únicas`}
+                  note={`Forms e base Field consolidados, sem duplicidades · ${periodLabel}`}
                   icon={CircleDollarSign}
                   tone="green"
                 />
