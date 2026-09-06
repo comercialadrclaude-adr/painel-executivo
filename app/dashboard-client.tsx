@@ -5450,7 +5450,7 @@ export default function DashboardClient() {
                 className={DASHBOARD_TAB_CLASS}
               >
                 <Users />
-                VCG
+                Cadastro - VCG
               </TabsTrigger>
               <TabsTrigger
                 value="insights"
