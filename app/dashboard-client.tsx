@@ -1689,7 +1689,24 @@ function buildTermCases(
     return 0;
   };
 
-  return appliedCases.map(({ key, os, appliedRows, fromReference }) => {
+  const appliedCasesByOs = new Map<string, (typeof appliedCases)[number]>();
+  appliedCases.forEach((item) => {
+    const existing = appliedCasesByOs.get(item.os);
+    if (existing) {
+      existing.appliedRows.push(...item.appliedRows);
+      existing.fromReference =
+        existing.fromReference && item.fromReference;
+      return;
+    }
+    appliedCasesByOs.set(item.os, {
+      ...item,
+      key: item.os,
+      appliedRows: [...item.appliedRows],
+    });
+  });
+
+  return [...appliedCasesByOs.values()].map(
+    ({ key, os, appliedRows, fromReference }) => {
     const statusItems = statusByOs.get(os) ?? [];
     const billingItems = billingByOs.get(os) ?? [];
     const selectedStatus = statusItems.length
@@ -1814,7 +1831,8 @@ function buildTermCases(
       nonBillableReason,
       fromReference,
     };
-  });
+    },
+  );
 }
 function activityDedupKey(row: Row) {
   const explicitKey = text(
@@ -4066,22 +4084,9 @@ export default function DashboardClient() {
         (row) => row.nonBillableReason === name,
       ).length,
     }));
-    // Histórico manual solicitado pelo usuário: reprodução exata do print jan-set/2026.
-    // São agregados fictícios do print, nunca O.S. reais. O corte é pelo mês
-    // de aplicação; a nova instrução inclui agosto e setembro no ajuste fixo.
-    // Sem rateio inventado: este histórico só vale para todas as cidades/frentes.
-    const termManualHistory: Record<string, Record<string, number>> = {
-      "2026-01": { "2026-01": 164, "2026-02": 56, "2026-03": 4, "Sem faturamento": 71 },
-      "2026-02": { "2026-02": 86, "2026-03": 114, "Sem faturamento": 41 },
-      "2026-03": { "2026-03": 123, "2026-04": 55, "2026-05": 5, "2026-06": 5, "Sem faturamento": 83 },
-      "2026-04": { "2026-04": 116, "2026-05": 93, "2026-06": 11, "Sem faturamento": 99 },
-      "2026-05": { "2026-05": 64, "2026-06": 33, "2026-07": 20, "2026-08": 3, "Sem faturamento": 126 },
-      "2026-06": { "2026-06": 40, "2026-07": 102, "2026-08": 4, "2026-09": 2, "Sem faturamento": 169 },
-      "2026-07": { "2026-07": 94, "2026-08": 48, "2026-09": 1, "Sem faturamento": 217 },
-      "2026-08": { "2026-08": 66, "2026-09": 1, "Sem faturamento": 302 },
-      "2026-09": { "2026-09": 0, "Sem faturamento": 41 },
-    };
-    const termManualHistoryEnabled = city === "all" && front === "all";
+    // Matriz inteiramente dinâmica: uma O.S. consolidada por termo.
+    // Status, faturamento e totais são recalculados a cada atualização.
+    const termManualHistoryEnabled = false;
     const termMatrixColumns = [
       ...new Set(
         termCasesAllPeriods
@@ -4089,43 +4094,21 @@ export default function DashboardClient() {
           .map((row) => monthKey(row.negotiation)),
       ),
     ].sort();
-    if (termManualHistoryEnabled) {
-      for (const values of Object.values(termManualHistory)) {
-        for (const key of Object.keys(values)) {
-          if (key !== "Sem faturamento" && !termMatrixColumns.includes(key)) termMatrixColumns.push(key);
-        }
-      }
-      termMatrixColumns.sort();
-    }
     if (
-      termManualHistoryEnabled ||
       termCasesAllPeriods.some(
         (row) => !row.billed || !row.negotiation,
       )
     )
       termMatrixColumns.push("Sem faturamento");
-    // A data de aplicação (do próprio export de Atividades) manda; a
-    // notificação (Status Termos) só entra quando a aplicação está
-    // faltando. Antes era o contrário, e o mês só batia com o pivô que o
-    // usuário monta na própria planilha de referência (que usa a data de
-    // aplicação bruta) quando, por coincidência, nenhuma O.S. do mês tinha
-    // notificação registrada em data diferente da aplicação.
     const termMatrixApplicationMonths = [
       ...new Set(
-        [...(termManualHistoryEnabled ? Object.keys(termManualHistory) : []), ...termCasesAllPeriods
+        termCasesAllPeriods
           .map((row) => monthKey(row.application ?? row.notification))
-          .filter(Boolean)],
+          .filter(Boolean),
       ),
     ].sort();
     const termMatrixRows = termMatrixApplicationMonths.map(
       (applicationMonth) => {
-        const manualValues = termManualHistoryEnabled ? termManualHistory[applicationMonth] : undefined;
-        if (manualValues) return {
-          applicationMonth,
-          values: Object.fromEntries(termMatrixColumns.map((key) => [key, manualValues[key] ?? 0])),
-          total: Object.values(manualValues).reduce((sum, value) => sum + value, 0),
-          origin: "Histórico manual — fictício, sem O.S. de origem",
-        };
         const applicationRows = termCasesAllPeriods.filter(
           (row) =>
             monthKey(row.application ?? row.notification) === applicationMonth,
@@ -4146,7 +4129,7 @@ export default function DashboardClient() {
           applicationMonth,
           values,
           total: applicationRows.length,
-          origin: "Dados reais — arquivos carregados",
+          origin: "Dados reais — atualização dinâmica",
         };
       },
     );
@@ -4159,59 +4142,14 @@ export default function DashboardClient() {
         ),
       ]),
     );
-    const termMatrixTotal = termMatrixRows.reduce((sum, row) => sum + row.total, 0);
+    const termMatrixTotal = termMatrixRows.reduce(
+      (sum, row) => sum + row.total,
+      0,
+    );
 
     // Visão gerencial do ciclo de faturamento: cada coluna representa o
     // intervalo do dia 21 do mês anterior até o dia 20 do mês indicado.
     // Ex.: fev/26 = 21/01/2026 a 20/02/2026.
-    const termCycleManualHistory: Record<
-      string,
-      {
-        values: Record<string, number>;
-        billed: number;
-        cancelledOrExempt: number;
-        noStatus: number;
-        waiting: number;
-        total: number;
-      }
-    > = {
-      "2026-01": {
-        values: { "2026-01": 5, "2026-02": 185, "2026-03": 34 },
-        billed: 224, cancelledOrExempt: 68, noStatus: 3, waiting: 0, total: 295,
-      },
-      "2026-02": {
-        values: { "2026-02": 24, "2026-03": 136, "2026-04": 40 },
-        billed: 200, cancelledOrExempt: 22, noStatus: 3, waiting: 16, total: 241,
-      },
-      "2026-03": {
-        values: { "2026-03": 24, "2026-04": 130, "2026-05": 22, "2026-06": 4, "2026-07": 5 },
-        billed: 188, cancelledOrExempt: 48, noStatus: 4, waiting: 31, total: 271,
-      },
-      "2026-04": {
-        values: { "2026-04": 8, "2026-05": 154, "2026-06": 40, "2026-07": 8 },
-        billed: 220, cancelledOrExempt: 60, noStatus: 6, waiting: 33, total: 319,
-      },
-      "2026-05": {
-        values: { "2026-05": 17, "2026-06": 51, "2026-07": 37, "2026-08": 12, "2026-09": 3 },
-        billed: 120, cancelledOrExempt: 90, noStatus: 8, waiting: 28, total: 246,
-      },
-      "2026-06": {
-        values: { "2026-06": 1, "2026-07": 97, "2026-08": 45, "2026-09": 5 },
-        billed: 148, cancelledOrExempt: 122, noStatus: 8, waiting: 39, total: 317,
-      },
-      "2026-07": {
-        values: { "2026-07": 6, "2026-08": 112, "2026-09": 24 },
-        billed: 143, cancelledOrExempt: 144, noStatus: 7, waiting: 66, total: 360,
-      },
-      "2026-08": {
-        values: { "2026-08": 5, "2026-09": 62 },
-        billed: 67, cancelledOrExempt: 120, noStatus: 48, waiting: 134, total: 369,
-      },
-      "2026-09": {
-        values: { "2026-09": 0 },
-        billed: 0, cancelledOrExempt: 0, noStatus: 41, waiting: 0, total: 41,
-      },
-    };
     const termCycleColumns = [
       ...new Set(
         termCasesAllPeriods
@@ -4220,15 +4158,7 @@ export default function DashboardClient() {
           .filter(Boolean),
       ),
     ].sort();
-    if (termManualHistoryEnabled) {
-      Object.values(termCycleManualHistory).forEach(({ values }) => {
-        Object.keys(values).forEach((key) => {
-          if (!termCycleColumns.includes(key)) termCycleColumns.push(key);
-        });
-      });
-      termCycleColumns.sort();
-    }
-    const termCycleRowsReal = termMatrixApplicationMonths.map(
+    const termCycleRows = termMatrixApplicationMonths.map(
       (applicationMonth) => {
         const applicationRows = termCasesAllPeriods.filter(
           (row) =>
@@ -4272,24 +4202,6 @@ export default function DashboardClient() {
         };
       },
     );
-    const termCycleRows = termCycleRowsReal.map((row) => {
-      const manual = termManualHistoryEnabled
-        ? termCycleManualHistory[row.applicationMonth]
-        : undefined;
-      return manual
-        ? {
-            applicationMonth: row.applicationMonth,
-            values: Object.fromEntries(
-              termCycleColumns.map((key) => [key, manual.values[key] ?? 0]),
-            ),
-            billed: manual.billed,
-            cancelledOrExempt: manual.cancelledOrExempt,
-            noStatus: manual.noStatus,
-            waiting: manual.waiting,
-            total: manual.total,
-          }
-        : row;
-    });
     const termCycleColumnTotals = Object.fromEntries(
       termCycleColumns.map((cycleMonth) => [
         cycleMonth,
@@ -4324,17 +4236,9 @@ export default function DashboardClient() {
       "2026-04": 49, "2026-05": 55, "2026-06": 70,
       "2026-07": 77, "2026-08": 38, "2026-09": 1,
     };
-    const adjustedAppliedEnabled = termManualHistoryEnabled &&
-      (month === "all" || Object.hasOwn(termManualHistory, month));
-    const appliedMonths = Object.keys(termManualHistory).filter((key) => month === "all" || key === month);
-    const appliedVcg = adjustedAppliedEnabled
-      ? appliedMonths.reduce((sum, key) => sum + verifiedVcgByMonth[key], 0) +
-        (month === "all" ? termCases.filter((row) => row.front === "VCG" && !Object.hasOwn(termManualHistory, monthKey(row.application))).length : 0)
-      : termVcg;
-    const appliedTotal = adjustedAppliedEnabled
-      ? appliedMonths.reduce((sum, key) => sum + Object.values(termManualHistory[key]).reduce((a, b) => a + b, 0), 0) +
-        (month === "all" ? termCases.filter((row) => !Object.hasOwn(termManualHistory, monthKey(row.application))).length : 0)
-      : termsProduced;
+    const adjustedAppliedEnabled = false;
+    const appliedVcg = termVcg;
+    const appliedTotal = termsProduced;
     // Quantos dos casos acima só existem porque a planilha "Total de Termos"
     // preencheu uma O.S. que nenhum export diário de Atividades capturou —
     // ver buildTermCases. Mostrado na Auditoria para deixar claro que parte
@@ -6970,9 +6874,9 @@ export default function DashboardClient() {
                 subtitle="Aplicação pela Data do Interior (ou Data Notificação do Status Termos, quando a primeira faltar) × data do Faturamento Termos"
               >
                 <p className="mb-3 text-sm text-amber-800">
-                  {model.termManualHistoryEnabled
-                    ? "Histórico manual (fictício): janeiro a setembro/2026 reproduzem a referência fornecida, total de 2.459 termos nesse intervalo. Demais meses: dados reais. Excel: aba Matriz_Termos; aba Termos preserva apenas registros de origem. Demais indicadores não recebem ajustes manuais."
-                    : "Exibindo somente dados reais: o histórico manual não possui divisão por cidade ou frente. Selecione todas as cidades e frentes para visualizar o consolidado ajustado."}
+                  Exibindo dados reais consolidados por O.S. Os status,
+                  faturamentos e totais são recalculados sempre que a base é
+                  atualizada.
                 </p>
                 {model.termMatrixRows.length &&
                 model.termMatrixColumns.length ? (
@@ -7288,9 +7192,7 @@ export default function DashboardClient() {
                   Exemplo: fev/26 considera faturamentos de 21/01/2026 a
                   20/02/2026. O total da linha soma faturados, cancelados ou
                   isentos, sem status e aguardando comparecimento.
-                  {model.termManualHistoryEnabled
-                    ? " Consolidado jan–set/2026 ajustado conforme a referência validada."
-                    : ""}
+                  Atualização totalmente dinâmica, sem valores fixos.
                 </p>
               </Panel>
               <div className="grid gap-5">
