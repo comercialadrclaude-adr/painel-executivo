@@ -1635,36 +1635,35 @@ function buildTermCases(
       String(index);
     return { key: `${os}|${applicationId}`, os, appliedRows: [row], fromReference };
   };
-  const sourceKey = (item: (typeof appliedCases)[number]) => {
+  const sourceCoverageKey = (
+    item: (typeof appliedCases)[number],
+  ) => {
     const dates = item.appliedRows
       .map(activityDate)
       .filter(Boolean) as Date[];
     const applicationDate = dates.length
       ? new Date(Math.min(...dates.map(Number)))
       : null;
-    return `${item.os}|${dateKey(applicationDate) || item.key}`;
+    return `${item.os}|${monthKey(applicationDate) || item.key}`;
   };
 
-  // A planilha histórica validada é a fonte autoritativa para aplicações
-  // antigas que os exports diários não trazem por completo. Ela não fixa
-  // status nem faturamento: essas informações continuam vindo das bases
-  // atuais e são recalculadas a cada atualização.
-  const referenceCasesBySourceKey = new Map<
-    string,
-    (typeof appliedCases)[number]
-  >();
+  // A referência histórica é autoritativa nos meses e O.S. que cobre.
+  // Mantemos todas as aplicações distintas dela; o arquivo diário só
+  // acrescenta uma O.S. quando aquele protocolo ainda não consta naquele
+  // mês. Assim diferenças de dia entre exports não duplicam o histórico,
+  // e meses novos continuam crescendo normalmente.
+  const referenceCoverageKeys = new Set<string>();
   referenceRows.forEach((row, index) => {
     const item = toAppliedCase(row, index, true);
     if (!item) return;
-    referenceCasesBySourceKey.set(sourceKey(item), item);
+    referenceCoverageKeys.add(sourceCoverageKey(item));
+    appliedCases.push(item);
   });
-  appliedCases.push(...referenceCasesBySourceKey.values());
 
   activities.forEach((row, index) => {
     const item = toAppliedCase(row, index, false);
     if (!item) return;
-    const key = sourceKey(item);
-    if (referenceCasesBySourceKey.has(key)) return;
+    if (referenceCoverageKeys.has(sourceCoverageKey(item))) return;
     appliedCases.push(item);
   });
 
