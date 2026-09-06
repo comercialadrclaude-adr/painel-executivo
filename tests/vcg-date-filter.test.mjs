@@ -35,7 +35,7 @@ test("keeps the VCG faturable sources separated in the summary", async () => {
   assert.match(dashboard, /label="Faturáveis do Forms — matrículas únicas"/);
   assert.match(dashboard, /value=\{brNumber\(model\.vcgFaturableForms\)\}/);
   assert.match(dashboard, /repetida.*desconsiderada/);
-  assert.match(dashboard, /label="Faturáveis da Base Interior"/);
+  assert.match(dashboard, /label="Faturáveis base Field"/);
   assert.match(dashboard, /label="Total de faturáveis"/);
 });
 
