@@ -9,7 +9,7 @@ const source = readFileSync(
 
 test('term matrices stay dynamic and deduplicate applications by O.S. and date', () => {
   assert.match(source, /const appliedCasesByOsAndDate = new Map/);
-  assert.match(source, /appliedCasesByOsAndDate\.set\(item\.os/);
+  assert.match(source, /appliedCasesByOsAndDate\.set\(groupKey/);
   assert.match(source, /const termManualHistoryEnabled = false/);
   assert.doesNotMatch(source, /const termManualHistory:/);
   assert.doesNotMatch(source, /const termCycleManualHistory:/);
