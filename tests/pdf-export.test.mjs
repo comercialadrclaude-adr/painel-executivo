@@ -62,6 +62,11 @@ test("renders complete charts and preserves desktop grids in the PDF", async () 
   assert.match(printMedia, /print-color-adjust:\s*exact/);
   assert.match(printMedia, /class\*="xl:grid-cols-2"/);
   assert.match(printMedia, /grid-template-columns:\s*repeat\(2/);
+  assert.match(dashboard, /querySelectorAll<HTMLElement>\("\.recharts-wrapper"\)/);
+  assert.match(dashboard, /new XMLSerializer\(\)\.serializeToString\(clone\)/);
+  assert.match(dashboard, /image\.className = "print-chart-snapshot"/);
+  assert.match(dashboard, /await image\.decode\(\)/);
+  assert.match(printMedia, /recharts-wrapper:has\(> \.print-chart-snapshot\) > svg/);
 });
 
 test("exports a worksheet for every dashboard tab", async () => {
