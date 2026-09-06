@@ -4175,15 +4175,16 @@ export default function DashboardClient() {
             ).length,
           ]),
         );
+        // A situação atual da O.S. define uma única coluna. Casos
+        // genéricos, sociais ou com ligação inativa continuam sinalizados
+        // como isentos nos indicadores próprios, mas não podem esconder uma
+        // mudança posterior para Sem Status, Aguardando ou Faturado.
         const cancelledOrExempt = applicationRows.filter(
-          (row) =>
-            !row.billed &&
-            (row.status === "Cancelado" || row.nonBillable),
+          (row) => !row.billed && row.status === "Cancelado",
         ).length;
         const waiting = applicationRows.filter(
           (row) =>
             !row.billed &&
-            !row.nonBillable &&
             row.status === "Aguardando comparecimento",
         ).length;
         const noStatus =
