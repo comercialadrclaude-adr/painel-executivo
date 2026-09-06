@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Activity,
   AlertTriangle,
+  ArrowUp,
   Building2,
   CalendarDays,
   CheckCircle2,
@@ -2524,6 +2525,19 @@ export default function DashboardClient() {
   const [closedImplantationSnapshots, setClosedImplantationSnapshots] =
     useState<ClosedImplantationSnapshots>({});
   const [closedImplantationRoot, setClosedImplantationRoot] = useState("");
+  const [showBackToTop, setShowBackToTop] = useState(false);
+
+  useEffect(() => {
+    const updateBackToTopVisibility = () =>
+      setShowBackToTop(window.scrollY > 480);
+
+    updateBackToTopVisibility();
+    window.addEventListener("scroll", updateBackToTopVisibility, {
+      passive: true,
+    });
+    return () =>
+      window.removeEventListener("scroll", updateBackToTopVisibility);
+  }, []);
 
   function applyDataStore(next: DataStore) {
     setStore(next);
@@ -6856,34 +6870,35 @@ export default function DashboardClient() {
                   title="Motivos de Isenção"
                   subtitle="Uma O.S. por motivo principal; Nome Genérico, Social e situação da ligação não se duplicam"
                 >
-                  <div className="h-[260px]">
+                  <div className="h-[300px]">
                     <ResponsiveContainer width="100%" height="100%">
                       <BarChart
                         data={model.termNonBillableReasons}
-                        layout="vertical"
-                        margin={{ top: 12, right: 42, left: 10, bottom: 8 }}
+                        margin={{ top: 30, right: 12, left: -18, bottom: 12 }}
                       >
                         <CartesianGrid
                           strokeDasharray="3 3"
-                          horizontal={false}
+                          vertical={false}
                         />
-                        <XAxis type="number" allowDecimals={false} />
-                        <YAxis
-                          type="category"
+                        <XAxis
                           dataKey="name"
-                          width={126}
+                          interval={0}
+                          height={52}
                           tick={{ fontSize: 11 }}
+                          tickLine={false}
                         />
+                        <YAxis allowDecimals={false} />
                         <Tooltip content={<ChartTip />} />
                         <Bar
                           dataKey="value"
                           name="O.S."
                           fill={COLORS.red}
-                          radius={[0, 6, 6, 0]}
+                          radius={[6, 6, 0, 0]}
+                          maxBarSize={86}
                         >
                           <LabelList
                             dataKey="value"
-                            position="right"
+                            position="top"
                             className="fill-slate-700 text-[11px]"
                           />
                         </Bar>
@@ -7091,7 +7106,7 @@ export default function DashboardClient() {
                   tone="green"
                 />
                 <KpiCard
-                  label="Faturáveis da Base Interior"
+                  label="Faturáveis base Field"
                   value={brNumber(model.vcgFaturableOs)}
                   note={`O.S. 313001 finalizadas · matrículas únicas · ${periodLabel}`}
                   icon={FileCheck2}
@@ -7487,6 +7502,19 @@ export default function DashboardClient() {
           </Tabs>
         ) : null}
       </div>
+      {showBackToTop ? (
+        <Button
+          type="button"
+          size="icon"
+          className="fixed right-4 bottom-4 z-50 size-11 rounded-full bg-[#0B3B66] text-white shadow-lg hover:bg-[#082F52] sm:right-6 sm:bottom-6"
+          onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
+          aria-label="Voltar ao topo"
+          title="Voltar ao topo"
+          data-no-print
+        >
+          <ArrowUp className="size-5" />
+        </Button>
+      ) : null}
       <footer className="border-t border-slate-200 bg-white px-3 py-4 text-center text-xs text-slate-500 sm:px-5">
         Painel Executivo Interior Lagos · atualização local por Excel/CSV ·
         critérios consolidados dos três dashboards Power BI
