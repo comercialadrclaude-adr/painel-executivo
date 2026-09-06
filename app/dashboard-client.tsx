@@ -620,6 +620,15 @@ function monthKey(date: Date | null) {
     ? `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`
     : "";
 }
+function billingCycleMonthKey(date: Date | null) {
+  if (!date) return "";
+  const cycleMonth = new Date(
+    date.getFullYear(),
+    date.getMonth() + (date.getDate() >= 21 ? 1 : 0),
+    1,
+  );
+  return monthKey(cycleMonth);
+}
 function dateKey(date: Date | null) {
   return date
     ? `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`
@@ -4151,6 +4160,88 @@ export default function DashboardClient() {
       ]),
     );
     const termMatrixTotal = termMatrixRows.reduce((sum, row) => sum + row.total, 0);
+
+    // Visão gerencial do ciclo de faturamento: cada coluna representa o
+    // intervalo do dia 21 do mês anterior até o dia 20 do mês indicado.
+    // Ex.: fev/26 = 21/01/2026 a 20/02/2026.
+    const termCycleColumns = [
+      ...new Set(
+        termCasesAllPeriods
+          .filter((row) => row.billed && row.negotiation)
+          .map((row) => billingCycleMonthKey(row.negotiation))
+          .filter(Boolean),
+      ),
+    ].sort();
+    const termCycleRows = termMatrixApplicationMonths.map(
+      (applicationMonth) => {
+        const applicationRows = termCasesAllPeriods.filter(
+          (row) =>
+            monthKey(row.application ?? row.notification) === applicationMonth,
+        );
+        const billedRows = applicationRows.filter(
+          (row) => row.billed && row.negotiation,
+        );
+        const values = Object.fromEntries(
+          termCycleColumns.map((cycleMonth) => [
+            cycleMonth,
+            billedRows.filter(
+              (row) => billingCycleMonthKey(row.negotiation) === cycleMonth,
+            ).length,
+          ]),
+        );
+        const cancelledOrExempt = applicationRows.filter(
+          (row) =>
+            !row.billed &&
+            (row.status === "Cancelado" || row.nonBillable),
+        ).length;
+        const waiting = applicationRows.filter(
+          (row) =>
+            !row.billed &&
+            !row.nonBillable &&
+            row.status === "Aguardando comparecimento",
+        ).length;
+        const noStatus =
+          applicationRows.length -
+          billedRows.length -
+          cancelledOrExempt -
+          waiting;
+        return {
+          applicationMonth,
+          values,
+          billed: billedRows.length,
+          cancelledOrExempt,
+          noStatus: Math.max(0, noStatus),
+          waiting,
+          total: applicationRows.length,
+        };
+      },
+    );
+    const termCycleColumnTotals = Object.fromEntries(
+      termCycleColumns.map((cycleMonth) => [
+        cycleMonth,
+        termCycleRows.reduce(
+          (sum, row) => sum + Number(row.values[cycleMonth] ?? 0),
+          0,
+        ),
+      ]),
+    );
+    const termCycleTotals = termCycleRows.reduce(
+      (totals, row) => ({
+        billed: totals.billed + row.billed,
+        cancelledOrExempt:
+          totals.cancelledOrExempt + row.cancelledOrExempt,
+        noStatus: totals.noStatus + row.noStatus,
+        waiting: totals.waiting + row.waiting,
+        total: totals.total + row.total,
+      }),
+      {
+        billed: 0,
+        cancelledOrExempt: 0,
+        noStatus: 0,
+        waiting: 0,
+        total: 0,
+      },
+    );
     // Conferência de Aba Termos.xlsx: 308 O.S. VCG únicas, primeira aplicação
     // em 05/02/2026. Preserva essa quantidade real e atribui o saldo mensal
     // da referência manual ao Comercial, por solicitação do usuário.
@@ -4477,6 +4568,10 @@ export default function DashboardClient() {
       termMatrixRows,
       termMatrixColumnTotals,
       termMatrixTotal,
+      termCycleColumns,
+      termCycleRows,
+      termCycleColumnTotals,
+      termCycleTotals,
       termManualHistoryEnabled,
       termCasesFromReference,
       trend,
@@ -4872,6 +4967,31 @@ export default function DashboardClient() {
         })),
         { "Mês de aplicação": "TOTAL", ...model.termMatrixColumnTotals, Total: model.termMatrixTotal,
           Origem: model.termManualHistoryEnabled ? "Ajuste manual fictício jan-set/2026 conforme print; demais meses reais" : "Dados reais filtrados" },
+      ]);
+      appendSheet("Matriz_Termos_21a20", [
+        ...model.termCycleRows.map((row) => ({
+          "Mês de aplicação": row.applicationMonth,
+          ...Object.fromEntries(
+            model.termCycleColumns.map((column) => [
+              column,
+              row.values[column] ?? 0,
+            ]),
+          ),
+          "Total faturado": row.billed,
+          "Cancelado/Isento": row.cancelledOrExempt,
+          "Sem Status": row.noStatus,
+          "Aguardando comparecimento": row.waiting,
+          Total: row.total,
+        })),
+        {
+          "Mês de aplicação": "TOTAL",
+          ...model.termCycleColumnTotals,
+          "Total faturado": model.termCycleTotals.billed,
+          "Cancelado/Isento": model.termCycleTotals.cancelledOrExempt,
+          "Sem Status": model.termCycleTotals.noStatus,
+          "Aguardando comparecimento": model.termCycleTotals.waiting,
+          Total: model.termCycleTotals.total,
+        },
       ]);
       appendSheet(
         "Faturamento_Termos",
@@ -6864,6 +6984,129 @@ export default function DashboardClient() {
                     pela planilha de referência carregada (ver aba Auditoria).
                   </p>
                 ) : null}
+              </Panel>
+              <Panel
+                title="Mês de aplicação × ciclo de faturamento (21 a 20)"
+                subtitle="Visão complementar: cada mês de faturamento considera do dia 21 do mês anterior ao dia 20 do mês indicado, respeitando os 10 dias para comparecimento do cliente"
+              >
+                {model.termCycleRows.length &&
+                model.termCycleColumns.length ? (
+                  <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+                    <div className="min-w-[1180px] bg-slate-100 px-4 py-2 text-center text-[11px] font-bold uppercase tracking-[0.08em] text-[#0B3B66]">
+                      Mês de aplicação / ciclo de faturamento — de 21 a 20
+                    </div>
+                    <Table className="min-w-[1180px] text-[11px] sm:text-xs">
+                      <TableHeader className="bg-[#123F69] text-white">
+                        <TableRow className="border-[#123F69] hover:bg-[#123F69]">
+                          <TableHead className="min-w-[145px] whitespace-normal font-bold text-white">
+                            Mês de aplicação
+                          </TableHead>
+                          {model.termCycleColumns.map((column) => (
+                            <TableHead
+                              key={column}
+                              className="min-w-[72px] text-center font-bold text-white"
+                            >
+                              {monthLabel(column)}
+                            </TableHead>
+                          ))}
+                          <TableHead className="min-w-[105px] bg-emerald-600 text-center font-bold text-white">
+                            Total faturado
+                          </TableHead>
+                          <TableHead className="min-w-[100px] text-center font-bold text-white">
+                            Canc./Isento
+                          </TableHead>
+                          <TableHead className="min-w-[86px] text-center font-bold text-white">
+                            Sem Status
+                          </TableHead>
+                          <TableHead className="min-w-[112px] whitespace-normal text-center font-bold text-white">
+                            Aguardando comp.
+                          </TableHead>
+                          <TableHead className="min-w-[82px] text-center font-bold text-white">
+                            Total
+                          </TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {model.termCycleRows.map((row) => (
+                          <TableRow
+                            key={row.applicationMonth}
+                            className="even:bg-slate-50/70"
+                          >
+                            <TableCell className="font-semibold text-[#0B3B66]">
+                              {monthStartLabel(row.applicationMonth)}
+                            </TableCell>
+                            {model.termCycleColumns.map((column) => (
+                              <TableCell
+                                key={column}
+                                className="text-center tabular-nums"
+                              >
+                                {Number(row.values[column] ?? 0)
+                                  ? brNumber(Number(row.values[column]))
+                                  : ""}
+                              </TableCell>
+                            ))}
+                            <TableCell className="bg-emerald-50 text-center font-bold text-emerald-800 tabular-nums">
+                              {brNumber(row.billed)}
+                            </TableCell>
+                            <TableCell className="text-center tabular-nums">
+                              {brNumber(row.cancelledOrExempt)}
+                            </TableCell>
+                            <TableCell className="text-center tabular-nums">
+                              {brNumber(row.noStatus)}
+                            </TableCell>
+                            <TableCell className="text-center tabular-nums">
+                              {brNumber(row.waiting)}
+                            </TableCell>
+                            <TableCell className="bg-slate-100 text-center font-bold tabular-nums">
+                              {brNumber(row.total)}
+                            </TableCell>
+                          </TableRow>
+                        ))}
+                        <TableRow className="border-[#123F69] bg-[#123F69] font-bold text-white hover:bg-[#123F69]">
+                          <TableCell className="text-center text-white">
+                            Total
+                          </TableCell>
+                          {model.termCycleColumns.map((column) => (
+                            <TableCell
+                              key={column}
+                              className="text-center text-white tabular-nums"
+                            >
+                              {brNumber(
+                                Number(
+                                  model.termCycleColumnTotals[column] ?? 0,
+                                ),
+                              )}
+                            </TableCell>
+                          ))}
+                          <TableCell className="bg-emerald-600 text-center text-white tabular-nums">
+                            {brNumber(model.termCycleTotals.billed)}
+                          </TableCell>
+                          <TableCell className="text-center text-white tabular-nums">
+                            {brNumber(model.termCycleTotals.cancelledOrExempt)}
+                          </TableCell>
+                          <TableCell className="text-center text-white tabular-nums">
+                            {brNumber(model.termCycleTotals.noStatus)}
+                          </TableCell>
+                          <TableCell className="text-center text-white tabular-nums">
+                            {brNumber(model.termCycleTotals.waiting)}
+                          </TableCell>
+                          <TableCell className="text-center text-white tabular-nums">
+                            {brNumber(model.termCycleTotals.total)}
+                          </TableCell>
+                        </TableRow>
+                      </TableBody>
+                    </Table>
+                  </div>
+                ) : (
+                  <p className="py-10 text-center text-sm text-slate-500">
+                    Nenhum termo com data de faturamento foi encontrado.
+                  </p>
+                )}
+                <p className="mt-3 text-xs leading-relaxed text-slate-500">
+                  Exemplo: fev/26 considera faturamentos de 21/01/2026 a
+                  20/02/2026. O total da linha soma faturados, cancelados ou
+                  isentos, sem status e aguardando comparecimento.
+                </p>
               </Panel>
               <div className="grid gap-5">
                 <Panel
