@@ -23,7 +23,7 @@ test("filters VCG results by the Forms completion date", async () => {
   assert.doesNotMatch(filterBlock, /formDate\(row\)\?\.toISOString/);
 });
 
-test("keeps the VCG faturable sources separated in the summary", async () => {
+test("shows only the consolidated unique VCG registrations", async () => {
   const dashboard = await readFile(
     `${root}/app/dashboard-client.tsx`,
     "utf8",
@@ -32,11 +32,12 @@ test("keeps the VCG faturable sources separated in the summary", async () => {
   assert.match(dashboard, /const vcgFaturableOsKeys = new Set/);
   assert.match(dashboard, /const vcgFaturableFormKeys = new Set/);
   assert.match(dashboard, /const vcgFaturableOverlap =/);
-  assert.match(dashboard, /label="Faturáveis do Forms — matrículas únicas"/);
-  assert.match(dashboard, /value=\{brNumber\(model\.vcgFaturableForms\)\}/);
-  assert.match(dashboard, /repetida.*desconsiderada/);
-  assert.match(dashboard, /label="Faturáveis base Field"/);
-  assert.match(dashboard, /label="Total de faturáveis"/);
+  assert.match(dashboard, /label="Matrículas únicas faturáveis"/);
+  assert.match(dashboard, /value=\{brNumber\(model\.vcgFaturable\)\}/);
+  assert.match(dashboard, /Forms e base Field consolidados, sem duplicidades/);
+  assert.doesNotMatch(dashboard, /label="Faturáveis do Forms/);
+  assert.doesNotMatch(dashboard, /label="Faturáveis base Field"/);
+  assert.doesNotMatch(dashboard, /label="Total de faturáveis"/);
 });
 
 test("shows Forms improvements as the requested horizontal ranking", async () => {
