@@ -1635,23 +1635,36 @@ function buildTermCases(
       String(index);
     return { key: `${os}|${applicationId}`, os, appliedRows: [row], fromReference };
   };
-  // O número de O.S. ("Cód. Protocolo Origem") é o identificador estável
-  // entre as duas fontes — o mesmo protocolo em qualquer export do sistema.
-  // "ID da Atividade" já não tem essa garantia: pode ser numerado de outra
-  // forma na planilha de referência do que nos exports diários, então usá-lo
-  // para decidir se uma linha da referência é "nova" arriscaria contar o
-  // mesmo caso duas vezes. A referência só preenche uma O.S. que a fonte ao
-  // vivo não capturou nenhuma vez; nunca acrescenta a uma que já capturou.
-  const liveOs = new Set<string>();
+  const sourceKey = (item: (typeof appliedCases)[number]) => {
+    const dates = item.appliedRows
+      .map(activityDate)
+      .filter(Boolean) as Date[];
+    const applicationDate = dates.length
+      ? new Date(Math.min(...dates.map(Number)))
+      : null;
+    return `${item.os}|${dateKey(applicationDate) || item.key}`;
+  };
+
+  // A planilha histórica validada é a fonte autoritativa para aplicações
+  // antigas que os exports diários não trazem por completo. Ela não fixa
+  // status nem faturamento: essas informações continuam vindo das bases
+  // atuais e são recalculadas a cada atualização.
+  const referenceCasesBySourceKey = new Map<
+    string,
+    (typeof appliedCases)[number]
+  >();
+  referenceRows.forEach((row, index) => {
+    const item = toAppliedCase(row, index, true);
+    if (!item) return;
+    referenceCasesBySourceKey.set(sourceKey(item), item);
+  });
+  appliedCases.push(...referenceCasesBySourceKey.values());
+
   activities.forEach((row, index) => {
     const item = toAppliedCase(row, index, false);
     if (!item) return;
-    liveOs.add(item.os);
-    appliedCases.push(item);
-  });
-  referenceRows.forEach((row, index) => {
-    const item = toAppliedCase(row, index, true);
-    if (!item || liveOs.has(item.os)) return;
+    const key = sourceKey(item);
+    if (referenceCasesBySourceKey.has(key)) return;
     appliedCases.push(item);
   });
 
@@ -4251,8 +4264,10 @@ export default function DashboardClient() {
       "2026-07": 77, "2026-08": 38, "2026-09": 1,
     };
     const adjustedAppliedEnabled = false;
-    const appliedVcg = termVcg;
-    const appliedTotal = termsProduced;
+    const appliedVcg = termCases.filter(
+      (row) => row.front === "VCG",
+    ).length;
+    const appliedTotal = termCases.length;
     // Quantos dos casos acima só existem porque a planilha "Total de Termos"
     // preencheu uma O.S. que nenhum export diário de Atividades capturou —
     // ver buildTermCases. Mostrado na Auditoria para deixar claro que parte
@@ -4483,7 +4498,7 @@ export default function DashboardClient() {
       avgImplServicesDay,
       avgImplVcgDay,
       avgSalesDay,
-      termServices: adjustedAppliedEnabled ? appliedTotal - appliedVcg : termServices,
+      termServices: appliedTotal - appliedVcg,
       termVcg: appliedVcg,
       termsProduced: appliedTotal,
       adjustedAppliedEnabled,
