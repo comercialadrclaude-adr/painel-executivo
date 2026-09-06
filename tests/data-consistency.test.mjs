@@ -81,7 +81,7 @@ test("keeps term billing and term status in separate folder sources", async () =
   assert.match(dashboard, /appendRows\(parsed\.termStatus, rows\)/);
   assert.match(
     dashboard,
-    /buildTermCases\(\s*scopedActivities,\s*store\.termStatus,\s*store\.termBilling,\s*\)/,
+    /buildTermCases\(\s*scopedActivities,\s*store\.termStatus,\s*store\.termBilling,\s*store\.termReference,\s*\)/,
   );
   assert.match(dashboard, /const negotiations = billingItems/);
   assert.match(dashboard, /const notifications = statusItems/);
@@ -202,4 +202,322 @@ test("freezes closed implantation cohorts while allowing backlog to fall", async
   assert.match(dashboard, /closedImplantationSnapshot\?\.records\.filter/);
   assert.match(dashboard, /Registros acrescentados depois/);
   assert.match(dashboard, /monthlyClosureApplied/);
+});
+
+test("reads the cached dashboard with a cursor instead of one bulk getAll()", async () => {
+  const dashboard = await dashboardSource();
+  const start = dashboard.indexOf("async function getCachedDashboard()");
+  const block = dashboard.slice(start, dashboard.indexOf("\n}\n", start));
+
+  // getAll() hands IndexedDB every cached file to deserialize into one
+  // array before any of it comes back; a cursor deserializes one record
+  // at a time instead, which matters once the cache holds many months of
+  // history — exactly what the batched writes above now make possible by
+  // no longer discarding progress on a crash mid-import.
+  assert.match(block, /\.openCursor\(\)/);
+  assert.match(block, /cursor\.continue\(\)/);
+  assert.match(block, /const cached = cursor\.value as CachedFileData/);
+  assert.doesNotMatch(block, /\.getAll\(\)/);
+
+  // A file cached by an older parser is going to be re-read from disk
+  // anyway (loadFiles compares parserVersion), so materializing it here
+  // would mean holding — and rendering — a whole outdated copy of the
+  // history while its replacement is being read. Bumping PARSER_VERSION
+  // used to create exactly that double peak.
+  assert.match(
+    block,
+    /if \(cached\?\.parserVersion === PARSER_VERSION\) files\.push\(cached\);/,
+  );
+  assert.match(block, /else staleDropped = true;/);
+  assert.match(block, /staleDropped,/);
+});
+
+test("samples header rows instead of parsing whole sheets 31 times", async () => {
+  const dashboard = await dashboardSource();
+  const start = dashboard.indexOf("for (const sheetName of wb.SheetNames) {");
+  const block = dashboard.slice(
+    start,
+    dashboard.indexOf("if (!recognized.size) {", start),
+  );
+
+  // Detecting the header row must read a bounded slice of the sheet — not
+  // the whole thing — or a large monthly export (tens of thousands of
+  // rows) gets parsed up to 31 times just to find where the header is,
+  // which is what ran real sessions out of memory once enough months of
+  // data piled up in the Interior folder.
+  assert.match(block, /XLSX\.utils\.decode_range/);
+  assert.match(block, /r: Math\.min\(sheetRange\.e\.r, headerRow \+ 100\)/);
+  assert.match(block, /const sample = parseRows\(sampleRange\)/);
+  assert.match(block, /classifyRows\(sample\)/);
+  assert.match(block, /resolveTermSourceKind\(sample, input\.path\)/);
+
+  // The full sheet must be parsed only once, for the winning header row —
+  // not inside the 0..30 candidate loop.
+  const loopStart = block.indexOf("for (let headerRow = 0;");
+  const loopEnd = block.indexOf("\n      }\n", loopStart);
+  const loopBody = block.slice(loopStart, loopEnd);
+  assert.doesNotMatch(loopBody, /parseRows\(headerRow\)/);
+  assert.match(block.slice(loopEnd), /if \(winningHeaderRow !== -1\) \{/);
+  assert.match(block.slice(loopEnd), /const read = parseRows\(/);
+  assert.match(block.slice(loopEnd), /selectedRows = read\.rows;/);
+
+  // The full read must spell its bounds out rather than pass the header
+  // row as a bare number: that form makes sheet_to_json run to the end of
+  // the declared "!ref", which is exactly the inflated range the clamp
+  // below exists to ignore.
+  assert.match(
+    block.slice(loopEnd),
+    /s: \{ r: winningHeaderRow, c: sheetRange\.s\.c \}/,
+  );
+  assert.match(
+    block.slice(loopEnd),
+    /e: \{ r: sheetRange\.e\.r, c: sheetRange\.e\.c \}/,
+  );
+});
+
+test("skips a phantom sheet instead of losing the whole file", async () => {
+  const dashboard = await dashboardSource();
+
+  // SheetJS can list a sheet's name in wb.SheetNames without materializing
+  // it in wb.Sheets (a chart sheet, a dialog sheet, a legacy .xls quirk).
+  // Reading sheet["!ref"] then threw "Cannot read properties of undefined
+  // (reading '!ref')" uncaught inside the sheet loop — which aborted the
+  // *entire file*, so an Atendimento export lost every one of its ~360.000
+  // rows because a second, empty sheet sat next to the real one. The guard
+  // must skip just that sheet and keep reading the rest of the file.
+  const loopStart = dashboard.indexOf(
+    "for (const sheetName of wb.SheetNames) {",
+  );
+  const guardEnd = dashboard.indexOf(
+    'const sheetRef = (sheet as { ["!ref"]?: string })["!ref"];',
+    loopStart,
+  );
+  const guard = dashboard.slice(loopStart, guardEnd);
+  assert.match(guard, /if \(!sheet\) \{/);
+  assert.match(guard, /status: "warning"/);
+  assert.match(guard, /note: "Aba sem conteúdo legível \(ignorada\)"/);
+  assert.match(guard, /continue;/);
+
+  assert.match(dashboard, /const PARSER_VERSION = 12/);
+});
+
+test("reads only as far as a sheet's real cells, not its declared range", async () => {
+  const dashboard = await dashboardSource();
+
+  // Excel leaves "!ref" spanning the whole worksheet after someone selects
+  // entire columns/rows and saves. Trusting it makes a reader walk a
+  // million empty rows: measured here, a 1,8 MB export with 5.000 real
+  // rows took 28,8s to read against 17s for a genuine 78 MB one.
+  const boundsStart = dashboard.indexOf("function actualSheetBounds(");
+  assert.ok(boundsStart > 0, "actualSheetBounds not found");
+  const bounds = dashboard.slice(
+    boundsStart,
+    dashboard.indexOf("\n}\n", boundsStart),
+  );
+  assert.match(bounds, /address\.charCodeAt\(0\) === 33/);
+  assert.match(bounds, /if \(row > lastRow\) lastRow = row;/);
+  assert.match(bounds, /if \(column > lastColumn\) lastColumn = column;/);
+
+  // Clamping must only ever shrink the range — never extend it past what
+  // SheetJS itself would have read.
+  assert.match(dashboard, /r: Math\.min\(declaredRange\.e\.r, lastRow\)/);
+  assert.match(dashboard, /c: Math\.min\(declaredRange\.e\.c, lastColumn\)/);
+  assert.match(dashboard, /lastRow < 0\s*\?\s*declaredRange/);
+});
+
+test("flushes the IndexedDB cache in small batches while a folder loads", async () => {
+  const dashboard = await dashboardSource();
+
+  // A big backlog import must never hand every changed file to one
+  // IndexedDB transaction — that pile-up of structured clones is what ran
+  // the tab out of memory once several months of data were added at once.
+  assert.match(dashboard, /const CACHE_WRITE_BATCH_SIZE = 5/);
+
+  const start = dashboard.indexOf("async function loadFiles(");
+  const block = dashboard.slice(start, dashboard.indexOf("\n  }\n", start));
+
+  assert.match(block, /async function flushCacheBatch/);
+  assert.match(
+    block,
+    /if \(pendingWrite\.length >= CACHE_WRITE_BATCH_SIZE\)/,
+  );
+  assert.match(block, /await flushCacheBatch\(pendingWrite, \[\]\);/);
+  // A reset must clear the store once, up front, before any batch is
+  // written — never bundled into the final flush, or it would erase the
+  // batches this same run already saved.
+  assert.match(
+    block,
+    /if \(options\.resetCache \|\| existing\.staleDropped\)\s*await flushCacheBatch\(\[\], \[\], true\);/,
+  );
+  assert.match(block, /await flushCacheBatch\(pendingWrite, removed\);/);
+  assert.doesNotMatch(block, /write: changedFiles/);
+
+  // Whatever finished parsing before a crash must already be on disk, so a
+  // retry resumes instead of reprocessing the whole folder from scratch.
+  assert.match(block, /nextFiles\.push\(parsed\);\s*pendingWrite\.push\(parsed\);/);
+});
+
+test("reuses the mount effect's cache read instead of loading it twice on startup", async () => {
+  const dashboard = await dashboardSource();
+
+  const loadFilesStart = dashboard.indexOf("async function loadFiles(");
+  const loadFilesBlock = dashboard.slice(
+    loadFilesStart,
+    dashboard.indexOf("\n  }\n", loadFilesStart),
+  );
+  assert.match(loadFilesBlock, /existingCache\?:/);
+  assert.match(
+    loadFilesBlock,
+    /options\.existingCache \?\? \(await getCachedDashboard\(\)\)/,
+  );
+
+  // The automatic background sync on startup already has a fresh cache
+  // snapshot from the effect's own getCachedDashboard() call a moment
+  // earlier — nothing writes to the cache in between, so loadFiles must
+  // reuse that snapshot instead of deserializing every cached file a
+  // second time while the first copy (already in `store`, rendered) is
+  // still alive. Without this, every return visit with a folder already
+  // authorized held the whole cached history in memory twice at once.
+  const effectStart = dashboard.indexOf("useEffect(() => {\n    let active = true;");
+  const effectBlock = dashboard.slice(
+    effectStart,
+    dashboard.indexOf("}, []);", effectStart),
+  );
+  assert.match(effectBlock, /const \[cached, handle\] = await Promise\.all/);
+  assert.match(effectBlock, /existingCache: cached,/);
+});
+
+test("skips re-rendering the startup sync when nothing actually changed", async () => {
+  const dashboard = await dashboardSource();
+  const start = dashboard.indexOf("async function loadFiles(");
+  const block = dashboard.slice(start, dashboard.indexOf("\n  }\n", start));
+
+  // `prepared`'s useMemo (the full-history cross-referencing every KPI
+  // reads from) keys off `store` by reference, so calling applyDataStore()
+  // a second time with an equivalent-but-new DataStore — after the mount
+  // effect already rendered options.existingCache once — would make that
+  // whole computation run twice back-to-back for no reason. That mattered
+  // even after loadFiles() stopped reading the cache twice, because it is
+  // the recomputation itself, not just holding the raw rows twice, that
+  // spiked memory during the automatic "Verificando arquivos novos ou
+  // alterados..." check.
+  assert.match(
+    block,
+    /const nothingChanged = processed === 0 && removed\.length === 0/,
+  );
+  assert.match(
+    block,
+    /if \(!\(options\.existingCache && nothingChanged\)\) applyDataStore\(next\);/,
+  );
+  // The activities-recognized check must still run every time, changed or
+  // not — only the expensive re-render is conditional.
+  assert.match(block, /if \(!next\.activities\.length\)/);
+});
+
+test("discards Atendimento rows at parse time that no calculation would ever use", async () => {
+  const dashboard = await dashboardSource();
+
+  // Atendimento exports cover every kind of customer contact for the whole
+  // region; the dashboard only ever needs the sliver that represents an
+  // implantation done through this secondary channel. Real folders have
+  // shown this category alone can dwarf every other source combined
+  // (hundreds of MB across a handful of files) while the matching rows are
+  // a rounding error — so the filter has to run at parse time, not just
+  // when a KPI reads store.attendance later, or that whole file stays in
+  // memory and in the cache for nothing.
+  const predicateStart = dashboard.indexOf(
+    "function isOtherChannelAttendanceRow(row: Row): boolean {",
+  );
+  const predicateBlock = dashboard.slice(
+    predicateStart,
+    dashboard.indexOf("\n}\n", predicateStart),
+  );
+  assert.ok(predicateStart > 0, "isOtherChannelAttendanceRow not found");
+  assert.match(predicateBlock, /"0 EXECUTADO"/);
+  assert.match(predicateBlock, /OTHER_CHANNEL_SERVICES\.has\(service\)/);
+  assert.match(
+    predicateBlock,
+    /OTHER_CHANNEL_SERVICE_CODES\.has\(serviceCode\)/,
+  );
+  assert.match(predicateBlock, /isInteriorCity\(location\)/);
+  assert.match(predicateBlock, /!EXCLUDED_ATTENDANCE_USERS\.includes\(user\)/);
+  // Defined once, used at parse time and again at calculation time — never
+  // re-inlined as a second copy that could drift from the first.
+  assert.ok(
+    predicateStart < dashboard.indexOf("async function parseSelectedFile("),
+    "the predicate must be defined before parseSelectedFile uses it",
+  );
+
+  const parseStart = dashboard.indexOf("async function parseSelectedFile(");
+  const parseBlock = dashboard.slice(
+    parseStart,
+    dashboard.indexOf('if (kind === "Cadastro")', parseStart),
+  );
+  // The filter has to run *while* the sheet is being read, not on a
+  // finished array of every row in the file: building the whole thing
+  // first is the allocation that has to be avoided, not just the version
+  // of it that gets retained afterwards.
+  assert.match(
+    parseBlock,
+    /selectedKind === "Atendimento"\s*\?\s*isOtherChannelAttendanceRow\s*:\s*undefined/,
+  );
+  assert.match(parseBlock, /appendRows\(parsed\.attendance, rows\);/);
+  assert.doesNotMatch(parseBlock, /rows\.filter\(isOtherChannelAttendanceRow\)/);
+
+  // The audit trail must keep reporting the file's real row count — the
+  // number of rows read, not the number kept. Search from after the
+  // phantom-sheet guard's own `parsed.files.push({}` so that one — which
+  // always reports 0 rows for a sheet that was never read — isn't picked
+  // up here instead.
+  const sheetRefStart = dashboard.indexOf(
+    'const sheetRef = (sheet as { ["!ref"]?: string })["!ref"];',
+    parseStart,
+  );
+  const auditPush = dashboard.slice(
+    dashboard.indexOf("parsed.files.push({", sheetRefStart),
+    dashboard.indexOf('if (kind === "Atividades")', sheetRefStart),
+  );
+  assert.match(auditPush, /rows: total,/);
+  assert.doesNotMatch(auditPush, /rows: rows\.length,/);
+
+  assert.match(
+    dashboard,
+    /store\.attendance\.filter\(isOtherChannelAttendanceRow\)/,
+  );
+  assert.doesNotMatch(
+    dashboard,
+    /store\.attendance\.filter\(\(row\) => \{/,
+  );
+
+  // A cache written before this filter existed must be redone, or it would
+  // keep holding the untrimmed file until it next changes size or date.
+  assert.match(dashboard, /const PARSER_VERSION = 12;/);
+});
+
+test("builds sheet rows in one pass and skips the cell payloads nothing reads", async () => {
+  const dashboard = await dashboardSource();
+  const start = dashboard.indexOf("async function parseSelectedFile(");
+  const block = dashboard.slice(
+    start,
+    dashboard.indexOf("\n}\n", start),
+  );
+
+  // .filter().map() over sheet_to_json's output means three full-size
+  // arrays are alive at the same moment — the raw rows, the non-empty
+  // ones and the normalized ones — before a single row can be freed. One
+  // 30 MB sheet is enough for that to run the tab out of memory on its
+  // own, however little of it is kept in the end.
+  assert.doesNotMatch(block, /\.sheet_to_json\([\s\S]{0,120}\)\s*\.filter\(/);
+  assert.match(block, /const raw = XLSX\.utils\.sheet_to_json\(/);
+  assert.match(block, /raw\[index\] = EMPTY_SHEET_ROW;/);
+  assert.match(block, /if \(keep\(row\)\) rows\.push\(row\);/);
+  assert.match(block, /return \{ rows, total \};/);
+
+  // SheetJS builds an HTML rendering and keeps the formula source for
+  // every cell by default; the dashboard reads neither. cellText stays on
+  // — sheet_to_json can fall back to the formatted text, so switching it
+  // off could change a value.
+  assert.match(block, /cellHTML: false,/);
+  assert.match(block, /cellFormula: false,/);
+  assert.doesNotMatch(block, /cellText: false/);
 });

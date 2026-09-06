@@ -14,7 +14,7 @@ test("mounts and reveals every dashboard section for complete PDF export", async
   const mountedSections = dashboard.match(
     /forceMount=\{exportingPdf \? true : undefined\}/g,
   );
-  assert.equal(mountedSections?.length, 4);
+  assert.equal(mountedSections?.length, 5);
 
   const printMedia = css.slice(css.indexOf("@media print"));
   const inactivePrintRule = printMedia.match(
@@ -25,4 +25,21 @@ test("mounts and reveals every dashboard section for complete PDF export", async
   assert.match(inactivePrintRule[1], /position:\s*static\s*!important/);
   assert.match(inactivePrintRule[1], /left:\s*auto\s*!important/);
   assert.match(inactivePrintRule[1], /visibility:\s*visible\s*!important/);
+});
+
+test("keeps audit available outside the main navigation", async () => {
+  const dashboard = await readFile(
+    `${root}/app/dashboard-client.tsx`,
+    "utf8",
+  );
+  const navigationStart = dashboard.indexOf('aria-label="Seções do dashboard"');
+  const navigation = dashboard.slice(
+    navigationStart,
+    dashboard.indexOf("</TabsList>", navigationStart),
+  );
+
+  assert.match(navigation, /value="insights"/);
+  assert.doesNotMatch(navigation, /value="auditoria"/);
+  assert.match(dashboard, /onClick=\{\(\) => setActiveTab\("auditoria"\)\}/);
+  assert.match(dashboard, /<TabsContent[\s\S]*value="auditoria"/);
 });

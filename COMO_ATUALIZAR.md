@@ -53,8 +53,8 @@ Fluxo de uma alteração:
 4. Abra um Pull Request. O GitHub Actions roda lint, build e testes
    automaticamente (`.github/workflows/ci.yml`) — só mescle com o resultado
    verde.
-5. Ao mesclar em `main`, o painel publicado é atualizado sozinho em poucos
-   minutos (`.github/workflows/deploy-pages.yml`).
+5. Ao mesclar em `main`, a plataforma de publicação (veja abaixo) detecta o
+   push e atualiza o painel publicado sozinha, em poucos minutos.
 
 Isso é o que muda **para melhor** em relação à cópia anterior: não é mais
 necessário reabrir o projeto em uma conta específica para publicar uma
@@ -62,16 +62,79 @@ correção — qualquer alteração aprovada em um Pull Request já sai publicad
 
 ## Onde o painel fica publicado
 
-- **GitHub Pages** (padrão deste repositório): publicado automaticamente a
-  cada push em `main`. Configuração única, feita uma vez em **Settings →
-  Pages → Build and deployment → Source: GitHub Actions**.
-- **Alternativas** (opcionais, sem configuração extra): Vercel, Netlify ou
-  Cloudflare Pages, apontando o serviço para este repositório — o build já é
-  um export estático (`next.config.ts`), compatível com qualquer um deles.
+Este repositório é **privado** (contém regras de negócio internas da AEGEA),
+e o **GitHub Pages não publica repositórios privados** a menos que a conta
+tenha um plano pago (Pro/Team/Enterprise) — em um plano gratuito, a página de
+configuração só oferece "tornar público" ou "fazer upgrade". Por isso a
+publicação deste painel não usa GitHub Pages.
 
-Para compartilhar o painel com alguém, basta enviar o endereço publicado. A
-pessoa abre o link e escolhe a pasta de bases no próprio computador; nenhum
-caminho local fica gravado no repositório ou no painel.
+A plataforma usada é o **Cloudflare** (Workers, com assets estáticos):
+publica sites estáticos a partir de um repositório privado de graça (o
+projeto já está pronto — `next.config.ts` gera um export estático em `out/`,
+e o `wrangler.jsonc` na raiz diz ao Cloudflare para servir essa pasta como
+arquivos estáticos) **e** é a única das opções gratuitas que também protege
+o link publicado por e-mail. Vercel e Netlify fazem o deploy do repositório
+privado de graça também, mas hoje cobram (plano Pro ou superior) para
+restringir quem pode ver o site publicado — por isso não são a opção padrão
+aqui.
+
+**Não apague o `wrangler.jsonc` da raiz do projeto.** Sem ele, o Cloudflare
+tenta adivinhar sozinho como fazer o deploy e configura o projeto como um
+servidor Next.js completo (via `@opennextjs/cloudflare`) em vez de um site
+estático — o build quebra procurando arquivos que este app nunca gera,
+porque ele é 100% estático de propósito.
+
+### Publicar no Cloudflare (Workers) e travar o acesso por e-mail
+
+A interface atual do Cloudflare já junta as duas coisas num único
+assistente:
+
+1. Crie uma conta em [dash.cloudflare.com](https://dash.cloudflare.com).
+2. No menu lateral, **Workers & Pages** (ou **Compute**) → **Create** →
+   conecte ao GitHub e escolha `analistafjp-design/painel-executivo`
+   (funciona com repositório privado).
+3. Configuração do build (o Cloudflare detecta Next.js e já preenche isso
+   sozinho — pode deixar como veio):
+   - Build command: `npm run build`
+   - Deploy command: `npx wrangler deploy`
+4. Ainda nessa tela, **"Protect with Cloudflare Access"**: ative o toggle,
+   mude o **Scope** de "Previews only" para **"All traffic"** (senão só as
+   prévias ficam protegidas, e o site principal fica aberto) e clique em
+   **"+ Add policy"**:
+   - Se pedir para ativar o **Zero Trust**, escolha o plano **Free** (grátis
+     até 50 pessoas). Exige cartão cadastrado mesmo no plano gratuito —
+     aceita PayPal como alternativa.
+   - Escolha **"Email domain"** uma vez para cada domínio corporativo que
+     deve ter acesso (ex.: `aguasdorio.com.br`, `aegea.com.br` — cada
+     clique em "Email domain" cria uma política nova; apague as que
+     sobrarem vazias e a de "Cloudflare account" se aparecer, ela libera
+     mais gente do que o pretendido).
+5. Clique em **Deploy**. Acompanhe em **Deployments** — se o build falhar,
+   abra o deploy da lista (não o aviso "Latest build failed" do topo) para
+   ver o log completo.
+
+A partir do primeiro deploy bem-sucedido, todo push na branch conectada
+publica uma nova versão automaticamente — o Cloudflare escuta o repositório
+diretamente, sem depender do `.github/workflows/ci.yml` (que continua
+existindo só para validar PRs antes do merge). **Confira em Settings qual
+branch está conectada** e ajuste para `main` depois que a PR de configuração
+for mesclada, se ainda estiver apontando para uma branch de trabalho.
+
+Para conferir se a proteção pegou: abra o link publicado numa **janela
+anônima/privada** do navegador — deve pedir um e-mail antes de mostrar
+qualquer coisa do painel. Se abrir direto, o Scope provavelmente ainda está
+em "Previews only".
+
+Quer usar um domínio próprio, ou publicar em outro lugar (ex.: um servidor
+interno da AEGEA)? Qualquer host de arquivos estáticos serve: é só copiar o
+conteúdo gerado por `npm run build` (pasta `out/`) — mas confira se esse
+outro lugar também tem alguma forma de restringir o acesso, já que o painel
+em si não tem login embutido.
+
+Para compartilhar o painel com alguém já autorizada, basta enviar o endereço
+publicado. A pessoa abre o link, confirma o e-mail (se o Access estiver
+ativo) e escolhe a pasta de bases no próprio computador; nenhum caminho
+local fica gravado no repositório ou no painel.
 
 ## O que está no repositório
 
@@ -79,7 +142,7 @@ caminho local fica gravado no repositório ou no painel.
 - Regras de leitura, consolidação e deduplicação das planilhas.
 - Abas Resumo executivo, Vendas e Implantação, Termos, VCG e Auditoria.
 - Exportações em PDF e Excel.
-- Testes automatizados (`npm test`) e workflows de CI/CD (`.github/workflows`).
+- Testes automatizados (`npm test`) e o workflow de CI (`.github/workflows/ci.yml`).
 - O leitor de Excel (`public/vendor/xlsx.full.min.js`), vendorizado para não
   depender de CDN.
 

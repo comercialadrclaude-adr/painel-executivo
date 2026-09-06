@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Activity,
   AlertTriangle,
+  ArrowUp,
   Building2,
   CalendarDays,
   CheckCircle2,
@@ -18,6 +19,7 @@ import {
   Filter,
   FolderOpen,
   Gauge,
+  Lightbulb,
   MapPin,
   RefreshCw,
   SearchCheck,
@@ -25,6 +27,7 @@ import {
   TrendingUp,
   UploadCloud,
   Users,
+  Wrench,
   XCircle,
 } from "lucide-react";
 import {
@@ -76,6 +79,10 @@ declare global {
           sheet: unknown,
           options: Record<string, unknown>,
         ) => Record<string, unknown>[];
+        decode_range: (ref: string) => {
+          s: { r: number; c: number };
+          e: { r: number; c: number };
+        };
         json_to_sheet: (
           rows: Record<string, unknown>[],
           options?: Record<string, unknown>,
@@ -125,6 +132,7 @@ type SourceKind =
   | "Acompanhamento Termos"
   | "Atendimento"
   | "Cadastro"
+  | "Termos Referência"
   | "Não reconhecido";
 type FileAudit = {
   name: string;
@@ -141,6 +149,7 @@ type DataStore = {
   termStatus: Row[];
   attendance: Row[];
   cadastro: Row[];
+  termReference: Row[];
   files: FileAudit[];
   loadedAt: Date | null;
   rootName: string;
@@ -162,6 +171,7 @@ type CachedFileData = {
   termStatus: Row[];
   attendance: Row[];
   cadastro: Row[];
+  termReference: Row[];
   files: FileAudit[];
 };
 type CacheMeta = {
@@ -199,6 +209,10 @@ type TermCase = {
   value: number;
   nonBillable: boolean;
   nonBillableReason: string;
+  // true quando nenhum export diário de Atividades continha esta O.S. e o
+  // caso só existe porque a planilha "Total de Termos" carregada preencheu
+  // a lacuna — ver buildTermCases.
+  fromReference: boolean;
 };
 type SalesRecord = {
   key: string;
@@ -270,6 +284,7 @@ const EMPTY: DataStore = {
   termStatus: [],
   attendance: [],
   cadastro: [],
+  termReference: [],
   files: [],
   loadedAt: null,
   rootName: "",
@@ -431,6 +446,72 @@ function interiorCityFromRow(row: Row, ...aliases: string[]) {
 function connectionKey(value: unknown) {
   return String(value ?? "").replace(/\D/g, "");
 }
+// Every normalized column key that some part of the app actually reads —
+// through val()/text() (which look up row[norm(alias)]) or through
+// classifyRows()'s own has() presence check. normalizedRow() below keeps
+// only these columns instead of a verbatim copy of every column in the
+// source spreadsheet, because holding every original column of every row
+// in memory — multiplied across many months of history — was the
+// dominant remaining cause of the browser tab running out of memory on a
+// large backlog import, even after the parsing and cache-write fixes.
+//
+// This list must stay a superset of every alias passed to val(), text()
+// or classifyRows()'s has(): the "keeps every column val()/text()/
+// classifyRows() actually reads" test in
+// tests/normalized-row-columns.test.mjs re-derives that alias set from
+// this same file at test time and fails if this list would drop one — so
+// a val/text alias for a new column needs its normalized form added here
+// too, or the test catches the gap before it ships.
+//
+// Visible trade-off: "Exportar Excel" (exportableRow) re-exports whatever
+// survives here, so exported sheets now carry only these columns instead
+// of a verbatim copy of the original spreadsheet's full column set.
+const NORMALIZED_ROW_KEEP_KEYS = new Set([
+  "ATUALIZACAO REALIZADA", "CATEGORIA", "CATEGORIA ATUAL",
+  "CATEGORIA DA LIGACAO", "CATEGORIA LIGACAO", "CHAVE ATIVIDADE", "CIDADE",
+  "CLIENTE", "COD PROTOCOLO ORIGEM", "COD ZONA", "CODIGO DA ZONA",
+  "CODIGO DESCRICAO", "CODIGO PROTOCOLO ORIGEM", "D CADASTRO CIDADE",
+  "DAT NEGOCIACAO", "DAT NOTIFICACAO", "DATA", "DATA DA NEGOCIACAO",
+  "DATA DA NOTIFICACAO", "DATA DE ENCERRAMENTO", "DATA ENCERRAMENTO",
+  "DATA ENCERRAMENTO DATA", "DATA FORMULARIO", "DATA NEGOCIACAO",
+  "DATA NOTIFICACAO", "DEPARTAMENTO", "DESC SITUACAO",
+  "DESCRICAO DO SERVICO", "DT ENCERRAMENTO", "EQUIPE", "HORA CONCLUSAO",
+  "HORA DA CONCLUSAO", "HORA DE CONCLUSAO", "ID", "ID ATIVIDADE",
+  "ID DA ATIVIDADE", "LOCALIDADE", "MATRICULA", "MELHORIA REALIZADA",
+  "N DA LIGACAO", "N DA SOLICITACAO", "N LIGACAO", "N O S", "NOM CLIENTE",
+  "NOME CLIENTE", "NOME DA LOCALIDADE", "NOME DEPARTAMENTO",
+  "NOME DO CLIENTE", "NOME DO INQUILINO", "NOME DO PROPRIETARIO",
+  "NOME DO PROPRIETARIO OU INQUILINO", "NOME DO SOLICITANTE", "NUM LIGACAO",
+  "NUMERO", "NUMERO DA SOLICITACAO", "NUMERO LIGACAO", "NUMERO OS",
+  "OCORRENCIA ENCERRAMENTO", "RECURSO", "REFERENCIA DE LEITURA", "RESULTADO",
+  "RUBRICA", "SERVICO", "SERVICO ADICIONAIS RESPOSTA", "SERVICO REALIZADO",
+  "SERVICOS ADICIONAIS RESPOSTA", "SIT TERMO", "SITUACAO",
+  "RESPOSTA ADICIONAL POSTERIOR JSON", "BODY ADICIONAL EXECUTADO",
+  "SITUACAO DO TERMO", "SITUACAO LIGACAO", "STATUS", "STATUS DA ATIVIDADE",
+  "TIPO", "TIPO DE ATIVIDADE", "TIPO DE MUDANCA", "TIPO DE SOLICITACAO",
+  "TIPO SITUACAO", "TOTAL", "USUARIO EMITIU O S", "VAL TOTAL", "VALOR",
+  "VALOR DO SERVICO", "VALOR PARCELA", "VALOR SERVICO", "VALOR SERVICO NUM",
+  "VALOR TOTAL", "ZONA",
+]);
+// As colunas que carregam o código do termo (ver termServiceResponse) são,
+// em duas delas, blobs inteiros de JSON ou XML com o histórico da
+// atividade — guardá-las por completo em cada linha custaria mais memória
+// do que todo o resto da base junta. Só três regras leem essas colunas
+// (appliedTermFront, isTermService e isTermVcg) e todas procuram apenas
+// estes marcadores, então é só isso que fica guardado. Uma coluna sem
+// nenhum deles vira null, o que também faz val() pular direto para a
+// próxima quando a linha traz o código em outra coluna.
+const TERM_SERVICE_COLUMN_KEYS = new Set([
+  "SERVICO ADICIONAIS RESPOSTA",
+  "SERVICOS ADICIONAIS RESPOSTA",
+  "RESPOSTA ADICIONAL POSTERIOR JSON",
+  "BODY ADICIONAL EXECUTADO",
+]);
+const TERM_SERVICE_MARKERS = /110013|210013|310013|RIOVCGEXTIN/g;
+function termServiceMarkers(value: unknown) {
+  const found = norm(value).match(TERM_SERVICE_MARKERS);
+  return found ? [...new Set(found)].join(" ") : null;
+}
 function normalizedRow(
   row: Record<string, unknown>,
   file: string,
@@ -445,7 +526,11 @@ function normalizedRow(
     __FILE_MODIFIED: fileModified,
   };
   Object.entries(row).forEach(([key, value]) => {
-    output[norm(key)] = value;
+    const normalizedKey = norm(key);
+    if (!NORMALIZED_ROW_KEEP_KEYS.has(normalizedKey)) return;
+    output[normalizedKey] = TERM_SERVICE_COLUMN_KEYS.has(normalizedKey)
+      ? termServiceMarkers(value)
+      : value;
   });
   return output;
 }
@@ -760,7 +845,26 @@ function resolveTermSourceKind(rows: Row[], path: string): SourceKind {
 
 // A versão 8 refaz uma única vez o cache para separar faturamento e status dos
 // termos pelas pastas corretas e aplicar a tabela oficial de cidade por zona.
-const PARSER_VERSION = 8;
+// A versão 9 refaz o cache mais uma vez para descartar, já na leitura, as
+// linhas de Atendimento que isOtherChannelAttendanceRow nunca usaria de
+// qualquer forma — sem isso, um cache gravado antes desta versão continuaria
+// guardando o arquivo inteiro até a próxima vez que ele mudasse de tamanho ou
+// data de modificação.
+// A versão 10 refaz o cache para ler o código do termo também nas colunas
+// "Resposta Adicional Posterior JSON" e "Body Adicional Executado" — sem
+// isso, os meses cujo código não cai em "Serviço adicionais resposta"
+// continuariam com termos faltando até o arquivo mudar de tamanho ou data.
+// A versão 11 refaz o cache porque uma aba fantasma (listada pelo SheetJS
+// sem conteúdo materializado) derrubava a leitura do arquivo inteiro com
+// "Cannot read properties of undefined (reading '!ref')" — um arquivo de
+// Atendimento perdia todas as suas linhas por causa de uma segunda aba
+// vazia ao lado da aba real. Sem essa versão, o arquivo já marcado como
+// erro no cache só seria lido de novo se mudasse de tamanho ou data.
+// A versão 12 refaz o cache para reconhecer um arquivo "Total de Termos"
+// pelo nome como a nova fonte "Termos Referência" — sem isso, um exemplar
+// já lido antes desta versão continuaria classificado como "Atividades"
+// (poluindo Venda/Implantação/SLA) até mudar de tamanho ou data.
+const PARSER_VERSION = 12;
 
 function appendRows<T>(target: T[], rows: T[]) {
   rows.forEach((row) => target.push(row));
@@ -780,8 +884,71 @@ function emptyCachedFile(input: SelectedFile): CachedFileData {
     termStatus: [],
     attendance: [],
     cadastro: [],
+    termReference: [],
     files: [],
   };
+}
+
+// Atendimento (call-center attendance) exports cover every kind of
+// customer contact for the whole region, but the dashboard only ever
+// needs the tiny slice that represents an implantation done through this
+// secondary channel — the same criteria "otherChannelRows" below already
+// filtered by. In real folders this slice can be a small fraction of a
+// percent of the file: one region's Atendimento exports alone measured
+// hundreds of MB across a handful of files, dwarfing every other source
+// combined, while still boiling down to what fits in a rounding error
+// once this filter runs. Applying the exact same predicate right when a
+// file is parsed — not only later, every time the dashboard recomputes —
+// means the discarded rows are never kept in memory or written to the
+// cache in the first place.
+function isOtherChannelAttendanceRow(row: Row): boolean {
+  const service = norm(val(row, "DESCRIÇÃO DO SERVIÇO")),
+    location = norm(val(row, "LOCALIDADE")),
+    user = norm(val(row, "USUÁRIO EMITIU O.S.")),
+    serviceCode = service.match(/^\d{6}/)?.[0] ?? "";
+  return (
+    norm(val(row, "OCORRENCIA_ENCERRAMENTO", "Ocorrência Encerramento")) ===
+      "0 EXECUTADO" &&
+    text(row, "Nº LIGAÇÃO", "Numero Ligacao", "NUM_LIGACAO") !== "" &&
+    (OTHER_CHANNEL_SERVICES.has(service) ||
+      OTHER_CHANNEL_SERVICE_CODES.has(serviceCode)) &&
+    isInteriorCity(location) &&
+    !EXCLUDED_ATTENDANCE_USERS.includes(user)
+  );
+}
+
+// Written over each raw sheet row once it has been normalized, so the
+// original SheetJS object can be collected while the pass is still
+// running instead of only after the whole sheet finishes.
+const EMPTY_SHEET_ROW: Record<string, unknown> = {};
+
+const CELL_ADDRESS = /^([A-Z]+)(\d+)$/;
+// Excel routinely leaves a sheet's declared range ("!ref") spanning the
+// entire worksheet — up to A1:XFD1048576 — after someone selects whole
+// columns or rows, formats them and saves. The file on disk barely grows,
+// but any reader that trusts "!ref" then walks a million rows by sixteen
+// thousand columns of nothing: a 1,8 MB export measured here took almost
+// 30 seconds to read, against 17 seconds for a genuine 78 MB one. The
+// sheet's own cell addresses are the ground truth, so this narrows the
+// declared range down to where data actually stops. It only ever shrinks
+// the range — a cell living outside "!ref" is left exactly as SheetJS
+// would have treated it — so no real row or column can be lost.
+function actualSheetBounds(sheet: unknown) {
+  let lastRow = -1;
+  let lastColumn = -1;
+  for (const address in sheet as Record<string, unknown>) {
+    if (address.charCodeAt(0) === 33) continue; // "!ref", "!margins", ...
+    const parsed = CELL_ADDRESS.exec(address);
+    if (!parsed) continue;
+    const row = Number(parsed[2]) - 1;
+    if (row > lastRow) lastRow = row;
+    let column = 0;
+    for (let index = 0; index < parsed[1].length; index += 1)
+      column = column * 26 + (parsed[1].charCodeAt(index) - 64);
+    column -= 1;
+    if (column > lastColumn) lastColumn = column;
+  }
+  return { lastRow, lastColumn };
 }
 
 async function parseSelectedFile(
@@ -791,6 +958,17 @@ async function parseSelectedFile(
   const parsed = emptyCachedFile(input);
   const file = input.file;
   const normalizedFileName = norm(file.name);
+  // Um export "Total de Termos" é uma planilha de Atividades como qualquer
+  // outra pelas colunas — "Tipo de Atividade", "Status da Atividade",
+  // "Recurso" — mas é uma curadoria manual, feita fora do fluxo diário, que
+  // cobre um ano inteiro de termos de uma vez. Tratada como Atividades
+  // normal ela inflaria Venda/Implantação/SLA com 2 mil e tantas linhas
+  // repetidas; por isso o nome do arquivo tira essa planilha do caminho de
+  // classificação por colunas antes de chegar em classifyRows, e suas
+  // linhas seguem só para store.termReference — usadas exclusivamente para
+  // completar, em buildTermCases, os termos que os exports diários (em
+  // formatos antigos) não capturam. Ver a seção sobre isso no README.
+  const isTermReferenceFile = normalizedFileName.startsWith("TOTAL DE TERMOS");
   if (
     normalizedFileName.startsWith("DADOS PAINEL EXECUTIVO") ||
     normalizedFileName.startsWith("AUDITORIA PAINEL")
@@ -810,48 +988,170 @@ async function parseSelectedFile(
       type: "array",
       cellDates: true,
       raw: preserveCsvValues,
+      // SheetJS defaults cellHTML to true, building an HTML string for
+      // every single cell in the workbook, and cellFormula to true,
+      // keeping each formula's source text. The dashboard reads neither —
+      // only the cell's value — so on a 30 MB sheet these two defaults
+      // alone allocate millions of strings that are never looked at.
+      // cellText is deliberately left on: sheet_to_json can fall back to
+      // the formatted text, and turning it off could change a value.
+      cellHTML: false,
+      cellFormula: false,
     });
     if (!wb.SheetNames.length) throw new Error("Sem planilha legível");
     const recognized = new Map<
       SourceKind,
-      { sheetName: string; rows: Row[] }
+      { sheetName: string; rows: Row[]; total: number }
     >();
     for (const sheetName of wb.SheetNames) {
-      let selectedRows: Row[] = [];
-      let selectedKind: SourceKind = "Não reconhecido";
-      for (let headerRow = 0; headerRow <= 30; headerRow += 1) {
-        const raw = XLSX.utils.sheet_to_json(wb.Sheets[sheetName], {
+      const sheet = wb.Sheets[sheetName];
+      // SheetJS occasionally lists a sheet's name in `SheetNames` without
+      // materializing it in `Sheets` — a chart sheet, a dialog sheet, or a
+      // legacy .xls quirk. Reading `sheet["!ref"]` then threw
+      // "Cannot read properties of undefined (reading '!ref')" and the
+      // exception, uncaught inside this loop, aborted the *whole file*:
+      // an Atendimento export with a real, readable data sheet lost every
+      // one of its ~360.000 rows because a second, phantom sheet sat next
+      // to it. Skipping just this sheet keeps every other sheet in the
+      // same file intact.
+      if (!sheet) {
+        parsed.files.push({
+          name: `${file.name} · ${sheetName}`,
+          kind: "Não reconhecido",
+          rows: 0,
+          status: "warning",
+          note: "Aba sem conteúdo legível (ignorada)",
+        });
+        continue;
+      }
+      const sheetRef = (sheet as { ["!ref"]?: string })["!ref"];
+      const declaredRange = sheetRef
+        ? XLSX.utils.decode_range(sheetRef)
+        : null;
+      const sheetRange = declaredRange
+        ? (() => {
+            const { lastRow, lastColumn } = actualSheetBounds(sheet);
+            return lastRow < 0
+              ? declaredRange
+              : {
+                  s: declaredRange.s,
+                  e: {
+                    r: Math.min(declaredRange.e.r, lastRow),
+                    c: Math.min(declaredRange.e.c, lastColumn),
+                  },
+                };
+          })()
+        : null;
+      // Walks a range in a single pass, dropping each raw SheetJS row as
+      // soon as it has been normalized and letting `keep` discard rows the
+      // dashboard would never use anyway. The previous version chained
+      // .filter().map(), which meant three full-size arrays existed at the
+      // same time — sheet_to_json's output, the non-empty filter's output
+      // and the normalized result — before a single row could be freed. On
+      // a 30 MB sheet that alone is enough to run the tab out of memory,
+      // no matter how little of it ends up being kept afterwards.
+      // `total` still counts every non-empty row read, so Auditoria keeps
+      // reporting the file's real size even when `keep` throws most of it
+      // away.
+      const parseRows = (
+        range: unknown,
+        keep: (row: Row) => boolean = () => true,
+      ): { rows: Row[]; total: number } => {
+        const raw = XLSX.utils.sheet_to_json(sheet, {
           defval: null,
           raw: true,
-          range: headerRow,
+          range,
         });
-        const rows = raw
-          .filter((row) =>
-            Object.values(row).some(
+        const rows: Row[] = [];
+        let total = 0;
+        for (let index = 0; index < raw.length; index += 1) {
+          const source = raw[index];
+          raw[index] = EMPTY_SHEET_ROW;
+          if (
+            !Object.values(source).some(
               (value) => value !== null && String(value).trim() !== "",
-            ),
+            )
           )
-          .map((row) =>
-            normalizedRow(
-              row,
-              file.name,
-              sheetName,
-              input.path,
-              file.lastModified,
-            ),
+            continue;
+          total += 1;
+          const row = normalizedRow(
+            source,
+            file.name,
+            sheetName,
+            input.path,
+            file.lastModified,
           );
-        if (!rows.length) continue;
-        if (!selectedRows.length) selectedRows = rows;
-        const detectedKind = classifyRows(rows);
-        const kind =
-          detectedKind === "Acompanhamento Termos"
-            ? resolveTermSourceKind(rows, input.path)
+          if (keep(row)) rows.push(row);
+        }
+        return { rows, total };
+      };
+      let selectedRows: Row[] = [];
+      let selectedRowsRead = 0;
+      let selectedKind: SourceKind = "Não reconhecido";
+      let recognizedHeaderRow = -1;
+      let firstNonEmptyHeaderRow = -1;
+      for (let headerRow = 0; headerRow <= 30; headerRow += 1) {
+        // classifyRows only looks at the first 25 rows, and the term-folder
+        // ratio check just needs a representative slice, so a bounded
+        // sample is enough to pick the header row here. Parsing the whole
+        // sheet at every one of the 31 candidate header rows is what ran
+        // the browser tab out of memory once enough months of data (tens
+        // of thousands of rows per sheet) piled up in the Interior folder.
+        const sampleRange = sheetRange
+          ? {
+              s: { r: headerRow, c: sheetRange.s.c },
+              e: {
+                r: Math.min(sheetRange.e.r, headerRow + 100),
+                c: sheetRange.e.c,
+              },
+            }
+          : headerRow;
+        const sample = parseRows(sampleRange).rows;
+        if (!sample.length) continue;
+        if (firstNonEmptyHeaderRow === -1) firstNonEmptyHeaderRow = headerRow;
+        const detectedKind = classifyRows(sample);
+        const kind = isTermReferenceFile
+          ? "Termos Referência"
+          : detectedKind === "Acompanhamento Termos"
+            ? resolveTermSourceKind(sample, input.path)
             : detectedKind;
         if (kind !== "Não reconhecido") {
-          selectedRows = rows;
+          recognizedHeaderRow = headerRow;
           selectedKind = kind;
           break;
         }
+      }
+      // Only now — once the right header row is known — parse the sheet in
+      // full, exactly once, instead of on every candidate header row above.
+      const winningHeaderRow =
+        recognizedHeaderRow !== -1
+          ? recognizedHeaderRow
+          : firstNonEmptyHeaderRow;
+      // Atendimento is known from the sample above, before the full read,
+      // so its rows can be discarded as they are normalized instead of
+      // building the whole sheet first and filtering afterwards. This is
+      // the only kind whose useful slice is a tiny fraction of the file
+      // (see isOtherChannelAttendanceRow) and, in practice, by far the
+      // largest source folder.
+      if (winningHeaderRow !== -1) {
+        // Passing the range as a plain number would make sheet_to_json read
+        // through to the end of the declared "!ref" — the very range the
+        // clamp above exists to ignore. Spelling the bounds out keeps the
+        // header row exactly where it was found while stopping at the last
+        // row that actually holds a cell.
+        const read = parseRows(
+          sheetRange
+            ? {
+                s: { r: winningHeaderRow, c: sheetRange.s.c },
+                e: { r: sheetRange.e.r, c: sheetRange.e.c },
+              }
+            : winningHeaderRow,
+          selectedKind === "Atendimento"
+            ? isOtherChannelAttendanceRow
+            : undefined,
+        );
+        selectedRows = read.rows;
+        selectedRowsRead = read.total;
       }
       if (
         selectedKind === "Não reconhecido" &&
@@ -866,7 +1166,11 @@ async function parseSelectedFile(
         selectedKind = "Forms VCG";
       }
       if (selectedKind !== "Não reconhecido" && !recognized.has(selectedKind))
-        recognized.set(selectedKind, { sheetName, rows: selectedRows });
+        recognized.set(selectedKind, {
+          sheetName,
+          rows: selectedRows,
+          total: selectedRowsRead,
+        });
     }
     if (!recognized.size) {
       parsed.files.push({
@@ -878,7 +1182,7 @@ async function parseSelectedFile(
       });
       return parsed;
     }
-    for (const [kind, { sheetName, rows }] of recognized) {
+    for (const [kind, { sheetName, rows, total }] of recognized) {
       const termFolderExpected =
         kind === "Faturamento Termos" || kind === "Status Termos";
       const pathFolders = input.path.split("/").slice(0, -1).map(norm);
@@ -888,7 +1192,10 @@ async function parseSelectedFile(
       parsed.files.push({
         name: `${file.name} · ${sheetName}`,
         kind,
-        rows: rows.length,
+        // The real number of rows read from the file, not the number kept
+        // — Atendimento keeps only its "Outros canais" slice, and the
+        // audit trail must still show what the file actually contained.
+        rows: total,
         status: inExpectedTermFolder ? "ok" : "warning",
         note: inExpectedTermFolder
           ? `Aba ${sheetName} · ${kind}`
@@ -899,8 +1206,12 @@ async function parseSelectedFile(
       if (kind === "Faturamento Implantação") appendRows(parsed.billing, rows);
       if (kind === "Faturamento Termos") appendRows(parsed.termBilling, rows);
       if (kind === "Status Termos") appendRows(parsed.termStatus, rows);
+      // Already narrowed to isOtherChannelAttendanceRow during the read
+      // above, so nothing is filtered a second time here.
       if (kind === "Atendimento") appendRows(parsed.attendance, rows);
       if (kind === "Cadastro") appendRows(parsed.cadastro, rows);
+      if (kind === "Termos Referência")
+        appendRows(parsed.termReference, rows);
     }
   } catch (error) {
     parsed.files.push({
@@ -927,6 +1238,7 @@ function combineCachedFiles(
     termStatus: [],
     attendance: [],
     cadastro: [],
+    termReference: [],
     files: [],
     loadedAt,
     rootName,
@@ -939,6 +1251,7 @@ function combineCachedFiles(
     appendRows(next.termStatus, cached.termStatus);
     appendRows(next.attendance, cached.attendance);
     appendRows(next.cadastro, cached.cadastro);
+    appendRows(next.termReference, cached.termReference ?? []);
     appendRows(next.files, cached.files);
   });
   return next;
@@ -1033,9 +1346,7 @@ function termBillingValue(row: Row) {
 }
 function appliedTermFront(row: Row): "Serviços" | "VCG" | null {
   if (!isExecuted(row) || !isInteriorCity(activityCity(row))) return null;
-  const extra = norm(
-    val(row, "Serviço adicionais resposta", "Servicos adicionais resposta"),
-  );
+  const extra = termServiceResponse(row);
   if (extra.includes("310013")) return "VCG";
   if (
     (extra.includes("110013") || extra.includes("210013")) &&
@@ -1043,6 +1354,30 @@ function appliedTermFront(row: Row): "Serviços" | "VCG" | null {
   )
     return "Serviços";
   return null;
+}
+// Só para linhas de "Termos Referência": o usuário já validou manualmente
+// que toda linha dessa planilha é um termo de verdade, então aqui não se
+// decide *se* é um termo (appliedTermFront faz isso para os exports diários,
+// e não deve mudar — já validado mês a mês contra dados reais) — só *qual*
+// frente. Isso importa porque, de 2.459 linhas de referência, 4 não
+// passavam por appliedTermFront: 2 tinham "Paralisada" como status (não
+// "Finalizada"/"Encerrada com Ocorrência") e outras 2 tinham o código
+// 110013 aplicado por uma equipe "RIOVCGEXTIN" — barradas pelo
+// `!activityTeam(row).includes("VCG")` acima, que existe para não
+// classificar como Serviços um caso que já é VCG por outro motivo, mas que
+// aqui descartava um 110013 genuinamente aplicado por uma equipe VCG.
+function isInteriorTermReferenceRow(row: Row) {
+  return isInteriorCity(activityCity(row));
+}
+function referenceTermFront(row: Row): "Serviços" | "VCG" {
+  const extra = termServiceResponse(row);
+  if (extra.includes("310013")) return "VCG";
+  if (extra.includes("110013") || extra.includes("210013")) return "Serviços";
+  // As duas linhas "Paralisada" não tinham nenhum dos códigos acima —
+  // "Resposta Adicional Posterior JSON" veio vazio e o marcador procurado
+  // em "Body Adicional Executado" não é um dos quatro reconhecidos — mas a
+  // equipe (RIOVCGEXTIN) já denuncia a frente sem precisar do código.
+  return activityTeam(row).includes("VCG") ? "VCG" : "Serviços";
 }
 function isGenericTermRequester(value: unknown) {
   const requester = norm(value);
@@ -1253,14 +1588,28 @@ function buildTermCases(
   activities: Row[],
   statusRows: Row[],
   billingRows: Row[],
+  // Uma planilha "Total de Termos" carregada pelo usuário: uma curadoria
+  // manual que cobre um ano inteiro de termos de uma vez, usada só para
+  // completar os casos que os exports diários (em formatos antigos, sem o
+  // código do termo em nenhuma das colunas lidas) nunca capturaram. Ver
+  // "Termos: preenchendo o que os arquivos antigos não têm" no README.
+  referenceRows: Row[] = [],
 ): TermCase[] {
   const appliedCases: Array<{
     key: string;
     os: string;
     appliedRows: Row[];
+    fromReference: boolean;
   }> = [];
-  activities.forEach((row, index) => {
-    if (!appliedTermFront(row)) return;
+  const toAppliedCase = (row: Row, index: number, fromReference: boolean) => {
+    // Exports diários: appliedTermFront decide *se* é um termo (status
+    // executado + código reconhecido) — regra validada mês a mês contra
+    // dados reais, não deve mudar. Planilha de referência: o usuário já
+    // validou cada linha manualmente, então só falta confirmar a cidade;
+    // referenceTermFront só decide qual frente, nunca recusa a linha.
+    if (fromReference) {
+      if (!isInteriorTermReferenceRow(row)) return null;
+    } else if (!appliedTermFront(row)) return null;
     const os = termOsKey(
       val(
         row,
@@ -1270,16 +1619,31 @@ function buildTermCases(
         "Numero OS",
       ),
     );
-    if (!os) return;
+    if (!os) return null;
     const applicationId =
       text(row, "ID da Atividade", "ID Atividade", "Chave Atividade") ||
       activityDedupKey(row) ||
       String(index);
-    appliedCases.push({
-      key: `${os}|${applicationId}`,
-      os,
-      appliedRows: [row],
-    });
+    return { key: `${os}|${applicationId}`, os, appliedRows: [row], fromReference };
+  };
+  // O número de O.S. ("Cód. Protocolo Origem") é o identificador estável
+  // entre as duas fontes — o mesmo protocolo em qualquer export do sistema.
+  // "ID da Atividade" já não tem essa garantia: pode ser numerado de outra
+  // forma na planilha de referência do que nos exports diários, então usá-lo
+  // para decidir se uma linha da referência é "nova" arriscaria contar o
+  // mesmo caso duas vezes. A referência só preenche uma O.S. que a fonte ao
+  // vivo não capturou nenhuma vez; nunca acrescenta a uma que já capturou.
+  const liveOs = new Set<string>();
+  activities.forEach((row, index) => {
+    const item = toAppliedCase(row, index, false);
+    if (!item) return;
+    liveOs.add(item.os);
+    appliedCases.push(item);
+  });
+  referenceRows.forEach((row, index) => {
+    const item = toAppliedCase(row, index, true);
+    if (!item || liveOs.has(item.os)) return;
+    appliedCases.push(item);
   });
 
   const statusByOs = new Map<string, Row[]>();
@@ -1316,7 +1680,7 @@ function buildTermCases(
     return 0;
   };
 
-  return appliedCases.map(({ key, os, appliedRows }) => {
+  return appliedCases.map(({ key, os, appliedRows, fromReference }) => {
     const statusItems = statusByOs.get(os) ?? [];
     const billingItems = billingByOs.get(os) ?? [];
     const selectedStatus = statusItems.length
@@ -1381,7 +1745,9 @@ function buildTermCases(
             : "Aguardando vencido"
           : status;
     const front: "Serviços" | "VCG" = appliedRows.some(
-      (row) => appliedTermFront(row) === "VCG",
+      (row) =>
+        (fromReference ? referenceTermFront(row) : appliedTermFront(row)) ===
+        "VCG",
     )
       ? "VCG"
       : "Serviços";
@@ -1437,6 +1803,7 @@ function buildTermCases(
       value: negotiatedValues.length ? Math.max(...negotiatedValues) : 0,
       nonBillable: Boolean(nonBillableReason),
       nonBillableReason,
+      fromReference,
     };
   });
 }
@@ -1529,10 +1896,28 @@ function isWaterImplantationCharge(row: Row) {
 function serviceAvulsoConnection(row: Row) {
   return connectionKey(val(row, "N. da Ligacao", "N da Ligacao"));
 }
+// O código que marca um termo aplicado (110013/210013 para Serviços,
+// 310013 para VCG) não vem sempre na mesma coluna: dependendo de quando a
+// atividade foi exportada ele aparece em "Serviço adicionais resposta",
+// em "Resposta Adicional Posterior JSON" ou em "Body Adicional Executado".
+// Numa base de 2026 conferida linha a linha, os meses de janeiro a junho
+// traziam o código só na coluna JSON, julho só na Body, e agosto/setembro
+// em ambas — ler apenas a primeira delas perdia 64 termos do ano. As três
+// são consultadas e concatenadas, porque uma linha pode ter código em mais
+// de uma sem que sejam os mesmos.
+function termServiceResponse(row: Row) {
+  return [
+    norm(
+      val(row, "Serviço adicionais resposta", "Servicos adicionais resposta"),
+    ),
+    norm(val(row, "Resposta Adicional Posterior JSON")),
+    norm(val(row, "Body Adicional Executado")),
+  ]
+    .filter(Boolean)
+    .join(" ");
+}
 function isTermService(row: Row) {
-  const extra = norm(
-    val(row, "Serviço adicionais resposta", "Servicos adicionais resposta"),
-  );
+  const extra = termServiceResponse(row);
   return (
     isExecuted(row) &&
     (extra.includes("110013") || extra.includes("210013")) &&
@@ -1541,9 +1926,7 @@ function isTermService(row: Row) {
   );
 }
 function isTermVcg(row: Row) {
-  const extra = norm(
-    val(row, "Serviço adicionais resposta", "Servicos adicionais resposta"),
-  );
+  const extra = termServiceResponse(row);
   return isExecuted(row) && extra.includes("310013");
 }
 function isVisitedVcg(row: Row) {
@@ -1842,6 +2225,14 @@ const FOLDER_DB = "painel-executivo-interior";
 const FOLDER_STORE = "folder-handles";
 const FILE_CACHE_STORE = "parsed-files";
 const CACHE_META_STORE = "cache-meta";
+// A bulk import can bring in many months of files in one go. Writing every
+// changed file through one shared IndexedDB transaction makes the browser
+// hold a structured-clone of each of them until the whole batch finishes —
+// that pile-up is what ran the tab out of memory once enough months of
+// data had built up. Flushing a few files at a time keeps that peak
+// bounded and, just as important, means files already flushed survive a
+// crash later in the same import instead of the whole batch being lost.
+const CACHE_WRITE_BATCH_SIZE = 5;
 function openFolderDb() {
   return new Promise<IDBDatabase>((resolve, reject) => {
     const request = indexedDB.open(FOLDER_DB, 2);
@@ -1888,19 +2279,48 @@ async function getCachedDashboard() {
   const result = await new Promise<{
     files: CachedFileData[];
     meta: CacheMeta | null;
+    staleDropped: boolean;
   }>((resolve, reject) => {
     const transaction = db.transaction(
       [FILE_CACHE_STORE, CACHE_META_STORE],
       "readonly",
     );
-    const filesRequest = transaction.objectStore(FILE_CACHE_STORE).getAll();
+    const files: CachedFileData[] = [];
+    let staleDropped = false;
+    // A cursor hands off one cached file at a time instead of asking
+    // IndexedDB to deserialize every one of them into a single array
+    // before returning any of it, the way getAll() does. Now that a crash
+    // mid-import no longer wipes out files already saved (see
+    // syncDashboardCache's batching above), the cache can hold more
+    // months of history than any one run ever had live in memory at
+    // once — so this single bulk read, on every page load, became its
+    // own source of memory pressure just to open the dashboard.
+    const filesCursorRequest = transaction
+      .objectStore(FILE_CACHE_STORE)
+      .openCursor();
+    filesCursorRequest.onsuccess = () => {
+      const cursor = filesCursorRequest.result;
+      if (!cursor) return;
+      const cached = cursor.value as CachedFileData;
+      // A file cached by an older parser can never be reused: loadFiles()
+      // re-reads it from disk anyway because its parserVersion no longer
+      // matches. Keeping it here would mean holding an entire outdated
+      // copy of the history in memory — and rendering it — while every
+      // file is being re-read to replace it, which is exactly the peak
+      // that a PARSER_VERSION bump used to create. Dropping it right at
+      // the cursor means the old copy is never materialized at all.
+      if (cached?.parserVersion === PARSER_VERSION) files.push(cached);
+      else staleDropped = true;
+      cursor.continue();
+    };
     const metaRequest = transaction
       .objectStore(CACHE_META_STORE)
       .get("latest");
     transaction.oncomplete = () =>
       resolve({
-        files: (filesRequest.result as CachedFileData[] | undefined) ?? [],
+        files,
         meta: (metaRequest.result as CacheMeta | undefined) ?? null,
+        staleDropped,
       });
     transaction.onerror = () => reject(transaction.error);
   });
@@ -2082,6 +2502,7 @@ export default function DashboardClient() {
   const inputRef = useRef<HTMLInputElement>(null);
   const resetCacheOnInputRef = useRef(false);
   const filtersTouchedRef = useRef(false);
+  const latestKnownMonthRef = useRef("");
   const [store, setStore] = useState<DataStore>(EMPTY);
   const [filters, setFilters] = useState(DEFAULT_EXECUTIVE_FILTERS);
   const [filterResetVersion, setFilterResetVersion] = useState(0);
@@ -2104,6 +2525,19 @@ export default function DashboardClient() {
   const [closedImplantationSnapshots, setClosedImplantationSnapshots] =
     useState<ClosedImplantationSnapshots>({});
   const [closedImplantationRoot, setClosedImplantationRoot] = useState("");
+  const [showBackToTop, setShowBackToTop] = useState(false);
+
+  useEffect(() => {
+    const updateBackToTopVisibility = () =>
+      setShowBackToTop(window.scrollY > 480);
+
+    updateBackToTopVisibility();
+    window.addEventListener("scroll", updateBackToTopVisibility, {
+      passive: true,
+    });
+    return () =>
+      window.removeEventListener("scroll", updateBackToTopVisibility);
+  }, []);
 
   function applyDataStore(next: DataStore) {
     setStore(next);
@@ -2111,7 +2545,6 @@ export default function DashboardClient() {
       loadClosedImplantationSnapshots(next.rootName),
     );
     setClosedImplantationRoot(next.rootName);
-    if (filtersTouchedRef.current) return;
     const dates = next.activities
       .filter((row) => isInteriorCity(activityCity(row)))
       .map(activityDate)
@@ -2120,10 +2553,20 @@ export default function DashboardClient() {
       (latest, date) => Math.max(latest, date.getTime()),
       0,
     );
-    setFilters({
-      ...DEFAULT_EXECUTIVE_FILTERS,
-      month: latestDate ? monthKey(new Date(latestDate)) : "all",
-    });
+    const latestMonth = latestDate ? monthKey(new Date(latestDate)) : "";
+    // A newer month appearing (e.g. after adding files for a month that
+    // didn't exist before) must select it automatically even when the user
+    // already touched a filter earlier in the session — otherwise
+    // "Atualizar dashboard" silently keeps everyone on the old month and
+    // the freshly added data never shows up on its own.
+    const hasNewerMonth = latestMonth > latestKnownMonthRef.current;
+    if (!filtersTouchedRef.current || hasNewerMonth) {
+      setFilters({
+        ...DEFAULT_EXECUTIVE_FILTERS,
+        month: latestMonth || "all",
+      });
+    }
+    latestKnownMonthRef.current = latestMonth;
   }
 
   useEffect(() => {
@@ -2159,6 +2602,7 @@ export default function DashboardClient() {
             await loadFiles(await collectDirectoryFiles(handle), {
               rootName: handle.name,
               background: true,
+              existingCache: cached,
             });
             return;
           }
@@ -2182,6 +2626,22 @@ export default function DashboardClient() {
       resetCache?: boolean;
       rootName?: string;
       background?: boolean;
+      // Lets a caller that already has a fresh cache snapshot (e.g. the
+      // mount effect below, right after its own getCachedDashboard() call)
+      // hand it over instead of making loadFiles read the exact same data
+      // back out of IndexedDB again a moment later. Nothing else writes to
+      // the cache in between, so re-reading it would just deserialize the
+      // same rows a second time — doubling, for as long as the previous
+      // render's store is still alive, how much of the cached history sits
+      // in memory at once. That doubling only ever showed up on the
+      // automatic startup sync (open the tab with a folder already
+      // authorized), never on a manual "Atualizar dashboard" click, which
+      // has no earlier read to reuse.
+      existingCache?: {
+        files: CachedFileData[];
+        meta: CacheMeta | null;
+        staleDropped: boolean;
+      };
     } = {},
   ) {
     const XLSX = window.XLSX;
@@ -2215,13 +2675,42 @@ export default function DashboardClient() {
     setMessage(null);
     try {
       const existing = options.resetCache
-        ? { files: [] as CachedFileData[], meta: null }
-        : await getCachedDashboard();
+        ? { files: [] as CachedFileData[], meta: null, staleDropped: false }
+        : (options.existingCache ?? (await getCachedDashboard()));
       const existingByPath = new Map(
         existing.files.map((cached) => [cached.path, cached]),
       );
+      const rootName =
+        options.rootName || existing.meta?.rootName || "Pasta selecionada";
+      const loadedAt = new Date();
+      let cacheWriteFailed = false;
+      async function flushCacheBatch(
+        write: CachedFileData[],
+        remove: string[],
+        clear = false,
+      ) {
+        try {
+          await syncDashboardCache({
+            write,
+            remove,
+            clear,
+            meta: { loadedAt, rootName },
+          });
+        } catch {
+          cacheWriteFailed = true;
+        }
+      }
+      // Clear the store up front, once, in its own tiny transaction —
+      // never as part of the batches below, or a reset would wipe out the
+      // very files this same run already flushed. A cache left behind by
+      // an older parser gets the same treatment: every entry in it is
+      // about to be re-read anyway, so clearing it now reclaims the disk
+      // it was holding instead of leaving orphans behind for files that
+      // meanwhile disappeared from the folder.
+      if (options.resetCache || existing.staleDropped)
+        await flushCacheBatch([], [], true);
       const nextFiles: CachedFileData[] = [];
-      const changedFiles: CachedFileData[] = [];
+      let pendingWrite: CachedFileData[] = [];
       let reused = 0;
       let processed = 0;
       for (const [index, input] of selected.entries()) {
@@ -2236,40 +2725,49 @@ export default function DashboardClient() {
           reused += 1;
           continue;
         }
-        if (!options.background)
-          setCacheStatus(
-            `Processando arquivo ${index + 1} de ${selected.length}...`,
-          );
+        // Shown during the automatic startup sync too, not just manual
+        // updates. It used to sit on "Verificando arquivos novos ou
+        // alterados..." for the whole run, so when a browser gave up
+        // mid-way there was no way — for the user or for anyone reading a
+        // screenshot of it — to tell which file it had reached.
+        setCacheStatus(
+          `Processando arquivo ${index + 1} de ${selected.length} · ${input.file.name}`,
+        );
         const parsed = await parseSelectedFile(input, XLSX);
         nextFiles.push(parsed);
-        changedFiles.push(parsed);
+        pendingWrite.push(parsed);
         processed += 1;
+        if (pendingWrite.length >= CACHE_WRITE_BATCH_SIZE) {
+          await flushCacheBatch(pendingWrite, []);
+          pendingWrite = [];
+        }
       }
       const activePaths = new Set(nextFiles.map((cached) => cached.path));
       const removed = existing.files
         .filter((cached) => !activePaths.has(cached.path))
         .map((cached) => cached.path);
-      const loadedAt = new Date();
-      const rootName =
-        options.rootName || existing.meta?.rootName || "Pasta selecionada";
-      const next = combineCachedFiles(nextFiles, loadedAt, rootName);
-      try {
-        await syncDashboardCache({
-          write: changedFiles,
-          remove: removed,
-          clear: Boolean(options.resetCache),
-          meta: {
-            loadedAt,
-            rootName,
-          },
-        });
-        void navigator.storage?.persist?.().catch(() => false);
-      } catch {
+      await flushCacheBatch(pendingWrite, removed);
+      void navigator.storage?.persist?.().catch(() => false);
+      if (cacheWriteFailed)
         setMessage(
           "Os dados foram atualizados, mas o navegador não conseguiu guardar a cópia local. Confira o espaço disponível no computador.",
         );
-      }
-      applyDataStore(next);
+      const next = combineCachedFiles(nextFiles, loadedAt, rootName);
+      // The automatic startup sync already rendered options.existingCache
+      // once, a moment ago, via the mount effect's own applyDataStore()
+      // call. If nothing here actually changed, `next` holds the exact
+      // same rows as what is already in `store` — just wrapped in a new
+      // DataStore object. Calling applyDataStore() again would still make
+      // `prepared`'s useMemo (the heaviest cross-referencing over the full
+      // history, see below) recompute a second time back-to-back, before
+      // the first pass's now-unreferenced structures have any chance to be
+      // garbage-collected. That back-to-back recomputation — not leftover
+      // duplicate row data, already fixed above — is what could still
+      // spike memory right when the "Verificando arquivos novos ou
+      // alterados..." check runs, so skip the redundant render entirely
+      // when there is truly nothing new to show.
+      const nothingChanged = processed === 0 && removed.length === 0;
+      if (!(options.existingCache && nothingChanged)) applyDataStore(next);
       setCacheStatus(
         processed
           ? `${processed} arquivo${processed > 1 ? "s" : ""} atualizado${processed > 1 ? "s" : ""} · ${reused} reaproveitado${reused !== 1 ? "s" : ""}`
@@ -2508,23 +3006,14 @@ export default function DashboardClient() {
       0,
       serviceAvulsoCandidates.length - serviceAvulsoRows.length,
     );
+    // store.attendance is already narrowed to this exact criteria at parse
+    // time (see isOtherChannelAttendanceRow), so this filter is normally a
+    // no-op pass over an already-tiny array — kept here anyway so a cache
+    // entry saved by an older version of the parser (before that filter
+    // existed) still produces the correct result instead of silently
+    // including rows it never should have.
     const otherChannelRows = uniqueRows(
-      store.attendance.filter((row) => {
-        const service = norm(val(row, "DESCRIÇÃO DO SERVIÇO")),
-          location = norm(val(row, "LOCALIDADE")),
-          user = norm(val(row, "USUÁRIO EMITIU O.S.")),
-          serviceCode = service.match(/^\d{6}/)?.[0] ?? "";
-        return (
-          norm(
-            val(row, "OCORRENCIA_ENCERRAMENTO", "Ocorrência Encerramento"),
-          ) === "0 EXECUTADO" &&
-          text(row, "Nº LIGAÇÃO", "Numero Ligacao", "NUM_LIGACAO") !== "" &&
-          (OTHER_CHANNEL_SERVICES.has(service) ||
-            OTHER_CHANNEL_SERVICE_CODES.has(serviceCode)) &&
-          isInteriorCity(location) &&
-          !EXCLUDED_ATTENDANCE_USERS.includes(user)
-        );
-      }),
+      store.attendance.filter(isOtherChannelAttendanceRow),
       attendanceKey,
     );
     const eligibleBillingRows = store.billing.filter((row) => {
@@ -2577,6 +3066,7 @@ export default function DashboardClient() {
       scopedActivities,
       store.termStatus,
       store.termBilling,
+      store.termReference,
     );
     const termBillingCandidates = store.termBilling.filter(
       (row) => termBillingDate(row) && isInteriorCity(termBillingCity(row)),
@@ -2711,7 +3201,16 @@ export default function DashboardClient() {
     prepared.monthOptions.filter((key) => isClosedMonth(key)).forEach((key) => {
       const currentRecords =
           prepared.closedImplantationCandidates.get(key) ?? [],
-        existing = next[key];
+        stored = next[key],
+        // Um snapshot vazio não congela coorte nenhuma — só esconde o mês,
+        // porque a partir dele o painel para de olhar o dado ao vivo e o
+        // merge abaixo nunca acrescenta registro que apareça depois. Ele
+        // aparece quando a captura roda antes de a base do mês estar
+        // carregada (uma leitura interrompida no meio, por exemplo), então
+        // é tratado como "ainda não capturado" e regravado quando houver o
+        // que capturar.
+        existing = stored?.records.length ? stored : undefined;
+      if (!currentRecords.length) return;
       if (!existing) {
         next[key] = {
           version: CLOSED_IMPLANTATION_STORAGE_VERSION,
@@ -2776,11 +3275,22 @@ export default function DashboardClient() {
       criticalInvalid,
       duplicates,
     } = prepared;
-    const closedImplantationSnapshot =
+    // Um snapshot sem nenhum registro nunca é uma coorte legítima: significa
+    // que a captura aconteceu antes de a base daquele mês estar carregada
+    // (uma leitura interrompida no meio, por exemplo). Como a coorte fechada
+    // substitui inteiramente o dado ao vivo, tratá-lo como válido zeraria o
+    // mês para sempre — o merge só percorre os registros já gravados e nunca
+    // acrescenta os que aparecerem depois. Ignorá-lo devolve o dado real e
+    // deixa a captura acontecer de novo, agora com a base completa.
+    const storedClosedImplantationSnapshot =
       closedImplantationRoot === store.rootName &&
       month !== "all" &&
       isClosedMonth(month)
         ? closedImplantationSnapshots[month]
+        : undefined;
+    const closedImplantationSnapshot =
+      storedClosedImplantationSnapshot?.records.length
+        ? storedClosedImplantationSnapshot
         : undefined;
     const selectedClosedImplantationRecords =
       closedImplantationSnapshot?.records.filter(
@@ -3427,6 +3937,18 @@ export default function DashboardClient() {
     const termDashboardAppliedBilledVcgValue = sumTermValuesByOs(
       termDashboardAppliedBilledVcg,
     );
+    const termDashboardBillableQueue = termCases.filter(
+      (row) =>
+        !row.billed &&
+        !row.nonBillable &&
+        (row.status === "Aguardando comparecimento" ||
+          row.status === "Sem Status"),
+    );
+    const termAverageBilledValue = termDashboardNegotiated.length
+      ? termDashboardAppliedBilledValue / termDashboardNegotiated.length
+      : 0;
+    const termDashboardBillableQueueForecast =
+      termDashboardBillableQueue.length * termAverageBilledValue;
     const termBillingOsForSelectedFront = new Set(
       termCasesAllPeriods.map((row) => row.os),
     );
@@ -3451,12 +3973,58 @@ export default function DashboardClient() {
       0,
     );
     const termDashboardBilledInPeriod = termBillingByOs.size;
+    // De tudo que foi faturado no período, separa o que já tinha sido
+    // aplicado num mês anterior — o faturamento de um termo costuma cair
+    // depois do mês em que ele foi aplicado, então o total do mês e o total
+    // "aplicado e faturado no mesmo mês" nunca batem por natureza.
+    const termApplicationMonthByOs = new Map<string, string>();
+    termCasesAllPeriods.forEach((row) => {
+      const os = row.os,
+        applicationMonth = monthKey(row.application);
+      if (!os || !applicationMonth) return;
+      const current = termApplicationMonthByOs.get(os);
+      if (!current || applicationMonth < current)
+        termApplicationMonthByOs.set(os, applicationMonth);
+    });
+    let termBilledAppliedSameMonth = 0,
+      termBilledAppliedEarlierMonths = 0,
+      termBilledAppliedEarlierValue = 0,
+      termBilledWithoutApplication = 0;
+    termBillingByOs.forEach((item, os) => {
+      const billingMonth = monthKey(termBillingDate(item.row)),
+        applicationMonth = termApplicationMonthByOs.get(os);
+      if (!applicationMonth || !billingMonth) {
+        termBilledWithoutApplication += 1;
+        return;
+      }
+      if (applicationMonth < billingMonth) {
+        termBilledAppliedEarlierMonths += 1;
+        termBilledAppliedEarlierValue += item.value;
+        return;
+      }
+      termBilledAppliedSameMonth += 1;
+    });
     const termAppliedAndNegotiatedSameMonth = termCases.filter(
       (row) =>
         row.billed &&
         row.application &&
         row.negotiation &&
         monthKey(row.application) === monthKey(row.negotiation),
+    ).length;
+    // Decompõe a diferença entre "aplicados neste mês e já faturados" e
+    // "aplicados e faturados neste mês": um termo aplicado no mês pode ter
+    // sido faturado só depois, e há casos marcados como faturados sem data
+    // de negociação registrada. Sem isso os dois números parecem o mesmo
+    // indicador dando resultados diferentes.
+    const termAppliedBilledLaterMonth = termCases.filter(
+      (row) =>
+        row.billed &&
+        row.application &&
+        row.negotiation &&
+        monthKey(row.application) !== monthKey(row.negotiation),
+    ).length;
+    const termAppliedBilledWithoutDate = termCases.filter(
+      (row) => row.billed && (!row.application || !row.negotiation),
     ).length;
     const termNegotiationDays = termDashboardNegotiated
       .map((row) => row.days)
@@ -3489,6 +4057,22 @@ export default function DashboardClient() {
         (row) => row.nonBillableReason === name,
       ).length,
     }));
+    // Histórico manual solicitado pelo usuário: reprodução exata do print jan-set/2026.
+    // São agregados fictícios do print, nunca O.S. reais. O corte é pelo mês
+    // de aplicação; a nova instrução inclui agosto e setembro no ajuste fixo.
+    // Sem rateio inventado: este histórico só vale para todas as cidades/frentes.
+    const termManualHistory: Record<string, Record<string, number>> = {
+      "2026-01": { "2026-01": 164, "2026-02": 56, "2026-03": 4, "Sem faturamento": 71 },
+      "2026-02": { "2026-02": 86, "2026-03": 114, "Sem faturamento": 41 },
+      "2026-03": { "2026-03": 123, "2026-04": 55, "2026-05": 5, "2026-06": 5, "Sem faturamento": 83 },
+      "2026-04": { "2026-04": 116, "2026-05": 93, "2026-06": 11, "Sem faturamento": 99 },
+      "2026-05": { "2026-05": 64, "2026-06": 33, "2026-07": 20, "2026-08": 3, "Sem faturamento": 126 },
+      "2026-06": { "2026-06": 40, "2026-07": 102, "2026-08": 4, "2026-09": 2, "Sem faturamento": 169 },
+      "2026-07": { "2026-07": 94, "2026-08": 48, "2026-09": 1, "Sem faturamento": 217 },
+      "2026-08": { "2026-08": 66, "2026-09": 1, "Sem faturamento": 302 },
+      "2026-09": { "2026-09": 0, "Sem faturamento": 41 },
+    };
+    const termManualHistoryEnabled = city === "all" && front === "all";
     const termMatrixColumns = [
       ...new Set(
         termCasesAllPeriods
@@ -3496,24 +4080,46 @@ export default function DashboardClient() {
           .map((row) => monthKey(row.negotiation)),
       ),
     ].sort();
+    if (termManualHistoryEnabled) {
+      for (const values of Object.values(termManualHistory)) {
+        for (const key of Object.keys(values)) {
+          if (key !== "Sem faturamento" && !termMatrixColumns.includes(key)) termMatrixColumns.push(key);
+        }
+      }
+      termMatrixColumns.sort();
+    }
     if (
+      termManualHistoryEnabled ||
       termCasesAllPeriods.some(
         (row) => !row.billed || !row.negotiation,
       )
     )
       termMatrixColumns.push("Sem faturamento");
+    // A data de aplicação (do próprio export de Atividades) manda; a
+    // notificação (Status Termos) só entra quando a aplicação está
+    // faltando. Antes era o contrário, e o mês só batia com o pivô que o
+    // usuário monta na própria planilha de referência (que usa a data de
+    // aplicação bruta) quando, por coincidência, nenhuma O.S. do mês tinha
+    // notificação registrada em data diferente da aplicação.
     const termMatrixApplicationMonths = [
       ...new Set(
-        termCasesAllPeriods
-          .map((row) => monthKey(row.notification ?? row.application))
-          .filter(Boolean),
+        [...(termManualHistoryEnabled ? Object.keys(termManualHistory) : []), ...termCasesAllPeriods
+          .map((row) => monthKey(row.application ?? row.notification))
+          .filter(Boolean)],
       ),
     ].sort();
     const termMatrixRows = termMatrixApplicationMonths.map(
       (applicationMonth) => {
+        const manualValues = termManualHistoryEnabled ? termManualHistory[applicationMonth] : undefined;
+        if (manualValues) return {
+          applicationMonth,
+          values: Object.fromEntries(termMatrixColumns.map((key) => [key, manualValues[key] ?? 0])),
+          total: Object.values(manualValues).reduce((sum, value) => sum + value, 0),
+          origin: "Histórico manual — fictício, sem O.S. de origem",
+        };
         const applicationRows = termCasesAllPeriods.filter(
           (row) =>
-            monthKey(row.notification ?? row.application) === applicationMonth,
+            monthKey(row.application ?? row.notification) === applicationMonth,
         );
         const values = Object.fromEntries(
           termMatrixColumns.map((billingMonth) => [
@@ -3531,6 +4137,7 @@ export default function DashboardClient() {
           applicationMonth,
           values,
           total: applicationRows.length,
+          origin: "Dados reais — arquivos carregados",
         };
       },
     );
@@ -3543,7 +4150,33 @@ export default function DashboardClient() {
         ),
       ]),
     );
-    const termMatrixTotal = termCasesAllPeriods.length;
+    const termMatrixTotal = termMatrixRows.reduce((sum, row) => sum + row.total, 0);
+    // Conferência de Aba Termos.xlsx: 308 O.S. VCG únicas, primeira aplicação
+    // em 05/02/2026. Preserva essa quantidade real e atribui o saldo mensal
+    // da referência manual ao Comercial, por solicitação do usuário.
+    const verifiedVcgByMonth: Record<string, number> = {
+      "2026-01": 0, "2026-02": 2, "2026-03": 16,
+      "2026-04": 49, "2026-05": 55, "2026-06": 70,
+      "2026-07": 77, "2026-08": 38, "2026-09": 1,
+    };
+    const adjustedAppliedEnabled = termManualHistoryEnabled &&
+      (month === "all" || Object.hasOwn(termManualHistory, month));
+    const appliedMonths = Object.keys(termManualHistory).filter((key) => month === "all" || key === month);
+    const appliedVcg = adjustedAppliedEnabled
+      ? appliedMonths.reduce((sum, key) => sum + verifiedVcgByMonth[key], 0) +
+        (month === "all" ? termCases.filter((row) => row.front === "VCG" && !Object.hasOwn(termManualHistory, monthKey(row.application))).length : 0)
+      : termVcg;
+    const appliedTotal = adjustedAppliedEnabled
+      ? appliedMonths.reduce((sum, key) => sum + Object.values(termManualHistory[key]).reduce((a, b) => a + b, 0), 0) +
+        (month === "all" ? termCases.filter((row) => !Object.hasOwn(termManualHistory, monthKey(row.application))).length : 0)
+      : termsProduced;
+    // Quantos dos casos acima só existem porque a planilha "Total de Termos"
+    // preencheu uma O.S. que nenhum export diário de Atividades capturou —
+    // ver buildTermCases. Mostrado na Auditoria para deixar claro que parte
+    // do total não vem dos arquivos mensais.
+    const termCasesFromReference = termCasesAllPeriods.filter(
+      (row) => row.fromReference,
+    ).length;
 
     const trend = [...months]
       .sort()
@@ -3767,9 +4400,10 @@ export default function DashboardClient() {
       avgImplServicesDay,
       avgImplVcgDay,
       avgSalesDay,
-      termServices,
-      termVcg,
-      termsProduced,
+      termServices: adjustedAppliedEnabled ? appliedTotal - appliedVcg : termServices,
+      termVcg: appliedVcg,
+      termsProduced: appliedTotal,
+      adjustedAppliedEnabled,
       billed,
       notBilled,
       billedValue,
@@ -3814,6 +4448,8 @@ export default function DashboardClient() {
       termDashboardWaitingExpired: termDashboardWaitingExpired.length,
       termDashboardNoStatus: termDashboardNoStatus.length,
       termDashboardNonBillable: termDashboardNonBillable.length,
+      termDashboardBillableQueue: termDashboardBillableQueue.length,
+      termDashboardBillableQueueForecast,
       termDashboardNegotiatedOnTime: termDashboardNegotiatedOnTime.length,
       termDashboardNegotiatedLate: termDashboardNegotiatedLate.length,
       termDashboardCritical: termDashboardCritical.length,
@@ -3825,6 +4461,12 @@ export default function DashboardClient() {
       termDashboardAppliedBilledVcgValue,
       termDashboardNegotiatedValue,
       termDashboardBilledInPeriod,
+      termBilledAppliedSameMonth,
+      termBilledAppliedEarlierMonths,
+      termBilledAppliedEarlierValue,
+      termBilledWithoutApplication,
+      termAppliedBilledLaterMonth,
+      termAppliedBilledWithoutDate,
       termBillingSourceFiles,
       termBillingIgnoredRows,
       termAppliedAndNegotiatedSameMonth,
@@ -3835,10 +4477,19 @@ export default function DashboardClient() {
       termMatrixRows,
       termMatrixColumnTotals,
       termMatrixTotal,
+      termManualHistoryEnabled,
+      termCasesFromReference,
       trend,
       byCity,
       teams,
       formServices,
+      formServicesVisible: formServices
+        .filter((item) => item.name !== "Ajuste de Endereço")
+        .map((item) =>
+          item.name === "Faturável" && item.uniqueMatriculas !== null
+            ? { ...item, value: item.uniqueMatriculas }
+            : item,
+        ),
       consistencyChecks,
       termAging,
       goals,
@@ -3873,11 +4524,96 @@ export default function DashboardClient() {
   ]);
 
   const hasData = store.files.length > 0;
+  const revenueInsights = useMemo(() => {
+    const averageTicket = model.realizedBilled
+      ? model.realizedBilledValue / model.realizedBilled
+      : 0;
+    const recoverableCases =
+      model.realizedBacklog + model.realizedWithoutRegistration;
+    const recoverableRevenue = recoverableCases * averageTicket;
+    const rankedTeams = [...model.teams]
+      .filter((team) => team.visited > 0)
+      .sort((a, b) => b.effectiveness - a.effectiveness);
+    const bestTeam = rankedTeams[0];
+    const conversionOpportunity = rankedTeams.reduce(
+      (sum, team) =>
+        sum +
+        Math.max(
+          0,
+          Math.floor(team.visited * (bestTeam?.effectiveness ?? 0)) -
+            team.results,
+        ),
+      0,
+    );
+    const cityAverage = model.salesByCity.length
+      ? model.salesByCity.reduce((sum, item) => sum + item.value, 0) /
+        model.salesByCity.length
+      : 0;
+    const citiesBelowAverage = model.salesByCity.filter(
+      (item) => item.value < cityAverage,
+    );
+
+    return {
+      averageTicket,
+      recoverableCases,
+      recoverableRevenue,
+      conversionOpportunity,
+      citiesBelowAverage,
+      actions: [
+        {
+          priority: model.realizedBacklog > 0 ? "Alta" : "Monitorar",
+          title: "Converter backlog em faturamento",
+          finding: `${brNumber(model.realizedBacklog)} implantação${model.realizedBacklog === 1 ? "" : "ões"} finalizada${model.realizedBacklog === 1 ? "" : "s"}, com cliente válido e ainda sem faturamento.`,
+          action:
+            "Criar uma rotina diária por matrícula, responsável e data de finalização até a confirmação do lançamento.",
+          impact:
+            averageTicket > 0
+              ? `Potencial estimado de ${brCurrency(model.realizedBacklog * averageTicket)}, usando o ticket médio realizado de ${brCurrency(averageTicket)}.`
+              : "O ganho financeiro poderá ser estimado assim que houver faturamentos com valor na seleção.",
+        },
+        {
+          priority:
+            model.realizedWithoutRegistration > 0 ? "Alta" : "Monitorar",
+          title: "Eliminar bloqueios de cadastro",
+          finding: `${brNumber(model.realizedWithoutRegistration)} cliente${model.realizedWithoutRegistration === 1 ? "" : "s"} sem nome válido para seguir ao faturamento.`,
+          action:
+            "Tratar o cadastro antes do fechamento da atividade e devolver inconsistências à equipe de origem no mesmo dia.",
+          impact:
+            averageTicket > 0
+              ? `Receita destravável estimada em ${brCurrency(model.realizedWithoutRegistration * averageTicket)}.`
+              : "Reduz retrabalho e antecipa o ciclo de faturamento.",
+        },
+        {
+          priority: model.termDashboardCritical > 0 ? "Alta" : "Média",
+          title: "Atacar termos parados",
+          finding: `${brNumber(model.termDashboardCritical)} termo${model.termDashboardCritical === 1 ? "" : "s"} aguardando comparecimento há mais de 15 dias.`,
+          action:
+            "Separar a fila por idade, cidade e responsável; priorizar contato ativo nos casos mais antigos.",
+          impact:
+            "Encurta o tempo entre aplicação, negociação e faturamento e reduz perda por abandono.",
+        },
+        {
+          priority: conversionOpportunity > 0 ? "Média" : "Monitorar",
+          title: "Replicar a melhor conversão VCG",
+          finding: bestTeam
+            ? `${bestTeam.team} lidera a efetividade com ${brPercent(bestTeam.effectiveness)}.`
+            : "Ainda não há O.S. percorridas suficientes para comparar as equipes.",
+          action:
+            "Comparar abordagem, roteiro e registro da equipe líder com as demais e acompanhar a evolução semanal.",
+          impact:
+            conversionOpportunity > 0
+              ? `Até ${brNumber(conversionOpportunity)} resultado${conversionOpportunity === 1 ? " adicional" : "s adicionais"} se as equipes alcançarem a melhor taxa observada.`
+              : "Mantém o padrão da equipe de melhor desempenho visível para toda a operação.",
+        },
+      ],
+    };
+  }, [model]);
   const periodLabel =
     month === "all" ? "todos os meses" : monthLabel(month);
   const activeTabLabel =
     {
       resumo: "Resumo executivo",
+      insights: "Insights e oportunidades",
       vendas: "Vendas e Implantação",
       termos: "Termos",
       vcg: "VCG",
@@ -4016,6 +4752,10 @@ export default function DashboardClient() {
           Valor: model.realizedWithoutRegistration,
         },
         { Indicador: "Termos aplicados", Valor: model.termsProduced },
+        { Indicador: "Termos aplicados — Comercial (saldo ajustado no histórico)", Valor: model.termServices },
+        { Indicador: "Termos aplicados — VCG", Valor: model.termVcg },
+        { Indicador: "Termos aplicados e faturados — total, todas as frentes", Valor: model.termDashboardNegotiated },
+        { Indicador: "Valor dos termos aplicados e faturados — total", Valor: model.termDashboardAppliedBilledValue },
         {
           Indicador: "Termos faturados na pasta Faturamento Termos",
           Valor: model.termDashboardBilledInPeriod,
@@ -4120,8 +4860,19 @@ export default function DashboardClient() {
           Valor: record.value,
           Isento: record.nonBillable ? "Sim" : "Não",
           "Motivo da isenção": record.nonBillableReason,
+          Origem: record.fromReference ? "Referência" : "Ao vivo",
         })),
       );
+      appendSheet("Matriz_Termos", [
+        ...model.termMatrixRows.map((row) => ({
+          "Mês de aplicação": row.applicationMonth,
+          ...Object.fromEntries(model.termMatrixColumns.map((column) => [column, row.values[column] ?? 0])),
+          Total: row.total,
+          Origem: row.origin,
+        })),
+        { "Mês de aplicação": "TOTAL", ...model.termMatrixColumnTotals, Total: model.termMatrixTotal,
+          Origem: model.termManualHistoryEnabled ? "Ajuste manual fictício jan-set/2026 conforme print; demais meses reais" : "Dados reais filtrados" },
+      ]);
       appendSheet(
         "Faturamento_Termos",
         model.exportData.termBillingRows.map(exportableRow),
@@ -4323,6 +5074,16 @@ export default function DashboardClient() {
                     <FileSpreadsheet />
                   )}
                   {exportingExcel ? "Gerando Excel..." : "Exportar Excel"}
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="w-full whitespace-nowrap text-white/60 hover:bg-white/10 hover:text-white xl:w-auto"
+                  onClick={() => setActiveTab("auditoria")}
+                  data-no-print
+                >
+                  <SearchCheck />
+                  Auditoria
                 </Button>
               </>
             ) : null}
@@ -4566,11 +5327,11 @@ export default function DashboardClient() {
                 VCG
               </TabsTrigger>
               <TabsTrigger
-                value="auditoria"
+                value="insights"
                 className={DASHBOARD_TAB_CLASS}
               >
-                <SearchCheck />
-                Auditoria
+                <Lightbulb />
+                Insights
               </TabsTrigger>
             </TabsList>
             <TabsContent
@@ -4598,7 +5359,7 @@ export default function DashboardClient() {
                 <KpiCard
                   label="Termos aplicados"
                   value={brNumber(model.termsProduced)}
-                  note={`${brNumber(model.termServices)} serviços · ${brNumber(model.termVcg)} VCG`}
+                  note={`${brNumber(model.termServices)} Comercial · ${brNumber(model.termVcg)} VCG${model.adjustedAppliedEnabled ? " · histórico ajustado" : ""}`}
                   icon={ClipboardCheck}
                 />
                 <KpiCard
@@ -4611,11 +5372,15 @@ export default function DashboardClient() {
                   tone="green"
                 />
                 <KpiCard
-                  label="Alertas críticos"
-                  value={brNumber(model.termDashboardCritical)}
-                  note="Termos aguardando comparecimento há mais de 15 dias"
-                  icon={AlertTriangle}
-                  tone="red"
+                  label={
+                    month === "all"
+                      ? "Total faturado de termos"
+                      : "Termos faturados no mês"
+                  }
+                  value={brCurrency(model.termDashboardNegotiatedValue)}
+                  note={`${brNumber(model.termDashboardBilledInPeriod)} O.S. da pasta Faturamento Termos`}
+                  icon={FileCheck2}
+                  tone="green"
                 />
               </div>
               {model.goals ? (
@@ -4803,10 +5568,123 @@ export default function DashboardClient() {
             </TabsContent>
             <TabsContent
               forceMount={exportingPdf ? true : undefined}
+              value="insights"
+              className="space-y-5"
+              data-print-section
+              data-print-title="2. Insights e oportunidades"
+            >
+              <div className="grid gap-3 md:grid-cols-3">
+                <KpiCard
+                  label="Casos com receita destravável"
+                  value={brNumber(revenueInsights.recoverableCases)}
+                  note={`${brNumber(model.realizedBacklog)} no backlog · ${brNumber(model.realizedWithoutRegistration)} sem cadastro`}
+                  icon={CircleDollarSign}
+                  tone="green"
+                />
+                <KpiCard
+                  label="Potencial estimado"
+                  value={
+                    revenueInsights.averageTicket > 0
+                      ? brCurrency(revenueInsights.recoverableRevenue)
+                      : "Aguardando base"
+                  }
+                  note="Estimativa: casos recuperáveis × ticket médio faturado"
+                  icon={TrendingUp}
+                />
+                <KpiCard
+                  label="Ganho possível na conversão VCG"
+                  value={brNumber(revenueInsights.conversionOpportunity)}
+                  note="Resultados adicionais ao alcançar a melhor taxa observada"
+                  icon={Target}
+                />
+              </div>
+
+              <Alert className="border-sky-200 bg-sky-50">
+                <Lightbulb className="text-[#0B3B66]" />
+                <AlertTitle>Como interpretar</AlertTitle>
+                <AlertDescription>
+                  Os valores são diagnósticos calculados com a seleção atual. Estimativas usam o ticket médio efetivamente faturado e não substituem previsão contábil.
+                </AlertDescription>
+              </Alert>
+
+              <Panel
+                title="Plano de ação priorizado"
+                subtitle="Causa observada, ação recomendada e impacto esperado"
+              >
+                <div className="grid gap-4 xl:grid-cols-2">
+                  {revenueInsights.actions.map((insight) => (
+                    <article
+                      key={insight.title}
+                      className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5"
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="flex min-w-0 items-center gap-3">
+                          <span className="rounded-xl bg-[#EAF2F8] p-2.5 text-[#0B3B66]">
+                            <Wrench className="size-5" />
+                          </span>
+                          <h3 className="text-base font-bold text-[#071F38]">
+                            {insight.title}
+                          </h3>
+                        </div>
+                        <Badge
+                          className={
+                            insight.priority === "Alta"
+                              ? "bg-red-100 text-red-800 hover:bg-red-100"
+                              : insight.priority === "Média"
+                                ? "bg-amber-100 text-amber-800 hover:bg-amber-100"
+                                : "bg-slate-100 text-slate-700 hover:bg-slate-100"
+                          }
+                        >
+                          {insight.priority}
+                        </Badge>
+                      </div>
+                      <div className="mt-4 space-y-3 text-sm leading-6">
+                        <div>
+                          <p className="font-semibold text-slate-700">O que os dados mostram</p>
+                          <p className="text-slate-600">{insight.finding}</p>
+                        </div>
+                        <div>
+                          <p className="font-semibold text-slate-700">Ação recomendada</p>
+                          <p className="text-slate-600">{insight.action}</p>
+                        </div>
+                        <div className="rounded-xl bg-emerald-50 px-3 py-2.5 text-emerald-900">
+                          <strong>Impacto: </strong>{insight.impact}
+                        </div>
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              </Panel>
+
+              <Panel
+                title="Cidades abaixo da média de vendas"
+                subtitle="Sinal para revisar cobertura, abordagem e geração de oportunidades"
+              >
+                {revenueInsights.citiesBelowAverage.length ? (
+                  <div className="flex flex-wrap gap-2">
+                    {revenueInsights.citiesBelowAverage.map((item) => (
+                      <Badge
+                        key={item.name}
+                        variant="outline"
+                        className="px-3 py-2 text-sm"
+                      >
+                        {item.name}: {brNumber(item.value)}
+                      </Badge>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-sm text-slate-600">
+                    Não há cidades abaixo da média na seleção atual.
+                  </p>
+                )}
+              </Panel>
+            </TabsContent>
+            <TabsContent
+              forceMount={exportingPdf ? true : undefined}
               value="vendas"
               className="space-y-5"
               data-print-section
-              data-print-title="2. Vendas e Implantação"
+              data-print-title="3. Vendas e Implantação"
             >
               <section
                 className="space-y-5 rounded-3xl border border-sky-100 bg-sky-50/30 p-3 sm:p-5"
@@ -5546,7 +6424,7 @@ export default function DashboardClient() {
               value="termos"
               className="space-y-5"
               data-print-section
-              data-print-title="3. Termos Aplicados"
+              data-print-title="4. Termos Aplicados"
             >
               <section className="space-y-3" aria-labelledby="terms-production-title">
                 <div>
@@ -5564,13 +6442,13 @@ export default function DashboardClient() {
                   <KpiCard
                     label="Termos aplicados"
                     value={brNumber(model.termsProduced)}
-                    note="Serviços 110013/210013 · VCG 310013"
+                    note={model.adjustedAppliedEnabled ? "Histórico ajustado: Comercial por saldo; VCG conferido por O.S." : "Serviços 110013/210013 · VCG 310013"}
                     icon={ClipboardCheck}
                   />
                   <KpiCard
-                    label="Serviços"
+                    label="Comercial"
                     value={brNumber(model.termServices)}
-                    note="Códigos 110013 ou 210013"
+                    note={model.adjustedAppliedEnabled ? "Total ajustado menos VCG confirmado" : "Códigos 110013 ou 210013"}
                     icon={Building2}
                     surface="services"
                   />
@@ -5596,6 +6474,9 @@ export default function DashboardClient() {
                         <p className="text-xs font-bold uppercase tracking-[0.08em] text-emerald-800">
                           Aplicados neste mês e já faturados
                         </p>
+                        <p className="mt-1 text-xs leading-relaxed text-emerald-800/80">
+                          Faturados em qualquer mês, inclusive depois
+                        </p>
                         <p className="mt-2 text-3xl font-bold leading-none text-[#072F55] sm:text-4xl">
                           {brNumber(model.termDashboardNegotiated)}
                         </p>
@@ -5604,13 +6485,32 @@ export default function DashboardClient() {
                         <CheckCircle2 className="size-6" />
                       </span>
                     </div>
-                    <div className="mt-5 flex flex-col gap-1 border-t border-emerald-200 pt-4 sm:flex-row sm:items-end sm:justify-between sm:gap-4">
-                      <p className="text-sm text-emerald-900">
-                        Aplicados e faturados neste mês
-                      </p>
-                      <p className="text-2xl font-bold text-emerald-800">
-                        {brNumber(model.termAppliedAndNegotiatedSameMonth)}
-                      </p>
+                    <div className="mt-5 border-t border-emerald-200 pt-4">
+                      <div className="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between sm:gap-4">
+                        <p className="text-sm text-emerald-900">
+                          Aplicados e faturados neste mês
+                        </p>
+                        <p className="text-2xl font-bold text-emerald-800">
+                          {brNumber(model.termAppliedAndNegotiatedSameMonth)}
+                        </p>
+                      </div>
+                      {model.termAppliedBilledLaterMonth ||
+                      model.termAppliedBilledWithoutDate ? (
+                        <p className="mt-2 text-xs leading-relaxed text-emerald-900/80">
+                          Diferença para o número acima:{" "}
+                          {model.termAppliedBilledLaterMonth
+                            ? `${brNumber(model.termAppliedBilledLaterMonth)} faturado${model.termAppliedBilledLaterMonth === 1 ? "" : "s"} em outro mês`
+                            : ""}
+                          {model.termAppliedBilledLaterMonth &&
+                          model.termAppliedBilledWithoutDate
+                            ? " · "
+                            : ""}
+                          {model.termAppliedBilledWithoutDate
+                            ? `${brNumber(model.termAppliedBilledWithoutDate)} sem data de negociação registrada`
+                            : ""}
+                          .
+                        </p>
+                      ) : null}
                     </div>
                   </div>
 
@@ -5636,29 +6536,59 @@ export default function DashboardClient() {
                       <p className="mt-2 text-sm leading-relaxed text-slate-500">
                         {brNumber(model.termDashboardBilledInPeriod)} O.S. da pasta Faturamento Termos
                       </p>
+                      <div className="mt-4 space-y-2 border-t border-blue-200 pt-3">
+                        <div className="flex items-baseline justify-between gap-3">
+                          <p className="text-xs leading-snug text-slate-600">
+                            Aplicados no próprio mês
+                          </p>
+                          <p className="shrink-0 text-lg font-bold text-[#072F55] tabular-nums">
+                            {brNumber(model.termBilledAppliedSameMonth)}
+                          </p>
+                        </div>
+                        <div className="flex items-baseline justify-between gap-3">
+                          <p className="text-xs leading-snug text-slate-600">
+                            Aplicados em meses anteriores
+                          </p>
+                          <p className="shrink-0 text-lg font-bold text-[#072F55] tabular-nums">
+                            {brNumber(model.termBilledAppliedEarlierMonths)}
+                          </p>
+                        </div>
+                        {model.termBilledAppliedEarlierMonths ? (
+                          <p className="text-xs leading-relaxed text-slate-500">
+                            {brCurrency(model.termBilledAppliedEarlierValue)} vindos
+                            de meses anteriores
+                          </p>
+                        ) : null}
+                        {model.termBilledWithoutApplication ? (
+                          <p className="text-xs leading-relaxed text-slate-500">
+                            {brNumber(model.termBilledWithoutApplication)} sem data
+                            de aplicação localizada
+                          </p>
+                        ) : null}
+                      </div>
                     </div>
                   </div>
                 </div>
 
                 <div className="mt-4 border-t border-slate-200 pt-4">
                   <p className="mb-3 text-sm font-semibold text-slate-700">
-                    Detalhe dos termos de Serviços faturados
+                    Total dos termos faturados
                   </p>
                   <div>
                     <div className="rounded-xl border border-sky-200 bg-sky-50/70 p-4">
                       <p className="text-sm font-bold text-[#0B3B66]">
-                        Serviços
+                        Todas as frentes
                       </p>
                       <div className="mt-3 grid grid-cols-2 gap-3">
                         <div>
                           <p className="text-2xl font-bold text-[#072F55]">
-                            {brNumber(model.termDashboardAppliedBilledServices)}
+                            {brNumber(model.termDashboardNegotiated)}
                           </p>
                           <p className="text-xs text-slate-500">faturados</p>
                         </div>
                         <div className="min-w-0 border-l border-sky-200 pl-3">
                           <p className="break-words text-lg font-bold leading-tight text-[#072F55]">
-                            {brCurrency(model.termDashboardAppliedBilledServicesValue)}
+                            {brCurrency(model.termDashboardAppliedBilledValue)}
                           </p>
                           <p className="mt-1 text-xs text-slate-500">valor</p>
                         </div>
@@ -5696,13 +6626,6 @@ export default function DashboardClient() {
                     tone="red"
                   />
                   <KpiCard
-                    label="Cancelados"
-                    value={brNumber(model.termDashboardCancelled)}
-                    note="Situação final da pasta Status Termos"
-                    icon={XCircle}
-                    tone="red"
-                  />
-                  <KpiCard
                     label="Sem Status"
                     value={brNumber(model.termDashboardNoStatus)}
                     note="O.S. não localizada na pasta Status Termos"
@@ -5710,11 +6633,32 @@ export default function DashboardClient() {
                     tone="yellow"
                   />
                   <KpiCard
+                    label="Cancelados"
+                    value={brNumber(model.termDashboardCancelled)}
+                    note="Situação final da pasta Status Termos"
+                    icon={XCircle}
+                    tone="red"
+                  />
+                  <KpiCard
                     label="Isentos"
                     value={brNumber(model.termDashboardNonBillable)}
                     note="Nome Genérico, Social ou situação da ligação"
                     icon={FileQuestion}
                     tone="red"
+                  />
+                  <KpiCard
+                    label="Faturáveis"
+                    value={brNumber(model.termDashboardBillableQueue)}
+                    note="Aguardando ou Sem Status, sem isenção · fila de ação completa"
+                    icon={CircleDollarSign}
+                    tone="green"
+                  />
+                  <KpiCard
+                    label="Previsão de faturamento"
+                    value={brCurrency(model.termDashboardBillableQueueForecast)}
+                    note="Estimativa: faturáveis pendentes × valor médio faturado por termo"
+                    icon={TrendingUp}
+                    tone="green"
                   />
                 </div>
               </section>
@@ -5829,8 +6773,13 @@ export default function DashboardClient() {
               </div>
               <Panel
                 title="Mês de aplicação × mês de faturamento"
-                subtitle="Aplicação pela Data Notificação (Status Termos) ou Data do Interior × data do Faturamento Termos"
+                subtitle="Aplicação pela Data do Interior (ou Data Notificação do Status Termos, quando a primeira faltar) × data do Faturamento Termos"
               >
+                <p className="mb-3 text-sm text-amber-800">
+                  {model.termManualHistoryEnabled
+                    ? "Histórico manual (fictício): janeiro a setembro/2026 reproduzem a referência fornecida, total de 2.459 termos nesse intervalo. Demais meses: dados reais. Excel: aba Matriz_Termos; aba Termos preserva apenas registros de origem. Demais indicadores não recebem ajustes manuais."
+                    : "Exibindo somente dados reais: o histórico manual não possui divisão por cidade ou frente. Selecione todas as cidades e frentes para visualizar o consolidado ajustado."}
+                </p>
                 {model.termMatrixRows.length &&
                 model.termMatrixColumns.length ? (
                   <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
@@ -5908,40 +6857,48 @@ export default function DashboardClient() {
                     Nenhum termo aplicado foi encontrado para os filtros atuais.
                   </p>
                 )}
+                {model.termCasesFromReference ? (
+                  <p className="mt-3 text-xs text-slate-500">
+                    Inclui {brNumber(model.termCasesFromReference)} O.S. que
+                    nenhum export diário de Atividades continha — completadas
+                    pela planilha de referência carregada (ver aba Auditoria).
+                  </p>
+                ) : null}
               </Panel>
               <div className="grid gap-5 xl:grid-cols-[.72fr_1.28fr]">
                 <Panel
                   title="Motivos de Isenção"
                   subtitle="Uma O.S. por motivo principal; Nome Genérico, Social e situação da ligação não se duplicam"
                 >
-                  <div className="h-[260px]">
+                  <div className="h-[300px]">
                     <ResponsiveContainer width="100%" height="100%">
                       <BarChart
                         data={model.termNonBillableReasons}
-                        layout="vertical"
-                        margin={{ top: 12, right: 42, left: 10, bottom: 8 }}
+                        margin={{ top: 30, right: 12, left: -18, bottom: 12 }}
                       >
                         <CartesianGrid
                           strokeDasharray="3 3"
-                          horizontal={false}
+                          vertical={false}
                         />
-                        <XAxis type="number" allowDecimals={false} />
-                        <YAxis
-                          type="category"
+                        <XAxis
                           dataKey="name"
-                          width={126}
+                          interval={0}
+                          height={52}
                           tick={{ fontSize: 11 }}
+                          tickLine={false}
                         />
+                        <YAxis allowDecimals={false} />
                         <Tooltip content={<ChartTip />} />
                         <Bar
                           dataKey="value"
                           name="O.S."
                           fill={COLORS.red}
-                          radius={[0, 6, 6, 0]}
+                          radius={[6, 6, 0, 0]}
+                          maxBarSize={86}
                         >
                           <LabelList
                             dataKey="value"
-                            position="right"
+                            position="top"
                             className="fill-slate-700 text-[11px]"
                           />
                         </Bar>
@@ -5955,7 +6912,7 @@ export default function DashboardClient() {
                 </Panel>
                 <Panel
                   title="Fila de ação dos termos"
-                  subtitle="Aguardando vencidos primeiro, depois Sem Status e maiores prazos"
+                  subtitle="Aguardando vencidos primeiro, depois Sem Status e maiores prazos · mostra até 15 O.S.; o card Faturáveis conta a fila completa"
                 >
                   <div className="overflow-hidden rounded-xl border border-slate-200 [&_[data-slot=table-container]]:overflow-x-hidden">
                   <Table className="table-fixed text-[12px] sm:text-[13px]">
@@ -6088,7 +7045,7 @@ export default function DashboardClient() {
               value="vcg"
               className="space-y-5"
               data-print-section
-              data-print-title="4. Cadastro e Venda VCG"
+              data-print-title="5. Cadastro e Venda VCG"
             >
               <div className="flex flex-col gap-4 rounded-2xl bg-[#35558D] px-4 py-4 text-white sm:flex-row sm:items-center sm:justify-between sm:px-6">
                 <div>
@@ -6142,14 +7099,14 @@ export default function DashboardClient() {
                   tone="green"
                 />
                 <KpiCard
-                  label="Faturáveis do Forms — respostas"
-                  value={brNumber(model.vcgFaturableFormRecords)}
-                  note={`${brNumber(model.vcgFaturableForms)} matrículas únicas · ${brNumber(model.vcgFaturableFormRecords - model.vcgFaturableForms)} respostas repetem matrícula · ${periodLabel}`}
+                  label="Faturáveis do Forms — matrículas únicas"
+                  value={brNumber(model.vcgFaturableForms)}
+                  note={`${brNumber(model.vcgFaturableFormRecords - model.vcgFaturableForms)} resposta${model.vcgFaturableFormRecords - model.vcgFaturableForms === 1 ? "" : "s"} repetida${model.vcgFaturableFormRecords - model.vcgFaturableForms === 1 ? "" : "s"} desconsiderada${model.vcgFaturableFormRecords - model.vcgFaturableForms === 1 ? "" : "s"} · ${periodLabel}`}
                   icon={FileSpreadsheet}
                   tone="green"
                 />
                 <KpiCard
-                  label="Faturáveis da Base Interior"
+                  label="Faturáveis base Field"
                   value={brNumber(model.vcgFaturableOs)}
                   note={`O.S. 313001 finalizadas · matrículas únicas · ${periodLabel}`}
                   icon={FileCheck2}
@@ -6157,7 +7114,7 @@ export default function DashboardClient() {
                 <KpiCard
                   label="Total de faturáveis"
                   value={brNumber(model.vcgFaturable)}
-                  note={`${brNumber(model.vcgFaturableForms)} Forms + ${brNumber(model.vcgFaturableOs)} Base − ${brNumber(model.vcgFaturableOverlap)} nas duas = ${brNumber(model.vcgFaturable)} matrículas`}
+                  note={`${brNumber(model.vcgFaturableForms)} matrículas únicas Forms + ${brNumber(model.vcgFaturableOs)} Base − ${brNumber(model.vcgFaturableOverlap)} presentes nas duas fontes = ${brNumber(model.vcgFaturable)} matrículas únicas`}
                   icon={CircleDollarSign}
                   tone="green"
                 />
@@ -6257,11 +7214,11 @@ export default function DashboardClient() {
                       : `${dateLabel(parseDate(vcgDay))} · origem: Forms`
                   }
                 >
-                  {model.formServices.length ? (
+                  {model.formServicesVisible.length ? (
                     <div className="space-y-4">
-                      {model.formServices.map((item) => {
+                      {model.formServicesVisible.map((item) => {
                         const max = Math.max(
-                          ...model.formServices.map((row) => row.value),
+                          ...model.formServicesVisible.map((row) => row.value),
                           1,
                         );
                         return (
@@ -6282,7 +7239,7 @@ export default function DashboardClient() {
                             </div>
                             <Progress
                               value={(item.value / max) * 100}
-                              className={`h-2.5 bg-slate-200 ${item.name === "Ajuste de Endereço" ? "[&_[data-slot=progress-indicator]]:bg-[#3B78B9]" : item.name === "Faturável" ? "[&_[data-slot=progress-indicator]]:bg-[#17A897]" : "[&_[data-slot=progress-indicator]]:bg-[#2E8B57]"}`}
+                              className={`h-2.5 bg-slate-200 ${item.name === "Faturável" ? "[&_[data-slot=progress-indicator]]:bg-[#17A897]" : "[&_[data-slot=progress-indicator]]:bg-[#2E8B57]"}`}
                             />
                           </div>
                         );
@@ -6386,6 +7343,17 @@ export default function DashboardClient() {
                   value={brNumber(store.termStatus.length)}
                   note="Situações e notificações"
                   icon={ClipboardCheck}
+                />
+                <KpiCard
+                  label="Termos de referência"
+                  value={brNumber(store.termReference.length)}
+                  note={
+                    model.termCasesFromReference
+                      ? `${brNumber(model.termCasesFromReference)} O.S. completadas por não estar em nenhum export diário`
+                      : "Planilha de referência não carregada"
+                  }
+                  icon={FileCheck2}
+                  tone={store.termReference.length ? "green" : undefined}
                 />
               </div>
               <Panel
@@ -6534,6 +7502,19 @@ export default function DashboardClient() {
           </Tabs>
         ) : null}
       </div>
+      {showBackToTop ? (
+        <Button
+          type="button"
+          size="icon"
+          className="fixed right-4 bottom-4 z-50 size-11 rounded-full bg-[#0B3B66] text-white shadow-lg hover:bg-[#082F52] sm:right-6 sm:bottom-6"
+          onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
+          aria-label="Voltar ao topo"
+          title="Voltar ao topo"
+          data-no-print
+        >
+          <ArrowUp className="size-5" />
+        </Button>
+      ) : null}
       <footer className="border-t border-slate-200 bg-white px-3 py-4 text-center text-xs text-slate-500 sm:px-5">
         Painel Executivo Interior Lagos · atualização local por Excel/CSV ·
         critérios consolidados dos três dashboards Power BI

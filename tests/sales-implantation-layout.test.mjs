@@ -11,7 +11,7 @@ test("combines sales and implantation while preserving separate sections", async
     "utf8",
   );
   const combinedStart = dashboard.indexOf(
-    'data-print-title="2. Vendas e Implantação"',
+    'data-print-title="3. Vendas e Implantação"',
   );
   const combinedTab = dashboard.slice(
     combinedStart,
@@ -118,12 +118,33 @@ test("counts Faturável in the executive sales total", async () => {
   const summaryStart = dashboard.indexOf('data-print-title="1. Resumo Executivo"');
   const summary = dashboard.slice(
     summaryStart,
-    dashboard.indexOf('data-print-title="2. Vendas e Implantação"', summaryStart),
+    dashboard.indexOf('data-print-title="2. Insights e oportunidades"', summaryStart),
   );
 
   assert.match(summary, /label="Total de vendas"/);
   assert.match(summary, /value=\{brNumber\(model\.salesTotal\)\}/);
   assert.match(summary, /Comercial \+.*Faturável/);
+});
+
+test("turns operational data into prioritized process and revenue insights", async () => {
+  const dashboard = await readFile(
+    `${root}/app/dashboard-client.tsx`,
+    "utf8",
+  );
+  const insightsStart = dashboard.indexOf(
+    'data-print-title="2. Insights e oportunidades"',
+  );
+  const insights = dashboard.slice(
+    insightsStart,
+    dashboard.indexOf('data-print-title="3. Vendas e Implantação"', insightsStart),
+  );
+
+  assert.match(dashboard, /value="insights"/);
+  assert.match(insights, /Plano de ação priorizado/);
+  assert.match(insights, /Casos com receita destravável/);
+  assert.match(insights, /Estimativa: casos recuperáveis × ticket médio faturado/);
+  assert.match(insights, /Causa observada, ação recomendada e impacto esperado/);
+  assert.match(dashboard, /realizedBilledValue \/ model\.realizedBilled/);
 });
 
 test("uses a balanced implantation card grid", async () => {
@@ -180,4 +201,34 @@ test("stacks the full-width implantation ranking above the status panel", async 
   assert.ok(status > ranking);
   assert.match(wrapper, /className="grid gap-5"/);
   assert.doesNotMatch(wrapper, /grid-cols/);
+});
+
+test("selects a newly loaded month even after the user already touched a filter", async () => {
+  const dashboard = await readFile(
+    `${root}/app/dashboard-client.tsx`,
+    "utf8",
+  );
+
+  assert.match(dashboard, /const latestKnownMonthRef = useRef\(""\)/);
+
+  const applyStart = dashboard.indexOf("function applyDataStore(next: DataStore) {");
+  const applyBlock = dashboard.slice(
+    applyStart,
+    dashboard.indexOf("\n  }\n", applyStart),
+  );
+
+  // Adding files for a month that didn't exist before must switch to it
+  // automatically, not just on the very first load of the session.
+  assert.match(
+    applyBlock,
+    /const hasNewerMonth = latestMonth > latestKnownMonthRef\.current/,
+  );
+  assert.match(
+    applyBlock,
+    /if \(!filtersTouchedRef\.current \|\| hasNewerMonth\)/,
+  );
+  assert.match(applyBlock, /latestKnownMonthRef\.current = latestMonth/);
+  // Re-loading the same latest month after the user picked a filter must
+  // NOT reset their choice back to the defaults.
+  assert.doesNotMatch(applyBlock, /^\s*if \(filtersTouchedRef\.current\) return;/m);
 });

@@ -32,8 +32,10 @@ test("keeps the VCG faturable sources separated in the summary", async () => {
   assert.match(dashboard, /const vcgFaturableOsKeys = new Set/);
   assert.match(dashboard, /const vcgFaturableFormKeys = new Set/);
   assert.match(dashboard, /const vcgFaturableOverlap =/);
-  assert.match(dashboard, /label="Faturáveis do Forms — respostas"/);
-  assert.match(dashboard, /label="Faturáveis da Base Interior"/);
+  assert.match(dashboard, /label="Faturáveis do Forms — matrículas únicas"/);
+  assert.match(dashboard, /value=\{brNumber\(model\.vcgFaturableForms\)\}/);
+  assert.match(dashboard, /repetida.*desconsiderada/);
+  assert.match(dashboard, /label="Faturáveis base Field"/);
   assert.match(dashboard, /label="Total de faturáveis"/);
 });
 
@@ -52,7 +54,19 @@ test("shows Forms improvements as the requested horizontal ranking", async () =>
 
   assert.match(dashboard, /const formServices =/);
   assert.match(panel, /origem: Forms/);
-  assert.match(panel, /model\.formServices\.map/);
+  assert.match(panel, /model\.formServicesVisible\.map/);
+  assert.match(
+    dashboard,
+    /formServicesVisible: formServices[\s\S]*\.filter\(\(item\) => item\.name !== "Ajuste de Endereço"/,
+  );
+  assert.match(
+    dashboard,
+    /item\.name === "Faturável" && item\.uniqueMatriculas !== null[\s\S]*value: item\.uniqueMatriculas/,
+  );
+  assert.match(
+    dashboard,
+    /recalculated: formServices\.reduce\([\s\S]*sum \+ item\.value/,
+  );
   assert.match(panel, /<Progress/);
   assert.doesNotMatch(panel, /<Badge/);
   assert.doesNotMatch(panel, /<Table/);
@@ -101,7 +115,7 @@ test("prepares source joins only when the loaded files change", async () => {
 
   assert.match(
     preparation,
-    /buildTermCases\(\s*scopedActivities,\s*store\.termStatus,\s*store\.termBilling,\s*\)/,
+    /buildTermCases\(\s*scopedActivities,\s*store\.termStatus,\s*store\.termBilling,\s*store\.termReference,\s*\)/,
   );
   assert.match(preparation, /deduplicateForms\(store\.forms\)/);
   assert.match(preparation, /}, \[store\]\);/);
@@ -113,7 +127,7 @@ test("uses the O.S. percorridas terminology throughout the VCG tab", async () =>
     "utf8",
   );
   const vcgStart = dashboard.indexOf(
-    'data-print-title="4. Cadastro e Venda VCG"',
+    'data-print-title="5. Cadastro e Venda VCG"',
   );
   const vcgTab = dashboard.slice(
     vcgStart,
@@ -130,7 +144,7 @@ test("deduplicates Forms snapshots by the response ID", async () => {
     "utf8",
   );
 
-  assert.match(dashboard, /const PARSER_VERSION = 8/);
+  assert.match(dashboard, /const PARSER_VERSION = 12/);
   assert.match(dashboard, /if \(explicitId\) return `ID\|\$\{explicitId\}`/);
   assert.match(dashboard, /formDate\(row\)\?\.getTime\(\)/);
   assert.match(dashboard, /formMatricula\(row\) \|\| "SEM MATRICULA"/);

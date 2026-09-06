@@ -1,0 +1,13 @@
+{
+  // Deploys the static export (see next.config.ts: output "export") to
+  // Cloudflare Workers as static assets — no Node.js server runtime, no
+  // OpenNext adapter. Without this file, `wrangler deploy` tries to
+  // auto-detect a framework and configures a full Next.js SSR build
+  // (@opennextjs/cloudflare), which fails because this app never produces
+  // the `.next/standalone` server bundle that adapter expects.
+  "name": "painel-executivo",
+  "compatibility_date": "2026-09-03",
+  "assets": {
+    "directory": "./out"
+  }
+}

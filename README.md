@@ -18,7 +18,7 @@ C:\Users\fabio.passos\OneDrive - AEGEA Saneamento e Participações S.A\DashBoar
 
 Os arquivos são processados apenas no navegador. Nenhuma planilha é enviada ao servidor.
 
-Depois da leitura, o painel seleciona automaticamente o mês mais recente encontrado na base de atividades. Para consultar outro período, escolha-o no filtro de mês; **Todos os meses** consolida todo o histórico carregado.
+Depois da leitura, o painel seleciona automaticamente o mês mais recente encontrado na base de atividades. Isso vale tanto na primeira leitura quanto sempre que **Atualizar dashboard** encontrar um mês mais novo do que qualquer um já carregado antes — mesmo que algum filtro já tenha sido alterado na sessão. Para consultar outro período, escolha-o no filtro de mês; **Todos os meses** consolida todo o histórico carregado.
 
 Para termos, mantenha duas subpastas dentro de `DashBoard - Interior`:
 
@@ -39,6 +39,228 @@ DashBoard - Interior/
 - **Cadastro**: NUM_LIGACAO e CIDADE.
 
 O nome do arquivo pode mudar. A estrutura das colunas é a referência principal.
+
+A linha do cabeçalho de cada aba é detectada automaticamente (até 30 linhas
+de deslocamento), usando só uma amostra da planilha para isso — a leitura
+completa da aba acontece uma única vez, depois que a linha certa já foi
+encontrada. Isso evita reprocessar arquivos com dezenas de milhares de
+linhas repetidas vezes e ficar sem memória no navegador ao acumular vários
+meses na pasta.
+
+Ao processar uma pasta com muitos arquivos novos ou alterados (por exemplo,
+depois de inserir vários meses anteriores de uma vez), o painel grava os
+dados no armazenamento local do navegador em pequenos lotes — a cada 5
+arquivos — em vez de acumular tudo em memória para gravar de uma só vez no
+final. Isso reduz o pico de memória usado durante a atualização e, mais
+importante, garante que cada arquivo já processado fique salvo
+definitivamente assim que seu lote é gravado: se o navegador fechar a aba
+por falta de memória no meio de uma importação muito grande, os arquivos
+dos lotes já gravados **não** precisam ser reprocessados na tentativa
+seguinte — só o que ainda não tinha sido salvo. Para bases muito grandes
+(vários anos de histórico), importar em algumas etapas — por exemplo, um
+grupo de meses por vez, clicando em **Atualizar dashboard** entre um grupo
+e outro — é a forma mais confiável de carregar tudo sem esbarrar no limite
+de memória da aba.
+
+Ao abrir o painel numa aba nova com uma pasta já autorizada antes, ele lê o
+cache salvo e, em seguida, confirma sozinho se algum arquivo mudou desde a
+última vez — sem exigir clique em nada. Essa confirmação automática reusa
+os dados já lidos do cache em vez de lê-los de novo do zero: reler tudo uma
+segunda vez faria o navegador manter duas cópias de todo o histórico
+salvo na memória ao mesmo tempo (a que já está na tela e a da própria
+conferência), o que pesava mais quanto mais meses já estivessem
+acumulados no cache — justamente o cenário de quem já usa o painel há
+algum tempo e só volta a abrir a aba no dia seguinte.
+
+Além disso, essa mesma conferência automática só redesenha o painel se
+algo realmente mudou (arquivo novo, alterado ou removido). Sem essa
+checagem, o painel recalcularia do zero — duas vezes seguidas, uma pela
+tela que já estava aberta e outra pela própria conferência — todos os
+cruzamentos pesados que ficam prontos uma única vez por carregamento
+(`prepared`, em `app/dashboard-client.tsx`), mesmo quando nada mudou desde
+a última vez.
+
+Cada linha lida de uma planilha só é guardada na memória do navegador (e no
+cache local) com as colunas que o painel realmente usa em algum cálculo,
+indicador ou regra de classificação — não com uma cópia completa de todas
+as colunas da planilha de origem. Manter todas as colunas originais de
+todas as linhas de vários meses de histórico ao mesmo tempo era a maior
+causa restante de falta de memória num carregamento grande; descartar as
+colunas não usadas reduz bastante o espaço ocupado por cada linha sem
+mudar nenhuma conta. O efeito visível dessa escolha é só na função
+**Exportar Excel**: os arquivos exportados (Atividades, Forms_VCG,
+Faturamento, Termos etc.) agora trazem apenas as colunas que o painel usa,
+em vez de reproduzir cópia integral de todas as colunas da planilha
+original. Se uma coluna nova passar a ser necessária em algum cálculo
+futuro, ela precisa ser adicionada à lista de colunas mantidas
+(`NORMALIZED_ROW_KEEP_KEYS`, em `app/dashboard-client.tsx`) — um teste
+automatizado (`tests/normalized-row-columns.test.mjs`) falha caso essa
+lista fique desatualizada em relação ao que o código realmente lê.
+
+Algumas planilhas que passam pelo Excel guardam um **intervalo declarado
+muito maior do que os dados reais** (o famoso `A1:XFD1048576`, deixado quando
+alguém seleciona colunas ou linhas inteiras e salva). O arquivo no disco quase
+não cresce, mas qualquer leitor que confie nesse intervalo passa a percorrer
+mais de um milhão de linhas por dezesseis mil colunas de nada. Medido aqui:
+um arquivo de 193 KB, com apenas 5.000 linhas de verdade, levava mais de dez
+minutos para ser lido; com o intervalo real deduzido das próprias células do
+arquivo, passou a levar **0,4 segundo**. Por isso o painel ignora o intervalo
+declarado e usa como limite a última célula que realmente existe — o ajuste só
+encolhe o intervalo, nunca o estende, então nenhuma linha ou coluna com dado
+se perde.
+
+A pasta **Atendimento** costuma ser, de longe, a mais pesada em bytes
+dentro de "DashBoard - Interior" — ela cobre todo tipo de contato do
+call center para a região inteira, embora o painel só use uma fatia bem
+pequena dela (implantações feitas por esse canal secundário, já filtradas
+pelo mesmo critério que a aba Vendas e Implantação mostra em "Outros
+canais"). Por isso, as linhas de Atendimento que não se encaixam nesse
+critério são descartadas já na leitura do arquivo, não só depois — a
+planilha inteira nunca fica guardada em memória ou no cache. A contagem de
+linhas exibida na Auditoria continua mostrando o total real do arquivo;
+só o que fica guardado depois de lido é que é reduzido.
+
+### Termos: o código vem em colunas diferentes conforme o mês
+
+O que marca uma atividade como termo aplicado é o código do serviço
+adicional (110013/210013 para Serviços, 310013 para VCG). Esse código **não
+vem sempre na mesma coluna**: dependendo de quando a atividade foi
+exportada, ele aparece em `Serviço adicionais resposta`, em `Resposta
+Adicional Posterior JSON` ou em `Body Adicional Executado`.
+
+Conferido linha a linha contra uma base fechada de 2026 (2.459 termos):
+janeiro a junho traziam o código **só** na coluna JSON, julho **só** na
+Body, e agosto/setembro em ambas. Lendo apenas a primeira coluna, o painel
+encontrava 2.395 termos — 64 a menos, com janeiro fechando 270 em vez de
+295. Lendo as três, chega a 2.455; os 4 restantes são 2 atividades
+"Paralisada" (fora da regra de executadas, de propósito) e 2 sem código
+nenhum.
+
+Duas dessas colunas são blobs inteiros de JSON ou XML com o histórico da
+atividade. Guardá-las por completo em cada linha custaria mais memória que
+todo o resto da base junta, então só os marcadores que as regras realmente
+leem ficam retidos (`TERM_SERVICE_MARKERS`, em `app/dashboard-client.tsx`);
+o resto do conteúdo não entra na memória nem no cache.
+
+### Meses encerrados e a coorte congelada
+
+Um mês já encerrado mantém a coorte de implantações como ela estava no
+fechamento: registros acrescentados depois não entram, e um caso fechado só
+pode sair do Backlog ou virar Faturada, nunca voltar a aumentar o Backlog
+daquele mês. Essa coorte congelada **substitui** o dado ao vivo na tela.
+
+Por isso, uma captura vazia nunca é gravada nem considerada válida. Um
+snapshot sem nenhum registro não congela coorte alguma — só esconderia o mês
+inteiro, já que a partir dele o painel para de olhar o dado ao vivo e a
+mesclagem nunca acrescenta registro que apareça depois. Isso acontecia quando
+a captura rodava antes da base daquele mês estar carregada (uma leitura
+interrompida no meio, por exemplo), e o mês ficava zerado para sempre. Agora
+esse caso é tratado como "ainda não capturado": o dado real volta a aparecer
+e a coorte é gravada quando houver o que congelar.
+
+### Termos: faturamento do mês × mês de aplicação
+
+O faturamento de um termo costuma cair depois do mês em que ele foi
+aplicado. Por isso a aba Termos separa, dentro do que foi faturado no
+período, quanto veio de termos aplicados no próprio mês e quanto veio de
+meses anteriores (com o valor correspondente).
+
+Pela mesma razão, dois indicadores parecidos não batem — e não deveriam:
+
+- **Aplicados neste mês e já faturados**: aplicados no mês, faturados em
+  qualquer momento, inclusive depois.
+- **Aplicados e faturados neste mês**: exige que aplicação e negociação
+  caiam no mesmo mês.
+
+A diferença entre os dois é exibida decomposta na própria tela: quantos
+foram faturados em outro mês e quantos estão marcados como faturados sem
+data de negociação registrada.
+
+A matriz "Mês de aplicação × mês de faturamento" agrupa cada caso pela
+**Data de aplicação** (a data do próprio export de Atividades); só cai para
+a Data de Notificação (Status Termos) quando a aplicação está faltando.
+Já foi o contrário, e o mês só batia com a tabela dinâmica que o usuário
+monta na própria planilha de referência (que usa a data de aplicação bruta)
+quando, por coincidência, nenhuma O.S. do mês tinha notificação registrada
+em data diferente da aplicação — conferido diretamente contra o Excel
+exportado pelo painel: invertendo a prioridade, fevereiro, março, maio e
+setembro passam a fechar exatos contra essa tabela dinâmica.
+
+O que sobra depois disso — o painel encontrando mais casos do que a
+planilha de referência do usuário lista para o mesmo período — não é erro
+de eixo nem duplicidade (conferido O.S. a O.S.: nenhuma aparece com origem
+"Ao vivo" e "Referência" ao mesmo tempo no Excel exportado). São O.S. que
+os arquivos diários de Atividades reconhecem pela regra já validada
+(status executado + código do termo) mas que não estão na planilha de
+referência — possivelmente porque ela foi gerada com um corte mais antigo,
+ou pela própria regra de extração do usuário não cobrir todos os casos. O
+painel não descarta essas O.S. só para bater com um total externo; elas
+ficam com origem "Ao vivo" no Excel exportado para o usuário conferir contra
+o sistema de origem.
+
+### Uma aba fantasma não pode derrubar o arquivo inteiro
+
+O SheetJS às vezes lista o nome de uma aba em `SheetNames` sem
+materializá-la em `Sheets` — uma aba de gráfico, uma dialog sheet, uma
+particularidade de `.xls` antigo. Ler `sheet["!ref"]` nesse caso lançava
+`Cannot read properties of undefined (reading '!ref')` sem tratamento
+dentro do laço de abas, o que abortava a leitura do **arquivo inteiro**:
+um export de Atendimento perdeu todas as suas ~360.000 linhas por causa de
+uma segunda aba vazia ao lado da aba real com os dados. A leitura agora
+ignora só essa aba (registrando um aviso na Auditoria) e continua lendo o
+resto do arquivo normalmente.
+
+### Termos: preenchendo o que os arquivos antigos não têm
+
+Os exports diários de Atividades em formato antigo (nomeados
+`Atividades-CENTRALIZADA_*` e `Atividades-CENTRALIZADA - IN_*`, usados até
+março/2026) guardam o código do termo em colunas que ainda não foram
+totalmente mapeadas — ao contrário do formato atual (`Atividades-INTERIOR_*`),
+cujas três colunas já são lidas. Sem esses arquivos antigos em mãos para
+completar o mapeamento, o painel aceita uma segunda fonte, manual: uma
+planilha do tipo "Total de Termos" (qualquer nome de arquivo começando com
+essas palavras, ex.: `Total_de_Termos__2026.xlsx`), com as mesmas colunas de
+um export de Atividades, cobrindo um período maior de uma vez.
+
+Colocada em qualquer lugar dentro da pasta selecionada, essa planilha:
+
+- **não** entra em `store.activities` — só em `store.termReference`, para
+  não inflar Venda, Implantação, SLA ou qualquer métrica de equipe com essas
+  mesmas linhas contadas de novo;
+- em `buildTermCases`, só **preenche uma O.S. que nenhum export diário
+  capturou** — nunca substitui uma O.S. que os arquivos ao vivo já
+  reconheceram. O critério é o número de O.S. (`Cód. Protocolo Origem`), não
+  o `ID da Atividade`: são identificadores diferentes, e um deles pode ser
+  numerado de outro jeito entre a planilha manual e os exports diários — usar
+  o `ID da Atividade` para decidir "isso já existe" arriscaria contar a
+  mesma O.S. duas vezes;
+- cada caso que só existe por causa dela fica marcado (`fromReference`), e a
+  contagem aparece tanto na aba Auditoria ("Termos de referência") quanto
+  como nota abaixo da matriz "Mês de aplicação × mês de faturamento" na aba
+  Termos — para deixar claro que parte do total não vem dos arquivos
+  mensais.
+
+Meses futuros — cobertos por exports novos no formato atual — continuam
+vindo inteiramente dos arquivos ao vivo, sem precisar dessa planilha.
+
+Dentro da planilha de referência, toda linha é aceita como termo — o
+usuário já validou isso manualmente, então `buildTermCases` não reaplica a
+regra de status/código dos exports diários (`appliedTermFront`, que segue
+intocada, validada mês a mês contra dados reais) a essas linhas; só exige
+que a cidade seja do Interior. Falta apenas decidir a frente
+(`referenceTermFront`): o código, quando presente, manda (`310013` → VCG;
+`110013`/`210013` → Serviços, mesmo quando o nome da equipe contém "VCG" —
+ao contrário de `appliedTermFront`, que evita essa combinação para não
+classificar como Serviços um caso que já é VCG por outro motivo, mas que
+aqui descartava um `110013` genuinamente aplicado por uma equipe VCG); sem
+nenhum código reconhecido, cai para o prefixo da equipe. Conferido direto
+contra os dados: das 2.459 linhas de `Total_de_Termos__2026.xlsx`, essa
+regra fecha as 2.459 (2 tinham status "Paralisada" e 2 tinham `110013`
+aplicado por uma equipe "RIOVCGEXTIN" — as quatro descartadas antes).
+
+Cada linha exportada para Excel na aba "Termos" carrega uma coluna
+**Origem** (`Ao vivo` / `Referência`), então a mesma distinção que aparece
+no painel também vai para a planilha baixada.
 
 ## Regras implementadas
 
@@ -147,6 +369,15 @@ Registros de outras cidades são descartados antes dos cálculos. Quando uma bas
 - Valores faturados continuam consolidados uma única vez por NUMERO_OS.
 - Precedência: Negociação, Cancelada, Aguardando comparecimento e Outro.
 - Prazo: até 10 dias ou acima de 10 dias.
+- **Faturáveis** (card de Situação e prazos): termos ainda não faturados, com
+  status Aguardando comparecimento ou Sem Status, e sem motivo de isenção —
+  é a mesma regra do rótulo "Faturável" exibido na fila de ação, mas contando
+  a fila inteira em vez de só as primeiras 15 linhas mostradas na tabela.
+- **Previsão de faturamento**: estimativa, não valor já faturado. Multiplica
+  a quantidade de Faturáveis pelo valor médio faturado por termo no período
+  (total faturado das aplicações ÷ quantidade de termos faturados). Termos
+  ainda não faturados não têm valor próprio na base — por isso é uma média,
+  igual à lógica de "Potencial estimado" na aba Insights.
 
 ### Produtividade VCG
 
@@ -176,10 +407,15 @@ Registros de outras cidades são descartados antes dos cálculos. Quando uma bas
 ## Estrutura da interface
 
 1. **Resumo executivo**: seis indicadores e quatro prioridades.
-2. **Venda & implantação**: canais, cidades, faturamento e SLA.
-3. **Termos**: produção, situação, prazo e fila de ação.
-4. **VCG**: produtividade, resultados e efetividade por equipe.
-5. **Auditoria**: arquivos, linhas, duplicidades e registros inválidos.
+2. **Insights e oportunidades**: casos com receita destravável, potencial
+   estimado, ganho possível na conversão VCG, plano de ação priorizado e
+   cidades abaixo da média de vendas.
+3. **Venda & implantação**: canais, cidades, faturamento e SLA.
+4. **Termos**: produção, situação, prazo e fila de ação.
+5. **VCG**: produtividade, resultados e efetividade por equipe.
+6. **Auditoria**: arquivos, linhas, duplicidades e registros inválidos —
+   acesso pelo botão discreto ao lado das exportações, fora da navegação
+   principal por abas.
 
 ## Transferência para outra pessoa
 
@@ -207,22 +443,30 @@ npm start      # serve a pasta out/ em http://localhost:3000
 
 ## Publicação e integração contínua
 
-O repositório já inclui workflows do GitHub Actions:
+O repositório já inclui **CI** via GitHub Actions
+(`.github/workflows/ci.yml`): a cada push ou pull request, roda `npm run
+lint` e `npm test` (que inclui o build de produção). Um PR só deve ser
+mesclado com essa checagem verde.
 
-- **CI** (`.github/workflows/ci.yml`): a cada push ou pull request, roda
-  `npm run lint` e `npm test` (que inclui o build de produção). Um PR só deve
-  ser mesclado com esse checagem verde.
-- **Deploy** (`.github/workflows/deploy-pages.yml`): a cada push na branch
-  `main`, gera o build estático e publica no GitHub Pages automaticamente.
+Para publicar o painel (o site que as pessoas acessam), a plataforma usada é
+o **Cloudflare** (Workers, servindo `out/` como assets estáticos — veja
+`wrangler.jsonc` na raiz), não o GitHub Pages: o GitHub só publica Pages a
+partir de repositório **privado** em planos pagos, e este repositório fica
+privado porque guarda regras de negócio internas da AEGEA. O Cloudflare
+publica a partir de repositório privado de graça — e, diferente de
+Netlify/Vercel, ainda oferece controle de acesso por e-mail (Cloudflare
+Access) sem custo, para até 50 pessoas.
 
-Configuração única necessária no GitHub: em **Settings → Pages → Build and
-deployment**, defina **Source: GitHub Actions**. Depois disso, todo merge em
-`main` atualiza o endereço publicado sozinho, sem passos manuais.
+1. Importe `analistafjp-design/painel-executivo` no Cloudflare (Workers &
+   Pages → Create). O `wrangler.jsonc` do repositório já diz como fazer o
+   build e o deploy — não é preciso reconfigurar isso manualmente.
+2. A partir do primeiro deploy, todo push na branch conectada publica uma
+   nova versão sozinho — sem passos manuais.
+3. Ative o **Cloudflare Access** (Scope: "All traffic") para que só as
+   pessoas autorizadas por e-mail consigam abrir o painel — sem isso, o
+   link fica público para qualquer pessoa que o receber.
 
-O painel também pode ser publicado em qualquer outro host de sites estáticos
-(Vercel, Netlify, Cloudflare Pages) apontando para este repositório — nenhuma
-configuração extra é necessária além da já existente em `next.config.ts`.
-
-Mais detalhes e o fluxo recomendado de alterações estão em
-[COMO_ATUALIZAR.md](COMO_ATUALIZAR.md) e em
-[PROMPT_PARA_CONTINUAR.md](PROMPT_PARA_CONTINUAR.md).
+O passo a passo detalhado (incluindo o Access) está em
+[COMO_ATUALIZAR.md](COMO_ATUALIZAR.md), junto com o fluxo recomendado de
+alterações. Veja também [PROMPT_PARA_CONTINUAR.md](PROMPT_PARA_CONTINUAR.md)
+antes de mexer em regras de cálculo.

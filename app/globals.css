@@ -149,7 +149,20 @@ button {
 }
 
 .dashboard-kpi-grid {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12.5rem), 1fr));
+  display: flex !important;
+  flex-wrap: wrap;
+  align-items: stretch;
+}
+
+.dashboard-kpi-grid > * {
+  flex: 1 1 min(100%, 13.5rem);
+  min-width: 0;
+}
+
+@media (min-width: 1280px) {
+  .dashboard-kpi-grid > * {
+    flex-basis: 15rem;
+  }
 }
 
 .implantation-kpi-grid {
