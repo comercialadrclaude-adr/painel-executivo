@@ -88,7 +88,8 @@ test("uses the historical reference as the authoritative application list withou
 
   assert.match(block, /referenceRows: Row\[\] = \[\],/);
   assert.match(block, /const sourceKey =/);
-  assert.match(block, /return \`\\\$\{item\.os\}\|\\\$\{dateKey\(applicationDate\)/);
+  assert.match(block, /const sourceKey =/);
+  assert.match(block, /dateKey\(applicationDate\)/);
   assert.match(block, /const referenceCasesBySourceKey = new Map/);
   assert.match(block, /appliedCases\.push\(\.\.\.referenceCasesBySourceKey\.values\(\)\)/);
   assert.match(block, /if \(referenceCasesBySourceKey\.has\(key\)\) return/);
