@@ -81,7 +81,7 @@ test("carries termReference through the cache and the combined store", async () 
 test("fills only the O.S. that live Atividades never captured, never overriding one that did", async () => {
   const dashboard = await dashboardSource();
   const start = dashboard.indexOf("function buildTermCases(");
-  const block = dashboard.slice(start, dashboard.indexOf("\n  const appliedCasesByOs", start));
+  const block = dashboard.slice(start, dashboard.indexOf("\n  const appliedCasesByOsAndDate", start));
 
   assert.match(block, /referenceRows: Row\[\] = \[\],/);
 
@@ -108,11 +108,11 @@ test("fills only the O.S. that live Atividades never captured, never overriding 
   );
   assert.match(
     dashboard,
-    /const appliedCasesByOs = new Map/,
+    /const appliedCasesByOsAndDate = new Map/,
   );
   assert.match(
     dashboard,
-    /return \[\.\.\.appliedCasesByOs\.values\(\)\]\.map\(/,
+    /return \[\.\.\.appliedCasesByOsAndDate\.values\(\)\]\.map\(/,
   );
   const returnObjStart = dashboard.indexOf(
     "nonBillable: Boolean(nonBillableReason),",
