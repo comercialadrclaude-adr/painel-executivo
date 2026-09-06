@@ -5682,7 +5682,7 @@ export default function DashboardClient() {
                 >
                   <div className="h-[260px] sm:h-[300px]">
                     <ResponsiveContainer width="100%" height="100%">
-                      <Line isAnimationActive={false}Chart
+                      <LineChart
                         data={model.trend}
                         margin={{ top: 15, right: 10, left: -20 }}
                       >
@@ -5957,7 +5957,7 @@ export default function DashboardClient() {
                 >
                   <div className="h-[300px] sm:h-[340px]">
                     <ResponsiveContainer width="100%" height="100%">
-                      <Bar isAnimationActive={false}Chart
+                      <BarChart
                         data={model.salesByTeam}
                         layout="vertical"
                         margin={{ left: 28, right: 42 }}
@@ -5985,7 +5985,7 @@ export default function DashboardClient() {
                 >
                   <div className="h-[300px] sm:h-[340px]">
                     <ResponsiveContainer width="100%" height="100%">
-                      <Bar isAnimationActive={false}Chart
+                      <BarChart
                         data={model.salesByCity}
                         layout="vertical"
                         margin={{ left: 28, right: 42 }}
@@ -6015,7 +6015,7 @@ export default function DashboardClient() {
                 >
                   <div className="h-[280px] sm:h-[320px]">
                     <ResponsiveContainer width="100%" height="100%">
-                      <Bar isAnimationActive={false}Chart
+                      <BarChart
                         data={model.salesByFront}
                         margin={{ top: 28, right: 18, bottom: 12, left: -10 }}
                       >
@@ -6178,7 +6178,7 @@ export default function DashboardClient() {
                 >
                   <div className="h-[300px] sm:h-[350px]">
                     <ResponsiveContainer width="100%" height="100%">
-                      <Bar isAnimationActive={false}Chart
+                      <BarChart
                         data={model.byCity}
                         margin={{ top: 28, right: 12, bottom: 76, left: 4 }}
                       >
@@ -6546,7 +6546,7 @@ export default function DashboardClient() {
                 <div className="overflow-x-auto pb-2">
                   <div className="h-[340px] min-w-[780px] sm:h-[390px]">
                     <ResponsiveContainer width="100%" height="100%">
-                      <Bar isAnimationActive={false}Chart
+                      <BarChart
                         data={model.socialImplantationsByCity}
                         margin={{ top: 28, right: 18, bottom: 58, left: -10 }}
                       >
@@ -6886,7 +6886,7 @@ export default function DashboardClient() {
                 >
                   <div className="h-[280px]">
                     <ResponsiveContainer width="100%" height="100%">
-                      <Bar isAnimationActive={false}Chart
+                      <BarChart
                         data={model.termStatusDistribution}
                         layout="vertical"
                         margin={{ top: 8, right: 38, left: 12, bottom: 8 }}
@@ -7321,7 +7321,7 @@ export default function DashboardClient() {
                 >
                   <div className="h-[210px] sm:h-[230px]">
                     <ResponsiveContainer width="100%" height="100%">
-                      <Bar isAnimationActive={false}Chart
+                      <BarChart
                         data={model.termNonBillableReasons}
                         margin={{ top: 26, right: 18, left: -12, bottom: 4 }}
                       >
