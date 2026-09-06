@@ -6865,16 +6865,16 @@ export default function DashboardClient() {
                   </p>
                 ) : null}
               </Panel>
-              <div className="grid gap-5 xl:grid-cols-[.72fr_1.28fr]">
+              <div className="grid gap-5">
                 <Panel
                   title="Motivos de Isenção"
                   subtitle="Uma O.S. por motivo principal; Nome Genérico, Social e situação da ligação não se duplicam"
                 >
-                  <div className="h-[300px]">
+                  <div className="h-[210px] sm:h-[230px]">
                     <ResponsiveContainer width="100%" height="100%">
                       <BarChart
                         data={model.termNonBillableReasons}
-                        margin={{ top: 30, right: 12, left: -18, bottom: 12 }}
+                        margin={{ top: 26, right: 18, left: -12, bottom: 4 }}
                       >
                         <CartesianGrid
                           strokeDasharray="3 3"
