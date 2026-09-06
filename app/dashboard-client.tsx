@@ -6991,37 +6991,37 @@ export default function DashboardClient() {
               >
                 {model.termCycleRows.length &&
                 model.termCycleColumns.length ? (
-                  <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
-                    <div className="min-w-[1180px] bg-slate-100 px-4 py-2 text-center text-[11px] font-bold uppercase tracking-[0.08em] text-[#0B3B66]">
+                  <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+                    <div className="bg-slate-100 px-3 py-2 text-center text-[10px] font-bold uppercase tracking-[0.06em] text-[#0B3B66] sm:text-[11px]">
                       Mês de aplicação / ciclo de faturamento — de 21 a 20
                     </div>
-                    <Table className="min-w-[1180px] text-[11px] sm:text-xs">
+                    <Table className="hidden w-full table-fixed text-[9px] 2xl:text-[11px] xl:table">
                       <TableHeader className="bg-[#123F69] text-white">
                         <TableRow className="border-[#123F69] hover:bg-[#123F69]">
-                          <TableHead className="min-w-[145px] whitespace-normal font-bold text-white">
+                          <TableHead className="w-[10%] whitespace-normal px-1.5 font-bold text-white">
                             Mês de aplicação
                           </TableHead>
                           {model.termCycleColumns.map((column) => (
                             <TableHead
                               key={column}
-                              className="min-w-[72px] text-center font-bold text-white"
+                              className="px-1 text-center font-bold text-white"
                             >
                               {monthLabel(column)}
                             </TableHead>
                           ))}
-                          <TableHead className="min-w-[105px] bg-emerald-600 text-center font-bold text-white">
+                          <TableHead className="w-[8%] bg-emerald-600 px-1 text-center font-bold text-white">
                             Total faturado
                           </TableHead>
-                          <TableHead className="min-w-[100px] text-center font-bold text-white">
+                          <TableHead className="w-[7%] px-1 text-center font-bold text-white">
                             Canc./Isento
                           </TableHead>
-                          <TableHead className="min-w-[86px] text-center font-bold text-white">
+                          <TableHead className="w-[6%] px-1 text-center font-bold text-white">
                             Sem Status
                           </TableHead>
-                          <TableHead className="min-w-[112px] whitespace-normal text-center font-bold text-white">
+                          <TableHead className="w-[8%] whitespace-normal px-1 text-center font-bold text-white">
                             Aguardando comp.
                           </TableHead>
-                          <TableHead className="min-w-[82px] text-center font-bold text-white">
+                          <TableHead className="w-[6%] px-1 text-center font-bold text-white">
                             Total
                           </TableHead>
                         </TableRow>
@@ -7096,6 +7096,114 @@ export default function DashboardClient() {
                         </TableRow>
                       </TableBody>
                     </Table>
+                    <div className="divide-y divide-slate-200 xl:hidden">
+                      {model.termCycleRows.map((row) => {
+                        const activeCycles = model.termCycleColumns.filter(
+                          (column) => Number(row.values[column] ?? 0) > 0,
+                        );
+                        return (
+                          <section
+                            key={`mobile-cycle-${row.applicationMonth}`}
+                            className="space-y-3 p-3 sm:p-4"
+                          >
+                            <div className="flex items-center justify-between gap-3">
+                              <strong className="text-sm text-[#0B3B66]">
+                                {monthStartLabel(row.applicationMonth)}
+                              </strong>
+                              <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-700">
+                                Total {brNumber(row.total)}
+                              </span>
+                            </div>
+                            <div>
+                              <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.06em] text-slate-500">
+                                Faturamento por ciclo
+                              </p>
+                              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4">
+                                {activeCycles.length ? (
+                                  activeCycles.map((column) => (
+                                    <div
+                                      key={column}
+                                      className="flex items-center justify-between rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs"
+                                    >
+                                      <span className="text-slate-500">
+                                        {monthLabel(column)}
+                                      </span>
+                                      <strong className="text-[#0B3B66]">
+                                        {brNumber(
+                                          Number(row.values[column] ?? 0),
+                                        )}
+                                      </strong>
+                                    </div>
+                                  ))
+                                ) : (
+                                  <p className="col-span-full text-xs text-slate-400">
+                                    Sem faturamento no período.
+                                  </p>
+                                )}
+                              </div>
+                            </div>
+                            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                              <div className="rounded-lg bg-emerald-50 p-2.5">
+                                <p className="text-[10px] text-emerald-700">
+                                  Total faturado
+                                </p>
+                                <strong className="text-sm text-emerald-800">
+                                  {brNumber(row.billed)}
+                                </strong>
+                              </div>
+                              <div className="rounded-lg bg-red-50 p-2.5">
+                                <p className="text-[10px] text-red-700">
+                                  Canc./Isento
+                                </p>
+                                <strong className="text-sm text-red-800">
+                                  {brNumber(row.cancelledOrExempt)}
+                                </strong>
+                              </div>
+                              <div className="rounded-lg bg-amber-50 p-2.5">
+                                <p className="text-[10px] text-amber-700">
+                                  Sem Status
+                                </p>
+                                <strong className="text-sm text-amber-800">
+                                  {brNumber(row.noStatus)}
+                                </strong>
+                              </div>
+                              <div className="rounded-lg bg-sky-50 p-2.5">
+                                <p className="text-[10px] text-sky-700">
+                                  Aguardando
+                                </p>
+                                <strong className="text-sm text-sky-800">
+                                  {brNumber(row.waiting)}
+                                </strong>
+                              </div>
+                            </div>
+                          </section>
+                        );
+                      })}
+                      <div className="grid grid-cols-2 gap-2 bg-[#123F69] p-3 text-white sm:grid-cols-5">
+                        <div>
+                          <p className="text-[10px] text-white/70">Faturado</p>
+                          <strong>{brNumber(model.termCycleTotals.billed)}</strong>
+                        </div>
+                        <div>
+                          <p className="text-[10px] text-white/70">Canc./Isento</p>
+                          <strong>
+                            {brNumber(model.termCycleTotals.cancelledOrExempt)}
+                          </strong>
+                        </div>
+                        <div>
+                          <p className="text-[10px] text-white/70">Sem Status</p>
+                          <strong>{brNumber(model.termCycleTotals.noStatus)}</strong>
+                        </div>
+                        <div>
+                          <p className="text-[10px] text-white/70">Aguardando</p>
+                          <strong>{brNumber(model.termCycleTotals.waiting)}</strong>
+                        </div>
+                        <div className="rounded-lg bg-white/10 px-2 py-1">
+                          <p className="text-[10px] text-white/70">Total geral</p>
+                          <strong>{brNumber(model.termCycleTotals.total)}</strong>
+                        </div>
+                      </div>
+                    </div>
                   </div>
                 ) : (
                   <p className="py-10 text-center text-sm text-slate-500">
