@@ -4736,9 +4736,13 @@ export default function DashboardClient() {
     const period = month === "all" ? "todos_periodos" : month;
     document.title = `Painel_Executivo_Completo_${period}`;
     let restored = false;
+    const chartSnapshots: HTMLImageElement[] = [];
+    const chartSnapshotUrls: string[] = [];
     const finishExport = () => {
       if (restored) return;
       restored = true;
+      chartSnapshots.forEach((image) => image.remove());
+      chartSnapshotUrls.forEach((url) => URL.revokeObjectURL(url));
       document.title = previousTitle;
       setExportingPdf(false);
       window.removeEventListener("afterprint", finishExport);
@@ -4751,10 +4755,45 @@ export default function DashboardClient() {
       ),
     );
     window.dispatchEvent(new Event("resize"));
-    // Aguarda os ResponsiveContainer recalcularem todas as abas montadas
-    // antes de abrir a impressão. As animações dos gráficos ficam desativadas
-    // para que barras e linhas já estejam completas na captura do navegador.
+    // Aguarda os ResponsiveContainer recalcularem todas as abas montadas.
     await new Promise<void>((resolve) => window.setTimeout(resolve, 1000));
+
+    // O Chrome pode omitir os SVGs do Recharts ao montar o documento de
+    // impressão. Antes de imprimir, converte cada SVG já calculado em uma
+    // imagem estática; a legenda HTML continua no lugar e somente o PDF usa
+    // a imagem. Assim os gráficos impressos reproduzem o que está na tela.
+    const chartWrappers = Array.from(
+      document.querySelectorAll<HTMLElement>(".recharts-wrapper"),
+    );
+    await Promise.all(
+      chartWrappers.map(async (wrapper) => {
+        const svg = wrapper.querySelector<SVGSVGElement>("svg");
+        if (!svg) return;
+        const bounds = wrapper.getBoundingClientRect();
+        const clone = svg.cloneNode(true) as SVGSVGElement;
+        clone.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+        clone.setAttribute("width", String(Math.max(1, Math.round(bounds.width))));
+        clone.setAttribute("height", String(Math.max(1, Math.round(bounds.height))));
+        const blob = new Blob([new XMLSerializer().serializeToString(clone)], {
+          type: "image/svg+xml;charset=utf-8",
+        });
+        const url = URL.createObjectURL(blob);
+        const image = document.createElement("img");
+        image.className = "print-chart-snapshot";
+        image.alt = "Gráfico do dashboard";
+        image.src = url;
+        svg.insertAdjacentElement("afterend", image);
+        chartSnapshots.push(image);
+        chartSnapshotUrls.push(url);
+        try {
+          await image.decode();
+        } catch {
+          // Se um SVG isolado não puder ser decodificado, o gráfico original
+          // permanece disponível como fallback na impressão.
+          image.remove();
+        }
+      }),
+    );
     window.print();
     window.setTimeout(finishExport, 250);
   }
