@@ -78,7 +78,7 @@ test("carries termReference through the cache and the combined store", async () 
   );
 });
 
-test("uses the historical reference as the authoritative application list without freezing status", async () => {
+test("uses the historical reference as authoritative without freezing status", async () => {
   const dashboard = await dashboardSource();
   const start = dashboard.indexOf("function buildTermCases(");
   const block = dashboard.slice(
@@ -87,29 +87,20 @@ test("uses the historical reference as the authoritative application list withou
   );
 
   assert.match(block, /referenceRows: Row\[\] = \[\],/);
-  assert.match(block, /const sourceKey =/);
-  assert.match(block, /const sourceKey =/);
-  assert.match(block, /dateKey\(applicationDate\)/);
-  assert.match(block, /const referenceCasesBySourceKey = new Map/);
-  assert.match(block, /appliedCases\.push\(\.\.\.referenceCasesBySourceKey\.values\(\)\)/);
-  assert.match(block, /if \(referenceCasesBySourceKey\.has\(key\)\) return/);
-
-  const typeStart = dashboard.indexOf("type TermCase = {");
+  assert.match(block, /const sourceCoverageKey =/);
+  assert.match(block, /monthKey\(applicationDate\)/);
+  assert.match(block, /const referenceCoverageKeys = new Set/);
+  assert.match(block, /referenceCoverageKeys\.add\(sourceCoverageKey\(item\)\)/);
+  assert.match(block, /appliedCases\.push\(item\)/);
   assert.match(
-    dashboard.slice(typeStart, dashboard.indexOf("};", typeStart)),
-    /fromReference: boolean;/,
+    block,
+    /if \(referenceCoverageKeys\.has\(sourceCoverageKey\(item\)\)\) return/,
   );
+
+  assert.match(dashboard, /const appliedCasesByOsAndDate = new Map/);
   assert.match(
     dashboard,
     /return \[\.\.\.appliedCasesByOsAndDate\.values\(\)\]\.map\(/,
-  );
-  const returnObjStart = dashboard.indexOf(
-    "nonBillable: Boolean(nonBillableReason),",
-    start,
-  );
-  assert.match(
-    dashboard.slice(returnObjStart, returnObjStart + 120),
-    /fromReference,/,
   );
 });
 
