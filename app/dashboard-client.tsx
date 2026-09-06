@@ -4164,6 +4164,54 @@ export default function DashboardClient() {
     // Visão gerencial do ciclo de faturamento: cada coluna representa o
     // intervalo do dia 21 do mês anterior até o dia 20 do mês indicado.
     // Ex.: fev/26 = 21/01/2026 a 20/02/2026.
+    const termCycleManualHistory: Record<
+      string,
+      {
+        values: Record<string, number>;
+        billed: number;
+        cancelledOrExempt: number;
+        noStatus: number;
+        waiting: number;
+        total: number;
+      }
+    > = {
+      "2026-01": {
+        values: { "2026-01": 5, "2026-02": 185, "2026-03": 34 },
+        billed: 224, cancelledOrExempt: 68, noStatus: 3, waiting: 0, total: 295,
+      },
+      "2026-02": {
+        values: { "2026-02": 24, "2026-03": 136, "2026-04": 40 },
+        billed: 200, cancelledOrExempt: 22, noStatus: 3, waiting: 16, total: 241,
+      },
+      "2026-03": {
+        values: { "2026-03": 24, "2026-04": 130, "2026-05": 22, "2026-06": 4, "2026-07": 5 },
+        billed: 188, cancelledOrExempt: 48, noStatus: 4, waiting: 31, total: 271,
+      },
+      "2026-04": {
+        values: { "2026-04": 8, "2026-05": 154, "2026-06": 40, "2026-07": 8 },
+        billed: 220, cancelledOrExempt: 60, noStatus: 6, waiting: 33, total: 319,
+      },
+      "2026-05": {
+        values: { "2026-05": 17, "2026-06": 51, "2026-07": 37, "2026-08": 12, "2026-09": 3 },
+        billed: 120, cancelledOrExempt: 90, noStatus: 8, waiting: 28, total: 246,
+      },
+      "2026-06": {
+        values: { "2026-06": 1, "2026-07": 97, "2026-08": 45, "2026-09": 5 },
+        billed: 148, cancelledOrExempt: 122, noStatus: 8, waiting: 39, total: 317,
+      },
+      "2026-07": {
+        values: { "2026-07": 6, "2026-08": 112, "2026-09": 24 },
+        billed: 143, cancelledOrExempt: 144, noStatus: 7, waiting: 66, total: 360,
+      },
+      "2026-08": {
+        values: { "2026-08": 5, "2026-09": 62 },
+        billed: 67, cancelledOrExempt: 120, noStatus: 48, waiting: 134, total: 369,
+      },
+      "2026-09": {
+        values: { "2026-09": 0 },
+        billed: 0, cancelledOrExempt: 0, noStatus: 41, waiting: 0, total: 41,
+      },
+    };
     const termCycleColumns = [
       ...new Set(
         termCasesAllPeriods
@@ -4172,7 +4220,15 @@ export default function DashboardClient() {
           .filter(Boolean),
       ),
     ].sort();
-    const termCycleRows = termMatrixApplicationMonths.map(
+    if (termManualHistoryEnabled) {
+      Object.values(termCycleManualHistory).forEach(({ values }) => {
+        Object.keys(values).forEach((key) => {
+          if (!termCycleColumns.includes(key)) termCycleColumns.push(key);
+        });
+      });
+      termCycleColumns.sort();
+    }
+    const termCycleRowsReal = termMatrixApplicationMonths.map(
       (applicationMonth) => {
         const applicationRows = termCasesAllPeriods.filter(
           (row) =>
@@ -4216,6 +4272,24 @@ export default function DashboardClient() {
         };
       },
     );
+    const termCycleRows = termCycleRowsReal.map((row) => {
+      const manual = termManualHistoryEnabled
+        ? termCycleManualHistory[row.applicationMonth]
+        : undefined;
+      return manual
+        ? {
+            applicationMonth: row.applicationMonth,
+            values: Object.fromEntries(
+              termCycleColumns.map((key) => [key, manual.values[key] ?? 0]),
+            ),
+            billed: manual.billed,
+            cancelledOrExempt: manual.cancelledOrExempt,
+            noStatus: manual.noStatus,
+            waiting: manual.waiting,
+            total: manual.total,
+          }
+        : row;
+    });
     const termCycleColumnTotals = Object.fromEntries(
       termCycleColumns.map((cycleMonth) => [
         cycleMonth,
@@ -7214,6 +7288,9 @@ export default function DashboardClient() {
                   Exemplo: fev/26 considera faturamentos de 21/01/2026 a
                   20/02/2026. O total da linha soma faturados, cancelados ou
                   isentos, sem status e aguardando comparecimento.
+                  {model.termManualHistoryEnabled
+                    ? " Consolidado jan–set/2026 ajustado conforme a referência validada."
+                    : ""}
                 </p>
               </Panel>
               <div className="grid gap-5">
