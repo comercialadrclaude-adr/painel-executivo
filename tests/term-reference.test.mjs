@@ -78,37 +78,25 @@ test("carries termReference through the cache and the combined store", async () 
   );
 });
 
-test("fills only the O.S. that live Atividades never captured, never overriding one that did", async () => {
+test("uses the historical reference as the authoritative application list without freezing status", async () => {
   const dashboard = await dashboardSource();
   const start = dashboard.indexOf("function buildTermCases(");
-  const block = dashboard.slice(start, dashboard.indexOf("\n  const appliedCasesByOsAndDate", start));
+  const block = dashboard.slice(
+    start,
+    dashboard.indexOf("\n  const statusByOs", start),
+  );
 
   assert.match(block, /referenceRows: Row\[\] = \[\],/);
+  assert.match(block, /const sourceKey =/);
+  assert.match(block, /return \`\\\$\{item\.os\}\|\\\$\{dateKey\(applicationDate\)/);
+  assert.match(block, /const referenceCasesBySourceKey = new Map/);
+  assert.match(block, /appliedCases\.push\(\.\.\.referenceCasesBySourceKey\.values\(\)\)/);
+  assert.match(block, /if \(referenceCasesBySourceKey\.has\(key\)\) return/);
 
-  // O.S. ("Cód. Protocolo Origem") — não "ID da Atividade" — tem que ser o
-  // critério de "esta O.S. já existe": um ID numerado diferente entre a
-  // planilha de referência e os exports diários faria a mesma O.S. contar
-  // duas vezes se o critério fosse a chave composta.
-  assert.match(block, /const liveOs = new Set<string>\(\);/);
-  assert.match(
-    block,
-    /activities\.forEach\(\(row, index\) => \{\s*\n\s*const item = toAppliedCase\(row, index, false\);\s*\n\s*if \(!item\) return;\s*\n\s*liveOs\.add\(item\.os\);/,
-  );
-  assert.match(
-    block,
-    /referenceRows\.forEach\(\(row, index\) => \{\s*\n\s*const item = toAppliedCase\(row, index, true\);\s*\n\s*if \(!item \|\| liveOs\.has\(item\.os\)\) return;/,
-  );
-
-  // fromReference tem que sobreviver até o TermCase final, para a Auditoria
-  // e a aba Termos poderem mostrar quantos casos vieram da referência.
   const typeStart = dashboard.indexOf("type TermCase = {");
   assert.match(
     dashboard.slice(typeStart, dashboard.indexOf("};", typeStart)),
     /fromReference: boolean;/,
-  );
-  assert.match(
-    dashboard,
-    /const appliedCasesByOsAndDate = new Map/,
   );
   assert.match(
     dashboard,
