@@ -1689,23 +1689,36 @@ function buildTermCases(
     return 0;
   };
 
-  const appliedCasesByOs = new Map<string, (typeof appliedCases)[number]>();
+  const appliedCasesByOsAndDate = new Map<
+    string,
+    (typeof appliedCases)[number]
+  >();
   appliedCases.forEach((item) => {
-    const existing = appliedCasesByOs.get(item.os);
+    const applicationDates = item.appliedRows
+      .map(activityDate)
+      .filter(Boolean) as Date[];
+    const applicationDate = applicationDates.length
+      ? new Date(Math.min(...applicationDates.map(Number)))
+      : null;
+    // A mesma O.S. pode ter mais de um termo válido quando as aplicações
+    // ocorreram em datas diferentes. Só linhas repetidas da mesma O.S. no
+    // mesmo dia são consolidadas.
+    const groupKey = `${item.os}|${dateKey(applicationDate) || item.key}`;
+    const existing = appliedCasesByOsAndDate.get(groupKey);
     if (existing) {
       existing.appliedRows.push(...item.appliedRows);
       existing.fromReference =
         existing.fromReference && item.fromReference;
       return;
     }
-    appliedCasesByOs.set(item.os, {
+    appliedCasesByOsAndDate.set(groupKey, {
       ...item,
-      key: item.os,
+      key: groupKey,
       appliedRows: [...item.appliedRows],
     });
   });
 
-  return [...appliedCasesByOs.values()].map(
+  return [...appliedCasesByOsAndDate.values()].map(
     ({ key, os, appliedRows, fromReference }) => {
     const statusItems = statusByOs.get(os) ?? [];
     const billingItems = billingByOs.get(os) ?? [];
