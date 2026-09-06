@@ -265,7 +265,8 @@ button,
   cursor: pointer;
 }
 
-.print-report-heading {
+.print-report-heading,
+.print-chart-snapshot {
   display: none;
 }
 
@@ -470,5 +471,16 @@ button,
 
   .recharts-responsive-container {
     min-height: 240px !important;
+  }
+
+  .recharts-wrapper:has(> .print-chart-snapshot) > svg {
+    display: none !important;
+  }
+
+  .recharts-wrapper > .print-chart-snapshot {
+    display: block !important;
+    width: 100% !important;
+    height: 100% !important;
+    object-fit: contain;
   }
 }
