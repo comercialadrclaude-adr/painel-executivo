@@ -2265,6 +2265,7 @@ function uniqueRows(rows: Row[], keyFn: (row: Row) => string) {
 
 function exportableRow(row: Row): Record<string, unknown> {
   const { __FILE, __SHEET, __PATH, __FILE_MODIFIED, ...data } = row;
+  void __FILE_MODIFIED;
   return {
     "Arquivo de origem": __FILE ?? "",
     "Aba de origem": __SHEET ?? "",
@@ -2670,6 +2671,9 @@ export default function DashboardClient() {
     return () => {
       active = false;
     };
+    // A restauração deve acontecer somente na montagem. loadFiles usa o
+    // snapshot persistido obtido por este mesmo efeito.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   async function loadFiles(
@@ -3615,9 +3619,6 @@ export default function DashboardClient() {
       : 0;
     const avgImplVcgDay = implVcgDays ? implVcg / implVcgDays : 0;
     const avgSalesDay = finalizedDays ? salesTotal / finalizedDays : 0;
-    const termServices = activities.filter(isTermService).length,
-      termVcg = activities.filter(isTermVcg).length,
-      termsProduced = termServices + termVcg;
 
     // O Serviço Avulso é a fonte do valor faturado no mês. A referência de
     // leitura define o período de faturamento, independentemente do mês em que
@@ -4254,14 +4255,8 @@ export default function DashboardClient() {
         total: 0,
       },
     );
-    // Conferência de Aba Termos.xlsx: 308 O.S. VCG únicas, primeira aplicação
-    // em 05/02/2026. Preserva essa quantidade real e atribui o saldo mensal
-    // da referência manual ao Comercial, por solicitação do usuário.
-    const verifiedVcgByMonth: Record<string, number> = {
-      "2026-01": 0, "2026-02": 2, "2026-03": 16,
-      "2026-04": 49, "2026-05": 55, "2026-06": 70,
-      "2026-07": 77, "2026-08": 38, "2026-09": 1,
-    };
+    // Os totais permanecem derivados das bases carregadas; não há ajuste
+    // histórico fixo na visão operacional.
     const adjustedAppliedEnabled = false;
     const appliedVcg = termCases.filter(
       (row) => row.front === "VCG",
