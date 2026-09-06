@@ -6865,7 +6865,7 @@ export default function DashboardClient() {
                   </p>
                 ) : null}
               </Panel>
-              <div className="grid gap-5 xl:grid-cols-[.72fr_1.28fr]">
+              <div className="grid gap-5">
                 <Panel
                   title="Motivos de Isenção"
                   subtitle="Uma O.S. por motivo principal; Nome Genérico, Social e situação da ligação não se duplicam"
