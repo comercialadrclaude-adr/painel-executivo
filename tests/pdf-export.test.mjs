@@ -80,7 +80,7 @@ test("exports a worksheet for every dashboard tab", async () => {
   ]) {
     assert.match(
       dashboard,
-      new RegExp(`appendSheet\\(["']${sheet}["']`),
+      new RegExp(`appendSheet\\(\\s*["']${sheet}["']`),
     );
   }
   assert.match(dashboard, /Cadastro - VCG/);
