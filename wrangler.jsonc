@@ -5,5 +5,16 @@
   "compatibility_date": "2026-09-03",
   "assets": {
     "directory": "./out"
+  },
+  // "DashboardUpdate" (worker.js) ficou com um namespace de Durable Object
+  // já provisionado no Cloudflare de uma configuração anterior, mas esta
+  // config não declara `main`/`durable_objects` para ele — o deploy passou
+  // a falhar com "orphaned_provisioned_namespace" porque o Cloudflare via
+  // um namespace provisionado sem nenhuma classe viva correspondente.
+  // Este tombstone aposenta formalmente esse namespace órfão, sem apagar
+  // nenhum dado que já estivesse em uso (o worker.js nunca chegou a rodar
+  // em produção com esta config, que só serve os assets estáticos).
+  "exports": {
+    "DashboardUpdate": { "type": "durable-object", "state": "deleted" }
   }
 }
