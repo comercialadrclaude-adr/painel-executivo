@@ -3669,6 +3669,33 @@ export default function DashboardClient() {
       store.attendance.filter(isOtherChannelAttendanceRow),
       attendanceKey,
     );
+    const rawBillingByConnection = new Map<string, Row[]>();
+    const rawBillingByTrimmedConnection = new Map<string, Row[]>();
+    store.billing.forEach((row) => {
+      const connection = connectionKey(
+        val(
+          row,
+          "Nº Ligação",
+          "Numero Ligacao",
+          "N. da Ligacao",
+          "N da Ligacao",
+          "NUM_LIGACAO",
+        ),
+      );
+      if (!connection) return;
+      rawBillingByConnection.set(connection, [
+        ...(rawBillingByConnection.get(connection) ?? []),
+        row,
+      ]);
+      // Índice auxiliar para detectar dígito verificador sobrando de um dos
+      // lados: "103122618" na atividade contra "1031226189" no faturamento.
+      const trimmed = connection.slice(0, -1);
+      if (trimmed)
+        rawBillingByTrimmedConnection.set(trimmed, [
+          ...(rawBillingByTrimmedConnection.get(trimmed) ?? []),
+          row,
+        ]);
+    });
     const eligibleBillingRows = store.billing.filter((row) => {
       const department = norm(val(row, "Nome Departamento", "Departamento")),
         requestType = norm(val(row, "Tipo de Solicitação"));
@@ -3845,6 +3872,8 @@ export default function DashboardClient() {
       lastForms,
       criticalInvalid,
       duplicates,
+      rawBillingByConnection,
+      rawBillingByTrimmedConnection,
     };
   }, [store]);
 
@@ -3936,6 +3965,8 @@ export default function DashboardClient() {
       lastForms,
       criticalInvalid,
       duplicates,
+      rawBillingByConnection,
+      rawBillingByTrimmedConnection,
     } = prepared;
     // Um snapshot sem nenhum registro nunca é uma coorte legítima: significa
     // que a captura aconteceu antes de a base daquele mês estar carregada
@@ -4516,6 +4547,125 @@ export default function DashboardClient() {
             activityCity(a.row).localeCompare(activityCity(b.row)) ||
             a.connection.localeCompare(b.connection),
         );
+
+    // Conciliação: por que uma implantação finalizada não aparece como
+    // faturada. O cruzamento passa por vários filtros encadeados e, quando
+    // um deles derruba a linha, o caso some sem dizer onde quebrou — só
+    // resta o rótulo genérico "Backlog"/"Clientes sem cadastro". Aqui a
+    // matrícula é procurada na base bruta de faturamento, SEM nenhum filtro,
+    // e o primeiro filtro que a rejeitaria vira o motivo informado.
+    const billingMatchFor = (connection: string) => {
+      const exact = rawBillingByConnection.get(connection);
+      if (exact?.length) return { match: "Exata" as const, rows: exact };
+      const withoutDigit = rawBillingByConnection.get(connection.slice(0, -1));
+      if (withoutDigit?.length)
+        return { match: "Sem o último dígito" as const, rows: withoutDigit };
+      const withDigit = rawBillingByTrimmedConnection.get(connection);
+      if (withDigit?.length)
+        return { match: "Com um dígito a mais" as const, rows: withDigit };
+      return { match: "Não encontrada" as const, rows: [] as Row[] };
+    };
+    const billingRejectionReason = (row: Row) => {
+      if (
+        norm(val(row, "Ocorrência Encerramento", "OCORRENCIA_ENCERRAMENTO")) !==
+        "0 EXECUTADO"
+      )
+        return "Ocorrência de encerramento não é 0-EXECUTADO";
+      if (
+        !["IMPLANTACAO DE LIGACAO AGUA", "VEM COM A GENTE"].includes(
+          norm(val(row, "Nome Departamento", "Departamento")),
+        )
+      )
+        return "Departamento fora de Implantação de Ligação Água / Vem Com a Gente";
+      if (
+        !norm(val(row, "Tipo de Solicitação")).includes(
+          "IMPLANTACAO DE LIGACAO DE AGUA",
+        )
+      )
+        return "Tipo de solicitação não é implantação de ligação de água";
+      if (
+        numeric(
+          val(row, "Valor Serviço Num", "Valor do Serviço", "Valor Serviço"),
+        ) <= 0
+      )
+        return "Linha elegível, porém sem valor";
+      return "";
+    };
+    const serviceAvulsoRejectionReason = (row: Row) => {
+      if (!isServiceAvulsoBillingRow(row))
+        return "Linha sem as colunas de Serviço Avulso";
+      if (!isWaterImplantationCharge(row))
+        return `Rubrica fora de "LIG AGUA": ${text(row, "Rubrica") || "vazia"}`;
+      if (!isInteriorCity(val(row, "Nome da Localidade")))
+        return `Localidade fora do interior: ${text(row, "Nome da Localidade") || "vazia"}`;
+      return "";
+    };
+    const billingReconciliation = realizedBillingRecords
+      .filter((record) => record.status !== "Faturada")
+      .map((record) => {
+        const { match, rows } = billingMatchFor(record.connection),
+          // Basta uma linha aproveitável para a matrícula conciliar; o motivo
+          // reportado é o da linha que chegou mais longe nos filtros.
+          reasons = rows.map(billingRejectionReason),
+          serviceAvulsoReasons = rows.map(serviceAvulsoRejectionReason),
+          eligible = reasons.some((reason) => !reason),
+          serviceAvulsoEligible = serviceAvulsoReasons.some(
+            (reason) => !reason,
+          ),
+          best = rows[reasons.findIndex((reason) => !reason)] ?? rows[0],
+          reason = !rows.length
+            ? "Matrícula não encontrada na base de faturamento"
+            : match !== "Exata"
+              ? `Matrícula só bate ${match.toLowerCase()} — número diferente entre atividade e faturamento`
+              : eligible || serviceAvulsoEligible
+                ? "Linha aproveitável encontrada — conferir a frente e a consolidação"
+                : (reasons.find(Boolean) ??
+                  serviceAvulsoReasons.find(Boolean) ??
+                  "Motivo não identificado");
+        return {
+          connection: record.connection,
+          front: record.front,
+          status: record.status,
+          city: activityCity(record.row),
+          team: activityTeam(record.row),
+          activityDate: record.activityDate,
+          customerName: record.customerName,
+          match,
+          billingRows: rows.length,
+          department: text(best, "Nome Departamento", "Departamento"),
+          requestType: text(best, "Tipo de Solicitação"),
+          occurrence: text(
+            best,
+            "Ocorrência Encerramento",
+            "OCORRENCIA_ENCERRAMENTO",
+          ),
+          rubrica: text(best, "Rubrica"),
+          locality: text(best, "Nome da Localidade"),
+          billingValue: numeric(
+            val(
+              best,
+              "Valor Serviço Num",
+              "Valor do Serviço",
+              "Valor Serviço",
+              "Valor Parcela",
+            ),
+          ),
+          reason,
+        };
+      });
+    const billingReconciliationSummary = [
+      ...billingReconciliation
+        .reduce((counts, item) => {
+          const key = `${item.front}|${item.reason}`;
+          return counts.set(key, (counts.get(key) ?? 0) + 1);
+        }, new Map<string, number>())
+        .entries(),
+    ]
+      .map(([key, count]) => {
+        const [itemFront, ...rest] = key.split("|");
+        return { front: itemFront, reason: rest.join("|"), count };
+      })
+      .sort((a, b) => b.count - a.count || a.front.localeCompare(b.front));
 
     const socialImplantationCityTotals = new Map<
       string,
@@ -5541,7 +5691,9 @@ export default function DashboardClient() {
       lastForms,
       criticalInvalid,
       duplicates,
+      billingReconciliationSummary,
       exportData: {
+        billingReconciliation,
         activities,
         forms,
         billingRows: serviceAvulsoAvailableForPeriod
@@ -6057,6 +6209,29 @@ export default function DashboardClient() {
           Resultados: team.results,
           Faturáveis: team.faturable,
           "Efetividade (%)": team.effectiveness * 100,
+        })),
+      );
+      appendSheet(
+        "Conciliacao_Faturamento",
+        model.exportData.billingReconciliation.map((item) => ({
+          Matrícula: item.connection,
+          Frente: item.front,
+          "Situação no painel": item.status,
+          Cidade: item.city,
+          Equipe: item.team,
+          "Data da implantação": item.activityDate
+            ? new Date(item.activityDate)
+            : "",
+          Cliente: item.customerName,
+          "Motivo da não conciliação": item.reason,
+          "Matrícula no Faturamento": item.match,
+          "Linhas encontradas": item.billingRows,
+          Departamento: item.department,
+          "Tipo de solicitação": item.requestType,
+          "Ocorrência de encerramento": item.occurrence,
+          Rubrica: item.rubrica,
+          Localidade: item.locality,
+          "Valor na linha encontrada": item.billingValue,
         })),
       );
       appendSheet(
@@ -9260,6 +9435,49 @@ export default function DashboardClient() {
                   tone={model.termCasesFromReference ? "green" : undefined}
                 />
               </div>
+              <Panel
+                title="Por que uma implantação não consta como faturada"
+                subtitle={`${periodLabel} · cada implantação finalizada sem faturamento é procurada na base bruta de faturamento, sem nenhum filtro`}
+              >
+                {model.billingReconciliationSummary.length ? (
+                  <div className="overflow-x-auto">
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead>Frente</TableHead>
+                          <TableHead>Motivo</TableHead>
+                          <TableHead className="text-right">
+                            Implantações
+                          </TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {model.billingReconciliationSummary.map((item) => (
+                          <TableRow key={`${item.front}|${item.reason}`}>
+                            <TableCell className="font-semibold whitespace-nowrap">
+                              {item.front}
+                            </TableCell>
+                            <TableCell>{item.reason}</TableCell>
+                            <TableCell className="text-right tabular-nums">
+                              {brNumber(item.count)}
+                            </TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  </div>
+                ) : (
+                  <p className="text-xs text-slate-500">
+                    Todas as implantações finalizadas do período estão
+                    conciliadas com o faturamento.
+                  </p>
+                )}
+                <p className="mt-3 text-[11px] leading-relaxed text-slate-500">
+                  A lista matrícula por matrícula, com departamento, tipo de
+                  solicitação, ocorrência e rubrica da linha encontrada, está na
+                  aba <strong>Conciliacao_Faturamento</strong> do Excel.
+                </p>
+              </Panel>
               <Panel
                 title="Conferência de coerência"
                 subtitle={`${periodLabel} · valores exibidos comparados com a soma de seus componentes`}

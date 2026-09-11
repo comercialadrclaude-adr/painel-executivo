@@ -118,7 +118,7 @@ test("round-trips the Excel export with every tab and numeric matrix totals", as
   assert.deepEqual(messages, []);
   assert.ok(bytes, "export did not write an Excel workbook");
   const book = context.XLSX.read(bytes, { type: "array" });
-  const expected = ["Resumo", "Insights", "Vendas_Implantacao", "Termos_Resumo", "Cadastro_VCG", "Atividades", "Forms_VCG", "Faturamento_Mes", "Faturamento_Consolidado", "Situacao_Implantacoes", "Termos", "Matriz_Termos", "Matriz_Termos_21a20", "Faturamento_Termos", "Outros_Canais", "VCG_Atividades", "VCG_Equipes", "Conferencias", "Auditoria"];
+  const expected = ["Resumo", "Insights", "Vendas_Implantacao", "Termos_Resumo", "Cadastro_VCG", "Atividades", "Forms_VCG", "Faturamento_Mes", "Faturamento_Consolidado", "Situacao_Implantacoes", "Termos", "Matriz_Termos", "Matriz_Termos_21a20", "Faturamento_Termos", "Outros_Canais", "VCG_Atividades", "VCG_Equipes", "Conciliacao_Faturamento", "Conferencias", "Auditoria"];
   assert.deepEqual(Array.from(book.SheetNames), expected);
   const rows = (sheet) => context.XLSX.utils.sheet_to_json(book.Sheets[sheet]);
   assert.equal(rows("Resumo").find((row) => row.Indicador === "Total de vendas").Valor, 37);
