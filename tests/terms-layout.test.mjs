@@ -274,7 +274,7 @@ test("explains the gap between the two applied-and-billed counters", async () =>
   // indicadores diferentes e precisam permanecer claramente separados.
   assert.match(dashboard, /const termAppliedBilledLaterMonth = termCases\.filter/);
   assert.match(dashboard, /const termAppliedBilledWithoutDate = termCases\.filter/);
-  assert.match(dashboard, /Coorte de aplicação · faturados no mesmo mês ou em outro mês/);
+  assert.match(dashboard, /Termos aplicados no período · faturados no mesmo mês ou em outro mês/);
   assert.match(dashboard, /Faturamento ocorrido no período/);
   assert.doesNotMatch(dashboard, /Total dos termos faturados/);
   assert.match(dashboard, /sem data\s+de negociação registrada/);

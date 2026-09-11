@@ -8240,7 +8240,7 @@ export default function DashboardClient() {
                           Aplicados no período e já faturados
                         </p>
                         <p className="mt-1 text-xs leading-relaxed text-emerald-800/80">
-                          Coorte de aplicação · faturados no mesmo mês ou em outro mês
+                          Termos aplicados no período · faturados no mesmo mês ou em outro mês
                         </p>
                         <p className="mt-2 text-3xl font-bold leading-none text-[#072F55] sm:text-4xl">
                           {brNumber(model.termDashboardNegotiated)}
