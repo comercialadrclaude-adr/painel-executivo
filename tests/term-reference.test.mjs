@@ -9,18 +9,16 @@ async function dashboardSource() {
   return readFile(`${root}/app/dashboard-client.tsx`, "utf8");
 }
 
-// Uma planilha "Total de Termos" que o usuário carrega manualmente: cobre um
-// ano inteiro de termos de uma vez, usada só para completar as O.S. que os
-// exports diários de Atividades (em formatos antigos) nunca capturaram —
-// sem inflar Venda/Implantação/SLA com essas mesmas linhas.
+// "Termos de Janeiro a Agosto" é a fonte oficial exclusiva do histórico da
+// aba Termos. Ela não pode entrar em Atividades nem contaminar outras abas.
 
-test("recognizes a Total de Termos file by name, kept apart from Atividades", async () => {
+test("recognizes Termos de Janeiro a Agosto by name, kept apart from Atividades", async () => {
   const dashboard = await dashboardSource();
 
   assert.match(dashboard, /"Termos Referência"/);
   assert.match(
     dashboard,
-    /const isTermReferenceFile = normalizedFileName\.startsWith\("TOTAL DE TERMOS"\)/,
+    /normalizedFileName\.startsWith\("TERMOS DE JANEIRO A AGOSTO"\)/,
   );
 
   // A checagem por nome tem que decidir o kind ANTES de classifyRows, ou a
@@ -78,7 +76,7 @@ test("carries termReference through the cache and the combined store", async () 
   );
 });
 
-test("uses the historical reference as authoritative without freezing status", async () => {
+test("uses Jan-Aug only from the official history and Sep onward only from live files", async () => {
   const dashboard = await dashboardSource();
   const start = dashboard.indexOf("function buildTermCases(");
   const block = dashboard.slice(
@@ -87,15 +85,14 @@ test("uses the historical reference as authoritative without freezing status", a
   );
 
   assert.match(block, /referenceRows: Row\[\] = \[\],/);
-  assert.match(block, /const sourceCoverageKey =/);
-  assert.match(block, /monthKey\(applicationDate\)/);
-  assert.match(block, /const referenceCoverageKeys = new Set/);
-  assert.match(block, /referenceCoverageKeys\.add\(sourceCoverageKey\(item\)\)/);
+  assert.match(block, /\.filter\(isOfficialTermHistoryRow\)/);
+  assert.match(block, /\.filter\(isOfficialTermHistoryPeriod\)/);
   assert.match(block, /appliedCases\.push\(item\)/);
   assert.match(
     block,
-    /if \(referenceCoverageKeys\.has\(sourceCoverageKey\(item\)\)\) return/,
+    /activities\.filter\(isLiveTermPeriod\)\.forEach/,
   );
+  assert.doesNotMatch(block, /referenceCoverageKeys|sourceCoverageKey/);
 
   assert.match(dashboard, /const appliedCasesByOsAndDate = new Map/);
   assert.match(
@@ -121,31 +118,23 @@ test("passes store.termReference into buildTermCases and counts the gap it fills
   assert.match(dashboard, /\n {6}termCasesFromReference,\n/);
 });
 
-test("shows the reference-file gap-fill in the Auditoria tab and the term matrix", async () => {
+test("shows the official history source in the Auditoria tab", async () => {
   const dashboard = await dashboardSource();
 
   const auditStart = dashboard.indexOf('value="auditoria"');
   const auditBlock = dashboard.slice(auditStart, dashboard.indexOf("</div>\n              <Panel", auditStart));
-  assert.match(auditBlock, /label="Termos de referência"/);
-  assert.match(auditBlock, /value=\{brNumber\(store\.termReference\.length\)\}/);
+  assert.match(auditBlock, /label="Histórico Jan–Ago"/);
+  assert.match(auditBlock, /value=\{brNumber\(model\.termCasesFromReference\)\}/);
 
-  const matrixStart = dashboard.indexOf(
-    'title="Mês de aplicação × mês de faturamento"',
-  );
-  const matrixBlock = dashboard.slice(
-    matrixStart,
-    dashboard.indexOf("</Panel>", matrixStart),
-  );
-  assert.match(matrixBlock, /model\.termCasesFromReference \?/);
-  assert.match(matrixBlock, /completadas/);
+  assert.doesNotMatch(dashboard, /title="Mês de aplicação × mês de faturamento"/);
 });
 
 test("bumps PARSER_VERSION so a file already cached as Atividades gets reclassified", async () => {
   const dashboard = await dashboardSource();
-  assert.match(dashboard, /const PARSER_VERSION = 12;/);
+  assert.match(dashboard, /const PARSER_VERSION = 16;/);
   assert.match(
     dashboard,
-    /A versão 12 refaz o cache para reconhecer um arquivo "Total de Termos"/,
+    /A versão 15 reconhece "Termos de Janeiro a Agosto"/,
   );
 });
 
@@ -215,10 +204,16 @@ test("flags each Termos export row with where it came from", async () => {
   const sheetStart = dashboard.indexOf('appendSheet(\n        "Termos",');
   assert.ok(sheetStart > 0, "Termos export sheet not found");
   const sheetBlock = dashboard.slice(sheetStart, dashboard.indexOf(");", sheetStart));
+  const helperStart = dashboard.indexOf("function exportableTermCase");
+  const helperBlock = dashboard.slice(
+    helperStart,
+    dashboard.indexOf("\n}\n", helperStart) + 3,
+  );
 
+  assert.match(sheetBlock, /model\.exportData\.termCases\.map\(exportableTermCase\)/);
   assert.match(
-    sheetBlock,
-    /Origem: record\.fromReference \? "Referência" : "Ao vivo",/,
+    helperBlock,
+    /record\.fromReference\s*\n\s*\? "Termos de Janeiro a Agosto"\s*\n\s*: "Arquivos da pasta — set\/26 em diante"/,
   );
 });
 
@@ -251,8 +246,8 @@ test("groups the term matrix by application date first, notification only as fal
     /monthKey\(row\.notification \?\? row\.application\)/,
   );
 
-  assert.match(
+  assert.doesNotMatch(
     dashboard,
-    /subtitle="Aplicação pela Data do Interior \(ou Data Notificação do Status Termos, quando a primeira faltar\)/,
+    /title="Mês de aplicação × mês de faturamento"/,
   );
 });

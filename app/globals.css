@@ -425,7 +425,13 @@ button,
   overflow-wrap: anywhere;
   line-height: 1.35;
 }
-.dashboard-print-report [class*="overflow-"] {
+/* Only un-clips the horizontal-scroll wrappers around wide tables, so they
+   print in full instead of getting cut off. Must NOT match overflow-hidden:
+   that class also clips rounded card corners and the Progress bar's fill
+   (radix Progress renders it as a full-width bar shifted left with
+   translateX, meant to stay hidden under overflow-hidden) — forcing it
+   visible made every Progress bar bleed out to the left of its track. */
+.dashboard-print-report :is([class*="overflow-x-auto"], [class*="overflow-auto"], [class*="overflow-y-auto"]) {
   overflow: visible !important;
 }
 .dashboard-print-report [data-print-section] {

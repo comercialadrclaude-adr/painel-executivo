@@ -24,6 +24,38 @@ test("captures the plot and removes its zero-size measurement wrapper", () => {
   assert.match(css, /display: table !important/);
 });
 
+test("only un-clips scrollable table wrappers in print, never overflow-hidden", () => {
+  // [class*="overflow-"] used to match ANY element whose class list contains
+  // "overflow-" — including overflow-hidden. Radix's Progress renders its
+  // fill as a full-width bar shifted left with translateX, relying on the
+  // track's overflow-hidden to clip the hidden portion; forcing that
+  // overflow to "visible" in print made every Progress bar (e.g. "Melhorias
+  // e faturáveis consolidados" in the VCG tab) bleed out to the left of its
+  // track, over whatever card sat to its left.
+  const ruleStart = css.indexOf('.dashboard-print-report :is([class*="overflow');
+  assert.ok(ruleStart > 0, "expected the narrowed overflow selector rule to exist");
+  const selector = css.slice(ruleStart, css.indexOf("{", ruleStart));
+
+  const substrings = [...selector.matchAll(/\[class\*="([^"]+)"\]/g)].map(
+    (match) => match[1],
+  );
+  assert.ok(substrings.length > 0, "expected at least one [class*=\"...\"] token in the selector");
+
+  // None of the matched substrings may match a plain overflow-hidden class.
+  const fakeHiddenClass = "relative h-2 w-full overflow-hidden rounded-full bg-primary/20";
+  const fakeScrollClass = "overflow-x-auto";
+  for (const substring of substrings) {
+    assert.ok(
+      !fakeHiddenClass.includes(substring),
+      `selector [class*="${substring}"] still matches overflow-hidden`,
+    );
+  }
+  assert.ok(
+    substrings.some((substring) => fakeScrollClass.includes(substring)),
+    "expected the rule to still un-clip overflow-x-auto table wrappers",
+  );
+});
+
 function waitHarness(missing = false) {
   let frame = 0;
   const context = vm.createContext({ exports: {}, document: { fonts: { ready: Promise.resolve() } },
@@ -67,10 +99,14 @@ test("round-trips the Excel export with every tab and numeric matrix totals", as
   }, { get: (target, key) => target[key] ?? 0 });
   const messages = [];
   const context = vm.createContext({ console, setTimeout, Uint8Array, ArrayBuffer, Date,
-    model, month: "all", city: "all", front: "all", vcgDay: "all", activeTabLabel: "Resumo executivo",
+    model, month: "all", city: "all", front: "all", day: "all", vcgDay: "all", activeTabLabel: "Resumo executivo",
     revenueInsights: { recoverableCases: 2, recoverableRevenue: 250, conversionOpportunity: 1, actions: [], citiesBelowAverage: [] },
     store: { files: [{ name: "Teste.csv", kind: "Atividades", rows: 8, status: "ok", note: "Teste" }] },
     exportableRow: (row) => row,
+    // exportExcel() também mapeia model.exportData.termCases com esta
+    // função, definida fora do trecho extraído — como exportableRow acima,
+    // o vm sandbox precisa do stub porque não inclui o resto do módulo.
+    exportableTermCase: (record) => record,
     setExportingExcel: () => {}, setMessage: (message) => { if (message) messages.push(message); },
   });
   vm.runInContext(await readFile(new URL("../public/vendor/xlsx.full.min.js", import.meta.url), "utf8"), context);

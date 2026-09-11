@@ -11,8 +11,8 @@ test("filters VCG results by the Forms completion date", async () => {
     "utf8",
   );
   const filterBlock = dashboard.slice(
-    dashboard.indexOf("const activities = scopedActivities.filter"),
-    dashboard.indexOf("const terms = scopedTermsAll.filter"),
+    dashboard.indexOf("const activitiesInScope = scopedActivities.filter"),
+    dashboard.indexOf("const terms = termsInScope.filter"),
   );
 
   assert.match(filterBlock, /monthKey\(activityDate\(row\)\) === month/);
@@ -20,6 +20,10 @@ test("filters VCG results by the Forms completion date", async () => {
   assert.match(filterBlock, /norm\(resolvedFormCity\(row\)\) === norm\(city\)/);
   assert.match(filterBlock, /generalForms\.map\(\(row\) => dateKey\(formDate\(row\)\)\)/);
   assert.match(filterBlock, /dateKey\(formDate\(row\)\) === vcgDay/);
+  // O filtro geral de dia (novo) reduz activities/generalForms além do
+  // recorte de mês/cidade/frente, sem afetar as opções do próprio seletor.
+  assert.match(filterBlock, /day === "all" \|\| dateKey\(activityDate\(row\)\) === day/);
+  assert.match(filterBlock, /day === "all" \|\| dateKey\(formDate\(row\)\) === day/);
   assert.doesNotMatch(filterBlock, /formDate\(row\)\?\.toISOString/);
 });
 
@@ -34,7 +38,7 @@ test("shows only the consolidated unique VCG registrations", async () => {
   assert.match(dashboard, /const vcgFaturableOverlap =/);
   assert.match(dashboard, /label="Matrículas únicas faturáveis"/);
   assert.match(dashboard, /value=\{brNumber\(model\.vcgFaturable\)\}/);
-  assert.match(dashboard, /Forms e base Field consolidados, sem duplicidades/);
+  assert.match(dashboard, /Forms \+ Field, sem duplicidades/);
   assert.doesNotMatch(dashboard, /label="Faturáveis do Forms/);
   assert.doesNotMatch(dashboard, /label="Faturáveis base Field"/);
   assert.doesNotMatch(dashboard, /label="Total de faturáveis"/);
@@ -54,7 +58,9 @@ test("shows Forms improvements as the requested horizontal ranking", async () =>
   );
 
   assert.match(dashboard, /const formServices =/);
-  assert.match(panel, /origem: Forms/);
+  // A linha "Faturável" detalha a origem (Forms/Field/nas duas fontes) em
+  // vez do rótulo genérico "origem: Forms" usado antes.
+  assert.match(panel, /no Forms · .*somente no Field · .*nas duas fontes/);
   assert.match(panel, /model\.formServicesVisible\.map/);
   assert.match(
     dashboard,
@@ -62,7 +68,7 @@ test("shows Forms improvements as the requested horizontal ranking", async () =>
   );
   assert.match(
     dashboard,
-    /item\.name === "Faturável" && item\.uniqueMatriculas !== null[\s\S]*value: item\.uniqueMatriculas/,
+    /item\.name === "Faturável" && item\.uniqueMatriculas !== null[\s\S]*value: vcgFaturable/,
   );
   assert.match(
     dashboard,
@@ -145,7 +151,7 @@ test("deduplicates Forms snapshots by the response ID", async () => {
     "utf8",
   );
 
-  assert.match(dashboard, /const PARSER_VERSION = 12/);
+  assert.match(dashboard, /const PARSER_VERSION = 16/);
   assert.match(dashboard, /if \(explicitId\) return `ID\|\$\{explicitId\}`/);
   assert.match(dashboard, /formDate\(row\)\?\.getTime\(\)/);
   assert.match(dashboard, /formMatricula\(row\) \|\| "SEM MATRICULA"/);

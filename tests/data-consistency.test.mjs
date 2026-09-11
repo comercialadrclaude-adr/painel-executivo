@@ -298,7 +298,7 @@ test("skips a phantom sheet instead of losing the whole file", async () => {
   assert.match(guard, /note: "Aba sem conteúdo legível \(ignorada\)"/);
   assert.match(guard, /continue;/);
 
-  assert.match(dashboard, /const PARSER_VERSION = 12/);
+  assert.match(dashboard, /const PARSER_VERSION = 16/);
 });
 
 test("reads only as far as a sheet's real cells, not its declared range", async () => {
@@ -491,7 +491,7 @@ test("discards Atendimento rows at parse time that no calculation would ever use
 
   // A cache written before this filter existed must be redone, or it would
   // keep holding the untrimmed file until it next changes size or date.
-  assert.match(dashboard, /const PARSER_VERSION = 12;/);
+  assert.match(dashboard, /const PARSER_VERSION = 16;/);
 });
 
 test("builds sheet rows in one pass and skips the cell payloads nothing reads", async () => {

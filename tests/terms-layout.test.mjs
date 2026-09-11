@@ -5,24 +5,114 @@ import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 
-test("styles the term month matrix like the reference report", async () => {
+test("renders the term cycle as a scalable table with Excel downloads", async () => {
   const dashboard = await readFile(
     `${root}/app/dashboard-client.tsx`,
     "utf8",
   );
+  assert.doesNotMatch(dashboard, /title="Mês de aplicação × mês de faturamento"/);
+  // "Destino dos termos por mês de aplicação" (cartões) foi substituído por
+  // esta tabela ("de 21 a 20"), única para qualquer tamanho de tela — ver
+  // "renders the same term cycle table regardless of viewport width".
   const panelStart = dashboard.indexOf(
-    'title="Mês de aplicação × mês de faturamento"',
+    'title="Mês de aplicação × ciclo de faturamento (21 a 20)"',
   );
   const panel = dashboard.slice(
     panelStart,
     dashboard.indexOf("</Panel>", panelStart),
   );
 
-  assert.match(panel, /Mês de aplicação \/ mês de faturamento/);
+  assert.ok(panelStart > 0);
+  assert.match(panel, /respeitando os 10 dias para comparecimento do cliente/);
   assert.match(panel, /bg-\[#123F69\] text-white/);
   assert.match(panel, /monthStartLabel\(row\.applicationMonth\)/);
-  assert.match(panel, /even:bg-slate-50\/70/);
-  assert.match(panel, /Total/);
+  assert.match(panel, /<Table/);
+  for (const bucket of [
+    "billed",
+    "cancelledOrExempt",
+    "noStatus",
+    "waiting",
+    "total",
+  ]) {
+    assert.match(panel, new RegExp(`exportTermCycleExcel\\(\\"${bucket}\\"\\)`));
+  }
+});
+
+test("renders the same term cycle table regardless of viewport width", async () => {
+  const dashboard = await readFile(
+    `${root}/app/dashboard-client.tsx`,
+    "utf8",
+  );
+  const panelStart = dashboard.indexOf(
+    'title="Mês de aplicação × ciclo de faturamento (21 a 20)"',
+  );
+  const panel = dashboard.slice(
+    panelStart,
+    dashboard.indexOf("</Panel>", panelStart),
+  );
+
+  // Antes a tabela só aparecia em telas largas (xl:table) e virava um
+  // layout de cartões diferente (xl:hidden) em telas estreitas — por isso
+  // o mesmo link mostrava coisas diferentes para pessoas diferentes. Agora
+  // é sempre a mesma tabela, com rolagem horizontal quando necessário.
+  assert.doesNotMatch(panel, /\bxl:table\b/);
+  assert.doesNotMatch(panel, /\bxl:hidden\b/);
+  assert.match(panel, /overflow-x-auto/);
+});
+
+test("separates exempt terms from every operational status", async () => {
+  const dashboard = await readFile(
+    `${root}/app/dashboard-client.tsx`,
+    "utf8",
+  );
+  assert.match(dashboard, /function termCycleBucket/);
+  const bucketStart = dashboard.indexOf("function termCycleBucket");
+  const bucket = dashboard.slice(
+    bucketStart,
+    dashboard.indexOf("\n}", bucketStart),
+  );
+  assert.ok(
+    bucket.indexOf('record.status === "Aguardando comparecimento"') <
+      bucket.indexOf("record.nonBillable"),
+    "the current waiting status must win over an older exemption flag",
+  );
+  assert.match(bucket, /record\.status === "Cancelado"/);
+  assert.match(bucket, /record\.nonBillable/);
+  assert.match(dashboard, /!row\.billed && !row\.nonBillable && row\.status === "Sem Status"/);
+  assert.match(
+    dashboard,
+    /!row\.billed && row\.nonBillable && row\.status === "Sem Status"/,
+  );
+  assert.match(dashboard, /termCycleBucket\(row\) === "cancelledOrExempt"/);
+  assert.match(dashboard, /termCycleBucket\(row\) === "noStatus"/);
+  assert.match(dashboard, /isentos não entram em Sem Status/);
+});
+
+test("uses the newest Status Termos snapshot for each O.S.", async () => {
+  const dashboard = await readFile(
+    `${root}/app/dashboard-client.tsx`,
+    "utf8",
+  );
+
+  const comparatorStart = dashboard.indexOf(
+    "function compareTermStatusRecency",
+  );
+  const comparator = dashboard.slice(
+    comparatorStart,
+    dashboard.indexOf("\n}", comparatorStart),
+  );
+  assert.match(
+    comparator,
+    /numeric\(b\.__FILE_MODIFIED\) - numeric\(a\.__FILE_MODIFIED\)/,
+  );
+  assert.match(comparator, /termStatusEventTimestamp\(b\)/);
+  assert.match(dashboard, /function latestTermStatusRow/);
+  assert.match(dashboard, /const selectedStatus = latestTermStatusRow\(statusItems\)/);
+  assert.match(dashboard, /const currentStatus = latestTermStatusRow\(items\)/);
+  assert.doesNotMatch(
+    dashboard,
+    /const top = Math\.max\(\.\.\.items\.map\(priority\)\)/,
+  );
 });
 
 test("keeps the term action queue compact without horizontal scrolling", async () => {
@@ -66,11 +156,11 @@ test("counts the full billable queue and estimates its forecast", async () => {
 
   assert.match(
     dashboard,
-    /termDashboardBillableQueueForecast =\s*termDashboardBillableQueue\.length \* termAverageBilledValue/,
+    /termDashboardBillableQueueForecast =\s*termBillableQueueProjections\.reduce/,
   );
   assert.match(
     dashboard,
-    /termAverageBilledValue = termDashboardNegotiated\.length\s*\? termDashboardAppliedBilledValue \/ termDashboardNegotiated\.length/,
+    /termAverageBilledValue = termForecastCoveredCount\s*\? termDashboardBillableQueueForecast \/ termForecastCoveredCount/,
   );
 
   const panelStart = dashboard.indexOf('title="Fila de ação dos termos"');
@@ -93,8 +183,30 @@ test("counts the full billable queue and estimates its forecast", async () => {
   assert.match(situationPanel, /label="Previsão de faturamento"/);
   assert.match(
     situationPanel,
-    /value=\{brCurrency\(model\.termDashboardBillableQueueForecast\)\}/,
+    /brCurrency\(model\.termDashboardBillableQueueForecast\)/,
   );
+  assert.match(situationPanel, /Baixar Excel/);
+  assert.match(situationPanel, /exportBillableTermsExcel/);
+  assert.match(dashboard, /model\.exportData\.termBillableQueue\.map/);
+  assert.match(dashboard, /"Arquivo da aplicação"/);
+  assert.match(dashboard, /"Arquivo de status"/);
+  assert.match(dashboard, /"Arquivo de faturamento"/);
+});
+
+test("projects each billable term from billed cases of the same irregularity", async () => {
+  const dashboard = await readFile(
+    `${root}/app/dashboard-client.tsx`,
+    "utf8",
+  );
+
+  assert.match(dashboard, /function termIrregularityCode/);
+  assert.match(dashboard, /allTermCases\s*\.filter\(\(row\) => row\.billed && row\.value > 0\)/);
+  assert.match(dashboard, /billedTermByIrregularityAndOs/);
+  assert.match(dashboard, /termForecastAverageByIrregularity/);
+  assert.match(dashboard, /média dos já faturados da mesma irregularidade/);
+  assert.match(dashboard, /Termos faturados na base/);
+  assert.match(dashboard, /Base disponível/);
+  assert.doesNotMatch(dashboard, /Base histórica:/);
 });
 
 test("clears all executive filters atomically and remounts the controls", async () => {
@@ -158,14 +270,14 @@ test("explains the gap between the two applied-and-billed counters", async () =>
     "utf8",
   );
 
-  // "Aplicados neste mês e já faturados" conta faturamento em qualquer mês;
-  // "aplicados e faturados neste mês" exige o mesmo mês. Sem decompor a
-  // diferença os dois parecem o mesmo indicador dando números diferentes.
+  // A coorte aplicada no período e o faturamento ocorrido no período são
+  // indicadores diferentes e precisam permanecer claramente separados.
   assert.match(dashboard, /const termAppliedBilledLaterMonth = termCases\.filter/);
   assert.match(dashboard, /const termAppliedBilledWithoutDate = termCases\.filter/);
-  assert.match(dashboard, /Faturados em qualquer mês, inclusive depois/);
-  assert.match(dashboard, /Diferença para o número acima/);
-  assert.match(dashboard, /sem data de negociação registrada/);
+  assert.match(dashboard, /Coorte de aplicação · faturados no mesmo mês ou em outro mês/);
+  assert.match(dashboard, /Faturamento ocorrido no período/);
+  assert.doesNotMatch(dashboard, /Total dos termos faturados/);
+  assert.match(dashboard, /sem data\s+de negociação registrada/);
 });
 
 test("leads the executive summary with term billing instead of the alert count", async () => {

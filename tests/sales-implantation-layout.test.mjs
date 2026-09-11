@@ -24,10 +24,7 @@ test("combines sales and implantation while preserving separate sections", async
   assert.match(combinedTab, /id="implantation-section-title"/);
   assert.match(combinedTab, /label="Total de vendas"/);
   assert.match(combinedTab, /label="Implantações"/);
-  assert.match(
-    combinedTab,
-    /month === "all" \? "Total faturado" : "Total faturado no mês"/,
-  );
+  assert.match(combinedTab, /label="Total faturado de implantação"/);
   assert.match(combinedTab, /Faturamento deste mês/);
 });
 
@@ -102,7 +99,11 @@ test("uses fluid card grids without squeezing status labels", async () => {
 
   assert.match(dashboard, /front-status-layout grid gap-3/);
   assert.match(dashboard, /front-status-metrics mt-3 grid gap-2/);
-  assert.match(dashboard, /implantation-summary-metrics/);
+  // A aba Implantação usa sua própria grade fluida (mesma técnica auto-fit),
+  // restaurada intencionalmente ("Restaura visuais e integra metas por
+  // frente") em paralelo à grade front-status-* usada em Termos.
+  assert.match(dashboard, /implantation-summary-metrics mt-3 grid gap-3/);
+  assert.match(css, /\.implantation-summary-metrics[\s\S]*auto-fit[\s\S]*7rem/);
   assert.match(dashboard, /dashboard-kpi-grid/);
   assert.match(css, /\.front-status-layout[\s\S]*auto-fit[\s\S]*28rem/);
   assert.match(css, /\.front-status-metrics[\s\S]*auto-fit[\s\S]*8rem/);
@@ -181,7 +182,7 @@ test("renders the implantation city ranking as vertical columns", async () => {
   assert.match(panel, /position="top"/);
 });
 
-test("stacks the full-width implantation ranking above the status panel", async () => {
+test("stacks the full-width implantation ranking above the situação panel", async () => {
   const dashboard = await readFile(
     `${root}/app/dashboard-client.tsx`,
     "utf8",
@@ -189,6 +190,9 @@ test("stacks the full-width implantation ranking above the status panel", async 
   const ranking = dashboard.indexOf(
     'title="Ranking de implantações por cidade"',
   );
+  // "Resultado das implantações por frente" foi restaurado como "Situação
+  // das implantações finalizadas" (commit "Restaura visuais e integra
+  // metas por frente"), mas continua empilhado logo abaixo do ranking.
   const status = dashboard.indexOf(
     'title="Situação das implantações finalizadas"',
   );
@@ -201,6 +205,33 @@ test("stacks the full-width implantation ranking above the status panel", async 
   assert.ok(status > ranking);
   assert.match(wrapper, /className="grid gap-5"/);
   assert.doesNotMatch(wrapper, /grid-cols/);
+});
+
+test("keeps implantation status detail split by Serviços and VCG without duplicating the top KPI cards", async () => {
+  const dashboard = await readFile(
+    `${root}/app/dashboard-client.tsx`,
+    "utf8",
+  );
+  const panelStart = dashboard.indexOf(
+    'title="Situação das implantações finalizadas"',
+  );
+  const panel = dashboard.slice(
+    panelStart,
+    dashboard.indexOf("</Panel>", panelStart),
+  );
+
+  // Faturadas/Social/Backlog/Sem cadastro já aparecem nos KPIs do topo da
+  // aba — este painel não repete esses totais gerais, só o detalhamento
+  // por frente (Serviços/VCG).
+  assert.doesNotMatch(panel, /brNumber\(model\.realizedBilled\)/);
+  assert.doesNotMatch(panel, /brNumber\(model\.realizedSocial\)/);
+  assert.doesNotMatch(panel, /brNumber\(model\.realizedBacklog\)/);
+  assert.doesNotMatch(panel, /brNumber\(model\.realizedWithoutRegistration\)/);
+  assert.match(panel, /já aparecem nos cards no topo da aba/);
+  assert.match(panel, /model\.realizedBillingServices/);
+  assert.match(panel, /model\.realizedBillingVcg/);
+  assert.match(panel, /Percentual faturado por frente/);
+  assert.match(panel, /front-status-layout grid gap-3/);
 });
 
 test("selects a newly loaded month even after the user already touched a filter", async () => {

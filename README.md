@@ -142,6 +142,18 @@ todo o resto da base junta, então só os marcadores que as regras realmente
 leem ficam retidos (`TERM_SERVICE_MARKERS`, em `app/dashboard-client.tsx`);
 o resto do conteúdo não entra na memória nem no cache.
 
+Na leitura atual, uma resposta explícita preenchida decide quais serviços
+adicionais foram aplicados. JSON/Body continuam disponíveis como fallback
+quando essa resposta está vazia, preservando os formatos históricos acima.
+Uma resposta contendo apenas outros serviços (por exemplo, 107002 ou 123001)
+não pode virar termo por encontrar um código no histórico. Os marcadores
+numéricos precisam ser códigos completos, nunca trechos de IDs maiores.
+O cache v13 preserva a diferença entre resposta vazia e resposta sem termo;
+arquivos do cache anterior são relidos. O código da atividade principal não
+substitui o código do serviço adicional. A referência histórica validada
+continua preenchendo respostas ausentes, mas não sobrepõe uma resposta
+explícita contendo somente outros serviços.
+
 ### Meses encerrados e a coorte congelada
 
 Um mês já encerrado mantém a coorte de implantações como ela estava no
@@ -210,38 +222,30 @@ uma segunda aba vazia ao lado da aba real com os dados. A leitura agora
 ignora só essa aba (registrando um aviso na Auditoria) e continua lendo o
 resto do arquivo normalmente.
 
-### Termos: preenchendo o que os arquivos antigos não têm
+### Termos: fonte histórica e fonte corrente
 
-Os exports diários de Atividades em formato antigo (nomeados
-`Atividades-CENTRALIZADA_*` e `Atividades-CENTRALIZADA - IN_*`, usados até
-março/2026) guardam o código do termo em colunas que ainda não foram
-totalmente mapeadas — ao contrário do formato atual (`Atividades-INTERIOR_*`),
-cujas três colunas já são lidas. Sem esses arquivos antigos em mãos para
-completar o mapeamento, o painel aceita uma segunda fonte, manual: uma
-planilha do tipo "Total de Termos" (qualquer nome de arquivo começando com
-essas palavras, ex.: `Total_de_Termos__2026.xlsx`), com as mesmas colunas de
-um export de Atividades, cobrindo um período maior de uma vez.
+A aba Termos divide as fontes por período:
 
-Colocada em qualquer lugar dentro da pasta selecionada, essa planilha:
+- de **jan/26 a ago/26**, usa exclusivamente o arquivo cujo nome começa com
+  `Termos de Janeiro a Agosto`;
+- de **set/26 em diante**, usa exclusivamente os demais exports de
+  Atividades da pasta, aplicando as regras correntes de status e código.
+
+Colocado em qualquer lugar dentro da pasta selecionada, o arquivo histórico:
 
 - **não** entra em `store.activities` — só em `store.termReference`, para
   não inflar Venda, Implantação, SLA ou qualquer métrica de equipe com essas
   mesmas linhas contadas de novo;
-- em `buildTermCases`, só **preenche uma O.S. que nenhum export diário
-  capturou** — nunca substitui uma O.S. que os arquivos ao vivo já
-  reconheceram. O critério é o número de O.S. (`Cód. Protocolo Origem`), não
-  o `ID da Atividade`: são identificadores diferentes, e um deles pode ser
-  numerado de outro jeito entre a planilha manual e os exports diários — usar
-  o `ID da Atividade` para decidir "isso já existe" arriscaria contar a
-  mesma O.S. duas vezes;
+- em `buildTermCases`, fornece todos os casos de jan/26 a ago/26; os exports
+  correntes não acrescentam nem substituem casos nesse intervalo;
 - cada caso que só existe por causa dela fica marcado (`fromReference`), e a
-  contagem aparece tanto na aba Auditoria ("Termos de referência") quanto
+  contagem aparece tanto na aba Auditoria ("Histórico Jan–Ago") quanto
   como nota abaixo da matriz "Mês de aplicação × mês de faturamento" na aba
   Termos — para deixar claro que parte do total não vem dos arquivos
   mensais.
 
-Meses futuros — cobertos por exports novos no formato atual — continuam
-vindo inteiramente dos arquivos ao vivo, sem precisar dessa planilha.
+Setembro/2026 e os meses seguintes continuam vindo inteiramente dos arquivos
+ao vivo, sem sobreposição com o histórico.
 
 Dentro da planilha de referência, toda linha é aceita como termo — o
 usuário já validou isso manualmente, então `buildTermCases` não reaplica a
@@ -253,10 +257,7 @@ que a cidade seja do Interior. Falta apenas decidir a frente
 ao contrário de `appliedTermFront`, que evita essa combinação para não
 classificar como Serviços um caso que já é VCG por outro motivo, mas que
 aqui descartava um `110013` genuinamente aplicado por uma equipe VCG); sem
-nenhum código reconhecido, cai para o prefixo da equipe. Conferido direto
-contra os dados: das 2.459 linhas de `Total_de_Termos__2026.xlsx`, essa
-regra fecha as 2.459 (2 tinham status "Paralisada" e 2 tinham `110013`
-aplicado por uma equipe "RIOVCGEXTIN" — as quatro descartadas antes).
+nenhum código reconhecido, cai para o prefixo da equipe.
 
 Cada linha exportada para Excel na aba "Termos" carrega uma coluna
 **Origem** (`Ao vivo` / `Referência`), então a mesma distinção que aparece

@@ -28,6 +28,30 @@ Gerado em 2026-09-05, sessão `session_016vV9aGnNoFdXULemFku5jz`. Leia
   nada desta sessão): `__FILE_MODIFIED` não usado (~linha 2214) e
   `useEffect` sem `loadFiles` na dependência (~linha 2607).
 
+## Correção de 08/09/2026 — contagem e publicação
+
+- Os dois envios `89de50c` e `c105326` falharam no Workers Builds. Não foi
+  uma troca de branch: o site continuou servindo a última versão válida.
+  Falha reproduzida localmente no `LabelList`: um formatter anotado como
+  `(value: number)` não aceitava o tipo de valor fornecido pelo Recharts.
+- Corrigida a tipagem; produção diária usa gráfico empilhado de altura
+  fixa, datas dia/mês, valores por frente e rótulo do total diário.
+- Restaurada a identificação de termos pelo serviço **adicional**, não
+  pelo código principal da atividade. Resposta explícita preenchida tem
+  precedência; JSON/Body são fallback histórico. Códigos dentro de IDs
+  maiores não contam. Cache v13 preserva respostas preenchidas sem termo.
+- A referência histórica validada continua preenchendo lacunas, inclusive
+  linhas sem resposta e as quatro exceções históricas. Só uma resposta
+  explícita preenchida sem código de termo impede sua inclusão, assim como
+  nos arquivos diários. Sem exclusão ad-hoc de 07/09, O.S. ou ajuste fixo.
+- Validação local: build, lint e 75 testes passaram. Fixtures com os
+  quantitativos informados pelo usuário fecharam 53 Serviços + 4 VCG;
+  **não confundir isso com conferência da base real completa de setembro**,
+  que não estava disponível nesta sessão. O número efetivo depende dos
+  arquivos lidos na pasta do usuário após a releitura do cache.
+- Antes de afirmar que chegou ao site, conferir o check do novo envio
+  `Workers Builds: painel-executivo` com conclusão `success`.
+
 ## O que foi feito nesta sessão (mais recente primeiro)
 
 Commits em ordem cronológica em `claude/painel-repositorio-git-75nbqt`:

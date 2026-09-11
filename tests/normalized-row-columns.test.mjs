@@ -178,6 +178,6 @@ test("reads the applied-term code from every column that can carry it", async ()
 
   // Guardar esses blobs inteiros custaria mais memória que o resto da base
   // junta, então só os marcadores lidos pelas regras ficam retidos.
-  assert.match(dashboard, /const TERM_SERVICE_MARKERS = \/110013\|210013\|310013\|RIOVCGEXTIN\/g/);
+  assert.ok(dashboard.includes(String.raw`const TERM_SERVICE_MARKERS = /\b(?:110013|210013|310013|RIOVCGEXTIN)\b/g;`));
   assert.match(dashboard, /"RESPOSTA ADICIONAL POSTERIOR JSON", "BODY ADICIONAL EXECUTADO",/);
 });

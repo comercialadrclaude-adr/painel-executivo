@@ -1,0 +1,94 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import test from "node:test";
+import { fileURLToPath } from "node:url";
+
+const root = fileURLToPath(new URL("..", import.meta.url));
+
+// "Situação das implantações finalizadas" repetia Faturadas, Não faturadas
+// — Social, Backlog e Clientes sem cadastro, que já aparecem no
+// implantation-kpi-grid logo acima na mesma aba. Os quatro cards foram
+// removidos dali; o card de Faturamento (não duplicado) e o detalhamento
+// por Serviços/VCG continuam.
+test("stops repeating the implantation status totals already shown in the KPI grid", async () => {
+  const dashboard = await readFile(
+    `${root}/app/dashboard-client.tsx`,
+    "utf8",
+  );
+
+  const kpiGridStart = dashboard.indexOf("implantation-kpi-grid grid gap-3");
+  const panelStart = dashboard.indexOf(
+    'title="Situação das implantações finalizadas"',
+  );
+  const panelEnd = dashboard.indexOf("</Panel>", panelStart);
+  const kpiGrid = dashboard.slice(kpiGridStart, panelStart);
+  const panel = dashboard.slice(panelStart, panelEnd);
+
+  assert.ok(kpiGridStart > 0);
+  assert.ok(panelStart > kpiGridStart);
+
+  // A fonte única desses quatro totais agora é o KPI grid no topo da aba.
+  assert.match(kpiGrid, /label="Faturadas"/);
+  assert.match(kpiGrid, /label="Não faturadas — Social"/);
+  assert.match(kpiGrid, /label="Backlog"/);
+  assert.match(kpiGrid, /label="Clientes sem cadastro"/);
+
+  // O painel de detalhamento não repete mais esses quatro números.
+  assert.doesNotMatch(panel, /brNumber\(model\.realizedBilled\)/);
+  assert.doesNotMatch(panel, /brNumber\(model\.realizedSocial\)/);
+  assert.doesNotMatch(panel, /brNumber\(model\.realizedBacklog\)/);
+  assert.doesNotMatch(panel, /brNumber\(model\.realizedWithoutRegistration\)/);
+
+  // O card de faturamento (valor, não contagem — não duplicado no KPI
+  // grid) e o detalhamento por Serviços/VCG continuam.
+  assert.match(panel, /brCurrency\(model\.realizedBilledValue\)/);
+  assert.match(panel, /model\.realizedBillingServices\.billed/);
+  assert.match(panel, /model\.realizedBillingVcg\.billed/);
+});
+
+test("keeps exporting the implantation status totals to Excel", async () => {
+  const dashboard = await readFile(
+    `${root}/app/dashboard-client.tsx`,
+    "utf8",
+  );
+
+  const exportStart = dashboard.indexOf(
+    "  async function exportExcel() {",
+  );
+  const exportEnd = dashboard.indexOf(
+    "  function exportAudit() {",
+  );
+  const exportBody = dashboard.slice(exportStart, exportEnd);
+
+  assert.match(exportBody, /Indicador: "Faturadas", Valor: model\.realizedBilled/);
+  assert.match(
+    exportBody,
+    /Indicador: "Não faturadas - Social", Valor: model\.realizedSocial/,
+  );
+  assert.match(exportBody, /Indicador: "Backlog", Valor: model\.realizedBacklog/);
+  assert.match(
+    exportBody,
+    /Indicador: "Clientes sem cadastro", Valor: model\.realizedWithoutRegistration/,
+  );
+});
+
+test("keeps the implantation status panel inside the printed Vendas e Implantação section", async () => {
+  const dashboard = await readFile(
+    `${root}/app/dashboard-client.tsx`,
+    "utf8",
+  );
+
+  const sectionStart = dashboard.indexOf(
+    'data-print-title="3. Vendas e Implantação"',
+  );
+  const sectionEnd = dashboard.indexOf(
+    "</TabsContent>",
+    sectionStart,
+  );
+  const panelStart = dashboard.indexOf(
+    'title="Situação das implantações finalizadas"',
+  );
+
+  assert.ok(sectionStart > 0);
+  assert.ok(panelStart > sectionStart && panelStart < sectionEnd);
+});

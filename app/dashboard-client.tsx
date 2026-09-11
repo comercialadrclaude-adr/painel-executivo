@@ -6,6 +6,7 @@ import {
   AlertTriangle,
   ArrowUp,
   Building2,
+  CalendarClock,
   CalendarDays,
   CheckCircle2,
   ChevronRight,
@@ -31,6 +32,7 @@ import {
   XCircle,
 } from "lucide-react";
 import {
+  Area,
   Bar,
   BarChart,
   CartesianGrid,
@@ -39,7 +41,6 @@ import {
   LabelList,
   Legend,
   Line,
-  LineChart,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -134,6 +135,7 @@ type SourceKind =
   | "Atendimento"
   | "Cadastro"
   | "Termos Referência"
+  | "Metas"
   | "Não reconhecido";
 type FileAudit = {
   name: string;
@@ -151,6 +153,7 @@ type DataStore = {
   attendance: Row[];
   cadastro: Row[];
   termReference: Row[];
+  goals: Row[];
   files: FileAudit[];
   loadedAt: Date | null;
   rootName: string;
@@ -173,11 +176,41 @@ type CachedFileData = {
   attendance: Row[];
   cadastro: Row[];
   termReference: Row[];
+  goals: Row[];
   files: FileAudit[];
 };
 type CacheMeta = {
   loadedAt: Date;
   rootName: string;
+};
+type SharedUpdate = {
+  revision: string;
+  updatedAt: string;
+  updatedBy: string;
+};
+type GoalIndicator = "venda" | "implantacao" | "termos";
+type GoalFront = "Comercial" | "Serviços" | "VCG" | "Total";
+type GoalEntry = {
+  month: string;
+  indicator: GoalIndicator;
+  front: GoalFront;
+  value: number;
+};
+type EvolutionActualKey =
+  | "salesCommercial"
+  | "salesVcg"
+  | "salesTotal"
+  | "implantationServices"
+  | "implantationVcg"
+  | "implantationTotal"
+  | "termsServices"
+  | "termsVcg"
+  | "termsTotal";
+type EvolutionDefinition = {
+  label: string;
+  indicator: GoalIndicator;
+  front: GoalFront;
+  actual: EvolutionActualKey;
 };
 type TermRecord = {
   os: string;
@@ -202,6 +235,10 @@ type TermCase = {
   front: "Serviços" | "VCG";
   requester: string;
   category: string;
+  team: string;
+  activityType: string;
+  activityStatus: string;
+  serviceResponse: string;
   connectionStatus: string;
   status: TermCaseStatus;
   billed: boolean;
@@ -210,11 +247,38 @@ type TermCase = {
   value: number;
   nonBillable: boolean;
   nonBillableReason: string;
+  sourceFiles: string;
+  statusSourceFiles: string;
+  billingSourceFiles: string;
   // true quando nenhum export diário de Atividades continha esta O.S. e o
   // caso só existe porque a planilha "Total de Termos" carregada preencheu
   // a lacuna — ver buildTermCases.
   fromReference: boolean;
 };
+
+function termIrregularityCode(
+  record: Pick<TermCase, "serviceResponse" | "front">,
+) {
+  const code = ["110013", "210013", "310013"].find((item) =>
+    record.serviceResponse.includes(item),
+  );
+  return code ?? `FRENTE:${record.front}`;
+}
+
+type TermCycleBucket =
+  | "billed"
+  | "cancelledOrExempt"
+  | "noStatus"
+  | "waiting";
+
+function termCycleBucket(record: TermCase): TermCycleBucket {
+  if (record.billed) return "billed";
+  if (record.status === "Cancelado") return "cancelledOrExempt";
+  if (record.status === "Aguardando comparecimento") return "waiting";
+  if (record.nonBillable) return "cancelledOrExempt";
+  return "noStatus";
+}
+
 type SalesRecord = {
   key: string;
   channel: "Venda comercial" | "Faturável" | "Outros canais";
@@ -286,6 +350,7 @@ const EMPTY: DataStore = {
   attendance: [],
   cadastro: [],
   termReference: [],
+  goals: [],
   files: [],
   loadedAt: null,
   rootName: "",
@@ -299,6 +364,14 @@ const COLORS = {
   red: "#C0392B",
   gray: "#94A3B8",
 };
+// Cada indicador de meta usa sua própria cor de destaque, para que os
+// cards de Venda, Implantação e Termos não fiquem todos iguais visualmente
+// mesmo tendo o mesmo formato de gráfico.
+function goalCardAccent(indicator: GoalIndicator) {
+  if (indicator === "venda") return COLORS.blue2;
+  if (indicator === "implantacao") return COLORS.green;
+  return COLORS.cyan;
+}
 const DASHBOARD_TAB_CLASS =
   "dashboard-navigation-item min-h-12 w-full whitespace-normal rounded-xl px-2 py-2.5 text-xs leading-tight font-semibold text-slate-600 sm:px-4 sm:text-sm hover:-translate-y-0.5 hover:bg-slate-50 hover:text-[#0B3B66] data-[state=active]:-translate-y-px data-[state=active]:border-[#0B3B66]/10 data-[state=active]:bg-gradient-to-r data-[state=active]:from-[#0B3B66] data-[state=active]:to-[#146B88] data-[state=active]:text-white data-[state=active]:shadow-[0_8px_20px_-10px_rgba(11,59,102,0.9)] [&_svg]:box-content [&_svg]:size-4 [&_svg]:rounded-lg [&_svg]:bg-slate-100 [&_svg]:p-1.5 data-[state=active]:[&_svg]:bg-white/15";
 const MONTH_NAMES = [
@@ -315,12 +388,19 @@ const MONTH_NAMES = [
   "nov",
   "dez",
 ];
-const METAS: Record<
-  string,
-  { venda: number; implantacao: number; termos: number }
-> = {
-  "2026-08": { venda: 234, implantacao: 422, termos: 430 },
-};
+function remainingBusinessDays(now = new Date()) {
+  const year = now.getFullYear();
+  const month = now.getMonth();
+  let total = 1; // Equivale ao +1 da medida: inclui o dia de hoje.
+  const date = new Date(year, month, now.getDate() + 1);
+  while (date.getMonth() === month && date.getFullYear() === year) {
+    const weekday = date.getDay();
+    if (weekday !== 0 && weekday !== 6) total += 1;
+    date.setDate(date.getDate() + 1);
+  }
+  return total;
+}
+
 const OTHER_CHANNEL_SERVICES = new Set(
   [
     '117002 - IMPLANTAÇÃO DE LIGAÇÃO DE ÁGUA 3/4" - ASFALTO',
@@ -368,6 +448,7 @@ const DEFAULT_EXECUTIVE_FILTERS = {
   month: "all",
   city: "all",
   front: "all",
+  day: "all",
   vcgDay: "all",
 };
 
@@ -468,30 +549,36 @@ function connectionKey(value: unknown) {
 // survives here, so exported sheets now carry only these columns instead
 // of a verbatim copy of the original spreadsheet's full column set.
 const NORMALIZED_ROW_KEEP_KEYS = new Set([
-  "ATUALIZACAO REALIZADA", "CATEGORIA", "CATEGORIA ATUAL",
+  "ANO", "ANO DA META", "ATIVIDADE", "ATUALIZACAO REALIZADA", "CANAL",
+  "CATEGORIA", "CATEGORIA ATUAL",
   "CATEGORIA DA LIGACAO", "CATEGORIA LIGACAO", "CHAVE ATIVIDADE", "CIDADE",
   "CLIENTE", "COD PROTOCOLO ORIGEM", "COD ZONA", "CODIGO DA ZONA",
+  "COMPETENCIA",
   "CODIGO DESCRICAO", "CODIGO PROTOCOLO ORIGEM", "D CADASTRO CIDADE",
   "DAT NEGOCIACAO", "DAT NOTIFICACAO", "DATA", "DATA DA NEGOCIACAO",
   "DATA DA NOTIFICACAO", "DATA DE ENCERRAMENTO", "DATA ENCERRAMENTO",
   "DATA ENCERRAMENTO DATA", "DATA FORMULARIO", "DATA NEGOCIACAO",
-  "DATA NOTIFICACAO", "DEPARTAMENTO", "DESC SITUACAO",
-  "DESCRICAO DO SERVICO", "DT ENCERRAMENTO", "EQUIPE", "HORA CONCLUSAO",
+  "DATA NOTIFICACAO", "DEPARTAMENTO", "DESC SITUACAO", "DESCRICAO",
+  "DESCRICAO DO SERVICO", "DT ENCERRAMENTO", "EQUIPE", "FRENTE",
+  "HORA CONCLUSAO",
   "HORA DA CONCLUSAO", "HORA DE CONCLUSAO", "ID", "ID ATIVIDADE",
-  "ID DA ATIVIDADE", "LOCALIDADE", "MATRICULA", "MELHORIA REALIZADA",
+  "ID DA ATIVIDADE", "INDICADOR", "LOCALIDADE", "MATRICULA",
+  "MELHORIA REALIZADA", "MES", "MES DE REFERENCIA", "META", "META MENSAL",
   "N DA LIGACAO", "N DA SOLICITACAO", "N LIGACAO", "N O S", "NOM CLIENTE",
   "NOME CLIENTE", "NOME DA LOCALIDADE", "NOME DEPARTAMENTO",
   "NOME DO CLIENTE", "NOME DO INQUILINO", "NOME DO PROPRIETARIO",
   "NOME DO PROPRIETARIO OU INQUILINO", "NOME DO SOLICITANTE", "NUM LIGACAO",
   "NUMERO", "NUMERO DA SOLICITACAO", "NUMERO LIGACAO", "NUMERO OS",
-  "OCORRENCIA ENCERRAMENTO", "RECURSO", "REFERENCIA DE LEITURA", "RESULTADO",
+  "OBJETIVO", "OCORRENCIA ENCERRAMENTO", "PERIODO", "QTD", "QUANTIDADE",
+  "RECURSO", "REFERENCIA DE LEITURA", "RESULTADO",
   "RUBRICA", "SERVICO", "SERVICO ADICIONAIS RESPOSTA", "SERVICO REALIZADO",
   "SERVICOS ADICIONAIS RESPOSTA", "SIT TERMO", "SITUACAO",
   "RESPOSTA ADICIONAL POSTERIOR JSON", "BODY ADICIONAL EXECUTADO",
   "SITUACAO DO TERMO", "SITUACAO LIGACAO", "STATUS", "STATUS DA ATIVIDADE",
   "TIPO", "TIPO DE ATIVIDADE", "TIPO DE MUDANCA", "TIPO DE SOLICITACAO",
   "TIPO SITUACAO", "TOTAL", "USUARIO EMITIU O S", "VAL TOTAL", "VALOR",
-  "VALOR DO SERVICO", "VALOR PARCELA", "VALOR SERVICO", "VALOR SERVICO NUM",
+  "VALOR DA META", "VALOR DO SERVICO", "VALOR META", "VALOR PARCELA",
+  "VALOR SERVICO", "VALOR SERVICO NUM",
   "VALOR TOTAL", "ZONA",
 ]);
 // As colunas que carregam o código do termo (ver termServiceResponse) são,
@@ -499,19 +586,39 @@ const NORMALIZED_ROW_KEEP_KEYS = new Set([
 // atividade — guardá-las por completo em cada linha custaria mais memória
 // do que todo o resto da base junta. Só três regras leem essas colunas
 // (appliedTermFront, isTermService e isTermVcg) e todas procuram apenas
-// estes marcadores, então é só isso que fica guardado. Uma coluna sem
-// nenhum deles vira null, o que também faz val() pular direto para a
-// próxima quando a linha traz o código em outra coluna.
+// estes marcadores, então é só isso que fica guardado. Uma resposta
+// preenchida SEM termo precisa continuar distinta de uma resposta vazia:
+// ela não pode liberar um fallback para códigos do histórico da atividade.
 const TERM_SERVICE_COLUMN_KEYS = new Set([
   "SERVICO ADICIONAIS RESPOSTA",
   "SERVICOS ADICIONAIS RESPOSTA",
   "RESPOSTA ADICIONAL POSTERIOR JSON",
   "BODY ADICIONAL EXECUTADO",
 ]);
-const TERM_SERVICE_MARKERS = /110013|210013|310013|RIOVCGEXTIN/g;
+const TERM_SERVICE_MARKERS = /\b(?:110013|210013|310013|RIOVCGEXTIN)\b/g;
 function termServiceMarkers(value: unknown) {
-  const found = norm(value).match(TERM_SERVICE_MARKERS);
-  return found ? [...new Set(found)].join(" ") : null;
+  const response = norm(value);
+  const found = response.match(TERM_SERVICE_MARKERS);
+  return found
+    ? [...new Set(found)].join(" ")
+    : response ? "SEM CODIGO DE TERMO" : null;
+}
+// Nos exports atuais, uma coluna de respostas preenchida em alguma linha
+// decide os serviços aplicados daquela planilha. Uma célula vazia na mesma
+// coluna significa ausência de serviço adicional, não autorização para
+// buscar outro código em JSON/Body. Conferido em AGOSTO COMPLETO.xlsx:
+// esse fallback acrescentava um Serviço em 18/08, elevando 369 para 370.
+// Arquivos antigos com a coluna inteira vazia mantêm o fallback histórico;
+// a curadoria "Total de Termos" não passa por esta normalização diária.
+function preserveCurrentTermResponses(rows: Row[]) {
+  const hasCurrentResponses = rows.some((row) =>
+    Boolean(val(row, "Serviço adicionais resposta", "Servicos adicionais resposta")),
+  );
+  if (!hasCurrentResponses) return;
+  rows.forEach((row) => {
+    if (!val(row, "Serviço adicionais resposta", "Servicos adicionais resposta"))
+      row["SERVICO ADICIONAIS RESPOSTA"] = "SEM CODIGO DE TERMO";
+  });
 }
 function normalizedRow(
   row: Record<string, unknown>,
@@ -519,6 +626,7 @@ function normalizedRow(
   sheet: string,
   path: string,
   fileModified: number,
+  keepAllColumns = false,
 ): Row {
   const output: Row = {
     __FILE: file,
@@ -528,7 +636,7 @@ function normalizedRow(
   };
   Object.entries(row).forEach(([key, value]) => {
     const normalizedKey = norm(key);
-    if (!NORMALIZED_ROW_KEEP_KEYS.has(normalizedKey)) return;
+    if (!keepAllColumns && !NORMALIZED_ROW_KEEP_KEYS.has(normalizedKey)) return;
     output[normalizedKey] = TERM_SERVICE_COLUMN_KEYS.has(normalizedKey)
       ? termServiceMarkers(value)
       : value;
@@ -652,6 +760,230 @@ function monthLabel(key: string) {
   return month && year
     ? `${MONTH_NAMES[month - 1]}/${String(year).slice(-2)}`
     : key;
+}
+const GOAL_MONTH_ALIASES = [
+  ["JAN", "JANEIRO"],
+  ["FEV", "FEVEREIRO"],
+  ["MAR", "MARCO"],
+  ["ABR", "ABRIL"],
+  ["MAI", "MAIO"],
+  ["JUN", "JUNHO"],
+  ["JUL", "JULHO"],
+  ["AGO", "AGOSTO"],
+  ["SET", "SETEMBRO"],
+  ["OUT", "OUTUBRO"],
+  ["NOV", "NOVEMBRO"],
+  ["DEZ", "DEZEMBRO"],
+] as const;
+function goalMonthKey(value: unknown, fallbackYear = new Date().getFullYear()) {
+  if (value instanceof Date || typeof value === "number")
+    return referenceMonthKey(value);
+  const raw = String(value ?? "").trim();
+  if (!raw) return "";
+  const numericMonth = raw.match(/^(\d{1,2})[/-](\d{2}|\d{4})$/);
+  if (numericMonth) {
+    const month = Number(numericMonth[1]);
+    const year = Number(numericMonth[2]);
+    if (month >= 1 && month <= 12)
+      return `${year < 100 ? 2000 + year : year}-${String(month).padStart(2, "0")}`;
+  }
+  const normalized = norm(raw);
+  const monthIndex = GOAL_MONTH_ALIASES.findIndex((aliases) =>
+    aliases.some((alias) =>
+      new RegExp(`(?:^| )${alias}(?: |$)`).test(normalized),
+    ),
+  );
+  if (monthIndex >= 0) {
+    const yearMatch = normalized.match(/(?:^| )(20\d{2}|\d{2})(?: |$)/);
+    const parsedYear = yearMatch ? Number(yearMatch[1]) : fallbackYear;
+    const year = parsedYear < 100 ? 2000 + parsedYear : parsedYear;
+    return `${year}-${String(monthIndex + 1).padStart(2, "0")}`;
+  }
+  return /^\d{1,4}[/-]\d{1,2}[/-]\d{1,4}/.test(raw) ||
+    /^\d{4}[/-]\d{1,2}$/.test(raw)
+    ? referenceMonthKey(value)
+    : "";
+}
+function goalIndicator(value: unknown): GoalIndicator | null {
+  const descriptor = norm(value);
+  if (descriptor.includes("TERMO")) return "termos";
+  if (descriptor.includes("IMPLANT")) return "implantacao";
+  if (descriptor.includes("VENDA")) return "venda";
+  return null;
+}
+function goalFront(
+  value: unknown,
+  indicator: GoalIndicator | null,
+): GoalFront {
+  const descriptor = norm(value);
+  if (descriptor.includes("VCG")) return "VCG";
+  if (
+    indicator === "venda" &&
+    (descriptor.includes("COMERCIAL") ||
+      descriptor.includes("SERVICO") ||
+      descriptor === "VENDA" ||
+      descriptor === "VENDAS")
+  )
+    return "Comercial";
+  if (
+    descriptor.includes("SERVICO") ||
+    descriptor.includes("COMERCIAL")
+  )
+    return "Serviços";
+  return "Total";
+}
+function goalHeaderScore(rows: Row[]) {
+  const keys = [...new Set(rows.slice(0, 10).flatMap((row) => Object.keys(row)))];
+  return keys.reduce((score, key) => {
+    if (key.startsWith("__")) return score;
+    const normalized = norm(key);
+    if (/^(INDICADOR|SERVICO|FRENTE|TIPO|ATIVIDADE)$/.test(normalized))
+      return score + 5;
+    if (/(^| )(META|OBJETIVO|QUANTIDADE|QTD)( |$)/.test(normalized))
+      return score + 5;
+    if (/^(MES|COMPETENCIA|PERIODO|DATA|ANO)$/.test(normalized))
+      return score + 3;
+    if (goalMonthKey(key)) return score + 4;
+    return score;
+  }, 0);
+}
+function goalEntriesFromRows(rows: Row[]): GoalEntry[] {
+  const totals = new Map<string, GoalEntry>();
+  const add = (
+    month: string,
+    indicator: GoalIndicator | null,
+    front: GoalFront,
+    rawValue: unknown,
+  ) => {
+    if (!month || !indicator) return;
+    if (rawValue === null || rawValue === undefined || String(rawValue).trim() === "")
+      return;
+    const value = numeric(rawValue);
+    const key = `${month}|${indicator}|${front}`;
+    const current = totals.get(key);
+    totals.set(key, {
+      month,
+      indicator,
+      front,
+      value: (current?.value ?? 0) + value,
+    });
+  };
+
+  rows.forEach((row) => {
+    const explicitYear = numeric(val(row, "Ano", "Ano da meta"));
+    const metadata = `${row.__SHEET ?? ""} ${row.__FILE ?? ""}`;
+    const metadataYear = norm(metadata).match(/(?:^| )(20\d{2})(?: |$)/);
+    const fallbackYear = explicitYear || Number(metadataYear?.[1]) || new Date().getFullYear();
+    const descriptorValue = val(
+      row,
+      "Indicador",
+      "Serviço",
+      "Servico",
+      "Tipo",
+      "Atividade",
+      "Descrição",
+      "Descricao",
+    );
+    const descriptor = `${descriptorValue ?? ""} ${row.__SHEET ?? ""}`;
+    const rowIndicator = goalIndicator(descriptor);
+    const explicitFront = val(row, "Frente", "Canal", "Equipe", "Departamento");
+    const rowFront = goalFront(explicitFront ?? descriptor, rowIndicator);
+    const explicitMonth = goalMonthKey(
+      val(
+        row,
+        "Mês",
+        "Mes",
+        "Competência",
+        "Competencia",
+        "Período",
+        "Periodo",
+        "Mês de referência",
+        "Mes de referencia",
+        "Data",
+      ) ?? row.__SHEET,
+      fallbackYear,
+    );
+    const longValue = val(
+      row,
+      "Meta",
+      "Valor Meta",
+      "Valor da Meta",
+      "Meta Mensal",
+      "Objetivo",
+      "Quantidade",
+      "Qtd",
+    );
+    if (explicitMonth && rowIndicator && longValue !== null)
+      add(explicitMonth, rowIndicator, rowFront, longValue);
+
+    Object.entries(row).forEach(([key, cellValue]) => {
+      if (key.startsWith("__")) return;
+      if (
+        cellValue === null ||
+        cellValue === undefined ||
+        String(cellValue).trim() === ""
+      )
+        return;
+      const columnMonth = goalMonthKey(key, fallbackYear);
+      if (columnMonth && rowIndicator) {
+        add(columnMonth, rowIndicator, rowFront, cellValue);
+        return;
+      }
+      if (!explicitMonth) return;
+      const columnIndicator = goalIndicator(key) ?? rowIndicator;
+      const normalizedKey = norm(key);
+      const hasFrontInColumn =
+        normalizedKey.includes("VCG") ||
+        normalizedKey.includes("SERVICO") ||
+        normalizedKey.includes("COMERCIAL") ||
+        normalizedKey.includes("TOTAL");
+      if (!goalIndicator(key) && !hasFrontInColumn) return;
+      add(
+        explicitMonth,
+        columnIndicator,
+        hasFrontInColumn ? goalFront(key, columnIndicator) : rowFront,
+        cellValue,
+      );
+    });
+  });
+  return [...totals.values()].sort(
+    (a, b) =>
+      a.month.localeCompare(b.month) ||
+      a.indicator.localeCompare(b.indicator) ||
+      a.front.localeCompare(b.front),
+  );
+}
+function goalValue(
+  entries: GoalEntry[],
+  month: string,
+  indicator: GoalIndicator,
+  front: GoalFront,
+) {
+  return (
+    entries.find(
+      (entry) =>
+        entry.month === month &&
+        entry.indicator === indicator &&
+        entry.front === front,
+    )?.value ?? null
+  );
+}
+function goalTotalValue(
+  entries: GoalEntry[],
+  month: string,
+  indicator: GoalIndicator,
+) {
+  const total = goalValue(entries, month, indicator, "Total");
+  if (total !== null) return total;
+  const specific = entries.filter(
+    (entry) =>
+      entry.month === month &&
+      entry.indicator === indicator &&
+      entry.front !== "Total",
+  );
+  return specific.length
+    ? specific.reduce((sum, entry) => sum + entry.value, 0)
+    : null;
 }
 function monthStartLabel(key: string) {
   const [year, month] = key.split("-").map(Number);
@@ -874,7 +1206,18 @@ function resolveTermSourceKind(rows: Row[], path: string): SourceKind {
 // pelo nome como a nova fonte "Termos Referência" — sem isso, um exemplar
 // já lido antes desta versão continuaria classificado como "Atividades"
 // (poluindo Venda/Implantação/SLA) até mudar de tamanho ou data.
-const PARSER_VERSION = 12;
+// A versão 13 preserva respostas preenchidas sem termo e deixa de extrair
+// códigos de dentro de IDs maiores. É preciso reler os arquivos: o cache
+// anterior já havia perdido a diferença entre resposta negativa e vazia.
+// A versão 14 refaz o cache para preservar respostas vazias quando a coluna
+// de serviços aplicados está ativa no export diário.
+// A versão 15 reconhece "Termos de Janeiro a Agosto" como a fonte histórica
+// oficial da aba Termos. Sem reler o cache, esse arquivo continuaria tratado
+// como Atividades e contaminaria as demais abas.
+// A versão 16 inclui Metas/Metas.xlsx como fonte própria e preserva todas as
+// colunas dessa planilha para aceitar tanto o formato mensal quanto o formato
+// em matriz. O cache anterior precisa ser relido para a meta deixar de ser fixa.
+const PARSER_VERSION = 16;
 
 function appendRows<T>(target: T[], rows: T[]) {
   rows.forEach((row) => target.push(row));
@@ -895,6 +1238,7 @@ function emptyCachedFile(input: SelectedFile): CachedFileData {
     attendance: [],
     cadastro: [],
     termReference: [],
+    goals: [],
     files: [],
   };
 }
@@ -968,7 +1312,7 @@ async function parseSelectedFile(
   const parsed = emptyCachedFile(input);
   const file = input.file;
   const normalizedFileName = norm(file.name);
-  // Um export "Total de Termos" é uma planilha de Atividades como qualquer
+  // Os arquivos históricos de termos são planilhas de Atividades como qualquer
   // outra pelas colunas — "Tipo de Atividade", "Status da Atividade",
   // "Recurso" — mas é uma curadoria manual, feita fora do fluxo diário, que
   // cobre um ano inteiro de termos de uma vez. Tratada como Atividades
@@ -978,7 +1322,15 @@ async function parseSelectedFile(
   // linhas seguem só para store.termReference — usadas exclusivamente para
   // completar, em buildTermCases, os termos que os exports diários (em
   // formatos antigos) não capturam. Ver a seção sobre isso no README.
-  const isTermReferenceFile = normalizedFileName.startsWith("TOTAL DE TERMOS");
+  const isTermReferenceFile =
+    normalizedFileName.startsWith("TERMOS DE JANEIRO A AGOSTO") ||
+    normalizedFileName.startsWith("TOTAL DE TERMOS");
+  const isGoalsFile = [
+    "METAS XLSX",
+    "METAS XLSM",
+    "METAS XLS",
+    "METAS CSV",
+  ].includes(normalizedFileName);
   if (
     normalizedFileName.startsWith("DADOS PAINEL EXECUTIVO") ||
     normalizedFileName.startsWith("AUDITORIA PAINEL")
@@ -1090,6 +1442,7 @@ async function parseSelectedFile(
             sheetName,
             input.path,
             file.lastModified,
+            isGoalsFile,
           );
           if (keep(row)) rows.push(row);
         }
@@ -1100,6 +1453,7 @@ async function parseSelectedFile(
       let selectedKind: SourceKind = "Não reconhecido";
       let recognizedHeaderRow = -1;
       let firstNonEmptyHeaderRow = -1;
+      let bestGoalHeaderScore = -1;
       for (let headerRow = 0; headerRow <= 30; headerRow += 1) {
         // classifyRows only looks at the first 25 rows, and the term-folder
         // ratio check just needs a representative slice, so a bounded
@@ -1119,6 +1473,15 @@ async function parseSelectedFile(
         const sample = parseRows(sampleRange).rows;
         if (!sample.length) continue;
         if (firstNonEmptyHeaderRow === -1) firstNonEmptyHeaderRow = headerRow;
+        if (isGoalsFile) {
+          const score = goalHeaderScore(sample);
+          if (score > bestGoalHeaderScore) {
+            bestGoalHeaderScore = score;
+            recognizedHeaderRow = headerRow;
+            selectedKind = "Metas";
+          }
+          continue;
+        }
         const detectedKind = classifyRows(sample);
         const kind = isTermReferenceFile
           ? "Termos Referência"
@@ -1161,6 +1524,8 @@ async function parseSelectedFile(
             : undefined,
         );
         selectedRows = read.rows;
+        if (selectedKind === "Atividades")
+          preserveCurrentTermResponses(selectedRows);
         selectedRowsRead = read.total;
       }
       if (
@@ -1175,12 +1540,20 @@ async function parseSelectedFile(
       ) {
         selectedKind = "Forms VCG";
       }
-      if (selectedKind !== "Não reconhecido" && !recognized.has(selectedKind))
-        recognized.set(selectedKind, {
-          sheetName,
-          rows: selectedRows,
-          total: selectedRowsRead,
-        });
+      if (selectedKind !== "Não reconhecido") {
+        const existing = recognized.get(selectedKind);
+        if (existing && selectedKind === "Metas") {
+          existing.sheetName = `${existing.sheetName}, ${sheetName}`;
+          appendRows(existing.rows, selectedRows);
+          existing.total += selectedRowsRead;
+        } else if (!existing) {
+          recognized.set(selectedKind, {
+            sheetName,
+            rows: selectedRows,
+            total: selectedRowsRead,
+          });
+        }
+      }
     }
     if (!recognized.size) {
       parsed.files.push({
@@ -1222,6 +1595,7 @@ async function parseSelectedFile(
       if (kind === "Cadastro") appendRows(parsed.cadastro, rows);
       if (kind === "Termos Referência")
         appendRows(parsed.termReference, rows);
+      if (kind === "Metas") appendRows(parsed.goals, rows);
     }
   } catch (error) {
     parsed.files.push({
@@ -1249,6 +1623,7 @@ function combineCachedFiles(
     attendance: [],
     cadastro: [],
     termReference: [],
+    goals: [],
     files: [],
     loadedAt,
     rootName,
@@ -1262,6 +1637,7 @@ function combineCachedFiles(
     appendRows(next.attendance, cached.attendance);
     appendRows(next.cadastro, cached.cadastro);
     appendRows(next.termReference, cached.termReference ?? []);
+    appendRows(next.goals, cached.goals ?? []);
     appendRows(next.files, cached.files);
   });
   return next;
@@ -1360,33 +1736,44 @@ function appliedTermFront(row: Row): "Serviços" | "VCG" | null {
   if (extra.includes("310013")) return "VCG";
   if (
     (extra.includes("110013") || extra.includes("210013")) &&
-    !activityTeam(row).includes("VCG")
+    !activityTeam(row).includes("VCG") &&
+    !extra.includes("RIOVCGEXTIN")
   )
     return "Serviços";
   return null;
 }
-// Só para linhas de "Termos Referência": o usuário já validou manualmente
-// que toda linha dessa planilha é um termo de verdade, então aqui não se
-// decide *se* é um termo (appliedTermFront faz isso para os exports diários,
-// e não deve mudar — já validado mês a mês contra dados reais) — só *qual*
-// frente. Isso importa porque, de 2.459 linhas de referência, 4 não
-// passavam por appliedTermFront: 2 tinham "Paralisada" como status (não
-// "Finalizada"/"Encerrada com Ocorrência") e outras 2 tinham o código
-// 110013 aplicado por uma equipe "RIOVCGEXTIN" — barradas pelo
-// `!activityTeam(row).includes("VCG")` acima, que existe para não
-// classificar como Serviços um caso que já é VCG por outro motivo, mas que
-// aqui descartava um 110013 genuinamente aplicado por uma equipe VCG.
+const OFFICIAL_TERM_HISTORY_FILE = "TERMOS DE JANEIRO A AGOSTO";
+const OFFICIAL_TERM_HISTORY_START = "2026-01";
+const OFFICIAL_TERM_HISTORY_END = "2026-08";
+const LIVE_TERM_HISTORY_START = "2026-09";
+function isOfficialTermHistoryRow(row: Row) {
+  return norm(row.__FILE).startsWith(OFFICIAL_TERM_HISTORY_FILE);
+}
+function isOfficialTermHistoryPeriod(row: Row) {
+  const period = monthKey(activityDate(row));
+  return (
+    period >= OFFICIAL_TERM_HISTORY_START &&
+    period <= OFFICIAL_TERM_HISTORY_END
+  );
+}
+function isLiveTermPeriod(row: Row) {
+  return monthKey(activityDate(row)) >= LIVE_TERM_HISTORY_START;
+}
+// Só para linhas de "Termos de Janeiro a Agosto": o arquivo já é a
+// consolidação conferida pelo usuário. Portanto, aqui não se decide se a
+// linha é um termo — apenas se pertence ao Interior e a qual frente pertence.
 function isInteriorTermReferenceRow(row: Row) {
+  // O arquivo oficial já contém somente os termos históricos conferidos.
+  // Aqui preservamos apenas o recorte territorial do painel; não reabrimos
+  // a decisão de negócio usando status ou campos auxiliares do export.
   return isInteriorCity(activityCity(row));
 }
 function referenceTermFront(row: Row): "Serviços" | "VCG" {
   const extra = termServiceResponse(row);
   if (extra.includes("310013")) return "VCG";
   if (extra.includes("110013") || extra.includes("210013")) return "Serviços";
-  // As duas linhas "Paralisada" não tinham nenhum dos códigos acima —
-  // "Resposta Adicional Posterior JSON" veio vazio e o marcador procurado
-  // em "Body Adicional Executado" não é um dos quatro reconhecidos — mas a
-  // equipe (RIOVCGEXTIN) já denuncia a frente sem precisar do código.
+  // Quando o arquivo consolidado não traz o código em uma das colunas
+  // conhecidas, a equipe ainda permite separar VCG de Serviços.
   return activityTeam(row).includes("VCG") ? "VCG" : "Serviços";
 }
 function isGenericTermRequester(value: unknown) {
@@ -1594,15 +1981,79 @@ function isNonBillableConnection(value: unknown) {
     status.includes(pattern),
   );
 }
+function termStatusValue(row: Row) {
+  return norm(
+    val(
+      row,
+      "Situação do Termo",
+      "Situação",
+      "Status",
+      "TIPO_SITUACAO",
+      "DESC_SITUACAO",
+      "SIT_TERMO",
+      "TIPO",
+    ),
+  );
+}
+function termStatusPriority(row: Row) {
+  const value = termStatusValue(row);
+  if (value.includes("NEGOCI")) return 3;
+  if (value.includes("CANCEL")) return 2;
+  if (value.includes("AGUARD")) return 1;
+  return 0;
+}
+function termStatusEventTimestamp(row: Row) {
+  const value = termStatusValue(row);
+  const negotiation = parseDate(
+    val(
+      row,
+      "Data Negociação",
+      "DAT_NEGOCIACAO",
+      "DATA_NEGOCIACAO",
+      "Data da Negociação",
+    ),
+  );
+  const notification = parseDate(
+    val(
+      row,
+      "Data Notificação",
+      "DAT_NOTIFICACAO",
+      "DATA_NOTIFICACAO",
+      "Data da Notificação",
+    ),
+  );
+  return Number(
+    (value.includes("NEGOCI") ? negotiation : null) ??
+      notification ??
+      negotiation,
+  );
+}
+function compareTermStatusRecency(a: Row, b: Row) {
+  // Cada arquivo da pasta Status Termos é uma fotografia da base. Portanto,
+  // a data de modificação do arquivo decide primeiro: um status antigo nunca
+  // pode vencer um status mais novo apenas por ter maior prioridade.
+  const fileDifference =
+    numeric(b.__FILE_MODIFIED) - numeric(a.__FILE_MODIFIED);
+  if (fileDifference) return fileDifference;
+  const eventDifference =
+    termStatusEventTimestamp(b) - termStatusEventTimestamp(a);
+  if (eventDifference) return eventDifference;
+  const priorityDifference = termStatusPriority(b) - termStatusPriority(a);
+  if (priorityDifference) return priorityDifference;
+  return String(b.__PATH ?? b.__FILE ?? "").localeCompare(
+    String(a.__PATH ?? a.__FILE ?? ""),
+  );
+}
+function latestTermStatusRow(rows: Row[]) {
+  return rows.length ? rows.slice().sort(compareTermStatusRecency)[0] : null;
+}
 function buildTermCases(
   activities: Row[],
   statusRows: Row[],
   billingRows: Row[],
-  // Uma planilha "Total de Termos" carregada pelo usuário: uma curadoria
-  // manual que cobre um ano inteiro de termos de uma vez, usada só para
-  // completar os casos que os exports diários (em formatos antigos, sem o
-  // código do termo em nenhuma das colunas lidas) nunca capturaram. Ver
-  // "Termos: preenchendo o que os arquivos antigos não têm" no README.
+  // De jan/26 a ago/26, a fonte exclusiva é "Termos de Janeiro a Agosto".
+  // De set/26 em diante, a fonte exclusiva volta a ser os exports correntes
+  // de Atividades. Status e faturamento continuam sendo cruzados por O.S.
   referenceRows: Row[] = [],
 ): TermCase[] {
   const appliedCases: Array<{
@@ -1636,35 +2087,18 @@ function buildTermCases(
       String(index);
     return { key: `${os}|${applicationId}`, os, appliedRows: [row], fromReference };
   };
-  const sourceCoverageKey = (
-    item: (typeof appliedCases)[number],
-  ) => {
-    const dates = item.appliedRows
-      .map(activityDate)
-      .filter(Boolean) as Date[];
-    const applicationDate = dates.length
-      ? new Date(Math.min(...dates.map(Number)))
-      : null;
-    return `${item.os}|${monthKey(applicationDate) || item.key}`;
-  };
+  referenceRows
+    .filter(isOfficialTermHistoryRow)
+    .filter(isOfficialTermHistoryPeriod)
+    .forEach((row, index) => {
+      const item = toAppliedCase(row, index, true);
+      if (!item) return;
+      appliedCases.push(item);
+    });
 
-  // A referência histórica é autoritativa nos meses e O.S. que cobre.
-  // Mantemos todas as aplicações distintas dela; o arquivo diário só
-  // acrescenta uma O.S. quando aquele protocolo ainda não consta naquele
-  // mês. Assim diferenças de dia entre exports não duplicam o histórico,
-  // e meses novos continuam crescendo normalmente.
-  const referenceCoverageKeys = new Set<string>();
-  referenceRows.forEach((row, index) => {
-    const item = toAppliedCase(row, index, true);
-    if (!item) return;
-    referenceCoverageKeys.add(sourceCoverageKey(item));
-    appliedCases.push(item);
-  });
-
-  activities.forEach((row, index) => {
+  activities.filter(isLiveTermPeriod).forEach((row, index) => {
     const item = toAppliedCase(row, index, false);
     if (!item) return;
-    if (referenceCoverageKeys.has(sourceCoverageKey(item))) return;
     appliedCases.push(item);
   });
 
@@ -1682,25 +2116,6 @@ function buildTermCases(
     );
     if (os) billingByOs.set(os, [...(billingByOs.get(os) ?? []), row]);
   });
-
-  const statusValue = (row: Row) =>
-    norm(
-      val(
-        row,
-        "Situação",
-        "Situação do Termo",
-        "Status",
-        "TIPO_SITUACAO",
-        "DESC_SITUACAO",
-      ),
-    );
-  const statusPriority = (row: Row) => {
-    const value = statusValue(row);
-    if (value.includes("NEGOCI")) return 3;
-    if (value.includes("CANCEL")) return 2;
-    if (value.includes("AGUARD")) return 1;
-    return 0;
-  };
 
   const appliedCasesByOsAndDate = new Map<
     string,
@@ -1735,17 +2150,8 @@ function buildTermCases(
     ({ key, os, appliedRows, fromReference }) => {
     const statusItems = statusByOs.get(os) ?? [];
     const billingItems = billingByOs.get(os) ?? [];
-    const selectedStatus = statusItems.length
-      ? statusItems
-          .slice()
-          .sort(
-            (a, b) =>
-              statusPriority(b) - statusPriority(a) ||
-              Number(parseDate(val(b, "Data Negociação", "DAT_NEGOCIACAO"))) -
-                Number(parseDate(val(a, "Data Negociação", "DAT_NEGOCIACAO"))),
-          )[0]
-      : null;
-    const priority = selectedStatus ? statusPriority(selectedStatus) : 0;
+    const selectedStatus = latestTermStatusRow(statusItems);
+    const priority = selectedStatus ? termStatusPriority(selectedStatus) : 0;
     const status: TermCaseStatus =
       priority === 3
         ? "Negociado"
@@ -1813,9 +2219,9 @@ function buildTermCases(
       "Categoria",
     );
     const connectionRow =
-      statusItems.find((row) =>
-        isNonBillableConnection(val(row, "Situação Ligação")),
-      ) ??
+      statusItems
+        .filter((row) => text(row, "Situação Ligação"))
+        .sort(compareTermStatusRecency)[0] ??
       selectedStatus ??
       statusItems[0];
     const connectionStatus = text(connectionRow, "Situação Ligação");
@@ -1847,6 +2253,25 @@ function buildTermCases(
       front,
       requester,
       category,
+      team: text(
+        appliedRows.find((row) => text(row, "Recurso", "Equipe")) ??
+          appliedRows[0],
+        "Recurso",
+        "Equipe",
+      ),
+      activityType: text(
+        appliedRows.find((row) => activityType(row)) ?? appliedRows[0],
+        "Tipo de Atividade",
+        "Tipo",
+      ),
+      activityStatus: text(
+        appliedRows.find((row) => activityStatus(row)) ?? appliedRows[0],
+        "Status da Atividade",
+        "Status",
+      ),
+      serviceResponse: [
+        ...new Set(appliedRows.map(termServiceResponse).filter(Boolean)),
+      ].join(" · "),
       connectionStatus,
       status,
       billed,
@@ -1855,6 +2280,19 @@ function buildTermCases(
       value: negotiatedValues.length ? Math.max(...negotiatedValues) : 0,
       nonBillable: Boolean(nonBillableReason),
       nonBillableReason,
+      sourceFiles: [
+        ...new Set(appliedRows.map((row) => String(row.__FILE ?? "")).filter(Boolean)),
+      ].join(" · "),
+      statusSourceFiles: [
+        ...new Set(
+          [selectedStatus, connectionRow]
+            .map((row) => String(row?.__FILE ?? ""))
+            .filter(Boolean),
+        ),
+      ].join(" · "),
+      billingSourceFiles: [
+        ...new Set(billingItems.map((row) => String(row.__FILE ?? "")).filter(Boolean)),
+      ].join(" · "),
       fromReference,
     };
     },
@@ -1955,25 +2393,29 @@ function serviceAvulsoConnection(row: Row) {
 // em "Resposta Adicional Posterior JSON" ou em "Body Adicional Executado".
 // Numa base de 2026 conferida linha a linha, os meses de janeiro a junho
 // traziam o código só na coluna JSON, julho só na Body, e agosto/setembro
-// em ambas — ler apenas a primeira delas perdia 64 termos do ano. As três
-// são consultadas e concatenadas, porque uma linha pode ter código em mais
-// de uma sem que sejam os mesmos.
+// em ambas — ler apenas a primeira delas perdia 64 termos do ano. Quando
+// a resposta explícita está preenchida, ela decide os serviços aplicados;
+// JSON/Body são fallback somente quando essa resposta está vazia. Procurar
+// substrings numéricas em todo o histórico também confundia IDs com códigos.
 function termServiceResponse(row: Row) {
-  return [
-    norm(
-      val(row, "Serviço adicionais resposta", "Servicos adicionais resposta"),
-    ),
+  const response = norm(
+    val(row, "Serviço adicionais resposta", "Servicos adicionais resposta"),
+  );
+  if (response) return termServiceMarkers(response) ?? "";
+  const fallback = [
     norm(val(row, "Resposta Adicional Posterior JSON")),
     norm(val(row, "Body Adicional Executado")),
   ]
     .filter(Boolean)
     .join(" ");
+  return termServiceMarkers(fallback) ?? "";
 }
 function isTermService(row: Row) {
   const extra = termServiceResponse(row);
   return (
     isExecuted(row) &&
     (extra.includes("110013") || extra.includes("210013")) &&
+    !extra.includes("310013") &&
     !activityTeam(row).includes("VCG") &&
     !extra.includes("RIOVCGEXTIN")
   );
@@ -2131,28 +2573,8 @@ function termRecords(rows: Row[]): TermRecord[] {
     if (os) grouped.set(os, [...(grouped.get(os) ?? []), row]);
   });
   return [...grouped.entries()].map(([os, items]) => {
-    const statusValue = (row: Row) =>
-      norm(
-        val(
-          row,
-          "Situação do Termo",
-          "Situação",
-          "Status",
-          "TIPO_SITUACAO",
-          "DESC_SITUACAO",
-          "SIT_TERMO",
-          "TIPO",
-        ),
-      );
-    const priority = (row: Row) =>
-      statusValue(row).includes("NEGOCI")
-        ? 3
-        : statusValue(row).includes("CANCEL")
-          ? 2
-          : statusValue(row).includes("AGUARD")
-            ? 1
-            : 0;
-    const top = Math.max(...items.map(priority));
+    const currentStatus = latestTermStatusRow(items) ?? items[0];
+    const top = termStatusPriority(currentStatus);
     const status: TermRecord["status"] =
       top === 3
         ? "Negociação"
@@ -2213,12 +2635,17 @@ function termRecords(rows: Row[]): TermRecord[] {
           : status;
     return {
       os,
-      matricula: text(items[0], "MATRICULA", "Matrícula", "NUM_LIGACAO"),
+      matricula: text(
+        currentStatus,
+        "MATRICULA",
+        "Matrícula",
+        "NUM_LIGACAO",
+      ),
       notification,
       city: interiorCityFromRow(
         items.find((row) =>
           val(row, "CIDADE", "d_ Cadastro.CIDADE", "Localidade", "Zona"),
-        ) ?? items[0],
+        ) ?? currentStatus,
         "CIDADE",
         "d_ Cadastro.CIDADE",
         "Localidade",
@@ -2272,6 +2699,39 @@ function exportableRow(row: Row): Record<string, unknown> {
     "Aba de origem": __SHEET ?? "",
     "Caminho de origem": __PATH ?? "",
     ...data,
+  };
+}
+
+function exportableTermCase(record: TermCase): Record<string, unknown> {
+  return {
+    "Nº O.S.": record.os,
+    Matrícula: record.matricula,
+    Frente: record.front,
+    Cidade: record.city,
+    Zona: interiorCityZone(record.city),
+    Equipe: record.team,
+    "Tipo de atividade": record.activityType,
+    "Status da atividade": record.activityStatus,
+    "Serviço adicional identificado": record.serviceResponse,
+    "Data de aplicação": record.application,
+    "Data de notificação": record.notification,
+    "Data de negociação": record.negotiation,
+    "Nome do solicitante": record.requester,
+    Categoria: record.category,
+    "Situação da ligação": record.connectionStatus,
+    "Situação do termo": record.status,
+    Faturado: record.billed ? "Sim" : "Não",
+    Dias: record.days,
+    Faixa: record.range,
+    Valor: record.value,
+    Isento: record.nonBillable ? "Sim" : "Não",
+    "Motivo da isenção": record.nonBillableReason,
+    Origem: record.fromReference
+      ? "Termos de Janeiro a Agosto"
+      : "Arquivos da pasta — set/26 em diante",
+    "Arquivo da aplicação": record.sourceFiles,
+    "Arquivo de status": record.statusSourceFiles,
+    "Arquivo de faturamento": record.billingSourceFiles,
   };
 }
 
@@ -2433,6 +2893,11 @@ const brCurrency = (value: number) =>
   value.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 const brPercent = (value: number) =>
   `${(value * 100).toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%`;
+const brGoalPercent = (value: number) =>
+  `${(value * 100).toLocaleString("pt-BR", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })}%`;
 
 function KpiCard({
   label,
@@ -2537,9 +3002,11 @@ function ChartTip({
   label?: string;
 }) {
   if (!active || !payload?.length) return null;
+  const displayLabel =
+    label && /^\d{4}-\d{2}$/.test(label) ? monthLabel(label) : label;
   return (
     <div className="rounded-lg border bg-white px-3 py-2 text-xs shadow-xl">
-      <p className="mb-1 font-bold">{label}</p>
+      <p className="mb-1 font-bold">{displayLabel}</p>
       {payload.map((item) => (
         <p key={item.name} style={{ color: item.color }}>
           {item.name}:{" "}
@@ -2557,16 +3024,20 @@ export default function DashboardClient() {
   const resetCacheOnInputRef = useRef(false);
   const filtersTouchedRef = useRef(false);
   const latestKnownMonthRef = useRef("");
+  const lastSharedRevisionRef = useRef("");
+  const localLoadedAtRef = useRef<Date | null>(null);
   const [store, setStore] = useState<DataStore>(EMPTY);
   const [filters, setFilters] = useState(DEFAULT_EXECUTIVE_FILTERS);
   const [filterResetVersion, setFilterResetVersion] = useState(0);
-  const { month, city, front, vcgDay } = filters;
+  const { month, city, front, day, vcgDay } = filters;
   const setMonth = (value: string) =>
-    setFilters((current) => ({ ...current, month: value }));
+    setFilters((current) => ({ ...current, month: value, day: "all" }));
   const setCity = (value: string) =>
-    setFilters((current) => ({ ...current, city: value }));
+    setFilters((current) => ({ ...current, city: value, day: "all" }));
   const setFront = (value: string) =>
-    setFilters((current) => ({ ...current, front: value }));
+    setFilters((current) => ({ ...current, front: value, day: "all" }));
+  const setDay = (value: string) =>
+    setFilters((current) => ({ ...current, day: value }));
   const setVcgDay = (value: string) =>
     setFilters((current) => ({ ...current, vcgDay: value }));
   const [activeTab, setActiveTab] = useState("resumo");
@@ -2575,11 +3046,16 @@ export default function DashboardClient() {
   const [exportingExcel, setExportingExcel] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [savedFolder, setSavedFolder] = useState(false);
+  const [vcgReviewExpanded, setVcgReviewExpanded] = useState(false);
   const [cacheStatus, setCacheStatus] = useState("Abrindo dados salvos...");
   const [closedImplantationSnapshots, setClosedImplantationSnapshots] =
     useState<ClosedImplantationSnapshots>({});
   const [closedImplantationRoot, setClosedImplantationRoot] = useState("");
   const [showBackToTop, setShowBackToTop] = useState(false);
+  const [lastSharedUpdate, setLastSharedUpdate] =
+    useState<SharedUpdate | null>(null);
+  const [pendingSharedUpdate, setPendingSharedUpdate] =
+    useState<SharedUpdate | null>(null);
 
   useEffect(() => {
     const updateBackToTopVisibility = () =>
@@ -2594,6 +3070,7 @@ export default function DashboardClient() {
   }, []);
 
   function applyDataStore(next: DataStore) {
+    localLoadedAtRef.current = next.loadedAt;
     setStore(next);
     setClosedImplantationSnapshots(
       loadClosedImplantationSnapshots(next.rootName),
@@ -2635,8 +3112,20 @@ export default function DashboardClient() {
         ]);
         if (!active) return;
         if (cached.files.length) {
+          // cached.meta.loadedAt is a real Date written by new Date() (see
+          // below), preserved as-is by IndexedDB's structured clone — not a
+          // spreadsheet timestamp with no timezone of its own. parseDate()
+          // exists for the latter: it reads a Date's UTC-labeled fields and
+          // rebuilds them as local ones, which is right for a value read out
+          // of an Excel cell but silently shifts a real instant by the
+          // local UTC offset — showing "Atualizado às" a few hours off from
+          // when the folder was actually last read.
+          const cachedLoadedAt = cached.meta?.loadedAt;
           const loadedAt =
-            parseDate(cached.meta?.loadedAt) ?? new Date(Date.now());
+            cachedLoadedAt instanceof Date &&
+            !Number.isNaN(cachedLoadedAt.getTime())
+              ? cachedLoadedAt
+              : new Date();
           applyDataStore(
             combineCachedFiles(
               cached.files,
@@ -2844,7 +3333,7 @@ export default function DashboardClient() {
     }
   }
 
-  async function updateDashboard(changeFolder = false) {
+  async function updateDashboard(changeFolder = false, publish = true) {
     if (changeFolder) filtersTouchedRef.current = false;
     if (!window.showDirectoryPicker) {
       resetCacheOnInputRef.current = changeFolder;
@@ -2873,6 +3362,12 @@ export default function DashboardClient() {
         resetCache: selectedNewFolder,
         rootName: handle.name,
       });
+      if (publish) {
+        await publishSharedUpdate();
+      } else {
+        setPendingSharedUpdate(null);
+        setMessage("Dashboard sincronizado com a atualização compartilhada.");
+      }
     } catch (error) {
       if (error instanceof DOMException && error.name === "AbortError") return;
       setLoading(false);
@@ -2881,6 +3376,78 @@ export default function DashboardClient() {
       );
     }
   }
+
+  async function publishSharedUpdate() {
+    try {
+      const response = await fetch("/api/dashboard-update", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({}),
+      });
+      if (!response.ok) return;
+      const payload = (await response.json()) as { latest?: SharedUpdate };
+      if (!payload.latest) return;
+      lastSharedRevisionRef.current = payload.latest.revision;
+      setLastSharedUpdate(payload.latest);
+      setPendingSharedUpdate(null);
+    } catch {
+      // A leitura local continua funcionando mesmo se o aviso compartilhado
+      // estiver temporariamente indisponível.
+    }
+  }
+
+  async function checkSharedUpdate() {
+    try {
+      const response = await fetch("/api/dashboard-update", {
+        cache: "no-store",
+      });
+      if (!response.ok) return;
+      const payload = (await response.json()) as {
+        latest?: SharedUpdate | null;
+      };
+      const latest = payload.latest;
+      if (!latest?.revision) return;
+      setLastSharedUpdate(latest);
+
+      // Se o cache local ainda está sendo aberto, não estabeleça a revisão
+      // como referência: a próxima verificação precisa compará-la com a hora
+      // real dos dados salvos neste computador.
+      const localLoadedAt = localLoadedAtRef.current;
+      if (!localLoadedAt) return;
+
+      if (lastSharedRevisionRef.current === latest.revision) return;
+      lastSharedRevisionRef.current = latest.revision;
+      const sharedTime = Date.parse(latest.updatedAt);
+      if (
+        Number.isFinite(sharedTime) &&
+        sharedTime > localLoadedAt.getTime() + 1_000
+      ) {
+        setPendingSharedUpdate(latest);
+      }
+    } catch {
+      // Sem conexão, mantém os dados locais e tenta novamente no próximo ciclo.
+    }
+  }
+
+  useEffect(() => {
+    let active = true;
+    const check = () => {
+      if (active) void checkSharedUpdate();
+    };
+    check();
+    const timer = window.setInterval(check, 20_000);
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "visible") check();
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+    };
+    // A verificação usa refs para manter um único intervalo durante a sessão.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // O preparo das fontes depende somente dos arquivos carregados. Mantê-lo
   // separado impede que cada clique em mês, cidade, frente ou dia refaça os
@@ -3166,6 +3733,7 @@ export default function DashboardClient() {
           "",
       }))
       .filter((row) => !row.city || isInteriorCity(row.city));
+    const goalEntries = goalEntriesFromRows(store.goals);
     const months = new Set<string>();
     scopedActivities.forEach((row) => {
       const key = monthKey(activityDate(row));
@@ -3181,6 +3749,10 @@ export default function DashboardClient() {
     });
     scopedTermBillingRows.forEach((row) => {
       const key = monthKey(termBillingDate(row));
+      if (key) months.add(key);
+    });
+    allTermCases.forEach((row) => {
+      const key = monthKey(row.application ?? row.notification);
       if (key) months.add(key);
     });
     serviceAvulsoRows.forEach((row) => {
@@ -3234,6 +3806,8 @@ export default function DashboardClient() {
       termBillingSourceFiles,
       termBillingIgnoredRows,
       scopedTermsAll,
+      goalEntries,
+      goalsLoaded: store.goals.length > 0,
       months,
       monthOptions,
       cityOptions,
@@ -3323,6 +3897,8 @@ export default function DashboardClient() {
       termBillingSourceFiles,
       termBillingIgnoredRows,
       scopedTermsAll,
+      goalEntries,
+      goalsLoaded,
       months,
       monthOptions,
       cityOptions,
@@ -3353,13 +3929,22 @@ export default function DashboardClient() {
       closedImplantationSnapshot?.records.filter(
         (record) =>
           (city === "all" || norm(record.city) === norm(city)) &&
-          (front === "all" || record.sourceFront === front),
+          (front === "all" || record.sourceFront === front) &&
+          (day === "all" ||
+            dateKey(parseDate(record.activityDate)) === day),
       ) ?? [];
-    const activities = scopedActivities.filter(
+    // "*_InScope" mantém apenas o recorte de mês/cidade/frente — serve de
+    // base para o filtro de dia (que reduz ainda mais) e para calcular as
+    // opções do próprio seletor de dia, que não pode encolher conforme o
+    // dia já escolhido.
+    const activitiesInScope = scopedActivities.filter(
       (row) =>
         (month === "all" || monthKey(activityDate(row)) === month) &&
         (city === "all" || norm(activityCity(row)) === norm(city)) &&
         (front === "all" || activityFront(row) === front),
+    );
+    const activities = activitiesInScope.filter(
+      (row) => day === "all" || dateKey(activityDate(row)) === day,
     );
     const resolvedFormCity = (row: Row) =>
       interiorCityFromRow(
@@ -3371,7 +3956,7 @@ export default function DashboardClient() {
       ) ||
       cadastroCityByConnection.get(formMatricula(row)) ||
       "";
-    const generalForms = scopedForms.filter(
+    const generalFormsInScope = scopedForms.filter(
       (row) =>
         (month === "all" || monthKey(formDate(row)) === month) &&
         (city === "all" || norm(resolvedFormCity(row)) === norm(city)) &&
@@ -3379,6 +3964,36 @@ export default function DashboardClient() {
         VCG_TEAMS.includes(formTeam(row)) &&
         (formDate(row)?.getTime() ?? 0) >= VCG_START_DATE.getTime(),
     );
+    const generalForms = generalFormsInScope.filter(
+      (row) => day === "all" || dateKey(formDate(row)) === day,
+    );
+    const termsInScope = scopedTermsAll.filter(
+      (row) =>
+        (month === "all" || monthKey(row.notification) === month) &&
+        (city === "all" || norm(row.city) === norm(city)),
+    );
+    const termCasesAllPeriods = allTermCases.filter((row) => {
+      const selectedTermFront = front.includes("VCG") ? "VCG" : front;
+      return (
+        (city === "all" || norm(row.city) === norm(city)) &&
+        (front === "all" || row.front === selectedTermFront)
+      );
+    });
+    const termCasesInScope = termCasesAllPeriods.filter(
+      (row) => month === "all" || monthKey(row.application) === month,
+    );
+    // Dias com algum tipo de serviço (atendimento comercial/implantação,
+    // formulário VCG ou termo aplicado) dentro do mês/cidade/frente já
+    // selecionados — é a lista exibida no filtro de dia.
+    const dayOptions = [
+      ...new Set(
+        [
+          ...activitiesInScope.map((row) => dateKey(activityDate(row))),
+          ...generalFormsInScope.map((row) => dateKey(formDate(row))),
+          ...termCasesInScope.map((row) => dateKey(row.application)),
+        ].filter(Boolean),
+      ),
+    ].sort();
     const vcgDayOptions = [
       ...new Set(
         [
@@ -3400,20 +4015,11 @@ export default function DashboardClient() {
         vcgDay === "all" ||
         dateKey(formDate(row)) === vcgDay,
     );
-    const terms = scopedTermsAll.filter(
-      (row) =>
-        (month === "all" || monthKey(row.notification) === month) &&
-        (city === "all" || norm(row.city) === norm(city)),
+    const terms = termsInScope.filter(
+      (row) => day === "all" || dateKey(row.notification) === day,
     );
-    const termCasesAllPeriods = allTermCases.filter((row) => {
-      const selectedTermFront = front.includes("VCG") ? "VCG" : front;
-      return (
-        (city === "all" || norm(row.city) === norm(city)) &&
-        (front === "all" || row.front === selectedTermFront)
-      );
-    });
-    const termCases = termCasesAllPeriods.filter(
-      (row) => month === "all" || monthKey(row.application) === month,
+    const termCases = termCasesInScope.filter(
+      (row) => day === "all" || dateKey(row.application) === day,
     );
 
     const commercialRows = activities.filter(isCommercialSale),
@@ -3456,6 +4062,9 @@ export default function DashboardClient() {
     const vcgFaturableFormRecords = uniqueCount(faturableForms, formId);
     const vcgFaturableOverlap = [...vcgFaturableOsKeys].filter((key) =>
       vcgFaturableFormKeys.has(key),
+    ).length;
+    const vcgFaturableFieldOnly = [...vcgFaturableOsKeys].filter(
+      (key) => !vcgFaturableFormKeys.has(key),
     ).length;
     const vcgFaturable = new Set([
       ...vcgFaturableOsKeys,
@@ -3939,13 +4548,15 @@ export default function DashboardClient() {
         (row) => row.billed,
       ),
       termDashboardNegotiatedWithoutBilling = termCases.filter(
-        (row) => !row.billed && row.status === "Negociado",
+        (row) => !row.billed && !row.nonBillable && row.status === "Negociado",
       ),
       termDashboardCancelled = termCases.filter(
         (row) => !row.billed && row.status === "Cancelado",
       ),
       termDashboardWaiting = termCases.filter(
-        (row) => !row.billed && row.status === "Aguardando comparecimento",
+        (row) =>
+          !row.billed &&
+          row.status === "Aguardando comparecimento",
       ),
       termDashboardWaitingOnTime = termDashboardWaiting.filter(
         (row) => row.range === "Aguardando no prazo",
@@ -3954,10 +4565,12 @@ export default function DashboardClient() {
         (row) => row.range === "Aguardando vencido",
       ),
       termDashboardNoStatus = termCases.filter(
-        (row) => !row.billed && row.status === "Sem Status",
+        (row) =>
+          !row.billed && !row.nonBillable && row.status === "Sem Status",
       ),
       termDashboardNonBillable = termCases.filter(
-        (row) => !row.billed && row.nonBillable,
+        (row) =>
+          !row.billed && row.nonBillable && row.status === "Sem Status",
       ),
       termDashboardNegotiatedOnTime = termDashboardNegotiated.filter(
         (row) => row.days !== null && row.days <= 10,
@@ -3998,11 +4611,78 @@ export default function DashboardClient() {
         (row.status === "Aguardando comparecimento" ||
           row.status === "Sem Status"),
     );
-    const termAverageBilledValue = termDashboardNegotiated.length
-      ? termDashboardAppliedBilledValue / termDashboardNegotiated.length
-      : 0;
+    // A projeção precisa usar casos realmente faturados da mesma
+    // irregularidade, mesmo quando foram aplicados em meses anteriores.
+    // Uma O.S. aparece no máximo uma vez em cada base de irregularidade.
+    const billedTermByIrregularityAndOs = new Map<
+      string,
+      { irregularity: string; value: number }
+    >();
+    allTermCases
+      .filter((row) => row.billed && row.value > 0)
+      .forEach((row) => {
+        const irregularity = termIrregularityCode(row);
+        const key = `${irregularity}|${row.os}`;
+        const current = billedTermByIrregularityAndOs.get(key);
+        if (!current || row.value > current.value)
+          billedTermByIrregularityAndOs.set(key, {
+            irregularity,
+            value: row.value,
+          });
+      });
+    const termForecastStatsByIrregularity = new Map<
+      string,
+      { count: number; value: number }
+    >();
+    billedTermByIrregularityAndOs.forEach(({ irregularity, value }) => {
+      const current = termForecastStatsByIrregularity.get(irregularity) ?? {
+        count: 0,
+        value: 0,
+      };
+      current.count += 1;
+      current.value += value;
+      termForecastStatsByIrregularity.set(irregularity, current);
+    });
+    const termForecastAverageByIrregularity = Object.fromEntries(
+      [...termForecastStatsByIrregularity].map(([irregularity, stats]) => [
+        irregularity,
+        stats.value / stats.count,
+      ]),
+    ) as Record<string, number>;
+    const termForecastReferenceCountsByIrregularity = Object.fromEntries(
+      [...termForecastStatsByIrregularity].map(([irregularity, stats]) => [
+        irregularity,
+        stats.count,
+      ]),
+    ) as Record<string, number>;
+    const termBillableQueueProjections = termDashboardBillableQueue.map(
+      (row) => ({
+        irregularity: termIrregularityCode(row),
+        average:
+          termForecastAverageByIrregularity[termIrregularityCode(row)] ?? 0,
+      }),
+    );
+    const termForecastCoveredCount = termBillableQueueProjections.filter(
+      (item) => item.average > 0,
+    ).length;
+    const termForecastMissingReferenceCount =
+      termDashboardBillableQueue.length - termForecastCoveredCount;
     const termDashboardBillableQueueForecast =
-      termDashboardBillableQueue.length * termAverageBilledValue;
+      termBillableQueueProjections.reduce(
+        (sum, item) => sum + item.average,
+        0,
+      );
+    const termAverageBilledValue = termForecastCoveredCount
+      ? termDashboardBillableQueueForecast / termForecastCoveredCount
+      : 0;
+    const queueIrregularities = new Set(
+      termBillableQueueProjections.map((item) => item.irregularity),
+    );
+    const termForecastReferenceCount = [...queueIrregularities].reduce(
+      (sum, irregularity) =>
+        sum + (termForecastReferenceCountsByIrregularity[irregularity] ?? 0),
+      0,
+    );
     const termBillingOsForSelectedFront = new Set(
       termCasesAllPeriods.map((row) => row.os),
     );
@@ -4100,6 +4780,7 @@ export default function DashboardClient() {
         value: termDashboardWaitingExpired.length,
       },
       { name: "Sem Status", value: termDashboardNoStatus.length },
+      { name: "Isentos", value: termDashboardNonBillable.length },
     ];
     const termNonBillableReasons = [
       "Nome Genérico",
@@ -4156,7 +4837,10 @@ export default function DashboardClient() {
           applicationMonth,
           values,
           total: applicationRows.length,
-          origin: "Dados reais — atualização dinâmica",
+          origin:
+            applicationMonth <= OFFICIAL_TERM_HISTORY_END
+              ? "Termos de Janeiro a Agosto"
+              : "Arquivos da pasta — set/26 em diante",
         };
       },
     );
@@ -4202,29 +4886,24 @@ export default function DashboardClient() {
             ).length,
           ]),
         );
-        // A situação atual da O.S. define uma única coluna. Casos
-        // genéricos, sociais ou com ligação inativa continuam sinalizados
-        // como isentos nos indicadores próprios, mas não podem esconder uma
-        // mudança posterior para Sem Status, Aguardando ou Faturado.
+        // A situação atual da O.S. define uma única coluna, com faturamento
+        // em primeiro lugar e isenção separada dos casos realmente sem status.
+        // Assim, cada linha sempre fecha exatamente no total aplicado.
         const cancelledOrExempt = applicationRows.filter(
-          (row) => !row.billed && row.status === "Cancelado",
+          (row) => termCycleBucket(row) === "cancelledOrExempt",
         ).length;
         const waiting = applicationRows.filter(
-          (row) =>
-            !row.billed &&
-            row.status === "Aguardando comparecimento",
+          (row) => termCycleBucket(row) === "waiting",
         ).length;
-        const noStatus =
-          applicationRows.length -
-          billedRows.length -
-          cancelledOrExempt -
-          waiting;
+        const noStatus = applicationRows.filter(
+          (row) => termCycleBucket(row) === "noStatus",
+        ).length;
         return {
           applicationMonth,
           values,
           billed: billedRows.length,
           cancelledOrExempt,
-          noStatus: Math.max(0, noStatus),
+          noStatus,
           waiting,
           total: applicationRows.length,
         };
@@ -4256,6 +4935,21 @@ export default function DashboardClient() {
         total: 0,
       },
     );
+    const termCycleExportRows: Record<TermCycleBucket | "total", TermCase[]> = {
+      billed: termCasesAllPeriods.filter(
+        (row) => termCycleBucket(row) === "billed",
+      ),
+      cancelledOrExempt: termCasesAllPeriods.filter(
+        (row) => termCycleBucket(row) === "cancelledOrExempt",
+      ),
+      noStatus: termCasesAllPeriods.filter(
+        (row) => termCycleBucket(row) === "noStatus",
+      ),
+      waiting: termCasesAllPeriods.filter(
+        (row) => termCycleBucket(row) === "waiting",
+      ),
+      total: termCasesAllPeriods,
+    };
     // Os totais permanecem derivados das bases carregadas; não há ajuste
     // histórico fixo na visão operacional.
     const adjustedAppliedEnabled = false;
@@ -4263,43 +4957,184 @@ export default function DashboardClient() {
       (row) => row.front === "VCG",
     ).length;
     const appliedTotal = termCases.length;
-    // Quantos dos casos acima só existem porque a planilha "Total de Termos"
-    // preencheu uma O.S. que nenhum export diário de Atividades capturou —
-    // ver buildTermCases. Mostrado na Auditoria para deixar claro que parte
-    // do total não vem dos arquivos mensais.
+    const termDailyProductionMap = new Map<
+      string,
+      { day: string; services: number; vcg: number }
+    >();
+    termCases.forEach((row) => {
+      const day = dateKey(row.application ?? row.notification);
+      if (!day) return;
+      const current = termDailyProductionMap.get(day) ?? {
+        day,
+        services: 0,
+        vcg: 0,
+      };
+      if (row.front === "VCG") current.vcg += 1;
+      else current.services += 1;
+      termDailyProductionMap.set(day, current);
+    });
+    const termDailyProduction = [...termDailyProductionMap.values()]
+      .sort((a, b) => a.day.localeCompare(b.day))
+      .map((row) => ({ ...row, total: row.services + row.vcg }));
+    // Quantos casos vieram da fonte histórica oficial de jan/26 a ago/26.
+    // Mostrado na Auditoria para deixar explícita a divisão de origem.
     const termCasesFromReference = termCasesAllPeriods.filter(
       (row) => row.fromReference,
     ).length;
 
-    const trend = [...months]
-      .sort()
-      .slice(-8)
-      .map((key) => {
-        const rows = scopedActivities.filter(
-          (row) => monthKey(activityDate(row)) === key,
+    const evolutionMonths = [...months].sort().slice(-8);
+    const monthlyEvolution = evolutionMonths.map((key) => {
+      const periodActivities = scopedActivities.filter(
+        (row) => monthKey(activityDate(row)) === key,
+      );
+      const periodForms = scopedForms.filter(
+        (row) =>
+          monthKey(formDate(row)) === key &&
+          VCG_TEAMS.includes(formTeam(row)) &&
+          (formDate(row)?.getTime() ?? 0) >= VCG_START_DATE.getTime() &&
+          formType(row) === "Faturável",
+      );
+      const vcgSaleKeys = new Set(
+        [
+          ...periodActivities.filter(isVcgSale).map(activityFaturableKey),
+          ...periodForms.map(formFaturableKey),
+        ].filter(Boolean),
+      );
+      const periodTerms = allTermCases.filter(
+        (row) => monthKey(row.application ?? row.notification) === key,
+      );
+      const salesCommercial = periodActivities.filter(isCommercialSale).length;
+      const salesVcg = vcgSaleKeys.size;
+      const implantationServices = implantationMeasure(
+        periodActivities.filter(
+          (row) =>
+            isImplantation(row) && activityFront(row) === "Serviços",
+        ),
+      );
+      const implantationVcg = implantationMeasure(
+        periodActivities.filter(
+          (row) =>
+            isImplantation(row) && activityFront(row).includes("VCG"),
+        ),
+      );
+      const termsServices = periodTerms.filter(
+        (row) => row.front === "Serviços",
+      ).length;
+      const termsVcg = periodTerms.filter((row) => row.front === "VCG").length;
+      return {
+        month: key,
+        salesCommercial,
+        salesVcg,
+        salesTotal: salesCommercial + salesVcg,
+        implantationServices,
+        implantationVcg,
+        implantationTotal: implantationServices + implantationVcg,
+        termsServices,
+        termsVcg,
+        termsTotal: termsServices + termsVcg,
+      };
+    });
+    const evolutionDefinitions: EvolutionDefinition[] = [
+      {
+        label: "Vendas · Comercial",
+        indicator: "venda",
+        front: "Comercial",
+        actual: "salesCommercial",
+      },
+      {
+        label: "Vendas · VCG",
+        indicator: "venda",
+        front: "VCG",
+        actual: "salesVcg",
+      },
+      {
+        label: "Implantações · Serviços",
+        indicator: "implantacao",
+        front: "Serviços",
+        actual: "implantationServices",
+      },
+      {
+        label: "Implantações · VCG",
+        indicator: "implantacao",
+        front: "VCG",
+        actual: "implantationVcg",
+      },
+      {
+        label: "Termos · Serviços",
+        indicator: "termos",
+        front: "Serviços",
+        actual: "termsServices",
+      },
+      {
+        label: "Termos · VCG",
+        indicator: "termos",
+        front: "VCG",
+        actual: "termsVcg",
+      },
+    ];
+    const totalEvolutionDefinitions: EvolutionDefinition[] = [
+      {
+        label: "Vendas · Total",
+        indicator: "venda",
+        front: "Total",
+        actual: "salesTotal",
+      },
+      {
+        label: "Implantações · Total",
+        indicator: "implantacao",
+        front: "Total",
+        actual: "implantationTotal",
+      },
+      {
+        label: "Termos · Total",
+        indicator: "termos",
+        front: "Total",
+        actual: "termsTotal",
+      },
+    ];
+    const effectiveEvolutionDefinitions = ["venda", "implantacao", "termos"].flatMap(
+      (indicator) => {
+        const typedIndicator = indicator as GoalIndicator;
+        const hasSpecificGoal = goalEntries.some(
+          (entry) =>
+            entry.indicator === typedIndicator && entry.front !== "Total",
         );
-        return {
-          month: monthLabel(key),
-          Vendas:
-            rows.filter(isCommercialSale).length +
-            rows.filter(isVcgSale).length,
-          Implantações:
-            implantationMeasure(
-              rows.filter(
-                (row) =>
-                  isImplantation(row) && activityFront(row) === "Serviços",
+        return hasSpecificGoal
+          ? evolutionDefinitions.filter(
+              (definition) => definition.indicator === typedIndicator,
+            )
+          : totalEvolutionDefinitions.filter(
+              (definition) => definition.indicator === typedIndicator,
+            );
+      },
+    );
+    const evolutionRows = effectiveEvolutionDefinitions.map((definition) => ({
+      label: definition.label,
+      indicator: definition.indicator,
+      front: definition.front,
+      values: monthlyEvolution.map((period) => ({
+        month: period.month,
+        actual: Number(period[definition.actual]),
+        goal:
+          definition.front === "Total"
+            ? goalTotalValue(goalEntries, period.month, definition.indicator)
+            : goalValue(
+                goalEntries,
+                period.month,
+                definition.indicator,
+                definition.front,
               ),
-            ) +
-            implantationMeasure(
-              rows.filter(
-                (row) =>
-                  isImplantation(row) && activityFront(row).includes("VCG"),
-              ),
-            ),
-          Termos:
-            rows.filter(isTermService).length + rows.filter(isTermVcg).length,
-        };
-      });
+      })),
+    }));
+    // Comparativo único de Venda x Implantação: mesma leitura mensal usada
+    // nos cards de meta, para não haver dois modelos de número no painel.
+    const salesImplantationTrend = monthlyEvolution.map((period) => ({
+      month: period.month,
+      salesGoal: goalTotalValue(goalEntries, period.month, "venda"),
+      salesActual: period.salesTotal,
+      implantationGoal: goalTotalValue(goalEntries, period.month, "implantacao"),
+      implantationActual: period.implantationTotal,
+    }));
     const byCity = [...new Set(implRows.map(activityCity).filter(Boolean))]
       .map((cityName) => {
         const rows = implRows.filter(
@@ -4443,6 +5278,16 @@ export default function DashboardClient() {
         criterion: "Forms + Base Interior − matrículas presentes nas duas",
       },
       {
+        indicator: "Faturamento de termos no período",
+        displayed: termDashboardBilledInPeriod,
+        recalculated:
+          termBilledAppliedSameMonth +
+          termBilledAppliedEarlierMonths +
+          termBilledWithoutApplication,
+        criterion:
+          "Aplicados no próprio mês + aplicados antes + aplicação não localizada",
+      },
+      {
         indicator: "Situação dos termos",
         displayed: termCases.length,
         recalculated: termStatusDistribution.reduce(
@@ -4450,7 +5295,7 @@ export default function DashboardClient() {
           0,
         ),
         criterion:
-          "Faturados + negociados sem faturamento + cancelados + aguardando + sem status",
+          "Faturados + negociados sem faturamento + cancelados + aguardando + sem status + isentos, sem sobreposição",
       },
     ].map((check) => ({
       ...check,
@@ -4468,11 +5313,64 @@ export default function DashboardClient() {
       { name: "Neg. fora", value: negotiatedLate.length },
       { name: "Cancelado", value: cancelled.length },
     ];
-    const goals = month === "all" ? null : (METAS[month] ?? null);
+    const goalReferenceMonth =
+      month === "all"
+        ? evolutionMonths[evolutionMonths.length - 1] ?? ""
+        : month;
+    const goalReferenceActuals = monthlyEvolution.find(
+      (period) => period.month === goalReferenceMonth,
+    );
+    // Meta total (soma das frentes) do mês de referência, por indicador —
+    // usada nos "cantinhos" de meta nas próprias abas de Venda, Implantação
+    // e Termos, fora do Resumo Executivo.
+    const goalReferenceTotals = {
+      venda: goalTotalValue(goalEntries, goalReferenceMonth, "venda"),
+      implantacao: goalTotalValue(goalEntries, goalReferenceMonth, "implantacao"),
+      termos: goalTotalValue(goalEntries, goalReferenceMonth, "termos"),
+    };
+    const selectedGoalFront =
+      front === "all"
+        ? null
+        : front.includes("VCG")
+          ? "VCG"
+          : front === "Venda"
+            ? "Comercial"
+            : "Serviços";
+    const goalCards = effectiveEvolutionDefinitions
+      .filter((definition) => {
+        if (!selectedGoalFront) return true;
+        if (definition.front === "Total") return false;
+        return definition.front === selectedGoalFront;
+      })
+      .map((definition) => {
+        const values =
+          evolutionRows.find(
+            (row) =>
+              row.indicator === definition.indicator &&
+              row.front === definition.front,
+          )?.values ?? [];
+        const reference = values.find(
+          (value) => value.month === goalReferenceMonth,
+        );
+        const actual =
+          reference?.actual ??
+          Number(goalReferenceActuals?.[definition.actual] ?? 0);
+        const goal = reference?.goal ?? null;
+        return {
+          label: definition.label,
+          indicator: definition.indicator,
+          front: definition.front,
+          actual,
+          goal,
+          percentage: goal ? actual / goal : null,
+          values,
+        };
+      });
     return {
       monthOptions,
       cityOptions,
       frontOptions,
+      dayOptions,
       vcgDayOptions,
       terms,
       commercial,
@@ -4482,6 +5380,7 @@ export default function DashboardClient() {
       vcgFaturableForms: vcgFaturableFormKeys.size,
       vcgFaturableFormRecords,
       vcgFaturableOverlap,
+      vcgFaturableFieldOnly,
       otherSales,
       salesTotal,
       salesByTeam,
@@ -4496,6 +5395,7 @@ export default function DashboardClient() {
       termServices: appliedTotal - appliedVcg,
       termVcg: appliedVcg,
       termsProduced: appliedTotal,
+      termDailyProduction,
       adjustedAppliedEnabled,
       billed,
       notBilled,
@@ -4542,7 +5442,13 @@ export default function DashboardClient() {
       termDashboardNoStatus: termDashboardNoStatus.length,
       termDashboardNonBillable: termDashboardNonBillable.length,
       termDashboardBillableQueue: termDashboardBillableQueue.length,
+      termAverageBilledValue,
       termDashboardBillableQueueForecast,
+      termForecastAverageByIrregularity,
+      termForecastReferenceCountsByIrregularity,
+      termForecastReferenceCount,
+      termForecastCoveredCount,
+      termForecastMissingReferenceCount,
       termDashboardNegotiatedOnTime: termDashboardNegotiatedOnTime.length,
       termDashboardNegotiatedLate: termDashboardNegotiatedLate.length,
       termDashboardCritical: termDashboardCritical.length,
@@ -4576,7 +5482,9 @@ export default function DashboardClient() {
       termCycleTotals,
       termManualHistoryEnabled,
       termCasesFromReference,
-      trend,
+      evolutionMonths,
+      evolutionRows,
+      salesImplantationTrend,
       byCity,
       teams,
       formServices,
@@ -4584,12 +5492,15 @@ export default function DashboardClient() {
         .filter((item) => item.name !== "Ajuste de Endereço")
         .map((item) =>
           item.name === "Faturável" && item.uniqueMatriculas !== null
-            ? { ...item, value: item.uniqueMatriculas }
+            ? { ...item, value: vcgFaturable, uniqueMatriculas: vcgFaturable }
             : item,
         ),
       consistencyChecks,
       termAging,
-      goals,
+      goalCards,
+      goalReferenceMonth,
+      goalReferenceTotals,
+      goalsLoaded,
       lastActivity,
       lastForms,
       criticalInvalid,
@@ -4604,6 +5515,8 @@ export default function DashboardClient() {
         consolidatedBilling,
         realizedBillingRecords,
         termCases,
+        termBillableQueue: termDashboardBillableQueue,
+        termCycleExportRows,
         termBillingRows: [...termBillingByOs.values()].map((item) => item.row),
         otherRows,
         vcgActivities,
@@ -4614,6 +5527,7 @@ export default function DashboardClient() {
     month,
     city,
     front,
+    day,
     vcgDay,
     closedImplantationRoot,
     closedImplantationSnapshots,
@@ -4621,6 +5535,7 @@ export default function DashboardClient() {
   ]);
 
   const hasData = store.files.length > 0;
+  const daysRemaining = remainingBusinessDays();
   const revenueInsights = useMemo(() => {
     const averageTicket = model.realizedBilled
       ? model.realizedBilledValue / model.realizedBilled
@@ -4720,6 +5635,7 @@ export default function DashboardClient() {
     month !== "all",
     city !== "all",
     front !== "all",
+    day !== "all",
     vcgDay !== "all",
   ].filter(
     Boolean,
@@ -4805,6 +5721,10 @@ export default function DashboardClient() {
         {
           Indicador: "Frente",
           Valor: front === "all" ? "Todas as frentes" : front,
+        },
+        {
+          Indicador: "Dia",
+          Valor: day === "all" ? "Todos os dias" : dateLabel(parseDate(day)),
         },
         {
           Indicador: "Data VCG",
@@ -5041,27 +5961,7 @@ export default function DashboardClient() {
       );
       appendSheet(
         "Termos",
-        model.exportData.termCases.map((record) => ({
-          "Nº O.S.": record.os,
-          Matrícula: record.matricula,
-          "Data de aplicação": record.application,
-          "Data de notificação": record.notification,
-          "Data de negociação": record.negotiation,
-          Cidade: record.city,
-          Zona: interiorCityZone(record.city),
-          Frente: record.front,
-          "Nome do solicitante": record.requester,
-          Categoria: record.category,
-          "Situação da ligação": record.connectionStatus,
-          "Situação do termo": record.status,
-          Faturado: record.billed ? "Sim" : "Não",
-          Dias: record.days,
-          Faixa: record.range,
-          Valor: record.value,
-          Isento: record.nonBillable ? "Sim" : "Não",
-          "Motivo da isenção": record.nonBillableReason,
-          Origem: record.fromReference ? "Referência" : "Ao vivo",
-        })),
+        model.exportData.termCases.map(exportableTermCase),
       );
       appendSheet("Matriz_Termos", [
         ...model.termMatrixRows.map((row) => ({
@@ -5071,7 +5971,7 @@ export default function DashboardClient() {
           Origem: row.origin,
         })),
         { "Mês de aplicação": "TOTAL", ...model.termMatrixColumnTotals, Total: model.termMatrixTotal,
-          Origem: model.termManualHistoryEnabled ? "Ajuste manual fictício jan-set/2026 conforme print; demais meses reais" : "Dados reais filtrados" },
+          Origem: "Jan–ago/26: Termos de Janeiro a Agosto · set/26 em diante: arquivos da pasta" },
       ]);
       appendSheet("Matriz_Termos_21a20", [
         ...model.termCycleRows.map((row) => ({
@@ -5154,6 +6054,181 @@ export default function DashboardClient() {
       setMessage(
         "Não foi possível gerar o Excel. Os dados do dashboard permanecem intactos; tente novamente.",
       );
+    } finally {
+      setExportingExcel(false);
+    }
+  }
+
+  async function exportBillableTermsExcel() {
+    const XLSX = window.XLSX;
+    if (!XLSX) {
+      setMessage(
+        "O gerador de Excel ainda está carregando. Aguarde alguns segundos e tente novamente.",
+      );
+      return;
+    }
+    if (!model.exportData.termBillableQueue.length) {
+      setMessage("Nenhum termo faturável foi encontrado para os filtros atuais.");
+      return;
+    }
+    setExportingExcel(true);
+    setMessage(null);
+    await new Promise<void>((resolve) => window.setTimeout(resolve, 0));
+    try {
+      const workbook = XLSX.utils.book_new();
+      const summary = XLSX.utils.json_to_sheet(
+        [
+          { Indicador: "Data da exportação", Valor: new Date() },
+          { Indicador: "Período", Valor: periodLabel },
+          {
+            Indicador: "Cidade",
+            Valor: city === "all" ? "Todas as 12 cidades" : city,
+          },
+          {
+            Indicador: "Frente",
+            Valor: front === "all" ? "Todas as frentes" : front,
+          },
+          {
+            Indicador: "Dia",
+            Valor: day === "all" ? "Todos os dias" : dateLabel(parseDate(day)),
+          },
+          {
+            Indicador: "Termos faturáveis pendentes",
+            Valor: model.termDashboardBillableQueue,
+          },
+          {
+            Indicador: "Ticket médio ponderado usado na estimativa",
+            Valor: model.termAverageBilledValue,
+          },
+          {
+            Indicador: "Termos já faturados usados como referência",
+            Valor: model.termForecastReferenceCount,
+          },
+          {
+            Indicador: "Faturáveis sem histórico da mesma irregularidade",
+            Valor: model.termForecastMissingReferenceCount,
+          },
+          {
+            Indicador: "Potencial estimado",
+            Valor: model.termDashboardBillableQueueForecast,
+          },
+          {
+            Indicador: "Critério",
+            Valor:
+              "Aguardando comparecimento ou Sem Status, ainda não faturado e sem isenção; cada termo é projetado pela média dos já faturados da mesma irregularidade",
+          },
+        ],
+        { cellDates: true, dateNF: "dd/mm/yyyy" },
+      );
+      XLSX.utils.book_append_sheet(workbook, summary, "Resumo");
+      const detail = XLSX.utils.json_to_sheet(
+        model.exportData.termBillableQueue.map((record) => {
+          const irregularity = termIrregularityCode(record);
+          const average =
+            model.termForecastAverageByIrregularity[irregularity] ?? 0;
+          return {
+            ...exportableTermCase(record),
+            "Irregularidade de referência": irregularity,
+            "Termos faturados na base":
+              model.termForecastReferenceCountsByIrregularity[irregularity] ??
+              0,
+            "Ticket médio da mesma irregularidade": average,
+            "Potencial estimado do termo": average,
+            "Base disponível": average > 0 ? "Sim" : "Não",
+          };
+        }),
+        { cellDates: true, dateNF: "dd/mm/yyyy" },
+      );
+      XLSX.utils.book_append_sheet(workbook, detail, "Termos faturáveis");
+      const period = month === "all" ? "todos-periodos" : month;
+      XLSX.writeFile(
+        workbook,
+        `termos_faturaveis_${period}_${new Date().toISOString().slice(0, 10)}.xlsx`,
+        { compression: true, cellDates: true },
+      );
+    } catch {
+      setMessage("Não foi possível gerar o Excel dos termos faturáveis.");
+    } finally {
+      setExportingExcel(false);
+    }
+  }
+
+  async function exportTermCycleExcel(
+    bucket: TermCycleBucket | "total",
+  ) {
+    const XLSX = window.XLSX;
+    if (!XLSX) {
+      setMessage(
+        "O gerador de Excel ainda está carregando. Aguarde alguns segundos e tente novamente.",
+      );
+      return;
+    }
+    const labels: Record<TermCycleBucket | "total", string> = {
+      billed: "Total faturado",
+      cancelledOrExempt: "Cancelados e isentos",
+      noStatus: "Sem status",
+      waiting: "Aguardando comparecimento",
+      total: "Todos os termos",
+    };
+    const criteria: Record<TermCycleBucket | "total", string> = {
+      billed: "Termos com faturamento identificado",
+      cancelledOrExempt:
+        "Termos cancelados ou isentos por nome genérico, categoria Social ou situação da ligação",
+      noStatus: "Termos não faturados fora das demais situações",
+      waiting: "Termos aguardando comparecimento, no prazo ou vencidos",
+      total: "Todos os termos exibidos no quadro do ciclo de faturamento",
+    };
+    const records = model.exportData.termCycleExportRows[bucket];
+    if (!records.length) {
+      setMessage(`Nenhum registro encontrado em ${labels[bucket]}.`);
+      return;
+    }
+    setExportingExcel(true);
+    setMessage(null);
+    await new Promise<void>((resolve) => window.setTimeout(resolve, 0));
+    try {
+      const workbook = XLSX.utils.book_new();
+      const summary = XLSX.utils.json_to_sheet(
+        [
+          { Indicador: "Data da exportação", Valor: new Date() },
+          { Indicador: "Grupo", Valor: labels[bucket] },
+          { Indicador: "Quantidade", Valor: records.length },
+          {
+            Indicador: "Cidade",
+            Valor: city === "all" ? "Todas as 12 cidades" : city,
+          },
+          {
+            Indicador: "Frente",
+            Valor: front === "all" ? "Todas as frentes" : front,
+          },
+          {
+            Indicador: "Dia",
+            Valor: day === "all" ? "Todos os dias" : dateLabel(parseDate(day)),
+          },
+          { Indicador: "Critério", Valor: criteria[bucket] },
+        ],
+        { cellDates: true, dateNF: "dd/mm/yyyy" },
+      );
+      XLSX.utils.book_append_sheet(workbook, summary, "Resumo");
+      const details = XLSX.utils.json_to_sheet(
+        records.map(exportableTermCase),
+        { cellDates: true, dateNF: "dd/mm/yyyy" },
+      );
+      XLSX.utils.book_append_sheet(workbook, details, "Termos");
+      const fileSlug = {
+        billed: "total_faturado",
+        cancelledOrExempt: "cancelados_isentos",
+        noStatus: "sem_status",
+        waiting: "aguardando_comparecimento",
+        total: "todos_os_termos",
+      }[bucket];
+      XLSX.writeFile(
+        workbook,
+        `termos_${fileSlug}_${new Date().toISOString().slice(0, 10)}.xlsx`,
+        { compression: true, cellDates: true },
+      );
+    } catch {
+      setMessage(`Não foi possível gerar o Excel de ${labels[bucket]}.`);
     } finally {
       setExportingExcel(false);
     }
@@ -5245,6 +6320,15 @@ export default function DashboardClient() {
                   })}
                 </p>
               ) : null}
+              {lastSharedUpdate ? (
+                <p className="max-w-[300px] truncate text-[11px] text-white/55">
+                  Última atualização compartilhada às{" "}
+                  {new Date(lastSharedUpdate.updatedAt).toLocaleTimeString(
+                    "pt-BR",
+                    { hour: "2-digit", minute: "2-digit" },
+                  )}
+                </p>
+              ) : null}
               <p className="max-w-[280px] truncate text-[11px] text-white/45">
                 {cacheStatus}
               </p>
@@ -5326,6 +6410,32 @@ export default function DashboardClient() {
           </div>
         </div>
       </header>
+      {pendingSharedUpdate ? (
+        <div className="mx-auto max-w-[1500px] px-3 pt-4 sm:px-5 lg:px-8" data-no-print>
+          <Alert className="border-cyan-200 bg-cyan-50 text-cyan-950">
+            <RefreshCw />
+            <AlertTitle>Nova atualização disponível</AlertTitle>
+            <AlertDescription className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <span>
+                Existem dados mais recentes, atualizados em{" "}
+                <strong>
+                  {new Date(pendingSharedUpdate.updatedAt).toLocaleString("pt-BR")}
+                </strong>
+                . Clique em Atualizar dashboard para carregar a nova versão.
+              </span>
+              <Button
+                size="sm"
+                className="shrink-0 bg-[#0B3B66] hover:bg-[#082F52]"
+                onClick={() => void updateDashboard(false, false)}
+                disabled={loading}
+              >
+                <RefreshCw className={loading ? "animate-spin" : ""} />
+                Atualizar dashboard
+              </Button>
+            </AlertDescription>
+          </Alert>
+        </div>
+      ) : null}
       {hasData ? (
         <div className="print-report-heading">
           <p className="print-report-brand">Interior Lagos · Painel Executivo</p>
@@ -5334,6 +6444,7 @@ export default function DashboardClient() {
             Período: {month === "all" ? "Todos" : monthLabel(month)} · Cidade:{" "}
             {city === "all" ? "Todas as 12 cidades" : city} · Frente:{" "}
             {front === "all" ? "Todas as frentes" : front}
+            {day !== "all" ? ` · Dia: ${dateLabel(parseDate(day))}` : ""}
             {activeTab === "vcg" && vcgDay !== "all"
               ? ` · Data VCG: ${dateLabel(parseDate(vcgDay))}`
               : ""}
@@ -5411,6 +6522,27 @@ export default function DashboardClient() {
                 {model.frontOptions.map((name) => (
                   <SelectItem key={name} value={name}>
                     {name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Select
+              value={day}
+              onValueChange={(value) => {
+                filtersTouchedRef.current = true;
+                setDay(value);
+              }}
+              disabled={!model.dayOptions.length}
+            >
+              <SelectTrigger className="w-full bg-white lg:w-[170px]">
+                <CalendarClock />
+                <SelectValue placeholder="Escolha o dia" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Todos os dias</SelectItem>
+                {model.dayOptions.map((key) => (
+                  <SelectItem key={key} value={key}>
+                    {dateLabel(parseDate(key))}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -5519,46 +6651,56 @@ export default function DashboardClient() {
             onValueChange={setActiveTab}
             className={`gap-5 ${exportingPdf ? "pdf-export-preparing" : ""}`}
           >
-            <TabsList
-              aria-label="Seções do dashboard"
-              className="dashboard-navigation grid h-auto w-full grid-cols-2 gap-2 overflow-hidden rounded-2xl border border-slate-200/90 bg-white/90 p-2 shadow-[0_10px_30px_-20px_rgba(11,59,102,0.55)] backdrop-blur-sm group-data-[orientation=horizontal]/tabs:h-auto sm:grid-cols-3 lg:grid-cols-5"
-            >
-              <TabsTrigger
-                value="resumo"
-                className={DASHBOARD_TAB_CLASS}
+            <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:gap-3">
+              <TabsList
+                aria-label="Seções do dashboard"
+                className="dashboard-navigation grid h-auto w-full grid-cols-2 gap-2 overflow-hidden rounded-2xl border border-slate-200/90 bg-white/90 p-2 shadow-[0_10px_30px_-20px_rgba(11,59,102,0.55)] backdrop-blur-sm group-data-[orientation=horizontal]/tabs:h-auto sm:grid-cols-3 lg:grid-cols-5"
               >
-                <Gauge />
-                Resumo executivo
-              </TabsTrigger>
-              <TabsTrigger
-                value="vendas"
-                className={DASHBOARD_TAB_CLASS}
+                <TabsTrigger
+                  value="resumo"
+                  className={DASHBOARD_TAB_CLASS}
+                >
+                  <Gauge />
+                  Resumo executivo
+                </TabsTrigger>
+                <TabsTrigger
+                  value="vendas"
+                  className={DASHBOARD_TAB_CLASS}
+                >
+                  <TrendingUp />
+                  Vendas e Implantação
+                </TabsTrigger>
+                <TabsTrigger
+                  value="termos"
+                  className={DASHBOARD_TAB_CLASS}
+                >
+                  <ClipboardCheck />
+                  Termos
+                </TabsTrigger>
+                <TabsTrigger
+                  value="vcg"
+                  className={DASHBOARD_TAB_CLASS}
+                >
+                  <Users />
+                  Cadastro - VCG
+                </TabsTrigger>
+                <TabsTrigger
+                  value="insights"
+                  className={DASHBOARD_TAB_CLASS}
+                >
+                  <Lightbulb />
+                  Insights
+                </TabsTrigger>
+              </TabsList>
+              <span
+                className="inline-flex w-fit shrink-0 items-center gap-1.5 self-start rounded-full border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs font-bold whitespace-nowrap text-amber-800 lg:self-auto"
+                data-no-print
+                title="Dias úteis após hoje + 1 · considera segunda a sexta"
               >
-                <TrendingUp />
-                Vendas e Implantação
-              </TabsTrigger>
-              <TabsTrigger
-                value="termos"
-                className={DASHBOARD_TAB_CLASS}
-              >
-                <ClipboardCheck />
-                Termos
-              </TabsTrigger>
-              <TabsTrigger
-                value="vcg"
-                className={DASHBOARD_TAB_CLASS}
-              >
-                <Users />
-                Cadastro - VCG
-              </TabsTrigger>
-              <TabsTrigger
-                value="insights"
-                className={DASHBOARD_TAB_CLASS}
-              >
-                <Lightbulb />
-                Insights
-              </TabsTrigger>
-            </TabsList>
+                <CalendarDays className="size-3.5" />
+                {brNumber(daysRemaining)} dias úteis restantes
+              </span>
+            </div>
             <TabsContent
               forceMount={exportingPdf ? true : undefined}
               value="resumo"
@@ -5588,13 +6730,18 @@ export default function DashboardClient() {
                   icon={ClipboardCheck}
                 />
                 <KpiCard
-                  label={
-                    month === "all" ? "Total faturado" : "Total faturado no mês"
-                  }
+                  label="Total faturado de implantação"
                   value={brCurrency(model.billedValue)}
                   note={`${brNumber(model.billed)} lançamentos · ${model.billedValueSource}`}
                   icon={CircleDollarSign}
                   tone="green"
+                />
+                <KpiCard
+                  label="Dias úteis restantes"
+                  value={brNumber(daysRemaining)}
+                  note="Dias úteis após hoje + 1 · considera segunda a sexta"
+                  icon={CalendarDays}
+                  tone="yellow"
                 />
                 <KpiCard
                   label={
@@ -5608,118 +6755,387 @@ export default function DashboardClient() {
                   tone="green"
                 />
               </div>
-              {model.goals ? (
+              <div className="grid gap-5">
                 <Panel
-                  title={`Atingimento das metas · ${monthLabel(month)}`}
-                  subtitle="Metas vigentes cadastradas para o período"
+                  title={`Metas e realizado por frente · ${
+                    model.goalReferenceMonth
+                      ? monthLabel(model.goalReferenceMonth)
+                      : "período atual"
+                  }`}
+                  subtitle="O gráfico no topo mostra o TOTAL de cada frente (soma de todas as suas subfrentes). Os cards abaixo detalham a meta de cada subfrente individualmente — some os cards de uma mesma frente para chegar ao total."
                 >
-                  <div className="grid gap-5 md:grid-cols-3">
-                    {[
-                      ["Venda comercial", model.commercial, model.goals.venda],
-                      [
-                        "Implantação total",
-                        model.implantationTotal,
-                        model.goals.implantacao,
-                      ],
-                      [
-                        "Termos aplicados",
-                        model.termsProduced,
-                        model.goals.termos,
-                      ],
-                    ].map(([label, actual, goal]) => {
-                      const percentage = Number(goal)
-                        ? Number(actual) / Number(goal)
-                        : 0;
-                      return (
-                        <div key={String(label)}>
-                          <div className="mb-2 flex items-end justify-between">
-                            <div>
-                              <p className="text-xs font-semibold text-slate-600">
-                                {String(label)}
-                              </p>
-                              <p className="mt-1 text-lg font-bold text-[#0B3B66]">
-                                {brNumber(Number(actual))}{" "}
-                                <span className="text-xs font-medium text-slate-400">
-                                  / {brNumber(Number(goal))}
-                                </span>
-                              </p>
-                            </div>
-                            <strong
-                              className={
-                                percentage >= 1
-                                  ? "text-emerald-700"
-                                  : "text-amber-700"
-                              }
-                            >
-                              {brPercent(percentage)}
-                            </strong>
+                  {!model.goalsLoaded ? (
+                    <Alert className="mb-4 border-amber-200 bg-amber-50/70">
+                      <Target />
+                      <AlertTitle>Metas.xlsx ainda não foi localizado</AlertTitle>
+                      <AlertDescription>
+                        Mantenha o arquivo Metas.xlsx dentro da pasta Metas e clique em Atualizar dashboard.
+                      </AlertDescription>
+                    </Alert>
+                  ) : null}
+                  {model.salesImplantationTrend.length ? (
+                    <div className="mb-5 rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
+                      <div className="flex flex-wrap items-start justify-between gap-2">
+                        <div>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <p className="text-sm font-bold text-[#0B3B66]">
+                              Vendas × Implantações
+                            </p>
+                            <Badge className="shrink-0 bg-indigo-100 text-indigo-700 hover:bg-indigo-100">
+                              Totais
+                            </Badge>
                           </div>
-                          <Progress
-                            value={Math.min(percentage * 100, 100)}
-                            className={
-                              percentage >= 1
-                                ? "[&_[data-slot=progress-indicator]]:bg-emerald-600"
-                                : "[&_[data-slot=progress-indicator]]:bg-[#F2B134]"
-                            }
-                          />
-                          <p className="mt-1.5 text-[11px] text-slate-500">
-                            Faltam{" "}
-                            {brNumber(
-                              Math.max(0, Number(goal) - Number(actual)),
-                            )}
+                          <p className="mt-1 max-w-2xl text-xs leading-5 text-slate-500">
+                            Meta e realizado <strong className="text-slate-600">totais</strong> das
+                            duas frentes (soma de todas as subfrentes) no mesmo
+                            gráfico, mês a mês. Cada frente usa sua própria escala
+                            (eixo azul para Vendas, eixo verde para Implantações)
+                            para que o tamanho das barras reflita o desempenho
+                            contra a própria meta — compare a altura das barras
+                            de Meta e Realizado de cada cor, não as duas cores
+                            entre si.
                           </p>
                         </div>
-                      );
-                    })}
-                  </div>
-                </Panel>
-              ) : (
-                <Alert className="border-slate-200 bg-white">
-                  <Target />
-                  <AlertTitle>Meta não cadastrada para este período</AlertTitle>
-                  <AlertDescription>
-                    Os realizados continuam válidos. Cadastre a meta mensal
-                    antes de avaliar atingimento.
-                  </AlertDescription>
-                </Alert>
-              )}
-              <div className="grid gap-5 xl:grid-cols-[1.5fr_1fr]">
-                <Panel
-                  title="Evolução dos indicadores"
-                  subtitle="Últimos oito meses reconhecidos nas bases"
-                >
-                  <div className="h-[260px] sm:h-[300px]">
-                    <ResponsiveContainer width="100%" height="100%">
-                      <LineChart
-                        data={model.trend}
-                        margin={{ top: 15, right: 10, left: -20 }}
-                      >
-                        <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
-                        <XAxis dataKey="month" tick={{ fontSize: 11 }} />
-                        <YAxis tick={{ fontSize: 11 }} />
-                        <Tooltip content={<ChartTip />} />
-                        <Legend wrapperStyle={{ fontSize: 11 }} />
-                        <Line isAnimationActive={false}
-                          type="monotone"
-                          dataKey="Vendas"
-                          stroke={COLORS.blue2}
-                          strokeWidth={3}
-                        />
-                        <Line isAnimationActive={false}
-                          type="monotone"
-                          dataKey="Implantações"
-                          stroke={COLORS.green}
-                          strokeWidth={3}
-                        />
-                        <Line isAnimationActive={false}
-                          type="monotone"
-                          dataKey="Termos"
-                          stroke={COLORS.cyan}
-                          strokeWidth={3}
-                        />
-                      </LineChart>
-                    </ResponsiveContainer>
-                  </div>
+                        <div className="flex flex-wrap gap-1.5 text-[11px] font-semibold">
+                          <span
+                            className="rounded-full bg-sky-50 px-2 py-1 ring-1 ring-sky-200"
+                            style={{ color: COLORS.blue2 }}
+                          >
+                            ● eixo esquerdo: Vendas
+                          </span>
+                          <span
+                            className="rounded-full bg-emerald-50 px-2 py-1 ring-1 ring-emerald-200"
+                            style={{ color: COLORS.green }}
+                          >
+                            ● eixo direito: Implantações
+                          </span>
+                        </div>
+                      </div>
+                      <div className="mt-4 h-[300px] min-w-0 sm:h-[340px]">
+                        <ResponsiveContainer width="100%" height="100%">
+                          <ComposedChart
+                            data={model.salesImplantationTrend}
+                            margin={{ top: 24, right: 16, left: -4, bottom: 0 }}
+                            barGap={4}
+                          >
+                            <CartesianGrid
+                              strokeDasharray="3 3"
+                              vertical={false}
+                              stroke="#dbe5ef"
+                            />
+                            <XAxis
+                              dataKey="month"
+                              tickFormatter={monthLabel}
+                              interval={0}
+                              minTickGap={4}
+                              tick={{ fontSize: 11, fill: "#475569" }}
+                              tickMargin={8}
+                            />
+                            <YAxis
+                              yAxisId="sales"
+                              allowDecimals={false}
+                              width={44}
+                              tick={{ fontSize: 10, fill: COLORS.blue2 }}
+                              axisLine={{ stroke: COLORS.blue2 }}
+                              tickLine={{ stroke: COLORS.blue2 }}
+                            />
+                            <YAxis
+                              yAxisId="implantacao"
+                              orientation="right"
+                              allowDecimals={false}
+                              width={44}
+                              tick={{ fontSize: 10, fill: COLORS.green }}
+                              axisLine={{ stroke: COLORS.green }}
+                              tickLine={{ stroke: COLORS.green }}
+                            />
+                            <Tooltip content={<ChartTip />} />
+                            <Legend
+                              verticalAlign="top"
+                              align="right"
+                              wrapperStyle={{ fontSize: 11, paddingBottom: 8 }}
+                            />
+                            <Bar
+                              yAxisId="sales"
+                              isAnimationActive={false}
+                              dataKey="salesActual"
+                              name="Vendas · Realizado"
+                              fill={COLORS.blue2}
+                              radius={[5, 5, 0, 0]}
+                              maxBarSize={26}
+                            >
+                              <LabelList
+                                dataKey="salesActual"
+                                position="top"
+                                className="text-[9px] font-semibold"
+                                style={{ fill: COLORS.blue2 }}
+                              />
+                            </Bar>
+                            <Bar
+                              yAxisId="implantacao"
+                              isAnimationActive={false}
+                              dataKey="implantationActual"
+                              name="Implantações · Realizado"
+                              fill={COLORS.green}
+                              radius={[5, 5, 0, 0]}
+                              maxBarSize={26}
+                            >
+                              <LabelList
+                                dataKey="implantationActual"
+                                position="top"
+                                className="text-[9px] font-semibold"
+                                style={{ fill: COLORS.green }}
+                              />
+                            </Bar>
+                            <Line
+                              yAxisId="sales"
+                              isAnimationActive={false}
+                              type="monotone"
+                              dataKey="salesGoal"
+                              name="Vendas · Meta"
+                              stroke="#F2B134"
+                              strokeWidth={2}
+                              strokeDasharray="6 3"
+                              dot={{ r: 3 }}
+                              connectNulls
+                            />
+                            <Line
+                              yAxisId="implantacao"
+                              isAnimationActive={false}
+                              type="monotone"
+                              dataKey="implantationGoal"
+                              name="Implantações · Meta"
+                              stroke="#8E44AD"
+                              strokeWidth={2}
+                              strokeDasharray="2 2"
+                              dot={{ r: 3, fill: "#8E44AD" }}
+                              connectNulls
+                            />
+                          </ComposedChart>
+                        </ResponsiveContainer>
+                      </div>
+                    </div>
+                  ) : null}
+                  {model.goalCards.length ? (
+                    <div className="grid gap-4 xl:grid-cols-2">
+                      {model.goalCards.map(
+                        ({
+                          label,
+                          indicator,
+                          front: goalFrontName,
+                          actual,
+                          goal,
+                          percentage,
+                          values,
+                        }) => (
+                          <Card
+                            key={`${indicator}-${goalFrontName}`}
+                            className="min-w-0 gap-0 overflow-hidden border-slate-200 py-0 shadow-sm xl:col-span-2"
+                          >
+                            <CardHeader className="border-b border-slate-100 bg-slate-50/70 px-4 py-3 sm:px-5">
+                              <div className="flex items-center justify-between gap-3">
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <CardTitle className="text-sm font-bold text-[#0B3B66]">
+                                    {label}
+                                  </CardTitle>
+                                  <Badge
+                                    className={
+                                      goalFrontName === "Total"
+                                        ? "shrink-0 bg-indigo-100 text-indigo-700 hover:bg-indigo-100"
+                                        : "shrink-0 bg-slate-100 text-slate-600 hover:bg-slate-100"
+                                    }
+                                  >
+                                    {goalFrontName === "Total"
+                                      ? "Meta total"
+                                      : "Meta desta frente"}
+                                  </Badge>
+                                </div>
+                                <Badge
+                                  variant="outline"
+                                  className="shrink-0 border-sky-200 bg-sky-50 text-[#0B3B66]"
+                                >
+                                  {model.goalReferenceMonth
+                                    ? monthLabel(model.goalReferenceMonth)
+                                    : "—"}
+                                </Badge>
+                              </div>
+                            </CardHeader>
+                            <CardContent className="px-4 py-4 sm:px-5">
+                              <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                                <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-3">
+                                  <p className="text-xs font-semibold text-amber-800">
+                                    Meta
+                                  </p>
+                                  <strong className="mt-1 block text-xl text-amber-950 tabular-nums">
+                                    {goal === null ? "—" : brNumber(goal)}
+                                  </strong>
+                                </div>
+                                <div className="rounded-xl border border-sky-200 bg-sky-50/70 p-3">
+                                  <p className="text-xs font-semibold text-sky-800">
+                                    Realizado
+                                  </p>
+                                  <strong className="mt-1 block text-xl text-[#0B3B66] tabular-nums">
+                                    {brNumber(actual)}
+                                  </strong>
+                                </div>
+                                <div
+                                  className={`rounded-xl border p-3 ${
+                                    percentage === null
+                                      ? "border-slate-200 bg-slate-50"
+                                      : percentage >= 1
+                                        ? "border-emerald-200 bg-emerald-50/80"
+                                        : "border-teal-200 bg-teal-50/80"
+                                  }`}
+                                >
+                                  <p className="text-xs font-semibold text-slate-600">
+                                    Atingimento da meta
+                                  </p>
+                                  <strong
+                                    className={`mt-1 block text-xl tabular-nums ${
+                                      percentage === null
+                                        ? "text-slate-500"
+                                        : percentage >= 1
+                                          ? "text-emerald-800"
+                                          : "text-teal-800"
+                                    }`}
+                                  >
+                                    {percentage === null
+                                      ? "—"
+                                      : brGoalPercent(percentage)}
+                                  </strong>
+                                </div>
+                              </div>
+                              <Progress
+                                value={
+                                  percentage === null
+                                    ? 0
+                                    : Math.min(percentage * 100, 100)
+                                }
+                                className={`mt-3 h-2 ${
+                                  percentage !== null && percentage >= 1
+                                    ? "[&_[data-slot=progress-indicator]]:bg-emerald-600"
+                                    : "[&_[data-slot=progress-indicator]]:bg-teal-600"
+                                }`}
+                              />
+                              <p className="mt-2 text-xs text-slate-500">
+                                {goal === null
+                                  ? "Meta não localizada no Metas.xlsx para esta frente e mês."
+                                  : actual >= goal
+                                    ? `Meta superada em ${brNumber(actual - goal)}.`
+                                    : `Faltam ${brNumber(goal - actual)} para atingir a meta.`}
+                              </p>
+                              {(indicator === "venda" || indicator === "implantacao") &&
+                              goalFrontName === "Total" ? (
+                                <p className="mt-4 rounded-xl border border-dashed border-slate-200 bg-slate-50/70 px-3 py-2.5 text-xs text-slate-500">
+                                  A evolução mês a mês desta frente está no
+                                  gráfico único <strong className="text-slate-600">Vendas × Implantações</strong>,
+                                  logo acima dos cards.
+                                </p>
+                              ) : (
+                                (() => {
+                                  const accent = goalCardAccent(indicator);
+                                  const gradientId = `goalGrad-${indicator}-${goalFrontName}`;
+                                  return (
+                                    <div className="mt-4 h-[320px] min-w-0 sm:h-[380px]">
+                                      <ResponsiveContainer width="100%" height="100%">
+                                        <ComposedChart
+                                          data={values}
+                                          margin={{ top: 24, right: 16, left: -4, bottom: 0 }}
+                                        >
+                                          <defs>
+                                            <linearGradient
+                                              id={gradientId}
+                                              x1="0"
+                                              y1="0"
+                                              x2="0"
+                                              y2="1"
+                                            >
+                                              <stop
+                                                offset="5%"
+                                                stopColor={accent}
+                                                stopOpacity={0.35}
+                                              />
+                                              <stop
+                                                offset="95%"
+                                                stopColor={accent}
+                                                stopOpacity={0.03}
+                                              />
+                                            </linearGradient>
+                                          </defs>
+                                          <CartesianGrid
+                                            strokeDasharray="3 3"
+                                            vertical={false}
+                                            stroke="#dbe5ef"
+                                          />
+                                          <XAxis
+                                            dataKey="month"
+                                            tickFormatter={monthLabel}
+                                            interval={0}
+                                            minTickGap={4}
+                                            tick={{ fontSize: 11, fill: "#475569" }}
+                                            tickMargin={8}
+                                          />
+                                          <YAxis
+                                            allowDecimals={false}
+                                            width={46}
+                                            tick={{ fontSize: 11, fill: "#64748b" }}
+                                          />
+                                          <Tooltip content={<ChartTip />} />
+                                          <Legend
+                                            verticalAlign="top"
+                                            align="right"
+                                            wrapperStyle={{ fontSize: 11, paddingBottom: 8 }}
+                                          />
+                                          <Area
+                                            isAnimationActive={false}
+                                            type="monotone"
+                                            dataKey="actual"
+                                            name="Realizado"
+                                            stroke={accent}
+                                            strokeWidth={2.5}
+                                            fill={`url(#${gradientId})`}
+                                            dot={{ r: 3, fill: accent, strokeWidth: 0 }}
+                                            activeDot={{ r: 5 }}
+                                          >
+                                            <LabelList
+                                              dataKey="actual"
+                                              position="top"
+                                              className="text-[10px] font-semibold"
+                                              style={{ fill: accent }}
+                                            />
+                                          </Area>
+                                          <Line
+                                            isAnimationActive={false}
+                                            type="monotone"
+                                            dataKey="goal"
+                                            name="Meta"
+                                            stroke="#C77D1E"
+                                            strokeWidth={2}
+                                            strokeDasharray="6 3"
+                                            dot={{ r: 3, fill: "#C77D1E" }}
+                                            connectNulls
+                                          >
+                                            <LabelList
+                                              dataKey="goal"
+                                              position="top"
+                                              className="fill-amber-800 text-[10px] font-semibold"
+                                            />
+                                          </Line>
+                                        </ComposedChart>
+                                      </ResponsiveContainer>
+                                    </div>
+                                  );
+                                })()
+                              )}
+                            </CardContent>
+                          </Card>
+                        ),
+                      )}
+                    </div>
+                  ) : (
+                    <p className="py-8 text-center text-sm text-slate-500">
+                      Nenhum mês reconhecido nas bases carregadas.
+                    </p>
+                  )}
                 </Panel>
                 <Panel
                   title="Situação de faturamento das implantações"
@@ -5817,9 +7233,9 @@ export default function DashboardClient() {
                   icon={TrendingUp}
                 />
                 <KpiCard
-                  label="Ganho possível na conversão VCG"
-                  value={brNumber(revenueInsights.conversionOpportunity)}
-                  note="Resultados adicionais ao alcançar a melhor taxa observada"
+                  label="Resultados adicionais estimados — VCG"
+                  value={`+${brNumber(revenueInsights.conversionOpportunity)}`}
+                  note="Potencial se todas as equipes atingirem a efetividade da equipe líder"
                   icon={Target}
                 />
               </div>
@@ -5915,21 +7331,29 @@ export default function DashboardClient() {
                 className="space-y-5 rounded-3xl border border-sky-100 bg-sky-50/30 p-3 sm:p-5"
                 aria-labelledby="sales-section-title"
               >
-                <div className="flex items-center gap-3 border-b border-sky-100 pb-3">
-                  <span className="rounded-xl bg-sky-100 p-2.5 text-[#0B3B66]">
-                    <TrendingUp className="size-5" />
-                  </span>
-                  <div>
-                    <h2
-                      id="sales-section-title"
-                      className="text-base font-bold text-[#0B3B66]"
-                    >
-                      Vendas
-                    </h2>
-                    <p className="mt-0.5 text-xs text-slate-500">
-                      Comercial e Faturável no período; Outros Canais permanece separado
-                    </p>
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-sky-100 pb-3">
+                  <div className="flex items-center gap-3">
+                    <span className="rounded-xl bg-sky-100 p-2.5 text-[#0B3B66]">
+                      <TrendingUp className="size-5" />
+                    </span>
+                    <div>
+                      <h2
+                        id="sales-section-title"
+                        className="text-base font-bold text-[#0B3B66]"
+                      >
+                        Vendas
+                      </h2>
+                      <p className="mt-0.5 text-xs text-slate-500">
+                        Comercial e Faturável no período; Outros Canais permanece separado
+                      </p>
+                    </div>
                   </div>
+                  {model.goalReferenceTotals.venda !== null ? (
+                    <Badge className="shrink-0 bg-white text-[#0B3B66] ring-1 ring-sky-200 hover:bg-white">
+                      Meta de Venda ({monthLabel(model.goalReferenceMonth)}):{" "}
+                      {brNumber(model.goalReferenceTotals.venda)}
+                    </Badge>
+                  ) : null}
                 </div>
               <div className="dashboard-kpi-grid grid gap-3">
                 <KpiCard
@@ -6069,21 +7493,29 @@ export default function DashboardClient() {
                 className="space-y-5 rounded-3xl border border-emerald-100 bg-emerald-50/25 p-3 sm:p-5"
                 aria-labelledby="implantation-section-title"
               >
-                <div className="flex items-center gap-3 border-b border-emerald-100 pb-3">
-                  <span className="rounded-xl bg-emerald-100 p-2.5 text-emerald-700">
-                    <Building2 className="size-5" />
-                  </span>
-                  <div>
-                    <h2
-                      id="implantation-section-title"
-                      className="text-base font-bold text-emerald-900"
-                    >
-                      Implantação e faturamento
-                    </h2>
-                    <p className="mt-0.5 text-xs text-slate-500">
-                      Realizadas, cobrança e cidades · meses encerrados mantêm a coorte fechada
-                    </p>
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-emerald-100 pb-3">
+                  <div className="flex items-center gap-3">
+                    <span className="rounded-xl bg-emerald-100 p-2.5 text-emerald-700">
+                      <Building2 className="size-5" />
+                    </span>
+                    <div>
+                      <h2
+                        id="implantation-section-title"
+                        className="text-base font-bold text-emerald-900"
+                      >
+                        Implantação e faturamento
+                      </h2>
+                      <p className="mt-0.5 text-xs text-slate-500">
+                        Realizadas, cobrança e cidades · meses encerrados mantêm a coorte fechada
+                      </p>
+                    </div>
                   </div>
+                  {model.goalReferenceTotals.implantacao !== null ? (
+                    <Badge className="shrink-0 bg-white text-emerald-800 ring-1 ring-emerald-200 hover:bg-white">
+                      Meta de Implantação ({monthLabel(model.goalReferenceMonth)}):{" "}
+                      {brNumber(model.goalReferenceTotals.implantacao)}
+                    </Badge>
+                  ) : null}
                 </div>
               <div className="implantation-kpi-grid grid gap-3">
                 <KpiCard
@@ -6142,9 +7574,7 @@ export default function DashboardClient() {
                   tone="yellow"
                 />
                 <KpiCard
-                  label={
-                    month === "all" ? "Total faturado" : "Total faturado no mês"
-                  }
+                  label="Total faturado de implantação"
                   value={brCurrency(model.billedValue)}
                   note={
                     month === "all"
@@ -6232,54 +7662,22 @@ export default function DashboardClient() {
                 </Panel>
                 <Panel
                   title="Situação das implantações finalizadas"
-                  subtitle={`Implantações finalizadas em ${periodLabel} · cruzamento pela matrícula e pela frente`}
+                  subtitle={`Implantações finalizadas em ${periodLabel} · cruzamento pela matrícula e pela frente. Faturadas, Social, Backlog e sem cadastro já aparecem nos cards no topo da aba — aqui vai direto para o detalhamento por Serviços e VCG.`}
                 >
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    <div className="min-w-0 rounded-2xl border border-emerald-200 bg-gradient-to-br from-emerald-50 to-white p-4 shadow-sm">
-                      <p className="text-xs font-bold uppercase text-emerald-700">
-                        Faturadas
-                      </p>
-                      <p className="mt-2 text-3xl font-bold text-emerald-900 tabular-nums">
-                        {brNumber(model.realizedBilled)}
-                      </p>
-                    </div>
-                    <div className="min-w-0 rounded-2xl border border-amber-200 bg-gradient-to-br from-amber-50 to-white p-4 shadow-sm">
-                      <p className="text-xs font-bold uppercase text-amber-700">
-                        Não faturadas — Social
-                      </p>
-                      <p className="mt-2 text-3xl font-bold text-amber-900 tabular-nums">
-                        {brNumber(model.realizedSocial)}
-                      </p>
-                    </div>
-                    <div className="min-w-0 rounded-2xl border border-red-200 bg-gradient-to-br from-red-50 to-white p-4 shadow-sm">
-                      <p className="text-xs font-bold uppercase text-red-700">
-                        Backlog
-                      </p>
-                      <p className="mt-2 text-3xl font-bold text-red-900 tabular-nums">
-                        {brNumber(model.realizedBacklog)}
-                      </p>
-                    </div>
-                    <div className="min-w-0 rounded-2xl border border-slate-300 bg-gradient-to-br from-slate-100 to-white p-4 shadow-sm">
-                      <p className="text-xs font-bold uppercase text-slate-600">
-                        Clientes sem cadastro
-                      </p>
-                      <p className="mt-2 text-3xl font-bold text-slate-900 tabular-nums">
-                        {brNumber(model.realizedWithoutRegistration)}
-                      </p>
-                    </div>
-                    <div className="min-w-0 rounded-2xl border border-sky-200 bg-gradient-to-br from-[#EAF2F8] to-white p-4 shadow-sm">
+                  <div className="min-w-0 rounded-2xl border border-sky-200 bg-gradient-to-br from-[#EAF2F8] to-white p-4 shadow-sm">
+                    <div className="flex flex-wrap items-baseline justify-between gap-2">
                       <p className="text-xs font-bold uppercase text-[#2F75B5]">
                         {month === "all"
                           ? "Faturamento das realizadas"
                           : "Faturamento deste mês"}
                       </p>
-                      <p className="mt-2 break-words text-lg leading-tight font-bold text-[#0B3B66] tabular-nums sm:text-xl">
-                        {brCurrency(model.realizedBilledValue)}
-                      </p>
-                      <p className="mt-1 text-[11px] text-slate-500">
+                      <p className="text-[11px] text-slate-500">
                         Implantações realizadas no período selecionado
                       </p>
                     </div>
+                    <p className="mt-2 break-words text-2xl leading-tight font-bold text-[#0B3B66] tabular-nums sm:text-3xl">
+                      {brCurrency(model.realizedBilledValue)}
+                    </p>
                   </div>
                   <div className="mt-4 grid gap-3 md:grid-cols-2">
                     <div className="min-w-0 rounded-2xl border border-sky-200 bg-gradient-to-br from-sky-50/80 to-white p-4 shadow-sm">
@@ -6496,54 +7894,80 @@ export default function DashboardClient() {
                   title="Revisão dos casos VCG sem faturamento"
                   subtitle={`${brNumber(model.vcgUnbilledReviewRecords.length)} implantações finalizadas · classificação pelo nome e pela categoria`}
                 >
-                  <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-                    {model.vcgUnbilledReviewRecords
-                      .slice(0, 12)
-                      .map((record) => (
-                        <div
-                          key={`${record.front}|${record.connection}`}
-                          className="min-w-0 rounded-2xl border border-slate-200 bg-slate-50/60 p-4"
-                        >
-                          <div className="flex flex-wrap items-start justify-between gap-2">
-                            <div>
-                              <p className="text-[10px] font-bold tracking-[0.06em] text-slate-500 uppercase">
-                                Matrícula
-                              </p>
-                              <p className="mt-1 text-lg font-bold text-[#0B3B66] tabular-nums">
-                                {record.connection}
-                              </p>
+                  <div
+                    className={
+                      vcgReviewExpanded
+                        ? "max-h-[560px] overflow-y-auto pr-1"
+                        : ""
+                    }
+                  >
+                    <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+                      {model.vcgUnbilledReviewRecords
+                        .slice(0, vcgReviewExpanded ? undefined : 12)
+                        .map((record) => (
+                          <div
+                            key={`${record.front}|${record.connection}`}
+                            className="min-w-0 rounded-2xl border border-slate-200 bg-slate-50/60 p-4"
+                          >
+                            <div className="flex flex-wrap items-start justify-between gap-2">
+                              <div>
+                                <p className="text-[10px] font-bold tracking-[0.06em] text-slate-500 uppercase">
+                                  Matrícula
+                                </p>
+                                <p className="mt-1 text-lg font-bold text-[#0B3B66] tabular-nums">
+                                  {record.connection}
+                                </p>
+                              </div>
+                              <span
+                                className={
+                                  record.status === "Backlog"
+                                    ? "rounded-full bg-red-50 px-2.5 py-1 text-[11px] font-bold text-red-700 ring-1 ring-red-200"
+                                    : "rounded-full bg-slate-200 px-2.5 py-1 text-[11px] font-bold text-slate-700 ring-1 ring-slate-300"
+                                }
+                              >
+                                {record.status}
+                              </span>
                             </div>
-                            <span
-                              className={
-                                record.status === "Backlog"
-                                  ? "rounded-full bg-red-50 px-2.5 py-1 text-[11px] font-bold text-red-700 ring-1 ring-red-200"
-                                  : "rounded-full bg-slate-200 px-2.5 py-1 text-[11px] font-bold text-slate-700 ring-1 ring-slate-300"
-                              }
-                            >
-                              {record.status}
-                            </span>
+                            <p className="mt-3 break-words text-sm font-semibold text-slate-900">
+                              {record.customerName}
+                            </p>
+                            <p className="mt-1 text-xs text-slate-500">
+                              {activityCity(record.row) || "Cidade não informada"}
+                              {record.category ? ` · ${record.category}` : ""}
+                            </p>
+                            <p className="mt-3 border-t border-slate-200 pt-2 text-[11px] text-slate-500">
+                              O.S. {text(
+                                record.row,
+                                "Cód. Protocolo Origem",
+                                "Codigo Protocolo Origem",
+                              ) || "não informada"} · nome em {record.customerNameSource}
+                            </p>
                           </div>
-                          <p className="mt-3 break-words text-sm font-semibold text-slate-900">
-                            {record.customerName}
-                          </p>
-                          <p className="mt-1 text-xs text-slate-500">
-                            {activityCity(record.row) || "Cidade não informada"}
-                            {record.category ? ` · ${record.category}` : ""}
-                          </p>
-                          <p className="mt-3 border-t border-slate-200 pt-2 text-[11px] text-slate-500">
-                            O.S. {text(
-                              record.row,
-                              "Cód. Protocolo Origem",
-                              "Codigo Protocolo Origem",
-                            ) || "não informada"} · nome em {record.customerNameSource}
-                          </p>
-                        </div>
-                      ))}
+                        ))}
+                    </div>
                   </div>
                   {model.vcgUnbilledReviewRecords.length > 12 ? (
-                    <p className="mt-3 text-xs text-slate-500">
-                      Exibindo 12 de {brNumber(model.vcgUnbilledReviewRecords.length)} casos. O Excel exportado contém a lista completa.
-                    </p>
+                    <div
+                      className="mt-3 flex flex-wrap items-center justify-between gap-2"
+                      data-no-print
+                    >
+                      <p className="text-xs text-slate-500">
+                        {vcgReviewExpanded
+                          ? `Exibindo os ${brNumber(model.vcgUnbilledReviewRecords.length)} casos · role a lista para ver todos.`
+                          : `Exibindo 12 de ${brNumber(model.vcgUnbilledReviewRecords.length)} casos.`}{" "}
+                        O Excel exportado contém a lista completa.
+                      </p>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => setVcgReviewExpanded((value) => !value)}
+                      >
+                        {vcgReviewExpanded
+                          ? "Mostrar menos"
+                          : `Mostrar todos os ${brNumber(model.vcgUnbilledReviewRecords.length)} casos`}
+                      </Button>
+                    </div>
                   ) : null}
                 </Panel>
               ) : null}
@@ -6652,16 +8076,28 @@ export default function DashboardClient() {
               data-print-title="4. Termos Aplicados"
             >
               <section className="space-y-3" aria-labelledby="terms-production-title">
-                <div>
-                  <h2
-                    id="terms-production-title"
-                    className="text-base font-bold text-[#0B3B66]"
-                  >
-                    Produção do período
-                  </h2>
-                  <p className="mt-1 text-sm text-slate-500">
-                    Termos aplicados em {periodLabel}, separados por frente
-                  </p>
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <h2
+                      id="terms-production-title"
+                      className="text-base font-bold text-[#0B3B66]"
+                    >
+                      Produção do período
+                    </h2>
+                    <p className="mt-1 text-sm text-slate-500">
+                      Termos aplicados em {periodLabel}, separados por frente
+                    </p>
+                    <p className="mt-1 text-xs font-medium text-sky-700">
+                      Jan–ago/26: Termos de Janeiro a Agosto · Set/26 em diante:
+                      demais arquivos da pasta
+                    </p>
+                  </div>
+                  {model.goalReferenceTotals.termos !== null ? (
+                    <Badge className="shrink-0 bg-white text-[#0B3B66] ring-1 ring-sky-200 hover:bg-white">
+                      Meta de Termos ({monthLabel(model.goalReferenceMonth)}):{" "}
+                      {brNumber(model.goalReferenceTotals.termos)}
+                    </Badge>
+                  ) : null}
                 </div>
                 <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                   <KpiCard
@@ -6671,7 +8107,7 @@ export default function DashboardClient() {
                     icon={ClipboardCheck}
                   />
                   <KpiCard
-                    label="Comercial"
+                    label="Serviços"
                     value={brNumber(model.termServices)}
                     note={model.adjustedAppliedEnabled ? "Total ajustado menos VCG confirmado" : "Códigos 110013 ou 210013"}
                     icon={Building2}
@@ -6686,80 +8122,178 @@ export default function DashboardClient() {
                     surface="vcg"
                   />
                 </div>
+                <Panel
+                  title="Produção diária por frente"
+                  subtitle="Evolução dos termos aplicados no período · passe o cursor para ver os valores"
+                >
+                  <div className="h-[280px] w-full sm:h-[320px]">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <BarChart
+                        data={model.termDailyProduction}
+                        margin={{ top: 16, right: 8, left: -18, bottom: 0 }}
+                        barGap={4}
+                        barCategoryGap="22%"
+                      >
+                        <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                        <XAxis
+                          dataKey="day"
+                          tickFormatter={(value) => {
+                            const day = String(value);
+                            return `${day.slice(8, 10)}/${day.slice(5, 7)}`;
+                          }}
+                          minTickGap={18}
+                          tickLine={false}
+                          axisLine={false}
+                          label={{
+                            value: "Data",
+                            position: "insideBottomRight",
+                            offset: -2,
+                          }}
+                        />
+                        <YAxis
+                          allowDecimals={false}
+                          tickLine={false}
+                          axisLine={false}
+                        />
+                        <Tooltip
+                          labelFormatter={(value) =>
+                            dateLabel(parseDate(String(value)))
+                          }
+                          formatter={(value, name) => [
+                            brNumber(Number(value)),
+                            name,
+                          ]}
+                          cursor={{ fill: "#E2E8F0", opacity: 0.45 }}
+                        />
+                        <Legend
+                          verticalAlign="top"
+                          align="right"
+                          iconType="circle"
+                        />
+                        <Bar
+                          dataKey="services"
+                          name="Serviços"
+                          fill="#146B88"
+                          radius={[5, 5, 0, 0]}
+                          maxBarSize={44}
+                        >
+                          <LabelList
+                            dataKey="services"
+                            position="top"
+                            formatter={(value) =>
+                              Number(value) > 0 ? brNumber(Number(value)) : ""
+                            }
+                            className="fill-[#146B88] text-[10px] font-bold"
+                          />
+                        </Bar>
+                        <Bar
+                          dataKey="vcg"
+                          name="VCG"
+                          fill="#10B981"
+                          radius={[5, 5, 0, 0]}
+                          maxBarSize={44}
+                        >
+                          <LabelList
+                            dataKey="vcg"
+                            position="top"
+                            formatter={(value) =>
+                              Number(value) > 0 ? brNumber(Number(value)) : ""
+                            }
+                            className="fill-emerald-700 text-[10px] font-bold"
+                          />
+                        </Bar>
+                      </BarChart>
+                    </ResponsiveContainer>
+                  </div>
+                  <div className="mt-3 grid grid-cols-3 gap-2 border-t border-slate-200 pt-3 text-center">
+                    <div>
+                      <p className="text-xs text-slate-500">Serviços</p>
+                      <p className="text-lg font-bold text-[#146B88]">
+                        {brNumber(model.termServices)}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-xs text-slate-500">VCG</p>
+                      <p className="text-lg font-bold text-emerald-600">
+                        {brNumber(model.termVcg)}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-xs text-slate-500">Total</p>
+                      <p className="text-lg font-bold text-[#0B3B66]">
+                        {brNumber(model.termsProduced)}
+                      </p>
+                    </div>
+                  </div>
+                </Panel>
               </section>
 
               <Panel
                 title="Faturamento dos termos"
                 subtitle={`Termos aplicados em ${periodLabel} · valores da pasta Faturamento Termos`}
               >
-                <div className="grid gap-3 xl:grid-cols-[minmax(0,.82fr)_minmax(0,1.18fr)]">
+                <div className="grid gap-3 lg:grid-cols-2">
                   <div className="rounded-2xl border border-emerald-200 bg-emerald-50/80 p-4 sm:p-5">
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
                         <p className="text-xs font-bold uppercase tracking-[0.08em] text-emerald-800">
-                          Aplicados neste mês e já faturados
+                          Aplicados no período e já faturados
                         </p>
                         <p className="mt-1 text-xs leading-relaxed text-emerald-800/80">
-                          Faturados em qualquer mês, inclusive depois
+                          Coorte de aplicação · faturados no mesmo mês ou em outro mês
                         </p>
                         <p className="mt-2 text-3xl font-bold leading-none text-[#072F55] sm:text-4xl">
                           {brNumber(model.termDashboardNegotiated)}
+                        </p>
+                        <p className="mt-2 text-lg font-bold text-emerald-800">
+                          {brCurrency(model.termDashboardAppliedBilledValue)}
                         </p>
                       </div>
                       <span className="grid size-11 shrink-0 place-items-center rounded-full bg-white text-emerald-700 shadow-sm">
                         <CheckCircle2 className="size-6" />
                       </span>
                     </div>
-                    <div className="mt-5 border-t border-emerald-200 pt-4">
-                      <div className="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between sm:gap-4">
-                        <p className="text-sm text-emerald-900">
-                          Aplicados e faturados neste mês
-                        </p>
-                        <p className="text-2xl font-bold text-emerald-800">
+                    <div className="mt-5 grid grid-cols-2 gap-3 border-t border-emerald-200 pt-4 text-sm">
+                      <div>
+                        <p className="text-emerald-900/80">Mesmo mês</p>
+                        <p className="mt-1 text-xl font-bold text-emerald-800">
                           {brNumber(model.termAppliedAndNegotiatedSameMonth)}
                         </p>
                       </div>
-                      {model.termAppliedBilledLaterMonth ||
-                      model.termAppliedBilledWithoutDate ? (
-                        <p className="mt-2 text-xs leading-relaxed text-emerald-900/80">
-                          Diferença para o número acima:{" "}
-                          {model.termAppliedBilledLaterMonth
-                            ? `${brNumber(model.termAppliedBilledLaterMonth)} faturado${model.termAppliedBilledLaterMonth === 1 ? "" : "s"} em outro mês`
-                            : ""}
-                          {model.termAppliedBilledLaterMonth &&
-                          model.termAppliedBilledWithoutDate
-                            ? " · "
-                            : ""}
-                          {model.termAppliedBilledWithoutDate
-                            ? `${brNumber(model.termAppliedBilledWithoutDate)} sem data de negociação registrada`
-                            : ""}
-                          .
+                      <div className="border-l border-emerald-200 pl-3">
+                        <p className="text-emerald-900/80">Outro mês</p>
+                        <p className="mt-1 text-xl font-bold text-emerald-800">
+                          {brNumber(model.termAppliedBilledLaterMonth)}
+                        </p>
+                      </div>
+                      {model.termAppliedBilledWithoutDate ? (
+                        <p className="col-span-2 text-xs text-emerald-900/80">
+                          {brNumber(model.termAppliedBilledWithoutDate)} sem data
+                          de negociação registrada
                         </p>
                       ) : null}
                     </div>
                   </div>
 
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    <div className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
-                      <p className="text-xs font-bold uppercase tracking-[0.08em] text-slate-600">
-                        Valor destes termos
-                      </p>
-                      <p className="mt-2 break-words text-2xl font-bold leading-tight text-[#072F55] sm:text-3xl">
-                        {brCurrency(model.termDashboardAppliedBilledValue)}
-                      </p>
-                      <p className="mt-2 text-sm leading-relaxed text-slate-500">
-                        Aplicados neste mês e faturados até agora
-                      </p>
-                    </div>
-                    <div className="rounded-2xl border border-blue-200 bg-blue-50/70 p-4 sm:p-5">
+                  <div className="rounded-2xl border border-blue-200 bg-blue-50/70 p-4 sm:p-5">
+                    <div className="flex items-start justify-between gap-3">
+                      <div>
                       <p className="text-xs font-bold uppercase tracking-[0.08em] text-blue-800">
-                        Valor faturado neste mês
+                        Faturamento ocorrido no período
                       </p>
-                      <p className="mt-2 break-words text-2xl font-bold leading-tight text-[#072F55] sm:text-3xl">
+                      <p className="mt-2 text-3xl font-bold leading-none text-[#072F55] sm:text-4xl">
+                        {brNumber(model.termDashboardBilledInPeriod)}
+                      </p>
+                      <p className="mt-2 break-words text-lg font-bold leading-tight text-blue-800">
                         {brCurrency(model.termDashboardNegotiatedValue)}
                       </p>
+                      </div>
+                      <span className="grid size-11 shrink-0 place-items-center rounded-full bg-white text-blue-700 shadow-sm">
+                        <CircleDollarSign className="size-6" />
+                      </span>
+                    </div>
                       <p className="mt-2 text-sm leading-relaxed text-slate-500">
-                        {brNumber(model.termDashboardBilledInPeriod)} O.S. da pasta Faturamento Termos
+                        O.S. com negociação registrada na pasta Faturamento Termos
                       </p>
                       <div className="mt-4 space-y-2 border-t border-blue-200 pt-3">
                         <div className="flex items-baseline justify-between gap-3">
@@ -6791,34 +8325,6 @@ export default function DashboardClient() {
                           </p>
                         ) : null}
                       </div>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="mt-4 border-t border-slate-200 pt-4">
-                  <p className="mb-3 text-sm font-semibold text-slate-700">
-                    Total dos termos faturados
-                  </p>
-                  <div>
-                    <div className="rounded-xl border border-sky-200 bg-sky-50/70 p-4">
-                      <p className="text-sm font-bold text-[#0B3B66]">
-                        Todas as frentes
-                      </p>
-                      <div className="mt-3 grid grid-cols-2 gap-3">
-                        <div>
-                          <p className="text-2xl font-bold text-[#072F55]">
-                            {brNumber(model.termDashboardNegotiated)}
-                          </p>
-                          <p className="text-xs text-slate-500">faturados</p>
-                        </div>
-                        <div className="min-w-0 border-l border-sky-200 pl-3">
-                          <p className="break-words text-lg font-bold leading-tight text-[#072F55]">
-                            {brCurrency(model.termDashboardAppliedBilledValue)}
-                          </p>
-                          <p className="mt-1 text-xs text-slate-500">valor</p>
-                        </div>
-                      </div>
-                    </div>
                   </div>
                 </div>
               </Panel>
@@ -6832,7 +8338,7 @@ export default function DashboardClient() {
                     Situação e prazos
                   </h2>
                   <p className="mt-1 text-sm text-slate-500">
-                    Situações lidas exclusivamente da pasta Status Termos
+                    Cada termo aparece em uma única situação; isentos não entram em Sem Status
                   </p>
                 </div>
                 <div className="dashboard-kpi-grid grid gap-3">
@@ -6877,13 +8383,46 @@ export default function DashboardClient() {
                     note="Aguardando ou Sem Status, sem isenção · fila de ação completa"
                     icon={CircleDollarSign}
                     tone="green"
+                    detail={
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="w-full border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100"
+                        onClick={() => void exportBillableTermsExcel()}
+                        disabled={
+                          exportingExcel || !model.termDashboardBillableQueue
+                        }
+                        data-no-print
+                      >
+                        {exportingExcel ? (
+                          <RefreshCw className="animate-spin" />
+                        ) : (
+                          <FileSpreadsheet />
+                        )}
+                        {exportingExcel ? "Gerando Excel..." : "Baixar Excel"}
+                      </Button>
+                    }
                   />
                   <KpiCard
                     label="Previsão de faturamento"
-                    value={brCurrency(model.termDashboardBillableQueueForecast)}
-                    note="Estimativa: faturáveis pendentes × valor médio faturado por termo"
+                    value={
+                      model.termForecastCoveredCount
+                        ? brCurrency(model.termDashboardBillableQueueForecast)
+                        : "Sem base"
+                    }
+                    note="Cada faturável é projetado pela média dos já faturados da mesma irregularidade"
                     icon={TrendingUp}
                     tone="green"
+                    detail={
+                      <div className="space-y-1 text-xs text-slate-600">
+                        <p>
+                          {brNumber(model.termForecastCoveredCount)} faturáveis com referência
+                          {model.termForecastMissingReferenceCount
+                            ? ` · ${brNumber(model.termForecastMissingReferenceCount)} sem histórico comparável`
+                            : ""}
+                        </p>
+                      </div>
+                    }
                   />
                 </div>
               </section>
@@ -6927,6 +8466,7 @@ export default function DashboardClient() {
                                   COLORS.red,
                                   COLORS.blue2,
                                   COLORS.blue,
+                                  COLORS.red,
                                 ][index]
                               }
                             />
@@ -6997,110 +8537,86 @@ export default function DashboardClient() {
                 </Panel>
               </div>
               <Panel
-                title="Mês de aplicação × mês de faturamento"
-                subtitle="Aplicação pela Data do Interior (ou Data Notificação do Status Termos, quando a primeira faltar) × data do Faturamento Termos"
-              >
-                <p className="mb-3 text-sm text-amber-800">
-                  Exibindo dados reais consolidados por O.S. Os status,
-                  faturamentos e totais são recalculados sempre que a base é
-                  atualizada.
-                </p>
-                {model.termMatrixRows.length &&
-                model.termMatrixColumns.length ? (
-                  <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
-                    <div className="bg-slate-100 px-4 py-2 text-center text-[11px] font-bold uppercase tracking-[0.08em] text-[#0B3B66]">
-                      Mês de aplicação / mês de faturamento
-                    </div>
-                  <Table className="table-fixed text-xs sm:text-sm">
-                    <TableHeader className="bg-[#123F69] text-white">
-                      <TableRow className="border-[#123F69] hover:bg-[#123F69]">
-                        <TableHead className="w-[19%] whitespace-normal font-bold text-white">
-                          Mês de aplicação
-                        </TableHead>
-                        {model.termMatrixColumns.map((column) => (
-                          <TableHead
-                            key={column}
-                            className="whitespace-normal text-center font-bold text-white"
-                          >
-                            {column === "Sem faturamento"
-                              ? column
-                              : monthLabel(column)}
-                          </TableHead>
-                        ))}
-                        <TableHead className="w-[12%] text-center font-bold text-white">
-                          Total
-                        </TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {model.termMatrixRows.map((row) => (
-                        <TableRow
-                          key={row.applicationMonth}
-                          className="even:bg-slate-50/70"
-                        >
-                          <TableCell className="font-semibold whitespace-normal text-[#0B3B66]">
-                            {monthStartLabel(row.applicationMonth)}
-                          </TableCell>
-                          {model.termMatrixColumns.map((column) => (
-                            <TableCell
-                              key={column}
-                              className="text-center tabular-nums"
-                            >
-                              {Number(row.values[column] ?? 0)
-                                ? brNumber(Number(row.values[column]))
-                                : ""}
-                            </TableCell>
-                          ))}
-                          <TableCell className="text-center font-bold tabular-nums">
-                            {brNumber(row.total)}
-                          </TableCell>
-                        </TableRow>
-                      ))}
-                      <TableRow className="border-[#123F69] bg-[#123F69] font-bold text-white hover:bg-[#123F69]">
-                        <TableCell className="text-center text-white">
-                          Total
-                        </TableCell>
-                        {model.termMatrixColumns.map((column) => (
-                          <TableCell
-                            key={column}
-                            className="text-center text-white tabular-nums"
-                          >
-                            {brNumber(
-                              Number(model.termMatrixColumnTotals[column] ?? 0),
-                            )}
-                          </TableCell>
-                        ))}
-                        <TableCell className="text-center text-white tabular-nums">
-                          {brNumber(model.termMatrixTotal)}
-                        </TableCell>
-                      </TableRow>
-                    </TableBody>
-                  </Table>
-                  </div>
-                ) : (
-                  <p className="py-10 text-center text-sm text-slate-500">
-                    Nenhum termo aplicado foi encontrado para os filtros atuais.
-                  </p>
-                )}
-                {model.termCasesFromReference ? (
-                  <p className="mt-3 text-xs text-slate-500">
-                    Inclui {brNumber(model.termCasesFromReference)} O.S. que
-                    nenhum export diário de Atividades continha — completadas
-                    pela planilha de referência carregada (ver aba Auditoria).
-                  </p>
-                ) : null}
-              </Panel>
-              <Panel
                 title="Mês de aplicação × ciclo de faturamento (21 a 20)"
                 subtitle="Visão complementar: cada mês de faturamento considera do dia 21 do mês anterior ao dia 20 do mês indicado, respeitando os 10 dias para comparecimento do cliente"
               >
+                <div className="mb-4 flex flex-wrap gap-2" data-no-print>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100"
+                    onClick={() => void exportTermCycleExcel("billed")}
+                    disabled={exportingExcel || !model.termCycleTotals.billed}
+                    aria-label="Baixar Excel do total faturado"
+                  >
+                    <FileSpreadsheet />
+                    Total faturado · {brNumber(model.termCycleTotals.billed)}
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="border-red-200 bg-red-50 text-red-800 hover:bg-red-100"
+                    onClick={() =>
+                      void exportTermCycleExcel("cancelledOrExempt")
+                    }
+                    disabled={
+                      exportingExcel ||
+                      !model.termCycleTotals.cancelledOrExempt
+                    }
+                    aria-label="Baixar Excel dos cancelados e isentos"
+                  >
+                    <FileSpreadsheet />
+                    Canc./Isento · {brNumber(model.termCycleTotals.cancelledOrExempt)}
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100"
+                    onClick={() => void exportTermCycleExcel("noStatus")}
+                    disabled={exportingExcel || !model.termCycleTotals.noStatus}
+                    aria-label="Baixar Excel dos termos sem status"
+                  >
+                    <FileSpreadsheet />
+                    Sem status · {brNumber(model.termCycleTotals.noStatus)}
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="border-sky-200 bg-sky-50 text-sky-800 hover:bg-sky-100"
+                    onClick={() => void exportTermCycleExcel("waiting")}
+                    disabled={exportingExcel || !model.termCycleTotals.waiting}
+                    aria-label="Baixar Excel dos termos aguardando comparecimento"
+                  >
+                    <FileSpreadsheet />
+                    Aguardando comp. · {brNumber(model.termCycleTotals.waiting)}
+                  </Button>
+                  <Button
+                    size="sm"
+                    className="bg-[#123F69] text-white hover:bg-[#0B355B]"
+                    onClick={() => void exportTermCycleExcel("total")}
+                    disabled={exportingExcel || !model.termCycleTotals.total}
+                    aria-label="Baixar Excel de todos os termos"
+                  >
+                    {exportingExcel ? (
+                      <RefreshCw className="animate-spin" />
+                    ) : (
+                      <Download />
+                    )}
+                    Total · {brNumber(model.termCycleTotals.total)}
+                  </Button>
+                </div>
                 {model.termCycleRows.length &&
                 model.termCycleColumns.length ? (
                   <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
                     <div className="bg-slate-100 px-3 py-2 text-center text-[10px] font-bold uppercase tracking-[0.06em] text-[#0B3B66] sm:text-[11px]">
                       Mês de aplicação / ciclo de faturamento — de 21 a 20
                     </div>
-                    <Table className="hidden w-full table-fixed text-[9px] 2xl:text-[11px] xl:table">
+                    {/* Mesma tabela para todo mundo, em qualquer tamanho de
+                    janela: em telas estreitas ela rola na horizontal em vez
+                    de trocar para um layout diferente, para que o link
+                    aberto por qualquer pessoa mostre sempre a mesma visão. */}
+                    <div className="overflow-x-auto">
+                    <Table className="w-full min-w-[860px] table-fixed text-[11px]">
                       <TableHeader className="bg-[#123F69] text-white">
                         <TableRow className="border-[#123F69] hover:bg-[#123F69]">
                           <TableHead className="w-[10%] whitespace-normal px-1.5 font-bold text-white">
@@ -7201,113 +8717,6 @@ export default function DashboardClient() {
                         </TableRow>
                       </TableBody>
                     </Table>
-                    <div className="divide-y divide-slate-200 xl:hidden">
-                      {model.termCycleRows.map((row) => {
-                        const activeCycles = model.termCycleColumns.filter(
-                          (column) => Number(row.values[column] ?? 0) > 0,
-                        );
-                        return (
-                          <section
-                            key={`mobile-cycle-${row.applicationMonth}`}
-                            className="space-y-3 p-3 sm:p-4"
-                          >
-                            <div className="flex items-center justify-between gap-3">
-                              <strong className="text-sm text-[#0B3B66]">
-                                {monthStartLabel(row.applicationMonth)}
-                              </strong>
-                              <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-700">
-                                Total {brNumber(row.total)}
-                              </span>
-                            </div>
-                            <div>
-                              <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.06em] text-slate-500">
-                                Faturamento por ciclo
-                              </p>
-                              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4">
-                                {activeCycles.length ? (
-                                  activeCycles.map((column) => (
-                                    <div
-                                      key={column}
-                                      className="flex items-center justify-between rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs"
-                                    >
-                                      <span className="text-slate-500">
-                                        {monthLabel(column)}
-                                      </span>
-                                      <strong className="text-[#0B3B66]">
-                                        {brNumber(
-                                          Number(row.values[column] ?? 0),
-                                        )}
-                                      </strong>
-                                    </div>
-                                  ))
-                                ) : (
-                                  <p className="col-span-full text-xs text-slate-400">
-                                    Sem faturamento no período.
-                                  </p>
-                                )}
-                              </div>
-                            </div>
-                            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                              <div className="rounded-lg bg-emerald-50 p-2.5">
-                                <p className="text-[10px] text-emerald-700">
-                                  Total faturado
-                                </p>
-                                <strong className="text-sm text-emerald-800">
-                                  {brNumber(row.billed)}
-                                </strong>
-                              </div>
-                              <div className="rounded-lg bg-red-50 p-2.5">
-                                <p className="text-[10px] text-red-700">
-                                  Canc./Isento
-                                </p>
-                                <strong className="text-sm text-red-800">
-                                  {brNumber(row.cancelledOrExempt)}
-                                </strong>
-                              </div>
-                              <div className="rounded-lg bg-amber-50 p-2.5">
-                                <p className="text-[10px] text-amber-700">
-                                  Sem Status
-                                </p>
-                                <strong className="text-sm text-amber-800">
-                                  {brNumber(row.noStatus)}
-                                </strong>
-                              </div>
-                              <div className="rounded-lg bg-sky-50 p-2.5">
-                                <p className="text-[10px] text-sky-700">
-                                  Aguardando
-                                </p>
-                                <strong className="text-sm text-sky-800">
-                                  {brNumber(row.waiting)}
-                                </strong>
-                              </div>
-                            </div>
-                          </section>
-                        );
-                      })}
-                      <div className="grid grid-cols-2 gap-2 bg-[#123F69] p-3 text-white sm:grid-cols-5">
-                        <div>
-                          <p className="text-[10px] text-white/70">Faturado</p>
-                          <strong>{brNumber(model.termCycleTotals.billed)}</strong>
-                        </div>
-                        <div>
-                          <p className="text-[10px] text-white/70">Canc./Isento</p>
-                          <strong>
-                            {brNumber(model.termCycleTotals.cancelledOrExempt)}
-                          </strong>
-                        </div>
-                        <div>
-                          <p className="text-[10px] text-white/70">Sem Status</p>
-                          <strong>{brNumber(model.termCycleTotals.noStatus)}</strong>
-                        </div>
-                        <div>
-                          <p className="text-[10px] text-white/70">Aguardando</p>
-                          <strong>{brNumber(model.termCycleTotals.waiting)}</strong>
-                        </div>
-                        <div className="rounded-lg bg-white/10 px-2 py-1">
-                          <p className="text-[10px] text-white/70">Total geral</p>
-                          <strong>{brNumber(model.termCycleTotals.total)}</strong>
-                        </div>
-                      </div>
                     </div>
                   </div>
                 ) : (
@@ -7558,9 +8967,31 @@ export default function DashboardClient() {
                 <KpiCard
                   label="Matrículas únicas faturáveis"
                   value={brNumber(model.vcgFaturable)}
-                  note={`Forms e base Field consolidados, sem duplicidades · ${periodLabel}`}
+                  note={`Forms + Field, sem duplicidades · ${periodLabel}`}
                   icon={CircleDollarSign}
                   tone="green"
+                  detail={
+                    <div className="grid grid-cols-3 gap-2 text-center text-[10px]">
+                      <div>
+                        <p className="text-slate-500">Forms</p>
+                        <strong className="text-sm text-[#0B3B66]">
+                          {brNumber(model.vcgFaturableForms)}
+                        </strong>
+                      </div>
+                      <div className="border-x border-slate-200 px-1">
+                        <p className="text-slate-500">Só Field</p>
+                        <strong className="text-sm text-amber-700">
+                          {brNumber(model.vcgFaturableFieldOnly)}
+                        </strong>
+                      </div>
+                      <div>
+                        <p className="text-slate-500">Nas duas</p>
+                        <strong className="text-sm text-emerald-700">
+                          {brNumber(model.vcgFaturableOverlap)}
+                        </strong>
+                      </div>
+                    </div>
+                  }
                 />
                 <KpiCard
                   label="Efetividade"
@@ -7653,9 +9084,9 @@ export default function DashboardClient() {
                   subtitle={
                     vcgDay === "all"
                       ? month === "all"
-                        ? "Todos os meses · origem: Forms"
-                        : `${monthLabel(month)} · origem: Forms`
-                      : `${dateLabel(parseDate(vcgDay))} · origem: Forms`
+                        ? "Todos os meses · melhorias do Forms; faturáveis do Forms + Field"
+                        : `${monthLabel(month)} · melhorias do Forms; faturáveis do Forms + Field`
+                      : `${dateLabel(parseDate(vcgDay))} · melhorias do Forms; faturáveis do Forms + Field`
                   }
                 >
                   {model.formServicesVisible.length ? (
@@ -7673,7 +9104,7 @@ export default function DashboardClient() {
                                 {item.name === "Faturável" &&
                                 item.uniqueMatriculas !== null ? (
                                   <span className="mt-0.5 block text-[10px] font-normal text-slate-500">
-                                    {brNumber(item.uniqueMatriculas)} matrículas únicas no consolidado
+                                    {brNumber(model.vcgFaturableForms)} no Forms · {brNumber(model.vcgFaturableFieldOnly)} somente no Field · {brNumber(model.vcgFaturableOverlap)} nas duas fontes
                                   </span>
                                 ) : null}
                               </span>
@@ -7789,15 +9220,15 @@ export default function DashboardClient() {
                   icon={ClipboardCheck}
                 />
                 <KpiCard
-                  label="Termos de referência"
-                  value={brNumber(store.termReference.length)}
+                  label="Histórico Jan–Ago"
+                  value={brNumber(model.termCasesFromReference)}
                   note={
                     model.termCasesFromReference
-                      ? `${brNumber(model.termCasesFromReference)} O.S. completadas por não estar em nenhum export diário`
-                      : "Planilha de referência não carregada"
+                      ? "Fonte: Termos de Janeiro a Agosto"
+                      : "Arquivo Termos de Janeiro a Agosto não carregado"
                   }
                   icon={FileCheck2}
-                  tone={store.termReference.length ? "green" : undefined}
+                  tone={model.termCasesFromReference ? "green" : undefined}
                 />
               </div>
               <Panel
@@ -7960,8 +9391,13 @@ export default function DashboardClient() {
         </Button>
       ) : null}
       <footer className="border-t border-slate-200 bg-white px-3 py-4 text-center text-xs text-slate-500 sm:px-5">
-        Painel Executivo Interior Lagos · atualização local por Excel/CSV ·
-        critérios consolidados dos três dashboards Power BI
+        <p>
+          Painel Executivo Interior Lagos · atualização local por Excel/CSV ·
+          critérios consolidados dos três dashboards Power BI
+        </p>
+        <p className="mt-1 font-semibold text-slate-400">
+          Desenvolvido por AnalistaFJP
+        </p>
       </footer>
     </main>
   );
