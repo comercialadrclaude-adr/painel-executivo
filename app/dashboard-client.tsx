@@ -1913,8 +1913,37 @@ function buildRealizedImplantationRecords(
     if (connection && !realized.has(key))
       realized.set(key, { row, front: groupedFront, connection });
   });
+  // A frente da implantação vem da equipe que executou ("Recurso", ver
+  // activityFront); a frente do faturamento vem do "Nome Departamento" da
+  // linha faturada. Quando uma implantação executada pelo VCG é faturada no
+  // departamento de Serviços (ou o inverso), a chave "frente|matrícula" não
+  // casa e o faturamento simplesmente desaparece da frente que fez o
+  // serviço — o caso cai em Backlog com valor zero, mesmo já faturado.
+  //
+  // Quando a matrícula tem uma única frente executora, o faturamento dela é
+  // dessa frente, qualquer que seja o departamento do lançamento. Se as duas
+  // frentes implantaram a mesma matrícula, o casamento estrito por frente é
+  // mantido: aí cada lançamento já tem uma frente executora correspondente e
+  // reaproveitá-lo duplicaria o valor.
+  const realizedFrontsByConnection = new Map<string, Set<"Serviços" | "VCG">>();
+  realized.forEach(({ connection, front }) => {
+    const fronts = realizedFrontsByConnection.get(connection) ?? new Set();
+    fronts.add(front);
+    realizedFrontsByConnection.set(connection, fronts);
+  });
+  const billingForRecord = (
+    key: string,
+    record: { front: "Serviços" | "VCG"; connection: string },
+  ) => {
+    const strict = billingByFrontConnection.get(key);
+    if (strict || realizedFrontsByConnection.get(record.connection)?.size !== 1)
+      return strict;
+    return billingByFrontConnection.get(
+      `${record.front === "VCG" ? "Serviços" : "VCG"}|${record.connection}`,
+    );
+  };
   return [...realized.entries()].map(([key, record]) => {
-    const billing = billingByFrontConnection.get(key),
+    const billing = billingForRecord(key, record),
       serviceAvulsoValue = serviceAvulsoByConnection.get(record.connection),
       serviceAvulsoLocated = serviceAvulsoByConnection.has(record.connection),
       sourceCategory = text(
@@ -4340,14 +4369,21 @@ export default function DashboardClient() {
           : front.includes("VCG")
             ? ["VCG"]
             : ["Serviços", "VCG"];
+      const datesFor = (fronts: Array<"Serviços" | "VCG">) =>
+        fronts.flatMap(
+          (item) =>
+            implantationDatesByFrontConnection.get(`${item}|${connection}`) ??
+            [],
+        );
+      // forcedFront vem do departamento do lançamento, mas estas datas são
+      // indexadas pela frente que executou. Pelo mesmo desalinhamento tratado
+      // em buildRealizedImplantationRecords, um lançamento do departamento de
+      // Serviços referente a uma implantação VCG não encontraria data alguma
+      // e o caso sumiria de "implantações de outros meses". Não achando nada
+      // na frente forçada, procura-se a implantação nas duas frentes.
+      const dates = datesFor(selectedFronts);
       return (
-        selectedFronts
-          .flatMap(
-            (item) =>
-              implantationDatesByFrontConnection.get(
-                `${item}|${connection}`,
-              ) ?? [],
-          )
+        (dates.length ? dates : datesFor(["Serviços", "VCG"]))
           .filter(
             (date) =>
               monthKey(date) &&

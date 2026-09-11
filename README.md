@@ -334,6 +334,7 @@ Registros de outras cidades são descartados antes dos cálculos. Quando uma bas
 - O mês do faturamento é definido exclusivamente pela `Data de Encerramento`.
 - Cruza o Nº Ligação com as matrículas finalizadas na mesma frente, mesmo quando a implantação ocorreu antes do mês do faturamento.
 - A correspondência da frente no faturamento é: `IMPLANTAÇÃO DE LIGAÇÃO ÁGUA` = Serviços; `VEM COM A GENTE` = VCG.
+- A frente de uma implantação, porém, vem da equipe que executou (`Recurso`), não do departamento do lançamento. Quando a matrícula tem uma única frente executora, o faturamento dela é creditado a essa frente mesmo que o departamento aponte para a outra — era o caso de implantações do VCG faturadas em `IMPLANTAÇÃO DE LIGAÇÃO ÁGUA`, que apareciam como Backlog do VCG com valor zero. Se as duas frentes implantaram a mesma matrícula, o casamento estrito por departamento é mantido para não duplicar o valor.
 - No arquivo de Serviços Avulsos, cada linha física de `LIG. AGUA` é um lançamento faturado independente. Matrículas repetidas são contadas e seus valores são somados, inclusive quando matrícula e valor são idênticos.
 - O card de faturamento mensal conta lançamentos com `Valor Parcela` maior que zero; não conta matrículas distintas.
 - No cruzamento operacional das implantações finalizadas, a matrícula continua representando uma única implantação. Quando houver vários lançamentos para ela, todos os valores são somados sem multiplicar a implantação.
