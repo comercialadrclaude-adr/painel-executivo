@@ -6737,13 +6737,6 @@ export default function DashboardClient() {
                   tone="green"
                 />
                 <KpiCard
-                  label="Dias úteis restantes"
-                  value={brNumber(daysRemaining)}
-                  note="Dias úteis após hoje + 1 · considera segunda a sexta"
-                  icon={CalendarDays}
-                  tone="yellow"
-                />
-                <KpiCard
                   label={
                     month === "all"
                       ? "Total faturado de termos"
