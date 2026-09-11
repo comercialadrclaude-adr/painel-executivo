@@ -1,20 +1,42 @@
 {
-  // Export estático do Next.js. Esta configuração preserva o fluxo de
-  // publicação já validado no Cloudflare Workers Builds.
+  // O Worker serve o export estático do Next.js e também mantém o pequeno
+  // estado compartilhado usado para avisar os navegadores quando alguém
+  // atualiza o dashboard (/api/dashboard-update). Nenhuma linha das
+  // planilhas é enviada.
+  //
+  // Esta configuração é a mesma que provisionou o namespace do Durable
+  // Object "DashboardUpdate" (storage sqlite). Ela foi removida por engano
+  // em "Restaura publicação estática confiável do dashboard", deixando o
+  // namespace órfão: a partir daí TODO deploy passou a falhar em
+  // "orphaned_provisioned_namespace", e a produção ficou presa numa versão
+  // antiga porque nenhuma versão nova conseguia ser promovida. Restaurar a
+  // classe como entrada viva em `exports` é a correção recomendada pelo
+  // próprio erro do wrangler e mantém o estado compartilhado já existente
+  // — ao contrário do tombstone `state: "deleted"`, que apagaria a rota
+  // /api/dashboard-update que o dashboard-client.tsx consome.
   "name": "painel-executivo",
+  "main": "./worker.js",
   "compatibility_date": "2026-09-03",
   "assets": {
-    "directory": "./out"
+    "directory": "./out",
+    "binding": "ASSETS",
+    // Necessário para o worker.js interceptar o HTML e marcar como
+    // no-store; sem isso o Asset Worker responde antes e o HTML volta a
+    // poder ficar preso em cache no navegador.
+    "run_worker_first": true
   },
-  // "DashboardUpdate" (worker.js) ficou com um namespace de Durable Object
-  // já provisionado no Cloudflare de uma configuração anterior, mas esta
-  // config não declara `main`/`durable_objects` para ele — o deploy passou
-  // a falhar com "orphaned_provisioned_namespace" porque o Cloudflare via
-  // um namespace provisionado sem nenhuma classe viva correspondente.
-  // Este tombstone aposenta formalmente esse namespace órfão, sem apagar
-  // nenhum dado que já estivesse em uso (o worker.js nunca chegou a rodar
-  // em produção com esta config, que só serve os assets estáticos).
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "DASHBOARD_UPDATES",
+        "class_name": "DashboardUpdate"
+      }
+    ]
+  },
   "exports": {
-    "DashboardUpdate": { "type": "durable-object", "state": "deleted" }
+    "DashboardUpdate": {
+      "type": "durable-object",
+      "storage": "sqlite"
+    }
   }
 }
