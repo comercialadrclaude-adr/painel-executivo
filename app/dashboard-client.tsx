@@ -4489,37 +4489,72 @@ export default function DashboardClient() {
             period: record.period,
           }))
     ).filter((item) => item.value > 0);
+    // O "Vem Com a Gente" é o programa parcelado: a implantação é cobrada em
+    // 48x, então uma linha do Serviço Avulso com uma fração do valor cheio é
+    // parcela dele. O valor cheio é deduzido da mediana das próprias cobranças
+    // LIG AGUA carregadas — nada fixo no código, porque o valor muda por
+    // diâmetro e pavimento.
+    const serviceAvulsoChargeValues = serviceAvulsoRows
+      .filter(isWaterImplantationCharge)
+      .map((row) => numeric(val(row, "Valor Parcela")))
+      .filter((value) => value > 0)
+      .sort((a, b) => a - b);
+    const serviceAvulsoFullCharge =
+      serviceAvulsoChargeValues[
+        Math.floor(serviceAvulsoChargeValues.length / 2)
+      ] ?? 0;
+    const isServiceAvulsoInstallment = (value: number) =>
+      serviceAvulsoFullCharge > 0 && value < serviceAvulsoFullCharge / 2;
+
+    const billingCohortEntries = billingCohortRows.map((item) => {
+      const implantationDate = latestImplantationBeforeBilling(
+          item.connection,
+          item.period,
+        ),
+        implantationMonth = monthKey(implantationDate) || "",
+        fronts = implantationFrontsByConnection.get(item.connection),
+        executedFront = !fronts?.size
+          ? null
+          : [...fronts].some((name) => name.includes("VCG"))
+            ? ("VCG" as const)
+            : ("Serviços" as const),
+        // Sem implantação localizada nos arquivos carregados, uma parcela é
+        // creditada ao VCG; uma cobrança cheia continua sem frente, porque aí
+        // não há nada que a distinga de uma implantação de Serviços ainda não
+        // importada.
+        front =
+          executedFront ??
+          (isServiceAvulsoInstallment(item.value) ? ("VCG" as const) : null);
+      return {
+        ...item,
+        implantationMonth,
+        front,
+        installment: !executedFront && isServiceAvulsoInstallment(item.value),
+        fromOtherMonth: implantationMonth !== item.period,
+      };
+    });
+
     const billingByImplantationMonth = [
-      ...billingCohortRows
+      ...billingCohortEntries
         .reduce(
           (groups, item) => {
-            const implantationDate = latestImplantationBeforeBilling(
-                item.connection,
-                item.period,
-              ),
-              key = monthKey(implantationDate) || "",
-              fronts = implantationFrontsByConnection.get(item.connection),
-              front = !fronts?.size
-                ? null
-                : [...fronts].some((name) => name.includes("VCG"))
-                  ? ("VCG" as const)
-                  : ("Serviços" as const),
-              current = groups.get(key) ?? {
-                month: key,
-                services: new Set<string>(),
-                vcg: new Set<string>(),
-                connections: new Set<string>(),
-                launches: 0,
-                value: 0,
-              };
+            const current = groups.get(item.implantationMonth) ?? {
+              month: item.implantationMonth,
+              services: new Set<string>(),
+              vcg: new Set<string>(),
+              connections: new Set<string>(),
+              launches: 0,
+              value: 0,
+            };
             if (item.connection) {
               current.connections.add(item.connection);
-              if (front === "VCG") current.vcg.add(item.connection);
-              if (front === "Serviços") current.services.add(item.connection);
+              if (item.front === "VCG") current.vcg.add(item.connection);
+              if (item.front === "Serviços")
+                current.services.add(item.connection);
             }
             current.launches += 1;
             current.value += item.value;
-            return groups.set(key, current);
+            return groups.set(item.implantationMonth, current);
           },
           new Map<
             string,
@@ -4552,6 +4587,24 @@ export default function DashboardClient() {
             ? -1
             : 1,
       );
+
+    // Quanto do faturamento do período veio de implantações de OUTROS meses,
+    // por frente. É o número que faltava para o VCG: a coorte do mês mostra 1
+    // faturada, mas no período o VCG recebeu o faturamento de implantações
+    // anteriores, cuja cobrança só saiu agora.
+    const otherMonthsFrontMetrics = (target: "Serviços" | "VCG") => {
+      const rows = billingCohortEntries.filter(
+        (item) => item.fromOtherMonth && item.front === target,
+      );
+      return {
+        connections: new Set(rows.map((item) => item.connection).filter(Boolean))
+          .size,
+        installments: rows.filter((item) => item.installment).length,
+        value: rows.reduce((sum, item) => sum + item.value, 0),
+      };
+    };
+    const billingFromOtherMonthsServices = otherMonthsFrontMetrics("Serviços");
+    const billingFromOtherMonthsVcg = otherMonthsFrontMetrics("VCG");
 
     // A coorte de um mês encerrado fica fixa. Registros acrescentados depois
     // do fechamento não entram; um caso já fechado só pode sair do Backlog ou
@@ -5672,6 +5725,8 @@ export default function DashboardClient() {
       billedFromOtherMonths,
       billedFromOtherMonthsValue,
       billingByImplantationMonth,
+      billingFromOtherMonthsServices,
+      billingFromOtherMonthsVcg,
       billedValueSource: serviceAvulsoAvailableForPeriod
         ? "Serviço Avulso"
         : "Faturamento de implantações",
@@ -8020,6 +8075,17 @@ export default function DashboardClient() {
                           </strong>
                           Valor
                         </span>
+                        <span className="col-span-full min-w-0 border-t border-sky-100 pt-3">
+                          <strong className="block max-w-full break-words text-base leading-tight tabular-nums sm:text-lg">
+                            {brNumber(model.billingFromOtherMonthsServices.connections)}
+                            {" · "}
+                            {brCurrency(model.billingFromOtherMonthsServices.value)}
+                          </strong>
+                          Faturado de outros meses
+                          {model.billingFromOtherMonthsServices.installments
+                            ? ` · ${brNumber(model.billingFromOtherMonthsServices.installments)} parcela(s)`
+                            : ""}
+                        </span>
                       </div>
                     </div>
                     <div className="min-w-0 rounded-2xl border border-emerald-200 bg-gradient-to-br from-emerald-50/80 to-white p-4 shadow-sm">
@@ -8058,6 +8124,17 @@ export default function DashboardClient() {
                             {brCurrency(model.realizedBillingVcg.value)}
                           </strong>
                           Valor
+                        </span>
+                        <span className="col-span-full min-w-0 border-t border-emerald-100 pt-3">
+                          <strong className="block max-w-full break-words text-base leading-tight tabular-nums sm:text-lg">
+                            {brNumber(model.billingFromOtherMonthsVcg.connections)}
+                            {" · "}
+                            {brCurrency(model.billingFromOtherMonthsVcg.value)}
+                          </strong>
+                          Faturado de outros meses
+                          {model.billingFromOtherMonthsVcg.installments
+                            ? ` · ${brNumber(model.billingFromOtherMonthsVcg.installments)} parcela(s)`
+                            : ""}
                         </span>
                       </div>
                     </div>

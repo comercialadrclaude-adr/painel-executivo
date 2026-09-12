@@ -92,12 +92,16 @@ test("groups the period's billing by the month each matrícula was implanted", (
 
   // A chave do agrupamento é a implantação, não a referência da cobrança.
   assert.match(block, /latestImplantationBeforeBilling\(\s*item\.connection/);
-  assert.match(block, /key = monthKey\(implantationDate\) \|\| ""/);
+  assert.match(block, /implantationMonth = monthKey\(implantationDate\) \|\| ""/);
+  assert.match(block, /groups\.get\(item\.implantationMonth\)/);
   // Só lançamento com valor entra na coorte.
   assert.match(block, /\.filter\(\(item\) => item\.value > 0\)/);
   // Frente vem da implantação (equipe que executou), não da linha de cobrança.
   assert.match(block, /implantationFrontsByConnection\.get\(item\.connection\)/);
   assert.match(block, /\.some\(\(name\) => name\.includes\("VCG"\)\)/);
+  // "De outro mês" compara a implantação com a referência daquela cobrança,
+  // e não com o filtro de mês da tela — assim vale também em "todos os meses".
+  assert.match(block, /fromOtherMonth: implantationMonth !== item\.period/);
   // Matrícula repetida no mesmo mês conta uma vez; o valor soma.
   assert.match(block, /current\.connections\.add\(item\.connection\)/);
   assert.match(block, /current\.value \+= item\.value/);
@@ -109,4 +113,53 @@ test("surfaces the cohort on screen and in the workbook", () => {
   assert.match(source, /Implantação não localizada/);
   assert.match(source, /"Faturamento_Por_Mes_Implantacao"/);
   assert.match(source, /"Do período selecionado": item\.month === month/);
+});
+
+test("credits an unmatched installment to VCG, and a full charge to nobody", () => {
+  const block = source.slice(
+    source.indexOf("const serviceAvulsoChargeValues ="),
+    source.indexOf("const billingByImplantationMonth = ["),
+  );
+
+  // O valor cheio sai da mediana das próprias cobranças carregadas: ele muda
+  // por diâmetro e pavimento, então nada pode ficar fixo no código.
+  assert.match(block, /\.filter\(isWaterImplantationCharge\)/);
+  assert.match(
+    block,
+    /serviceAvulsoChargeValues\[\s*Math\.floor\(serviceAvulsoChargeValues\.length \/ 2\)/,
+  );
+  assert.match(
+    block,
+    /serviceAvulsoFullCharge > 0 && value < serviceAvulsoFullCharge \/ 2/,
+  );
+
+  // Sem implantação localizada: parcela vira VCG, cobrança cheia fica sem
+  // frente — nada a distingue de uma implantação de Serviços não importada.
+  assert.match(
+    block,
+    /executedFront \?\?\s*\(isServiceAvulsoInstallment\(item\.value\) \? \("VCG" as const\) : null\)/,
+  );
+  // A frente de quem executou sempre tem prioridade sobre a regra da parcela.
+  assert.match(block, /executedFront = !fronts\?\.size/);
+});
+
+test("reports what each front billed from other months", () => {
+  const block = source.slice(
+    source.indexOf("const otherMonthsFrontMetrics = ("),
+    source.indexOf("// A coorte de um mês encerrado fica fixa."),
+  );
+
+  assert.match(block, /item\.fromOtherMonth && item\.front === target/);
+  assert.match(block, /connections: new Set\(/);
+  assert.match(block, /installments: rows\.filter\(\(item\) => item\.installment\)/);
+  assert.match(block, /value: rows\.reduce/);
+  assert.match(source, /const billingFromOtherMonthsServices = otherMonthsFrontMetrics\("Serviços"\)/);
+  assert.match(source, /const billingFromOtherMonthsVcg = otherMonthsFrontMetrics\("VCG"\)/);
+
+  // A linha aparece nos dois blocos do painel de situação, sem substituir o
+  // contador "Faturadas", que segue sendo a coorte do próprio mês.
+  assert.match(source, /model\.billingFromOtherMonthsServices\.connections/);
+  assert.match(source, /model\.billingFromOtherMonthsVcg\.connections/);
+  assert.equal(source.match(/Faturado de outros meses/g)?.length, 2);
+  assert.match(source, /brNumber\(model\.realizedBillingVcg\.billed\)/);
 });
