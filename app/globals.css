@@ -148,35 +148,59 @@ button {
   container-type: inline-size;
 }
 
+/* Colunas de 1fr num grid, e não flex com grow. Com flex, o card órfão da
+   última linha esticava para preencher a faixa: em 1024px o quinto card do
+   Resumo ficava com 992px ao lado de quatro de 239px, e em 768px o quarto
+   card de Vendas ia a 736px contra 237px dos outros. No grid todos os cards
+   têm exatamente a largura da coluna, em qualquer linha. */
 .dashboard-kpi-grid {
-  display: flex !important;
-  flex-wrap: wrap;
-  align-items: stretch;
-}
-
-.dashboard-kpi-grid > * {
-  flex: 1 1 min(100%, 13.5rem);
-  min-width: 0;
-}
-
-@media (min-width: 1280px) {
-  .dashboard-kpi-grid > * {
-    flex-basis: 15rem;
-  }
-}
-
-.implantation-kpi-grid {
   grid-template-columns: repeat(1, minmax(0, 1fr));
 }
 
 @media (min-width: 640px) {
-  .implantation-kpi-grid {
+  .dashboard-kpi-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
+@media (min-width: 960px) {
+  .dashboard-kpi-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
 @media (min-width: 1280px) {
-  .implantation-kpi-grid {
+  .dashboard-kpi-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+/* Uma grade de cinco ganha a quinta coluna assim que couber, para não deixar
+   um card sozinho na segunda linha. O atributo vem do JSX e acompanha a
+   quantidade real de cards da grade. */
+@media (min-width: 1440px) {
+  .dashboard-kpi-grid[data-cards="5"] {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+
+/* Grade das faixas de quatro e oito cards da aba Vendas e Implantação: as
+   duas usam a mesma classe para que os cards das duas faixas tenham a mesma
+   largura na mesma tela. A quarta coluna entra em 1024px — antes só em
+   1280px, o que deixava dois cards de 490px num notebook comum enquanto a
+   faixa de cima já mostrava quatro. */
+.dashboard-kpi-grid-quad {
+  grid-template-columns: repeat(1, minmax(0, 1fr));
+}
+
+@media (min-width: 640px) {
+  .dashboard-kpi-grid-quad {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1024px) {
+  .dashboard-kpi-grid-quad {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }

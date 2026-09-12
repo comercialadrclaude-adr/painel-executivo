@@ -174,7 +174,14 @@ test("shows quantity and value billed from implantations of other months", async
   assert.match(dashboard, /const latestImplantationBeforeBilling/);
   assert.match(dashboard, /monthKey\(implantationDate\) !== billingPeriod/);
   assert.match(dashboard, /billedFromOtherMonthsValue/);
-  assert.match(dashboard, /Implantações de outros meses/);
+  // O bloco que ficava dentro do KpiCard "Total faturado de implantação"
+  // saiu: a mesma informação já aparecia no painel de coorte por mês e na
+  // linha por frente, e o card com detalhe deixava a segunda faixa da aba
+  // 28% mais alta que a primeira. Os dois lugares que restaram precisam
+  // continuar existindo.
+  assert.match(dashboard, /billedOtherPeriodLabel/);
+  assert.match(dashboard, /model\.billingByImplantationMonth\.map/);
+  assert.doesNotMatch(dashboard, /detail=\{[\s\S]{0,200}Implantações de outros meses/);
 });
 
 test("deduplicates Faturável by matricula and month", async () => {

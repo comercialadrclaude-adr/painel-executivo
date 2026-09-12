@@ -107,7 +107,16 @@ test("uses fluid card grids without squeezing status labels", async () => {
   assert.match(dashboard, /dashboard-kpi-grid/);
   assert.match(css, /\.front-status-layout[\s\S]*auto-fit[\s\S]*28rem/);
   assert.match(css, /\.front-status-metrics[\s\S]*auto-fit[\s\S]*8rem/);
-  assert.match(css, /\.dashboard-kpi-grid[\s\S]*auto-fit/);
+  // Os cards de indicador usam colunas de 1fr, não auto-fit com grow: todo
+  // card tem exatamente a largura da coluna, inclusive na última linha
+  // incompleta. Com flex-grow, o quinto card do Resumo esticava para 992px
+  // em 1024px de tela, ao lado de quatro de 239px.
+  assert.match(css, /\.dashboard-kpi-grid \{[\s\S]*?repeat\(1, minmax\(0, 1fr\)\)/);
+  assert.doesNotMatch(css, /\.dashboard-kpi-grid \{[^}]*flex/);
+  assert.match(
+    css,
+    /@media \(min-width: 1440px\)[\s\S]*?\.dashboard-kpi-grid\[data-cards="5"\][\s\S]*?repeat\(5,/,
+  );
   assert.match(css, /word-break:\s*normal/);
 });
 
@@ -154,10 +163,15 @@ test("uses a balanced implantation card grid", async () => {
     readFile(`${root}/app/globals.css`, "utf8"),
   ]);
 
-  assert.match(dashboard, /implantation-kpi-grid grid gap-3/);
+  // Vendas e Implantação compartilham a mesma grade para que os cards das
+  // duas faixas tenham a mesma largura na mesma tela.
+  assert.equal(
+    dashboard.match(/dashboard-kpi-grid-quad grid gap-3/g)?.length,
+    2,
+  );
   assert.match(
     css,
-    /@media \(min-width: 1280px\)[\s\S]*\.implantation-kpi-grid[\s\S]*repeat\(4,/,
+    /@media \(min-width: 1024px\)[\s\S]*?\.dashboard-kpi-grid-quad[\s\S]*?repeat\(4,/,
   );
 });
 

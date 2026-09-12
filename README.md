@@ -348,6 +348,9 @@ Registros de outras cidades são descartados antes dos cálculos. Quando uma bas
 ### Adaptação de tela
 
 - Cabeçalho, filtros, cartões, gráficos e botões reorganizam-se em celular, tablet, notebook e monitor amplo.
+- Os cards de indicador usam colunas de `1fr` num grid, não flex com `grow`: todo card tem exatamente a largura da coluna, inclusive na última linha incompleta. Com flex, o card órfão esticava para preencher a faixa — em 1024px o quinto card do Resumo ficava com 992px ao lado de quatro de 239px, e em 768px o quarto card de Vendas ia a 736px contra 237px dos outros.
+- Colunas por faixa: `dashboard-kpi-grid` vai de 1 a 4 colunas (640px, 960px, 1280px) e ganha a quinta em 1440px quando a grade tem cinco cards (`data-cards="5"`), para não deixar um card sozinho na segunda linha. `dashboard-kpi-grid-quad` vai de 1 a 4 colunas (640px, 1024px) e é usada nas duas faixas da aba Vendas e Implantação, de modo que os cards das duas tenham a mesma largura na mesma tela.
+- O KpiCard "Total faturado de implantação" não carrega mais o detalhamento de implantações de outros meses: ele deixava a segunda faixa da aba 28% mais alta que a primeira, e a informação já aparece no painel de coorte por mês e na linha por frente.
 - Venda e Implantação compartilham uma única aba, mas permanecem em seções visuais independentes, com cores, títulos e indicadores próprios.
 - As médias diárias de Vendas, Implantação Serviços e Implantação VCG ficam em uma faixa compacta de apoio ao supervisor, fora dos cards principais.
 - **Faturamento deste mês** representa o valor das implantações realizadas no período selecionado; **Total faturado no mês** inclui todos os lançamentos da referência, inclusive implantações abertas em outros meses.

@@ -7,7 +7,7 @@ const root = fileURLToPath(new URL("..", import.meta.url));
 
 // "Situação das implantações finalizadas" repetia Faturadas, Não faturadas
 // — Social, Backlog e Clientes sem cadastro, que já aparecem no
-// implantation-kpi-grid logo acima na mesma aba. Os quatro cards foram
+// dashboard-kpi-grid-quad logo acima na mesma aba. Os quatro cards foram
 // removidos dali; o card de Faturamento (não duplicado) e o detalhamento
 // por Serviços/VCG continuam.
 test("stops repeating the implantation status totals already shown in the KPI grid", async () => {
@@ -16,7 +16,7 @@ test("stops repeating the implantation status totals already shown in the KPI gr
     "utf8",
   );
 
-  const kpiGridStart = dashboard.indexOf("implantation-kpi-grid grid gap-3");
+  const kpiGridStart = dashboard.lastIndexOf("dashboard-kpi-grid-quad grid gap-3");
   const panelStart = dashboard.indexOf(
     'title="Situação das implantações finalizadas"',
   );

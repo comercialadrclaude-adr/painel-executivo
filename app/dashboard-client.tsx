@@ -7087,7 +7087,7 @@ export default function DashboardClient() {
               data-print-first
               data-print-title="1. Resumo Executivo"
             >
-              <div className="dashboard-kpi-grid grid gap-3">
+              <div className="dashboard-kpi-grid grid gap-3" data-cards="5">
                 <KpiCard
                   label="Total de vendas"
                   value={brNumber(model.salesTotal)}
@@ -7726,7 +7726,7 @@ export default function DashboardClient() {
                     </Badge>
                   ) : null}
                 </div>
-              <div className="dashboard-kpi-grid grid gap-3">
+              <div className="dashboard-kpi-grid-quad grid gap-3">
                 <KpiCard
                   label="Total de vendas"
                   value={brNumber(model.salesTotal)}
@@ -7888,7 +7888,7 @@ export default function DashboardClient() {
                     </Badge>
                   ) : null}
                 </div>
-              <div className="implantation-kpi-grid grid gap-3">
+              <div className="dashboard-kpi-grid-quad grid gap-3">
                 <KpiCard
                   label="Implantações"
                   value={brNumber(model.implantationTotal)}
@@ -7950,32 +7950,7 @@ export default function DashboardClient() {
                   note={
                     month === "all"
                       ? `${brNumber(model.billed)} lançamentos · todas as referências carregadas`
-                      : `${brNumber(model.billed)} lançamentos · inclui abertas em outros meses`
-                  }
-                  detail={
-                    <div>
-                      <p className="text-[10px] font-bold tracking-[0.06em] text-slate-500 uppercase">
-                        Implantações de outros meses
-                      </p>
-                      <div className="mt-2 grid grid-cols-2 gap-3">
-                        <div>
-                          <strong className="block text-lg text-[#0B3B66] tabular-nums">
-                            {brNumber(model.billedFromOtherMonths)}
-                          </strong>
-                          <span className="text-[11px] text-slate-500">
-                            matrículas
-                          </span>
-                        </div>
-                        <div className="min-w-0 border-l border-slate-200 pl-3">
-                          <strong className="block break-words text-sm leading-tight text-[#0B3B66] tabular-nums">
-                            {brCurrency(model.billedFromOtherMonthsValue)}
-                          </strong>
-                          <span className="text-[11px] text-slate-500">
-                            valor
-                          </span>
-                        </div>
-                      </div>
-                    </div>
+                      : `${brNumber(model.billed)} lançamentos · inclui implantações de outros meses`
                   }
                   icon={CircleDollarSign}
                 />
