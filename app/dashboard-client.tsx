@@ -5949,6 +5949,19 @@ export default function DashboardClient() {
   }, [model]);
   const periodLabel =
     month === "all" ? "todos os meses" : monthLabel(month);
+  // "Faturadas" e "Valor" nos blocos de frente sempre foram a coorte do mês
+  // selecionado, mas o rótulo não dizia — ao lado da linha de outros meses,
+  // ficava ambíguo qual das duas era qual. Em "todos os meses" não existe um
+  // mês de referência único, então a comparação se dá contra a referência de
+  // cada cobrança.
+  const billedThisPeriodLabel =
+    month === "all"
+      ? "Faturado · implantação no mês da própria cobrança"
+      : `Faturado · implantações de ${periodLabel}`;
+  const billedOtherPeriodLabel =
+    month === "all"
+      ? "Faturado · implantação em mês anterior ao da cobrança"
+      : "Faturado · implantações de outros meses";
   const activeTabLabel =
     {
       resumo: "Resumo executivo",
@@ -8073,7 +8086,7 @@ export default function DashboardClient() {
                           <strong className="block max-w-full break-words text-base leading-tight tabular-nums sm:text-lg">
                             {brCurrency(model.realizedBillingServices.value)}
                           </strong>
-                          Valor
+                          {billedThisPeriodLabel}
                         </span>
                         <span className="col-span-full min-w-0 border-t border-sky-100 pt-3">
                           <strong className="block max-w-full break-words text-base leading-tight tabular-nums sm:text-lg">
@@ -8081,7 +8094,7 @@ export default function DashboardClient() {
                             {" · "}
                             {brCurrency(model.billingFromOtherMonthsServices.value)}
                           </strong>
-                          Faturado de outros meses
+                          {billedOtherPeriodLabel}
                           {model.billingFromOtherMonthsServices.installments
                             ? ` · ${brNumber(model.billingFromOtherMonthsServices.installments)} parcela(s)`
                             : ""}
@@ -8123,7 +8136,7 @@ export default function DashboardClient() {
                           <strong className="block max-w-full break-words text-base leading-tight tabular-nums sm:text-lg">
                             {brCurrency(model.realizedBillingVcg.value)}
                           </strong>
-                          Valor
+                          {billedThisPeriodLabel}
                         </span>
                         <span className="col-span-full min-w-0 border-t border-emerald-100 pt-3">
                           <strong className="block max-w-full break-words text-base leading-tight tabular-nums sm:text-lg">
@@ -8131,7 +8144,7 @@ export default function DashboardClient() {
                             {" · "}
                             {brCurrency(model.billingFromOtherMonthsVcg.value)}
                           </strong>
-                          Faturado de outros meses
+                          {billedOtherPeriodLabel}
                           {model.billingFromOtherMonthsVcg.installments
                             ? ` · ${brNumber(model.billingFromOtherMonthsVcg.installments)} parcela(s)`
                             : ""}
@@ -8264,7 +8277,15 @@ export default function DashboardClient() {
                       })}
                     </div>
                     <p className="mt-2 text-[11px] text-slate-500">
-                      Backlog = finalizadas, não Social, com nome válido e sem faturamento. Clientes sem cadastro = demais finalizadas não Social sem nome válido.
+                      Backlog = finalizadas, não Social, com nome válido e sem faturamento. Clientes sem cadastro = demais finalizadas não Social sem nome válido.{" "}
+                      <strong>Faturadas</strong> e o valor logo abaixo contam
+                      somente implantações finalizadas{" "}
+                      {month === "all"
+                        ? "cuja cobrança saiu na referência do próprio mês"
+                        : `em ${periodLabel}`}
+                      ; o faturamento de implantações anteriores, cuja cobrança
+                      só saiu agora, fica na última linha de cada frente e não
+                      entra nesses quatro contadores.
                     </p>
                   </div>
                 </Panel>

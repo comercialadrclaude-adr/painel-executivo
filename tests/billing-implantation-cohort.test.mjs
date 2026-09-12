@@ -160,6 +160,37 @@ test("reports what each front billed from other months", () => {
   // contador "Faturadas", que segue sendo a coorte do próprio mês.
   assert.match(source, /model\.billingFromOtherMonthsServices\.connections/);
   assert.match(source, /model\.billingFromOtherMonthsVcg\.connections/);
-  assert.equal(source.match(/Faturado de outros meses/g)?.length, 2);
   assert.match(source, /brNumber\(model\.realizedBillingVcg\.billed\)/);
+});
+
+test("says in the legend which billing belongs to the selected period", () => {
+  // Os dois valores ficam um embaixo do outro no mesmo bloco; sem rótulo
+  // explícito não dá para saber qual é a coorte do mês e qual é a anterior.
+  assert.match(
+    source,
+    /billedThisPeriodLabel =[\s\S]*?`Faturado · implantações de \$\{periodLabel\}`/,
+  );
+  assert.match(
+    source,
+    /billedOtherPeriodLabel =[\s\S]*?"Faturado · implantações de outros meses"/,
+  );
+  // Em "todos os meses" não existe um mês único de referência: a comparação
+  // passa a ser contra a referência de cada cobrança.
+  assert.match(source, /"Faturado · implantação no mês da própria cobrança"/);
+  assert.match(
+    source,
+    /"Faturado · implantação em mês anterior ao da cobrança"/,
+  );
+
+  // Cada rótulo é usado uma vez por frente.
+  assert.equal(source.match(/\{billedThisPeriodLabel\}/g)?.length, 2);
+  assert.equal(source.match(/\{billedOtherPeriodLabel\}/g)?.length, 2);
+  assert.doesNotMatch(source, /^\s*Valor$/m);
+
+  // E a nota do painel diz que os quatro contadores são só a coorte do mês.
+  assert.match(
+    source,
+    /<strong>Faturadas<\/strong> e o valor logo abaixo contam/,
+  );
+  assert.match(source, /não\s*\n?\s*entra nesses quatro contadores/);
 });
