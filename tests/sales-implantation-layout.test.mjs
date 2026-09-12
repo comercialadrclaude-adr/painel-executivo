@@ -228,29 +228,45 @@ test("renders the implantation city ranking as vertical columns", async () => {
   assert.match(panel, /position="top"/);
 });
 
-test("stacks the full-width implantation ranking above the situação panel", async () => {
+test("puts the city ranking second to last among the implantation panels", async () => {
   const dashboard = await readFile(
     `${root}/app/dashboard-client.tsx`,
     "utf8",
   );
-  const ranking = dashboard.indexOf(
-    'title="Ranking de implantações por cidade"',
+  // O value="termos" do botão da aba aparece antes do conteúdo, então o
+  // fim do recorte precisa ser procurado a partir do início da seção.
+  const inicio = dashboard.indexOf(
+    'data-print-title="3. Vendas e Implantação"',
   );
-  // "Resultado das implantações por frente" foi restaurado como "Situação
-  // das implantações finalizadas" (commit "Restaura visuais e integra
-  // metas por frente"), mas continua empilhado logo abaixo do ranking.
-  const status = dashboard.indexOf(
-    'title="Situação das implantações finalizadas"',
+  const secao = dashboard.slice(
+    inicio,
+    dashboard.indexOf('value="termos"', inicio),
   );
-  const wrapper = dashboard.slice(
-    dashboard.lastIndexOf('<div className="grid', ranking),
-    ranking,
+  const posicao = (titulo) => secao.indexOf(`title="${titulo}"`);
+
+  const ordem = [
+    "Situação das implantações finalizadas",
+    "Faturamento do período por mês de implantação",
+    "Revisão dos casos VCG sem faturamento",
+    "Ranking de implantações por cidade",
+    "Implantações Social por cidade",
+  ];
+  ordem.forEach((titulo) => assert.ok(posicao(titulo) > 0, titulo));
+  ordem.slice(1).forEach((titulo, indice) =>
+    assert.ok(
+      posicao(ordem[indice]) < posicao(titulo),
+      `${ordem[indice]} deveria vir antes de ${titulo}`,
+    ),
   );
 
-  assert.ok(ranking > 0);
-  assert.ok(status > ranking);
-  assert.match(wrapper, /className="grid gap-5"/);
-  assert.doesNotMatch(wrapper, /grid-cols/);
+  // O ranking é o penúltimo painel: só "Implantações Social por cidade"
+  // vem depois dele. "Revisão dos casos VCG" é condicional, então some
+  // quando não há caso — e o ranking continua penúltimo.
+  assert.equal(posicao(ordem.at(-2)), posicao("Ranking de implantações por cidade"));
+  assert.ok(
+    posicao("Ranking de implantações por cidade") <
+      posicao("Implantações Social por cidade"),
+  );
 });
 
 test("keeps implantation status detail split by Serviços and VCG without duplicating the top KPI cards", async () => {

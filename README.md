@@ -356,6 +356,7 @@ Registros de outras cidades são descartados antes dos cálculos. Quando uma bas
 - Venda e Implantação compartilham uma única aba, mas permanecem em seções visuais independentes, com cores, títulos e indicadores próprios.
 - As médias diárias de Vendas, Implantação Serviços e Implantação VCG ficam em uma faixa compacta de apoio ao supervisor, fora dos cards principais.
 - **Faturamento deste mês** representa o valor das implantações realizadas no período selecionado; **Total faturado no mês** inclui todos os lançamentos da referência, inclusive implantações abertas em outros meses.
+- Na aba Vendas e Implantação, os painéis de implantação seguem esta ordem: situação das finalizadas, faturamento por mês de implantação, revisão dos casos VCG, ranking por cidade e implantações Social por cidade. O ranking é o penúltimo — a revisão do VCG é condicional e, quando não há caso, o ranking continua penúltimo.
 - Implantações Social por cidade usa colunas agrupadas para comparar Serviços e VCG; em telas estreitas, somente o gráfico possui rolagem horizontal.
 - Vendas por origem usa colunas verticais para comparar Venda comercial, Faturável e Outros Canais.
 - A fila de ação dos termos combina informações relacionadas em seis colunas responsivas, sem barra de rolagem horizontal.

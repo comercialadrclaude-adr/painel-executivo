@@ -7965,56 +7965,6 @@ export default function DashboardClient() {
               </div>
               <div className="grid gap-5">
                 <Panel
-                  title="Ranking de implantações por cidade"
-                  subtitle={`Implantações finalizadas em ${periodLabel} · top 10 cidades${model.monthlyClosureApplied ? " · mês fechado" : ""}`}
-                >
-                  <div className="h-[300px] sm:h-[350px]">
-                    <ResponsiveContainer width="100%" height="100%">
-                      <BarChart
-                        data={model.byCity}
-                        margin={{ top: 28, right: 12, bottom: 76, left: 4 }}
-                      >
-                        <CartesianGrid
-                          strokeDasharray="3 3"
-                          stroke="#E2E8F0"
-                          vertical={false}
-                        />
-                        <XAxis
-                          dataKey="city"
-                          type="category"
-                          interval={0}
-                          angle={-38}
-                          textAnchor="end"
-                          height={92}
-                          tickMargin={8}
-                          tick={{ fontSize: 10, fill: "#475569" }}
-                          tickFormatter={compactCityChartLabel}
-                        />
-                        <YAxis
-                          type="number"
-                          allowDecimals={false}
-                          width={42}
-                          tick={{ fontSize: 10 }}
-                        />
-                        <Tooltip content={<ChartTip />} />
-                        <Bar isAnimationActive={false}
-                          dataKey="implantations"
-                          name="Implantações"
-                          fill={COLORS.green}
-                          radius={[8, 8, 0, 0]}
-                          maxBarSize={76}
-                        >
-                          <LabelList
-                            dataKey="implantations"
-                            position="top"
-                            className="fill-slate-700 text-[10px] font-semibold"
-                          />
-                        </Bar>
-                      </BarChart>
-                    </ResponsiveContainer>
-                  </div>
-                </Panel>
-                <Panel
                   title="Situação das implantações finalizadas"
                   subtitle={`Implantações finalizadas em ${periodLabel} · cruzamento pela matrícula e pela frente. Faturadas, Social, Backlog e sem cadastro já aparecem nos cards no topo da aba — aqui vai direto para o detalhamento por Serviços e VCG.`}
                 >
@@ -8479,6 +8429,56 @@ export default function DashboardClient() {
                   ) : null}
                 </Panel>
               ) : null}
+              <Panel
+                title="Ranking de implantações por cidade"
+                subtitle={`Implantações finalizadas em ${periodLabel} · top 10 cidades${model.monthlyClosureApplied ? " · mês fechado" : ""}`}
+              >
+                <div className="h-[300px] sm:h-[350px]">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart
+                      data={model.byCity}
+                      margin={{ top: 28, right: 12, bottom: 76, left: 4 }}
+                    >
+                      <CartesianGrid
+                        strokeDasharray="3 3"
+                        stroke="#E2E8F0"
+                        vertical={false}
+                      />
+                      <XAxis
+                        dataKey="city"
+                        type="category"
+                        interval={0}
+                        angle={-38}
+                        textAnchor="end"
+                        height={92}
+                        tickMargin={8}
+                        tick={{ fontSize: 10, fill: "#475569" }}
+                        tickFormatter={compactCityChartLabel}
+                      />
+                      <YAxis
+                        type="number"
+                        allowDecimals={false}
+                        width={42}
+                        tick={{ fontSize: 10 }}
+                      />
+                      <Tooltip content={<ChartTip />} />
+                      <Bar isAnimationActive={false}
+                        dataKey="implantations"
+                        name="Implantações"
+                        fill={COLORS.green}
+                        radius={[8, 8, 0, 0]}
+                        maxBarSize={76}
+                      >
+                        <LabelList
+                          dataKey="implantations"
+                          position="top"
+                          className="fill-slate-700 text-[10px] font-semibold"
+                        />
+                      </Bar>
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              </Panel>
               <Panel
                 title="Implantações Social por cidade"
                 subtitle={`Implantações finalizadas na categoria Social em ${periodLabel} · Serviços e VCG`}
