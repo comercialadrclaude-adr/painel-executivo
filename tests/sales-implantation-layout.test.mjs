@@ -106,16 +106,48 @@ test("uses fluid card grids without squeezing status labels", async () => {
   assert.match(css, /\.implantation-summary-metrics[\s\S]*auto-fit[\s\S]*7rem/);
   assert.match(dashboard, /dashboard-kpi-grid/);
   assert.match(css, /\.front-status-layout[\s\S]*auto-fit[\s\S]*28rem/);
-  assert.match(css, /\.front-status-metrics[\s\S]*auto-fit[\s\S]*8rem/);
+  // Duas colunas fixas: os quatro indicadores de cada frente ficam 2 em cima
+  // e 2 embaixo. Com auto-fit cabiam três na primeira linha e um sozinho na
+  // segunda, deixando os blocos Serviços e VCG visualmente desiguais.
+  assert.match(
+    css,
+    /\.front-status-metrics \{[^}]*repeat\(2, minmax\(0, 1fr\)\)/,
+  );
+  assert.doesNotMatch(css, /\.front-status-metrics \{[^}]*auto-fit/);
   // Os cards de indicador usam colunas de 1fr, não auto-fit com grow: todo
   // card tem exatamente a largura da coluna, inclusive na última linha
   // incompleta. Com flex-grow, o quinto card do Resumo esticava para 992px
   // em 1024px de tela, ao lado de quatro de 239px.
   assert.match(css, /\.dashboard-kpi-grid \{[\s\S]*?repeat\(1, minmax\(0, 1fr\)\)/);
   assert.doesNotMatch(css, /\.dashboard-kpi-grid \{[^}]*flex/);
+  // data-cards limita as colunas à quantidade de cards da faixa, para que
+  // uma faixa de dois ou três ocupe a largura toda dividida entre eles.
   assert.match(
     css,
-    /@media \(min-width: 1440px\)[\s\S]*?\.dashboard-kpi-grid\[data-cards="5"\][\s\S]*?repeat\(5,/,
+    /@media \(min-width: 640px\)[\s\S]*?\.dashboard-kpi-grid\[data-cards="2"\],\s*\.dashboard-kpi-grid\[data-cards="3"\][\s\S]*?repeat\(2,/,
+  );
+  assert.match(
+    css,
+    /@media \(min-width: 960px\)[\s\S]*?\.dashboard-kpi-grid\[data-cards="3"\][\s\S]*?repeat\(3,/,
+  );
+  // No Resumo, os três indicadores de produção ficam em cima e os dois
+  // valores faturados numa faixa própria embaixo.
+  assert.match(dashboard, /data-cards="3"/);
+  assert.match(dashboard, /data-cards="2"/);
+  const resumo = dashboard.slice(
+    dashboard.indexOf('data-print-title="1. Resumo Executivo"'),
+    dashboard.indexOf('data-print-title="2. Insights'),
+  );
+  assert.ok(
+    resumo.indexOf('data-cards="3"') <
+      resumo.indexOf('label="Total faturado de implantação"'),
+  );
+  assert.ok(
+    resumo.indexOf('data-cards="2"') <
+      resumo.indexOf('label="Total faturado de implantação"'),
+  );
+  assert.ok(
+    resumo.indexOf('data-cards="3"') < resumo.indexOf('data-cards="2"'),
   );
   assert.match(css, /word-break:\s*normal/);
 });

@@ -7087,44 +7087,52 @@ export default function DashboardClient() {
               data-print-first
               data-print-title="1. Resumo Executivo"
             >
-              <div className="dashboard-kpi-grid grid gap-3" data-cards="5">
-                <KpiCard
-                  label="Total de vendas"
-                  value={brNumber(model.salesTotal)}
-                  note={`${periodLabel} · ${brNumber(model.commercial)} Comercial + ${brNumber(model.vcgSales)} Faturável · Outros ${brNumber(model.otherSales)} fora do total`}
-                  icon={TrendingUp}
-                />
-                <KpiCard
-                  label="Implantações"
-                  value={brNumber(model.implantationTotal)}
-                  note={`${brNumber(model.implServices)} serviços · ${brNumber(model.implVcg)} VCG`}
-                  icon={Building2}
-                  tone="green"
-                />
-                <KpiCard
-                  label="Termos aplicados"
-                  value={brNumber(model.termsProduced)}
-                  note={`${brNumber(model.termServices)} Comercial · ${brNumber(model.termVcg)} VCG${model.adjustedAppliedEnabled ? " · histórico ajustado" : ""}`}
-                  icon={ClipboardCheck}
-                />
-                <KpiCard
-                  label="Total faturado de implantação"
-                  value={brCurrency(model.billedValue)}
-                  note={`${brNumber(model.billed)} lançamentos · ${model.billedValueSource}`}
-                  icon={CircleDollarSign}
-                  tone="green"
-                />
-                <KpiCard
-                  label={
-                    month === "all"
-                      ? "Total faturado de termos"
-                      : "Termos faturados no mês"
-                  }
-                  value={brCurrency(model.termDashboardNegotiatedValue)}
-                  note={`${brNumber(model.termDashboardBilledInPeriod)} O.S. da pasta Faturamento Termos`}
-                  icon={FileCheck2}
-                  tone="green"
-                />
+              <div className="grid gap-3">
+                {/* Os dois cards de faturamento ficam numa faixa própria
+                    embaixo: os três indicadores de produção dividem a
+                    largura toda em cima, e os dois valores em reais dividem
+                    a de baixo. */}
+                <div className="dashboard-kpi-grid grid gap-3" data-cards="3">
+                  <KpiCard
+                    label="Total de vendas"
+                    value={brNumber(model.salesTotal)}
+                    note={`${periodLabel} · ${brNumber(model.commercial)} Comercial + ${brNumber(model.vcgSales)} Faturável · Outros ${brNumber(model.otherSales)} fora do total`}
+                    icon={TrendingUp}
+                  />
+                  <KpiCard
+                    label="Implantações"
+                    value={brNumber(model.implantationTotal)}
+                    note={`${brNumber(model.implServices)} serviços · ${brNumber(model.implVcg)} VCG`}
+                    icon={Building2}
+                    tone="green"
+                  />
+                  <KpiCard
+                    label="Termos aplicados"
+                    value={brNumber(model.termsProduced)}
+                    note={`${brNumber(model.termServices)} Comercial · ${brNumber(model.termVcg)} VCG${model.adjustedAppliedEnabled ? " · histórico ajustado" : ""}`}
+                    icon={ClipboardCheck}
+                  />
+                </div>
+                <div className="dashboard-kpi-grid grid gap-3" data-cards="2">
+                  <KpiCard
+                    label="Total faturado de implantação"
+                    value={brCurrency(model.billedValue)}
+                    note={`${brNumber(model.billed)} lançamentos · ${model.billedValueSource}`}
+                    icon={CircleDollarSign}
+                    tone="green"
+                  />
+                  <KpiCard
+                    label={
+                      month === "all"
+                        ? "Total faturado de termos"
+                        : "Termos faturados no mês"
+                    }
+                    value={brCurrency(model.termDashboardNegotiatedValue)}
+                    note={`${brNumber(model.termDashboardBilledInPeriod)} O.S. da pasta Faturamento Termos`}
+                    icon={FileCheck2}
+                    tone="green"
+                  />
+                </div>
               </div>
               <div className="grid gap-5">
                 <Panel

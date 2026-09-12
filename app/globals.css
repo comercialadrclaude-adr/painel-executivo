@@ -175,9 +175,27 @@ button {
   }
 }
 
+/* O atributo data-cards vem do JSX e acompanha a quantidade real de cards da
+   grade. Ele limita as colunas à quantidade de cards, para que uma faixa de
+   dois ou três ocupe a largura toda dividida entre eles em vez de deixar
+   colunas vazias à direita. Como o seletor de atributo tem especificidade
+   maior que a classe sozinha, estas regras valem daí para cima sem precisar
+   ser repetidas em cada breakpoint. */
+@media (min-width: 640px) {
+  .dashboard-kpi-grid[data-cards="2"],
+  .dashboard-kpi-grid[data-cards="3"] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 960px) {
+  .dashboard-kpi-grid[data-cards="3"] {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
 /* Uma grade de cinco ganha a quinta coluna assim que couber, para não deixar
-   um card sozinho na segunda linha. O atributo vem do JSX e acompanha a
-   quantidade real de cards da grade. */
+   um card sozinho na segunda linha. */
 @media (min-width: 1440px) {
   .dashboard-kpi-grid[data-cards="5"] {
     grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -229,8 +247,11 @@ button {
   container-type: inline-size;
 }
 
+/* Duas colunas fixas: os quatro indicadores de cada frente ficam 2 em cima e
+   2 embaixo. Com auto-fit cabiam três na primeira linha e um sozinho na
+   segunda, o que deixava os dois blocos visualmente desiguais. */
 .front-status-metrics {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
 .front-status-metric {
