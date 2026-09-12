@@ -4470,6 +4470,89 @@ export default function DashboardClient() {
             0,
           );
 
+    // Faturamento do período aberto por MÊS DE IMPLANTAÇÃO. O Serviço Avulso
+    // é agrupado pela referência de leitura, então um mês de faturamento
+    // mistura implantações feitas nele com implantações de meses anteriores
+    // cuja cobrança só saiu agora. Sem esse detalhamento, "faturadas" parece
+    // não bater com "implantadas" — foi exatamente o que gerou a dúvida do
+    // VCG, cuja cobrança sai em referência posterior à da implantação.
+    const billingCohortRows = (
+      serviceAvulsoAvailableForPeriod
+        ? serviceAvulsoBillingRows.map((row) => ({
+            connection: serviceAvulsoConnection(row),
+            value: numeric(val(row, "Valor Parcela")),
+            period: referenceMonthKey(val(row, "Referencia de Leitura")),
+          }))
+        : consolidatedBilling.map((record) => ({
+            connection: record.connection,
+            value: record.value,
+            period: record.period,
+          }))
+    ).filter((item) => item.value > 0);
+    const billingByImplantationMonth = [
+      ...billingCohortRows
+        .reduce(
+          (groups, item) => {
+            const implantationDate = latestImplantationBeforeBilling(
+                item.connection,
+                item.period,
+              ),
+              key = monthKey(implantationDate) || "",
+              fronts = implantationFrontsByConnection.get(item.connection),
+              front = !fronts?.size
+                ? null
+                : [...fronts].some((name) => name.includes("VCG"))
+                  ? ("VCG" as const)
+                  : ("Serviços" as const),
+              current = groups.get(key) ?? {
+                month: key,
+                services: new Set<string>(),
+                vcg: new Set<string>(),
+                connections: new Set<string>(),
+                launches: 0,
+                value: 0,
+              };
+            if (item.connection) {
+              current.connections.add(item.connection);
+              if (front === "VCG") current.vcg.add(item.connection);
+              if (front === "Serviços") current.services.add(item.connection);
+            }
+            current.launches += 1;
+            current.value += item.value;
+            return groups.set(key, current);
+          },
+          new Map<
+            string,
+            {
+              month: string;
+              services: Set<string>;
+              vcg: Set<string>;
+              connections: Set<string>;
+              launches: number;
+              value: number;
+            }
+          >(),
+        )
+        .values(),
+    ]
+      .map((item) => ({
+        month: item.month,
+        services: item.services.size,
+        vcg: item.vcg.size,
+        connections: item.connections.size,
+        launches: item.launches,
+        value: item.value,
+      }))
+      // Meses mais recentes primeiro; a linha sem implantação localizada fica
+      // por último, já que não representa uma coorte.
+      .sort((a, b) =>
+        a.month && b.month
+          ? b.month.localeCompare(a.month)
+          : a.month
+            ? -1
+            : 1,
+      );
+
     // A coorte de um mês encerrado fica fixa. Registros acrescentados depois
     // do fechamento não entram; um caso já fechado só pode sair do Backlog ou
     // se tornar Faturada, nunca voltar a aumentar o Backlog daquele mês.
@@ -5588,6 +5671,7 @@ export default function DashboardClient() {
       billedValue,
       billedFromOtherMonths,
       billedFromOtherMonthsValue,
+      billingByImplantationMonth,
       billedValueSource: serviceAvulsoAvailableForPeriod
         ? "Serviço Avulso"
         : "Faturamento de implantações",
@@ -6116,6 +6200,21 @@ export default function DashboardClient() {
       appendSheet(
         "Faturamento_Mes",
         model.exportData.billingRows.map(exportableRow),
+      );
+      appendSheet(
+        "Faturamento_Por_Mes_Implantacao",
+        model.billingByImplantationMonth.map((item) => ({
+          "Mês da implantação": item.month
+            ? monthLabel(item.month)
+            : "Implantação não localizada",
+          "Chave do mês": item.month,
+          "Do período selecionado": item.month === month ? "Sim" : "Não",
+          Serviços: item.services,
+          VCG: item.vcg,
+          Matrículas: item.connections,
+          Lançamentos: item.launches,
+          Valor: item.value,
+        })),
       );
       appendSheet(
         "Faturamento_Consolidado",
@@ -8093,6 +8192,130 @@ export default function DashboardClient() {
                   </div>
                 </Panel>
               </div>
+              <Panel
+                title="Faturamento do período por mês de implantação"
+                subtitle={`Faturamento de ${periodLabel} · a cobrança sai pela referência de leitura, então um mês de faturamento mistura implantações do próprio mês com implantações anteriores cuja cobrança só saiu agora`}
+              >
+                {model.billingByImplantationMonth.length ? (
+                  <>
+                    <div className="overflow-x-auto">
+                      <Table className="min-w-[640px]">
+                        <TableHeader>
+                          <TableRow>
+                            <TableHead>Mês da implantação</TableHead>
+                            <TableHead className="text-right">
+                              Serviços
+                            </TableHead>
+                            <TableHead className="text-right">VCG</TableHead>
+                            <TableHead className="text-right">
+                              Matrículas
+                            </TableHead>
+                            <TableHead className="text-right">
+                              Lançamentos
+                            </TableHead>
+                            <TableHead className="text-right">Valor</TableHead>
+                          </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                          {model.billingByImplantationMonth.map((item) => {
+                            const current = Boolean(
+                              item.month && item.month === month,
+                            );
+                            return (
+                              <TableRow
+                                key={item.month || "sem-implantacao"}
+                                className={current ? "bg-sky-50" : undefined}
+                              >
+                                <TableCell className="font-semibold whitespace-nowrap">
+                                  {item.month
+                                    ? monthLabel(item.month)
+                                    : "Implantação não localizada"}
+                                  {current ? (
+                                    <span className="ml-2 text-[10px] font-bold tracking-wide text-sky-700 uppercase">
+                                      deste mês
+                                    </span>
+                                  ) : null}
+                                </TableCell>
+                                <TableCell className="text-right tabular-nums">
+                                  {brNumber(item.services)}
+                                </TableCell>
+                                <TableCell className="text-right tabular-nums">
+                                  {brNumber(item.vcg)}
+                                </TableCell>
+                                <TableCell className="text-right tabular-nums">
+                                  {brNumber(item.connections)}
+                                </TableCell>
+                                <TableCell className="text-right tabular-nums">
+                                  {brNumber(item.launches)}
+                                </TableCell>
+                                <TableCell className="text-right font-semibold tabular-nums">
+                                  {brCurrency(item.value)}
+                                </TableCell>
+                              </TableRow>
+                            );
+                          })}
+                          <TableRow className="border-t-2 border-slate-300 font-bold">
+                            <TableCell>Total</TableCell>
+                            <TableCell className="text-right tabular-nums">
+                              {brNumber(
+                                model.billingByImplantationMonth.reduce(
+                                  (sum, item) => sum + item.services,
+                                  0,
+                                ),
+                              )}
+                            </TableCell>
+                            <TableCell className="text-right tabular-nums">
+                              {brNumber(
+                                model.billingByImplantationMonth.reduce(
+                                  (sum, item) => sum + item.vcg,
+                                  0,
+                                ),
+                              )}
+                            </TableCell>
+                            <TableCell className="text-right tabular-nums">
+                              {brNumber(
+                                model.billingByImplantationMonth.reduce(
+                                  (sum, item) => sum + item.connections,
+                                  0,
+                                ),
+                              )}
+                            </TableCell>
+                            <TableCell className="text-right tabular-nums">
+                              {brNumber(
+                                model.billingByImplantationMonth.reduce(
+                                  (sum, item) => sum + item.launches,
+                                  0,
+                                ),
+                              )}
+                            </TableCell>
+                            <TableCell className="text-right tabular-nums">
+                              {brCurrency(
+                                model.billingByImplantationMonth.reduce(
+                                  (sum, item) => sum + item.value,
+                                  0,
+                                ),
+                              )}
+                            </TableCell>
+                          </TableRow>
+                        </TableBody>
+                      </Table>
+                    </div>
+                    <p className="mt-3 text-[11px] leading-relaxed text-slate-500">
+                      Uma matrícula conta na linha do mês em que foi
+                      implantada, não no mês em que a cobrança saiu. A linha
+                      destacada é a do período selecionado; as demais são
+                      implantações anteriores faturadas agora.{" "}
+                      <strong>Implantação não localizada</strong> são cobranças
+                      cuja matrícula não tem implantação nos arquivos
+                      carregados — normalmente de meses ainda não importados.
+                    </p>
+                  </>
+                ) : (
+                  <p className="text-xs text-slate-500">
+                    Nenhum faturamento de implantação no período selecionado.
+                  </p>
+                )}
+              </Panel>
               {model.vcgUnbilledReviewRecords.length ? (
                 <Panel
                   title="Revisão dos casos VCG sem faturamento"

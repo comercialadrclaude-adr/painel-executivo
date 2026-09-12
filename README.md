@@ -339,6 +339,9 @@ Registros de outras cidades são descartados antes dos cálculos. Quando uma bas
 - O card de faturamento mensal conta lançamentos com `Valor Parcela` maior que zero; não conta matrículas distintas.
 - No cruzamento operacional das implantações finalizadas, a matrícula continua representando uma única implantação. Quando houver vários lançamentos para ela, todos os valores são somados sem multiplicar a implantação.
 - Referência de agosto/2026: Serviços 97 faturadas, 73 não faturadas e R$ 139.573,44; VCG 11 faturadas, 11 não faturadas e R$ 14.002,56.
+- O painel **Faturamento do período por mês de implantação** (aba Vendas e Implantação) abre o faturamento do período pela data da implantação de cada matrícula, com Serviços, VCG, matrículas, lançamentos e valor por mês. A cobrança sai pela referência de leitura, então um mês de faturamento mistura implantações do próprio mês com implantações anteriores faturadas só agora — sem essa separação, "faturadas" parece não bater com "implantadas". A mesma quebra vai para a aba `Faturamento_Por_Mes_Implantacao` do Excel.
+- "Implantação não localizada" nesse painel são cobranças cuja matrícula não tem implantação nos arquivos carregados, normalmente de meses ainda não importados.
+- Uma implantação de mês fechado que só é faturada depois **sai do Backlog daquele mês** e passa a contar como faturada nele: o valor volta para a coorte da implantação, não para a do mês da cobrança. Um caso já faturado nunca retorna ao Backlog (`closedImplantationStatus`).
 
 ### Adaptação de tela
 
