@@ -4651,6 +4651,26 @@ export default function DashboardClient() {
             sum + (record.status === "Faturada" ? record.value : 0),
           0,
         ),
+        // Uma implantação faturada só por parcela conta como faturada — ela
+        // ESTÁ sendo cobrada, em 48x, e mandá-la de volta ao Backlog faria o
+        // VCG inteiro parecer não faturado outra vez. O que ela não pode é
+        // passar por cobrança cheia: R$ 30,66 ao lado de R$ 1.272,96 no mesmo
+        // total faz o valor da frente parecer errado. Por isso a contagem e o
+        // valor das parceladas ficam destacados à parte.
+        billedByInstallment: records.filter(
+          (record) =>
+            record.status === "Faturada" &&
+            isServiceAvulsoInstallment(record.value),
+        ).length,
+        installmentValue: records.reduce(
+          (sum, record) =>
+            sum +
+            (record.status === "Faturada" &&
+            isServiceAvulsoInstallment(record.value)
+              ? record.value
+              : 0),
+          0,
+        ),
       }),
       realizedBillingTotal = realizedBillingMetrics(realizedBillingRecords),
       realizedBillingServices = realizedBillingMetrics(
@@ -5726,6 +5746,11 @@ export default function DashboardClient() {
       billingByImplantationMonth,
       billingFromOtherMonthsServices,
       billingFromOtherMonthsVcg,
+      // Metade da mediana das cobranças LIG AGUA carregadas. Exposto porque a
+      // exportação em Excel roda fora do useMemo do modelo e precisa do mesmo
+      // limiar usado na tela para marcar a cobrança parcelada.
+      serviceAvulsoInstallmentCeiling:
+        serviceAvulsoFullCharge > 0 ? serviceAvulsoFullCharge / 2 : 0,
       billedValueSource: serviceAvulsoAvailableForPeriod
         ? "Serviço Avulso"
         : "Faturamento de implantações",
@@ -6304,6 +6329,13 @@ export default function DashboardClient() {
           "Nome válido": record.hasValidCustomerName ? "Sim" : "Não",
           Categoria: record.category,
           Valor: record.value,
+          "Cobrança parcelada":
+            record.status === "Faturada" &&
+            model.serviceAvulsoInstallmentCeiling > 0 &&
+            record.value > 0 &&
+            record.value < model.serviceAvulsoInstallmentCeiling
+              ? "Sim"
+              : "Não",
           "Cód. Protocolo Origem": text(
             record.row,
             "Cód. Protocolo Origem",
@@ -7991,6 +8023,9 @@ export default function DashboardClient() {
                             {brNumber(model.realizedBillingServices.billed)}
                           </strong>
                           Faturadas
+                          {model.realizedBillingServices.billedByInstallment
+                            ? ` · ${brNumber(model.realizedBillingServices.billedByInstallment)} em parcela`
+                            : ""}
                         </span>
                         <span>
                           <strong className="block text-lg">
@@ -8017,6 +8052,9 @@ export default function DashboardClient() {
                             {brCurrency(model.realizedBillingServices.value)}
                           </strong>
                           {billedThisPeriodLabel}
+                          {model.realizedBillingServices.installmentValue
+                            ? ` · ${brCurrency(model.realizedBillingServices.installmentValue)} em parcelas de 48x`
+                            : ""}
                         </span>
                         <span className="col-span-full min-w-0 border-t border-sky-100 pt-3">
                           <strong className="block max-w-full break-words text-base leading-tight tabular-nums sm:text-lg">
@@ -8041,6 +8079,9 @@ export default function DashboardClient() {
                             {brNumber(model.realizedBillingVcg.billed)}
                           </strong>
                           Faturadas
+                          {model.realizedBillingVcg.billedByInstallment
+                            ? ` · ${brNumber(model.realizedBillingVcg.billedByInstallment)} em parcela`
+                            : ""}
                         </span>
                         <span>
                           <strong className="block text-lg">
@@ -8067,6 +8108,9 @@ export default function DashboardClient() {
                             {brCurrency(model.realizedBillingVcg.value)}
                           </strong>
                           {billedThisPeriodLabel}
+                          {model.realizedBillingVcg.installmentValue
+                            ? ` · ${brCurrency(model.realizedBillingVcg.installmentValue)} em parcelas de 48x`
+                            : ""}
                         </span>
                         <span className="col-span-full min-w-0 border-t border-emerald-100 pt-3">
                           <strong className="block max-w-full break-words text-base leading-tight tabular-nums sm:text-lg">

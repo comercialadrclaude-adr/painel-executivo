@@ -194,3 +194,32 @@ test("says in the legend which billing belongs to the selected period", () => {
   );
   assert.match(source, /não\s*\n?\s*entra nesses quatro contadores/);
 });
+
+test("counts an installment as billed, but never as a full charge", () => {
+  const block = source.slice(
+    source.indexOf("realizedBillingMetrics = (records"),
+    source.indexOf("realizedBillingTotal = realizedBillingMetrics"),
+  );
+
+  // Continua faturada: a implantação ESTÁ sendo cobrada, em 48x. Mandá-la de
+  // volta ao Backlog faria o VCG inteiro parecer não faturado outra vez —
+  // exatamente a confusão que esta rodada resolveu.
+  assert.match(block, /billed: records\.filter\(\(record\) => record\.status === "Faturada"\)/);
+  assert.doesNotMatch(block, /backlog[\s\S]{0,200}isServiceAvulsoInstallment/);
+
+  // Mas sai destacada, para R$ 30,66 não se confundir com R$ 1.272,96 no
+  // mesmo total da frente.
+  assert.match(
+    block,
+    /billedByInstallment: records\.filter\([\s\S]*?isServiceAvulsoInstallment\(record\.value\)/,
+  );
+  assert.match(
+    block,
+    /installmentValue: records\.reduce\([\s\S]*?isServiceAvulsoInstallment\(record\.value\)/,
+  );
+
+  // E aparece nos dois blocos de frente e no Excel.
+  assert.equal(source.match(/\.billedByInstallment\s*\n?\s*\?/g)?.length, 2);
+  assert.equal(source.match(/em parcelas de 48x/g)?.length, 2);
+  assert.match(source, /"Cobrança parcelada":/);
+});
