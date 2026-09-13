@@ -325,6 +325,14 @@ Registros de outras cidades são descartados antes dos cálculos. Quando uma bas
 - O leitor procura a base Atendimento em todas as abas do arquivo e aceita os códigos 117002, 117081, 117076, 117045 e 117006 mesmo quando a descrição tiver diferenças de pontuação.
 - Arquivos de Atendimento com centenas de milhares de linhas são adicionados sem expansão de argumentos, evitando o erro `Maximum call stack size exceeded`.
 
+### Como não perder uma melhoria
+
+- `npm test` roda `next build` (que inclui o `tsc`) e depois os testes. O CI executa lint + `npm test` em toda PR e em todo push para `main`, então um erro de tipo ou um teste quebrado reprova antes de chegar à produção.
+- `tests/melhorias-entregues.test.mjs` é o **inventário**: cada teste específico trava COMO uma melhoria funciona, e esse arquivo trava QUE ela existe. Ele falha nomeando o que sumiu e por que aquilo importava — inclusive quando o teste detalhado correspondente foi apagado junto.
+- Ao acrescentar uma melhoria, acrescente uma linha no inventário. Ao remover uma de propósito, tire a linha no mesmo commit: a lista é o registro de quais decisões foram tomadas, e mexer nela precisa ser deliberado.
+- O CI só protege de verdade se `main` exigir que ele passe. Em **Settings → Branches → Add branch ruleset**, para `main`: exigir pull request e marcar `build-and-test` como status obrigatório. Sem isso, um push direto entra sem passar pelos testes.
+- Quando a tela parecer desatualizada, é cache do navegador, não perda de código: `Ctrl+Shift+R`. O `APP_BUILD` em `app/page.tsx` muda a cada publicação e força a limpeza do Cache API, mas não apaga os arquivos já carregados.
+
 ### Faturamento das implantações
 
 - Usa exclusivamente a **Data de Encerramento** para separar os meses.
