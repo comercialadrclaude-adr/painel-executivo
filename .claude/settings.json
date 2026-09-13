@@ -1,0 +1,14 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(git fetch:*)",
+      "Bash(git log:*)",
+      "Bash(git status:*)",
+      "Bash(git diff:*)",
+      "Bash(npm run lint)",
+      "Bash(npm run build)",
+      "Bash(node --test:*)",
+      "Bash(curl -s https://api.github.com/repos/analistafjp-design/painel-executivo/*)"
+    ]
+  }
+}
