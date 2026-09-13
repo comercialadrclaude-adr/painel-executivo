@@ -272,7 +272,14 @@ test("explains the gap between the two applied-and-billed counters", async () =>
 
   // A coorte aplicada no período e o faturamento ocorrido no período são
   // indicadores diferentes e precisam permanecer claramente separados.
-  assert.match(dashboard, /const termAppliedBilledLaterMonth = termCases\.filter/);
+  // O contador é de "outro mês" (desigualdade), não de "mês posterior": um
+  // faturamento anterior à aplicação também cai nele, e é um sinal de
+  // inconsistência que vale enxergar. O nome acompanha o rótulo da tela.
+  assert.match(dashboard, /const termAppliedBilledOtherMonth = termCases\.filter/);
+  // O nome antigo só pode sobrar no comentário que explica a troca, nunca
+  // como identificador.
+  assert.doesNotMatch(dashboard, /model\.termAppliedBilledLaterMonth/);
+  assert.doesNotMatch(dashboard, /const termAppliedBilledLaterMonth/);
   assert.match(dashboard, /const termAppliedBilledWithoutDate = termCases\.filter/);
   assert.match(dashboard, /Termos aplicados no período · faturados no mesmo mês ou em outro mês/);
   assert.match(dashboard, /Faturamento ocorrido no período/);

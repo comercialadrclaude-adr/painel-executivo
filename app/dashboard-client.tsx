@@ -4381,13 +4381,6 @@ export default function DashboardClient() {
     const billedValue = serviceAvulsoAvailableForPeriod
       ? serviceAvulsoBilledValue
       : legacyBillingTotal.value;
-    const billingServices = billingMetrics(
-      consolidatedBilling.filter((record) => record.front === "Serviços"),
-    );
-    const billingVcg = billingMetrics(
-      consolidatedBilling.filter((record) => record.front === "VCG"),
-    );
-
     const latestImplantationBeforeBilling = (
       connection: string,
       billingPeriod: string,
@@ -5069,10 +5062,16 @@ export default function DashboardClient() {
     ).length;
     // Decompõe a diferença entre "aplicados neste mês e já faturados" e
     // "aplicados e faturados neste mês": um termo aplicado no mês pode ter
-    // sido faturado só depois, e há casos marcados como faturados sem data
+    // sido faturado em outro, e há casos marcados como faturados sem data
     // de negociação registrada. Sem isso os dois números parecem o mesmo
     // indicador dando resultados diferentes.
-    const termAppliedBilledLaterMonth = termCases.filter(
+    //
+    // A comparação é de desigualdade, então o contador é de "outro mês" —
+    // como diz o rótulo na tela — e não de "mês posterior". O nome anterior
+    // (termAppliedBilledLaterMonth) prometia uma ordem que a conta não
+    // garante: um faturamento anterior à aplicação também cai aqui, e isso
+    // é justamente um sinal de inconsistência que vale enxergar.
+    const termAppliedBilledOtherMonth = termCases.filter(
       (row) =>
         row.billed &&
         row.application &&
@@ -5733,8 +5732,6 @@ export default function DashboardClient() {
       serviceAvulsoSourceFiles,
       serviceAvulsoIgnoredRows,
       serviceAvulsoSelectedRows: serviceAvulsoRows.length,
-      billingServices,
-      billingVcg,
       realizedBilled,
       realizedSocial,
       realizedBacklog,
@@ -5789,7 +5786,7 @@ export default function DashboardClient() {
       termBilledAppliedEarlierMonths,
       termBilledAppliedEarlierValue,
       termBilledWithoutApplication,
-      termAppliedBilledLaterMonth,
+      termAppliedBilledOtherMonth,
       termAppliedBilledWithoutDate,
       termBillingSourceFiles,
       termBillingIgnoredRows,
@@ -8771,7 +8768,7 @@ export default function DashboardClient() {
                       <div className="border-l border-emerald-200 pl-3">
                         <p className="text-emerald-900/80">Outro mês</p>
                         <p className="mt-1 text-xl font-bold text-emerald-800">
-                          {brNumber(model.termAppliedBilledLaterMonth)}
+                          {brNumber(model.termAppliedBilledOtherMonth)}
                         </p>
                       </div>
                       {model.termAppliedBilledWithoutDate ? (
