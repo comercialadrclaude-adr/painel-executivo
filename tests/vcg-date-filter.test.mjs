@@ -133,9 +133,10 @@ test("uses the O.S. percorridas terminology throughout the VCG tab", async () =>
     `${root}/app/dashboard-client.tsx`,
     "utf8",
   );
-  const vcgStart = dashboard.indexOf(
-    'data-print-title="5. Cadastro e Venda VCG"',
-  );
+  // Ancora no value da aba, e nao no numero da secao impressa: o numero muda
+  // toda vez que uma aba nova entra antes dela, e isso deixaria o slice vazio
+  // — o teste passaria sem olhar nada.
+  const vcgStart = dashboard.indexOf('value="vcg"\n');
   const vcgTab = dashboard.slice(
     vcgStart,
     dashboard.indexOf('value="auditoria"', vcgStart),
@@ -151,7 +152,7 @@ test("deduplicates Forms snapshots by the response ID", async () => {
     "utf8",
   );
 
-  assert.match(dashboard, /const PARSER_VERSION = 16/);
+  assert.match(dashboard, /const PARSER_VERSION = 17/);
   assert.match(dashboard, /if \(explicitId\) return `ID\|\$\{explicitId\}`/);
   assert.match(dashboard, /formDate\(row\)\?\.getTime\(\)/);
   assert.match(dashboard, /formMatricula\(row\) \|\| "SEM MATRICULA"/);

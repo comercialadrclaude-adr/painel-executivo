@@ -131,7 +131,7 @@ test("shows the official history source in the Auditoria tab", async () => {
 
 test("bumps PARSER_VERSION so a file already cached as Atividades gets reclassified", async () => {
   const dashboard = await dashboardSource();
-  assert.match(dashboard, /const PARSER_VERSION = 16;/);
+  assert.match(dashboard, /const PARSER_VERSION = 17;/);
   assert.match(
     dashboard,
     /A versão 15 reconhece "Termos de Janeiro a Agosto"/,

@@ -20,6 +20,7 @@ import {
   Filter,
   FolderOpen,
   Gauge,
+  Hourglass,
   Lightbulb,
   MapPin,
   RefreshCw,
@@ -271,11 +272,22 @@ type TermCycleBucket =
   | "noStatus"
   | "waiting";
 
+// A matriz de ciclo usa a MESMA ordem de precedência dos cards de "Situação e
+// prazos": Faturado > Cancelado > Isento > Aguardando / Sem Status. O isento
+// vem antes do prazo porque, no dado atual, ele não fatura: entre os termos
+// que efetivamente faturaram em setembro, 1 em 230 carregava marca de isenção
+// (em janeiro era 1 em 3, antes da mudança de processo de março/abril). Manter
+// esse termo em "Aguardando" é reportar como cobrança atrasada um valor que
+// não entra, e fazia a matriz divergir dos cards ao lado.
+//
+// A troca não mexe em nenhum total: o corpo da matriz sai de billedRows, e o
+// total de cada linha é a contagem bruta de aplicações. Só muda o rateio entre
+// "waiting" e "cancelledOrExempt", cuja soma é constante.
 function termCycleBucket(record: TermCase): TermCycleBucket {
   if (record.billed) return "billed";
   if (record.status === "Cancelado") return "cancelledOrExempt";
-  if (record.status === "Aguardando comparecimento") return "waiting";
   if (record.nonBillable) return "cancelledOrExempt";
+  if (record.status === "Aguardando comparecimento") return "waiting";
   return "noStatus";
 }
 
@@ -595,10 +607,27 @@ const TERM_SERVICE_COLUMN_KEYS = new Set([
   "RESPOSTA ADICIONAL POSTERIOR JSON",
   "BODY ADICIONAL EXECUTADO",
 ]);
-const TERM_SERVICE_MARKERS = /\b(?:110013|210013|310013|RIOVCGEXTIN)\b/g;
-function termServiceMarkers(value: unknown) {
+// Esta coluna é reduzida, já na leitura do arquivo, aos códigos que o painel
+// precisa reconhecer: o resto do texto não é usado e pesaria em toda linha.
+//
+// A consequência é severa e não é óbvia: um código que NÃO esteja nesta lista
+// é apagado antes de qualquer filtro ver a linha. Foi assim que a implantação
+// de esgoto (218003) chegou ao filtro como "SEM CODIGO DE TERMO" e a aba
+// inteira ficou zerada, com as cobranças aparecendo como órfãs.
+//
+// Ao reconhecer um serviço novo por esta coluna, acrescente o código aqui
+// primeiro — e suba PARSER_VERSION no mesmo commit, senão nada muda para quem
+// já tem a pasta em cache. O nome não fala mais só em termo justamente por isso.
+//
+// O 218003 permanece na lista mesmo com a aba de esgoto retirada para
+// reconfiguração: ele é inerte enquanto ninguém o lê, e tirá-lo obrigaria a
+// mais um bump de versão — uma releitura completa da pasta, para todo mundo,
+// sem nenhum ganho.
+const PRESERVED_SERVICE_MARKERS =
+  /\b(?:110013|210013|310013|218003|RIOVCGEXTIN)\b/g;
+function preservedServiceMarkers(value: unknown) {
   const response = norm(value);
-  const found = response.match(TERM_SERVICE_MARKERS);
+  const found = response.match(PRESERVED_SERVICE_MARKERS);
   return found
     ? [...new Set(found)].join(" ")
     : response ? "SEM CODIGO DE TERMO" : null;
@@ -638,7 +667,7 @@ function normalizedRow(
     const normalizedKey = norm(key);
     if (!keepAllColumns && !NORMALIZED_ROW_KEEP_KEYS.has(normalizedKey)) return;
     output[normalizedKey] = TERM_SERVICE_COLUMN_KEYS.has(normalizedKey)
-      ? termServiceMarkers(value)
+      ? preservedServiceMarkers(value)
       : value;
   });
   return output;
@@ -737,6 +766,18 @@ function billingCycleMonthKey(date: Date | null) {
     1,
   );
   return monthKey(cycleMonth);
+}
+// Intervalo que a coluna de ciclo cobre, escrito por extenso: "21/08 a 20/09"
+// para a chave "2026-09". É o que deixa a janela explícita na tela, em vez de
+// depender de o leitor conhecer a regra do dia 21.
+function billingCycleRangeLabel(cycleMonth: string) {
+  const [year, monthNumber] = cycleMonth.split("-").map(Number);
+  if (!year || !monthNumber) return "";
+  const start = new Date(year, monthNumber - 2, 21),
+    end = new Date(year, monthNumber - 1, 20),
+    dayMonth = (date: Date) =>
+      `${String(date.getDate()).padStart(2, "0")}/${String(date.getMonth() + 1).padStart(2, "0")}`;
+  return `${dayMonth(start)} a ${dayMonth(end)}`;
 }
 function dateKey(date: Date | null) {
   return date
@@ -1217,7 +1258,16 @@ function resolveTermSourceKind(rows: Row[], path: string): SourceKind {
 // A versão 16 inclui Metas/Metas.xlsx como fonte própria e preserva todas as
 // colunas dessa planilha para aceitar tanto o formato mensal quanto o formato
 // em matriz. O cache anterior precisa ser relido para a meta deixar de ser fixa.
-const PARSER_VERSION = 16;
+// A versão 17 preserva o código 218003 na coluna de serviços adicionais. Ela
+// nasceu para a aba de implantação de esgoto, depois retirada para
+// reconfiguração, e a versão NÃO volta atrás: baixá-la forçaria uma releitura
+// completa da pasta em quem já está no 17, sem ganho nenhum.
+//
+// O motivo do bump continua valendo como lição: a coluna é reduzida aos
+// marcadores conhecidos JÁ NA LEITURA, então acrescentar um código sem subir a
+// versão não muda nada para quem tem a pasta em cache — o arquivo continua
+// guardando "SEM CODIGO DE TERMO" no lugar do código.
+const PARSER_VERSION = 17;
 
 function appendRows<T>(target: T[], rows: T[]) {
   rows.forEach((row) => target.push(row));
@@ -2430,14 +2480,14 @@ function termServiceResponse(row: Row) {
   const response = norm(
     val(row, "Serviço adicionais resposta", "Servicos adicionais resposta"),
   );
-  if (response) return termServiceMarkers(response) ?? "";
+  if (response) return preservedServiceMarkers(response) ?? "";
   const fallback = [
     norm(val(row, "Resposta Adicional Posterior JSON")),
     norm(val(row, "Body Adicional Executado")),
   ]
     .filter(Boolean)
     .join(" ");
-  return termServiceMarkers(fallback) ?? "";
+  return preservedServiceMarkers(fallback) ?? "";
 }
 function isTermService(row: Row) {
   const extra = termServiceResponse(row);
@@ -2576,6 +2626,11 @@ function deduplicateForms(rows: Row[]) {
       unique.set(key, row);
   });
   return [...unique.values()];
+}
+function activityFaturableConnection(row: Row) {
+  return connectionKey(
+    val(row, "Matrícula", "Matricula", "NUM_LIGACAO", "Nº Ligação"),
+  );
 }
 function activityFaturableKey(row: Row) {
   const connection = connectionKey(
@@ -2933,6 +2988,7 @@ function KpiCard({
   value,
   note,
   detail,
+  action,
   icon: Icon,
   tone = "blue",
   surface = "default",
@@ -2941,6 +2997,10 @@ function KpiCard({
   value: string;
   note: string;
   detail?: React.ReactNode;
+  // Ação do próprio card (hoje, baixar a lista por trás do número). Fica
+  // depois do detalhe e fora do fluxo de impressão: no PDF um botão é só
+  // um retângulo sem função.
+  action?: React.ReactNode;
   icon: typeof Activity;
   tone?: "blue" | "green" | "yellow" | "red";
   surface?: "default" | "services" | "vcg";
@@ -2978,6 +3038,11 @@ function KpiCard({
           {detail ? (
             <div className="mt-4 border-t border-slate-200/80 pt-3">
               {detail}
+            </div>
+          ) : null}
+          {action ? (
+            <div className="mt-3" data-no-print>
+              {action}
             </div>
           ) : null}
           <div
@@ -3621,37 +3686,48 @@ export default function DashboardClient() {
     // Havendo mais de um snapshot do Serviço Avulso para a mesma referência,
     // utiliza-se somente o arquivo mais recente; todas as linhas físicas desse
     // arquivo permanecem válidas, inclusive matrículas e valores repetidos.
-    const namedServiceAvulsoRows = serviceAvulsoCandidates.filter((row) =>
-      norm(row.__FILE).includes("SERVICO AVULSO"),
-    );
-    const serviceAvulsoPool = namedServiceAvulsoRows.length
-      ? namedServiceAvulsoRows
-      : serviceAvulsoCandidates;
-    const latestServiceAvulsoFileByPeriod = new Map<
-      string,
-      { file: string; modified: number }
-    >();
-    serviceAvulsoPool.forEach((row) => {
-      const period =
-          referenceMonthKey(val(row, "Referencia de Leitura")) ||
-          "SEM PERIODO",
-        file = String(row.__FILE ?? "SEM ARQUIVO"),
-        modified = numeric(row.__FILE_MODIFIED),
-        current = latestServiceAvulsoFileByPeriod.get(period);
-      if (
-        !current ||
-        modified > current.modified ||
-        (modified === current.modified && file.localeCompare(current.file) > 0)
-      )
-        latestServiceAvulsoFileByPeriod.set(period, { file, modified });
-    });
-    const serviceAvulsoRows = serviceAvulsoPool.filter((row) => {
-      const period =
-          referenceMonthKey(val(row, "Referencia de Leitura")) ||
-          "SEM PERIODO",
-        selected = latestServiceAvulsoFileByPeriod.get(period);
-      return selected?.file === String(row.__FILE ?? "SEM ARQUIVO");
-    });
+    //
+    // Água e esgoto saem do MESMO arquivo, separados só pela rubrica, então a
+    // escolha do snapshot é a mesma para os dois. Ela vive aqui numa função só:
+    // reescrevê-la para o esgoto era a forma garantida de as duas divergirem
+    // depois, e o erro que ela evita — somar dois snapshots do mesmo mês —
+    // dobra o faturamento sem nenhum aviso na tela.
+    const latestServiceAvulsoSnapshot = (candidates: Row[]) => {
+      const named = candidates.filter((row) =>
+        norm(row.__FILE).includes("SERVICO AVULSO"),
+      );
+      const pool = named.length ? named : candidates;
+      const latestByPeriod = new Map<
+        string,
+        { file: string; modified: number }
+      >();
+      pool.forEach((row) => {
+        const period =
+            referenceMonthKey(val(row, "Referencia de Leitura")) ||
+            "SEM PERIODO",
+          file = String(row.__FILE ?? "SEM ARQUIVO"),
+          modified = numeric(row.__FILE_MODIFIED),
+          current = latestByPeriod.get(period);
+        if (
+          !current ||
+          modified > current.modified ||
+          (modified === current.modified && file.localeCompare(current.file) > 0)
+        )
+          latestByPeriod.set(period, { file, modified });
+      });
+      return {
+        pool,
+        rows: pool.filter((row) => {
+          const period =
+              referenceMonthKey(val(row, "Referencia de Leitura")) ||
+              "SEM PERIODO",
+            selected = latestByPeriod.get(period);
+          return selected?.file === String(row.__FILE ?? "SEM ARQUIVO");
+        }),
+      };
+    };
+    const waterSnapshot = latestServiceAvulsoSnapshot(serviceAvulsoCandidates);
+    const serviceAvulsoRows = waterSnapshot.rows;
     const serviceAvulsoSourceFiles = [
       ...new Set(serviceAvulsoRows.map((row) => String(row.__FILE ?? ""))),
     ].filter(Boolean);
@@ -3659,12 +3735,7 @@ export default function DashboardClient() {
       0,
       serviceAvulsoCandidates.length - serviceAvulsoRows.length,
     );
-    // store.attendance is already narrowed to this exact criteria at parse
-    // time (see isOtherChannelAttendanceRow), so this filter is normally a
-    // no-op pass over an already-tiny array — kept here anyway so a cache
-    // entry saved by an older version of the parser (before that filter
-    // existed) still produces the correct result instead of silently
-    // including rows it never should have.
+
     const otherChannelRows = uniqueRows(
       store.attendance.filter(isOtherChannelAttendanceRow),
       attendanceKey,
@@ -4130,6 +4201,53 @@ export default function DashboardClient() {
       ...vcgFaturableOsKeys,
       ...vcgFaturableFormKeys,
     ]).size;
+    // O card mostra o total e a repartição por fonte; para ir atrás das
+    // matrículas é preciso a lista. A chave já une as duas fontes — é ela que
+    // define "sem duplicidades" —, então o registro guarda a linha de cada
+    // lado e diz de onde a matrícula veio.
+    const vcgFaturableFieldRowByKey = new Map<string, Row>();
+    vcgDaySaleRows.forEach((row) => {
+      const key = activityFaturableKey(row);
+      if (key && !vcgFaturableFieldRowByKey.has(key))
+        vcgFaturableFieldRowByKey.set(key, row);
+    });
+    const vcgFaturableFormRowByKey = new Map<string, Row>();
+    faturableForms.forEach((row) => {
+      const key = formFaturableKey(row);
+      if (key && !vcgFaturableFormRowByKey.has(key))
+        vcgFaturableFormRowByKey.set(key, row);
+    });
+    const vcgFaturableRecords = [
+      ...new Set([...vcgFaturableOsKeys, ...vcgFaturableFormKeys]),
+    ]
+      .map((key) => {
+        const fieldRow = vcgFaturableFieldRowByKey.get(key),
+          formRow = vcgFaturableFormRowByKey.get(key),
+          date = fieldRow ? activityDate(fieldRow) : formRow ? formDate(formRow) : null;
+        return {
+          key,
+          connection:
+            (fieldRow ? activityFaturableConnection(fieldRow) : "") ||
+            (formRow ? formMatricula(formRow) : ""),
+          // A repartição do card: Forms, Só Field, ou nas duas fontes.
+          source:
+            fieldRow && formRow
+              ? "Forms e Field"
+              : fieldRow
+                ? "Só Field"
+                : "Forms",
+          month: monthKey(date),
+          date,
+          city: fieldRow ? activityCity(fieldRow) : "",
+          team: fieldRow ? activityTeam(fieldRow) : formRow ? formTeam(formRow) : "",
+        };
+      })
+      .sort(
+        (a, b) =>
+          a.month.localeCompare(b.month) ||
+          a.source.localeCompare(b.source) ||
+          a.connection.localeCompare(b.connection),
+      );
     const otherRows = otherChannelRows.filter((row) => {
       const key = monthKey(
         parseDate(
@@ -4882,15 +5000,25 @@ export default function DashboardClient() {
       termDashboardNegotiated = termCases.filter(
         (row) => row.billed,
       ),
-      termDashboardNegotiatedWithoutBilling = termCases.filter(
-        (row) => !row.billed && !row.nonBillable && row.status === "Negociado",
-      ),
+      // As cinco situações abaixo obedecem a UMA ordem de precedência, e cada
+      // termo cai em exatamente uma delas:
+      //
+      //   Faturado > Cancelado > Isento > Aguardando / Sem Status
+      //
+      // Isento vem antes de Aguardando porque a isenção não expira: um termo
+      // isento não passa a ser cobrável por ter vencido o prazo de
+      // comparecimento. Antes desta ordem, "Aguardando" não descontava os
+      // isentos e "Isentos" só contava os que estavam em Sem Status — o mesmo
+      // termo inflava Aguardando vencidos e não aparecia em Isentos, e a fila
+      // faturável (que sempre descontou) divergia da tela ao lado: 315 contra
+      // 95 vencidos, 220 isentos invisíveis no meio.
       termDashboardCancelled = termCases.filter(
         (row) => !row.billed && row.status === "Cancelado",
       ),
       termDashboardWaiting = termCases.filter(
         (row) =>
           !row.billed &&
+          !row.nonBillable &&
           row.status === "Aguardando comparecimento",
       ),
       termDashboardWaitingOnTime = termDashboardWaiting.filter(
@@ -4905,7 +5033,7 @@ export default function DashboardClient() {
       ),
       termDashboardNonBillable = termCases.filter(
         (row) =>
-          !row.billed && row.nonBillable && row.status === "Sem Status",
+          !row.billed && row.nonBillable && row.status !== "Cancelado",
       ),
       termDashboardNegotiatedOnTime = termDashboardNegotiated.filter(
         (row) => row.days !== null && row.days <= 10,
@@ -4946,6 +5074,29 @@ export default function DashboardClient() {
         (row.status === "Aguardando comparecimento" ||
           row.status === "Sem Status"),
     );
+    // A fila inteira inclui quem ainda está dentro dos 10 dias de
+    // comparecimento — esse cliente tem prazo e não há o que cobrar dele
+    // ainda. Separa-se então o que já está liberado.
+    //
+    // A separação tem DUAS naturezas, e por isso aparece aberta em vez de num
+    // número só: "Aguardando vencido" passou dos 10 dias contados da
+    // notificação; "Sem Status" não tem relógio nenhum, porque a O.S. não foi
+    // localizada na pasta Status Termos — não há prazo correndo a favor do
+    // cliente, mas também não há confirmação de que ele foi notificado.
+    // Somar as duas num rótulo só esconderia essa diferença de quem decide.
+    const termBillableWithinDeadline = termDashboardBillableQueue.filter(
+      (row) => row.range === "Aguardando no prazo",
+    );
+    const termBillableExpired = termDashboardBillableQueue.filter(
+      (row) => row.range === "Aguardando vencido",
+    );
+    const termBillableNoStatus = termDashboardBillableQueue.filter(
+      (row) => row.status === "Sem Status",
+    );
+    const termBillableReleased = [
+      ...termBillableExpired,
+      ...termBillableNoStatus,
+    ];
     // A projeção precisa usar casos realmente faturados da mesma
     // irregularidade, mesmo quando foram aplicados em meses anteriores.
     // Uma O.S. aparece no máximo uma vez em cada base de irregularidade.
@@ -5007,6 +5158,24 @@ export default function DashboardClient() {
         (sum, item) => sum + item.average,
         0,
       );
+    const termBillableReleasedForecast = termBillableReleased.reduce(
+      (sum, row) =>
+        sum +
+        (termForecastAverageByIrregularity[termIrregularityCode(row)] ?? 0),
+      0,
+    );
+    // Os que ainda estão no prazo são a fila de amanhã: nenhum deles pode ser
+    // cobrado hoje, e todos entram em "liberados" assim que os 10 dias
+    // vencerem. Por isso a seção mostra os três números juntos — o total da
+    // fila, o que já pode faturar e o que ainda vai liberar — em vez de deixar
+    // o terceiro como nota de rodapé de um card.
+    const termBillableWithinDeadlineForecast =
+      termBillableWithinDeadline.reduce(
+        (sum, row) =>
+          sum +
+          (termForecastAverageByIrregularity[termIrregularityCode(row)] ?? 0),
+        0,
+      );
     const termAverageBilledValue = termForecastCoveredCount
       ? termDashboardBillableQueueForecast / termForecastCoveredCount
       : 0;
@@ -5018,6 +5187,118 @@ export default function DashboardClient() {
         sum + (termForecastReferenceCountsByIrregularity[irregularity] ?? 0),
       0,
     );
+    // A fila faturável dos dois cards acima é só do mês filtrado: termCases
+    // recorta pela data de APLICAÇÃO. Um termo aplicado em março e ainda
+    // aguardando comparecimento continua faturável hoje, mas some da tela
+    // quando o filtro está em setembro — e o total parado parece muito menor
+    // do que é.
+    //
+    // O prazo de 10 dias não tira ninguém da fila: vencido segue faturável, só
+    // fica mais urgente (por isso a legenda "fila de ação completa"). Quem sai
+    // é o faturado e o isento.
+    const isBillableQueueRow = (row: (typeof termCasesAllPeriods)[number]) =>
+      !row.billed &&
+      !row.nonBillable &&
+      (row.status === "Aguardando comparecimento" ||
+        row.status === "Sem Status");
+    const billableQueueMetrics = (rows: typeof termCasesAllPeriods) => {
+      const queue = rows.filter(isBillableQueueRow);
+      return {
+        count: queue.length,
+        // Mesma projeção do card de previsão — média dos já faturados da mesma
+        // irregularidade. Um valor calculado de outro jeito não fecharia com o
+        // card ao lado, que é onde a pessoa olha logo em seguida.
+        value: queue.reduce(
+          (sum, row) =>
+            sum +
+            (termForecastAverageByIrregularity[termIrregularityCode(row)] ?? 0),
+          0,
+        ),
+      };
+    };
+    // O acumulado é por mês de aplicação e ignora o filtro de dia: um dia
+    // específico não recorta um ano. Com o filtro de dia em "todos" — o caso
+    // normal — a linha do mês bate exatamente com o card Faturáveis.
+    const billableMonthsInYear = (from: string, to: string) =>
+      termCasesAllPeriods.filter((row) => {
+        const applicationMonth = monthKey(row.application);
+        return (
+          !!applicationMonth &&
+          applicationMonth >= from &&
+          applicationMonth <= to
+        );
+      });
+    const billableYearStart =
+      month === "all" ? "" : `${month.slice(0, 4)}-01`;
+    const billablePreviousMonth =
+      month === "all"
+        ? ""
+        : monthKey(
+            new Date(Number(month.slice(0, 4)), Number(month.slice(5, 7)) - 2, 1),
+          );
+    // Janeiro não tem mês anterior dentro do próprio ano; a faixa fica vazia e
+    // a tela diz isso em vez de mostrar um zero sem explicação.
+    const termBillableEarlierMonths =
+      month === "all" || billablePreviousMonth < billableYearStart
+        ? { count: 0, value: 0 }
+        : billableQueueMetrics(
+            billableMonthsInYear(billableYearStart, billablePreviousMonth),
+          );
+    const termBillableEarlierMonthsLabel =
+      month === "all" || billablePreviousMonth < billableYearStart
+        ? ""
+        : billablePreviousMonth === billableYearStart
+          ? monthLabel(billableYearStart)
+          : `${monthLabel(billableYearStart)} a ${monthLabel(billablePreviousMonth)}`;
+    const termBillableCurrentMonth =
+      month === "all"
+        ? { count: 0, value: 0 }
+        : billableQueueMetrics(billableMonthsInYear(month, month));
+    const termBillableYearTotal = {
+      count: termBillableEarlierMonths.count + termBillableCurrentMonth.count,
+      value: termBillableEarlierMonths.value + termBillableCurrentMonth.value,
+    };
+    // Mês a mês, e em que situação cada faturável está hoje.
+    //
+    // O prazo de 10 dias só existe para "Aguardando comparecimento", e corre a
+    // partir da NOTIFICAÇÃO (com a aplicação como reserva quando não há
+    // notificação) — não da aplicação. Sem Status não tem relógio nenhum: a
+    // O.S. não foi localizada na pasta Status Termos, então não há prazo a
+    // vencer. Por isso as três colunas somam o total e nenhuma se sobrepõe.
+    const termBillableYearQueue =
+      month === "all"
+        ? []
+        : billableMonthsInYear(billableYearStart, month).filter(
+            isBillableQueueRow,
+          );
+    const termBillableByMonth = [
+      ...new Set(
+        termBillableYearQueue.map((row) => monthKey(row.application)),
+      ),
+    ]
+      .sort()
+      .map((applicationMonth) => {
+        const rows = termBillableYearQueue.filter(
+          (row) => monthKey(row.application) === applicationMonth,
+        );
+        return {
+          month: applicationMonth,
+          onTime: rows.filter((row) => row.range === "Aguardando no prazo")
+            .length,
+          expired: rows.filter((row) => row.range === "Aguardando vencido")
+            .length,
+          noStatus: rows.filter((row) => row.status === "Sem Status").length,
+          count: rows.length,
+          value: rows.reduce(
+            (sum, row) =>
+              sum +
+              (termForecastAverageByIrregularity[termIrregularityCode(row)] ??
+                0),
+            0,
+          ),
+        };
+      });
+
     const termBillingOsForSelectedFront = new Set(
       termCasesAllPeriods.map((row) => row.os),
     );
@@ -5086,6 +5367,20 @@ export default function DashboardClient() {
     // de negociação registrada. Sem isso os dois números parecem o mesmo
     // indicador dando resultados diferentes.
     //
+    // Este contador e termBilledAppliedEarlierMonths (card ao lado) são
+    // TRANSPOSTOS, não duplicatas — é a leitura horizontal e a vertical da
+    // mesma matriz:
+    //
+    //                        | faturado no mês | faturado em outro mês
+    //   aplicado no mês      |        A        |          B   ← daqui
+    //   aplicado em outro    |        C        |          —
+    //                                  ↑ termBilledAppliedEarlierMonths
+    //
+    // B é "apliquei agora, faturou depois" (o atraso da coorte do mês); C é
+    // "apliquei antes, faturou agora". Direções opostas, e os dois cards só
+    // compartilham a célula A. Por isso as legendas dizem qual eixo cada card
+    // fixa: sem isso, B parece uma repetição de C e alguém o remove.
+    //
     // A comparação é de desigualdade, então o contador é de "outro mês" —
     // como diz o rótulo na tela — e não de "mês posterior". O nome anterior
     // (termAppliedBilledLaterMonth) prometia uma ordem que a conta não
@@ -5110,10 +5405,6 @@ export default function DashboardClient() {
       : 0;
     const termStatusDistribution = [
       { name: "Faturados", value: termDashboardNegotiated.length },
-      {
-        name: "Negociados sem faturamento",
-        value: termDashboardNegotiatedWithoutBilling.length,
-      },
       { name: "Cancelados", value: termDashboardCancelled.length },
       { name: "Aguardando no prazo", value: termDashboardWaitingOnTime.length },
       {
@@ -5276,6 +5567,28 @@ export default function DashboardClient() {
         total: 0,
       },
     );
+    // O card "Faturamento ocorrido no período" conta mês de calendário
+    // (01 a 30/09, por exemplo) e a matriz conta o ciclo 21 a 20 (21/08 a
+    // 20/09). As duas janelas só têm em comum os dias 01 a 20: tudo que foi
+    // negociado do dia 21 em diante está no ciclo do mês seguinte, e num
+    // faturamento que fecha no dia 20 é justamente aí que a negociação se
+    // concentra. Sem mostrar as duas contas lado a lado, o mesmo faturamento
+    // aparece com dois totais distintos em painéis vizinhos e parece erro.
+    //
+    // Os números abaixo saem da MESMA fonte da matriz (termCycleRows), e não
+    // de um recorte paralelo da pasta de faturamento: um terceiro total, ainda
+    // que defensável, só acrescentaria uma linha nova para conciliar.
+    const termCycleBilledInPeriod = Number(termCycleColumnTotals[month] ?? 0);
+    const termCycleBilledAppliedSameMonth = Number(
+      termCycleRows.find((row) => row.applicationMonth === month)?.values[
+        month
+      ] ?? 0,
+    );
+    // "Outros meses", não "anteriores": a conta é o resto da coluna. Uma
+    // negociação registrada antes da aplicação cairia aqui, e é inconsistência
+    // de origem que vale continuar enxergando.
+    const termCycleBilledAppliedOtherMonths =
+      termCycleBilledInPeriod - termCycleBilledAppliedSameMonth;
     const termCycleExportRows: Record<TermCycleBucket | "total", TermCase[]> = {
       billed: termCasesAllPeriods.filter(
         (row) => termCycleBucket(row) === "billed",
@@ -5707,6 +6020,9 @@ export default function DashboardClient() {
           values,
         };
       });
+    // Cidade e dia recortam pela ATIVIDADE, como no resto do painel. O mês não
+    // entra aqui: cada corte por mês vem depois, porque a aba precisa olhar ao
+    // mesmo tempo o mês da implantação e o mês da cobrança.
     return {
       monthOptions,
       cityOptions,
@@ -5789,6 +6105,12 @@ export default function DashboardClient() {
       termDashboardNoStatus: termDashboardNoStatus.length,
       termDashboardNonBillable: termDashboardNonBillable.length,
       termDashboardBillableQueue: termDashboardBillableQueue.length,
+      termBillableReleased: termBillableReleased.length,
+      termBillableExpired: termBillableExpired.length,
+      termBillableNoStatus: termBillableNoStatus.length,
+      termBillableWithinDeadline: termBillableWithinDeadline.length,
+      termBillableReleasedForecast,
+      termBillableWithinDeadlineForecast,
       termAverageBilledValue,
       termDashboardBillableQueueForecast,
       termForecastAverageByIrregularity,
@@ -5827,6 +6149,14 @@ export default function DashboardClient() {
       termCycleRows,
       termCycleColumnTotals,
       termCycleTotals,
+      termCycleBilledInPeriod,
+      termCycleBilledAppliedSameMonth,
+      termCycleBilledAppliedOtherMonths,
+      termBillableEarlierMonths,
+      termBillableEarlierMonthsLabel,
+      termBillableCurrentMonth,
+      termBillableYearTotal,
+      termBillableByMonth,
       termManualHistoryEnabled,
       termCasesFromReference,
       evolutionMonths,
@@ -5857,6 +6187,7 @@ export default function DashboardClient() {
         billingReconciliation,
         activities,
         forms,
+        vcgFaturableRecords,
         billingRows: serviceAvulsoAvailableForPeriod
           ? serviceAvulsoBillingRows
           : billingImplantationRows,
@@ -5865,6 +6196,9 @@ export default function DashboardClient() {
         realizedBillingRecords,
         termCases,
         termBillableQueue: termDashboardBillableQueue,
+        termBillableReleasedQueue: termBillableReleased,
+        termBillableWithinDeadlineQueue: termBillableWithinDeadline,
+        termBillableYearQueue,
         termCycleExportRows,
         termBillingRows: [...termBillingByOs.values()].map((item) => item.row),
         otherRows,
@@ -6147,12 +6481,17 @@ export default function DashboardClient() {
         { Indicador: "Termos aplicados e faturados — total, todas as frentes", Valor: model.termDashboardNegotiated },
         { Indicador: "Valor dos termos aplicados e faturados — total", Valor: model.termDashboardAppliedBilledValue },
         {
-          Indicador: "Termos faturados na pasta Faturamento Termos",
+          Indicador:
+            "Termos faturados na pasta Faturamento Termos (mês de calendário)",
           Valor: model.termDashboardBilledInPeriod,
         },
         {
           Indicador: "Valor faturado dos termos no período",
           Valor: model.termDashboardNegotiatedValue,
+        },
+        {
+          Indicador: "Termos faturados no ciclo 21 a 20",
+          Valor: model.termCycleBilledInPeriod,
         },
         { Indicador: "O.S. percorridas VCG", Valor: model.visited },
         { Indicador: "Resultados VCG", Valor: model.results },
@@ -6560,6 +6899,376 @@ export default function DashboardClient() {
     }
   }
 
+  // Os termos que já podem ser cobrados: fora do prazo de comparecimento.
+  // A coluna "Por que está liberado" é o que torna a lista acionável — vencido
+  // e sem status chegam aqui por motivos diferentes, e quem trabalha a fila
+  // precisa saber qual é qual antes de acionar o cliente.
+  async function exportReleasedTermsExcel() {
+    const XLSX = window.XLSX;
+    if (!XLSX) {
+      setMessage(
+        "O gerador de Excel ainda está carregando. Aguarde alguns segundos e tente novamente.",
+      );
+      return;
+    }
+    const records = model.exportData.termBillableReleasedQueue;
+    if (!records.length) {
+      setMessage(
+        "Nenhum termo liberado para faturar com os filtros atuais.",
+      );
+      return;
+    }
+    setExportingExcel(true);
+    setMessage(null);
+    await new Promise<void>((resolve) => window.setTimeout(resolve, 0));
+    try {
+      const workbook = XLSX.utils.book_new();
+      const summary = XLSX.utils.json_to_sheet(
+        [
+          { Indicador: "Data da exportação", Valor: new Date() },
+          { Indicador: "Período", Valor: periodLabel },
+          {
+            Indicador: "Cidade",
+            Valor: city === "all" ? "Todas as 12 cidades" : city,
+          },
+          {
+            Indicador: "Frente",
+            Valor: front === "all" ? "Todas as frentes" : front,
+          },
+          { Indicador: "Liberados para faturar", Valor: model.termBillableReleased },
+          {
+            Indicador: "Vencidos (passaram dos 10 dias)",
+            Valor: model.termBillableExpired,
+          },
+          {
+            Indicador: "Sem status (sem prazo correndo)",
+            Valor: model.termBillableNoStatus,
+          },
+          {
+            Indicador: "Ainda no prazo (fora desta lista)",
+            Valor: model.termBillableWithinDeadline,
+          },
+          {
+            Indicador: "Potencial estimado dos liberados",
+            Valor: model.termBillableReleasedForecast,
+          },
+          {
+            Indicador: "Critério",
+            Valor:
+              "Fila faturável menos quem ainda está dentro dos 10 dias de comparecimento. Os 10 dias correm da notificação e só existem para Aguardando comparecimento; Sem Status não tem prazo a vencer, mas também não confirma que o cliente foi notificado.",
+          },
+        ],
+        { cellDates: true, dateNF: "dd/mm/yyyy" },
+      );
+      XLSX.utils.book_append_sheet(workbook, summary, "Resumo");
+      const detail = XLSX.utils.json_to_sheet(
+        records.map((record) => {
+          const irregularity = termIrregularityCode(record);
+          const average =
+            model.termForecastAverageByIrregularity[irregularity] ?? 0;
+          return {
+            ...exportableTermCase(record),
+            "Por que está liberado":
+              record.status === "Sem Status"
+                ? "Sem status · sem prazo correndo"
+                : "Vencido · passou dos 10 dias",
+            "Irregularidade de referência": irregularity,
+            "Potencial estimado do termo": average,
+            "Base disponível": average > 0 ? "Sim" : "Não",
+          };
+        }),
+        { cellDates: true, dateNF: "dd/mm/yyyy" },
+      );
+      XLSX.utils.book_append_sheet(workbook, detail, "Liberados_Para_Faturar");
+      const period = month === "all" ? "todos-periodos" : month;
+      XLSX.writeFile(
+        workbook,
+        `termos_liberados_${period}_${new Date().toISOString().slice(0, 10)}.xlsx`,
+        { compression: true, cellDates: true },
+      );
+    } catch {
+      setMessage("Não foi possível gerar o Excel dos termos liberados.");
+    } finally {
+      setExportingExcel(false);
+    }
+  }
+
+  // O outro lado da separação: quem ainda está dentro dos 10 dias. Não é
+  // trabalho parado nem cobrança atrasada — é a fila de amanhã, e quem planeja
+  // a operação precisa da lista com a data em que cada termo libera.
+  async function exportUpcomingTermsExcel() {
+    const XLSX = window.XLSX;
+    if (!XLSX) {
+      setMessage(
+        "O gerador de Excel ainda está carregando. Aguarde alguns segundos e tente novamente.",
+      );
+      return;
+    }
+    const records = model.exportData.termBillableWithinDeadlineQueue;
+    if (!records.length) {
+      setMessage("Nenhum termo dentro do prazo com os filtros atuais.");
+      return;
+    }
+    setExportingExcel(true);
+    setMessage(null);
+    await new Promise<void>((resolve) => window.setTimeout(resolve, 0));
+    try {
+      const workbook = XLSX.utils.book_new();
+      const summary = XLSX.utils.json_to_sheet(
+        [
+          { Indicador: "Data da exportação", Valor: new Date() },
+          { Indicador: "Período", Valor: periodLabel },
+          {
+            Indicador: "Cidade",
+            Valor: city === "all" ? "Todas as 12 cidades" : city,
+          },
+          {
+            Indicador: "Frente",
+            Valor: front === "all" ? "Todas as frentes" : front,
+          },
+          {
+            Indicador: "Ainda no prazo",
+            Valor: model.termBillableWithinDeadline,
+          },
+          {
+            Indicador: "Já liberados (fora desta lista)",
+            Valor: model.termBillableReleased,
+          },
+          { Indicador: "Fila faturável completa", Valor: model.termDashboardBillableQueue },
+          {
+            Indicador: "Potencial estimado dos que ainda liberam",
+            Valor: model.termBillableWithinDeadlineForecast,
+          },
+          {
+            Indicador: "Critério",
+            Valor:
+              "Aguardando comparecimento com menos de 10 dias corridos desde a notificação. Nenhum deles pode ser cobrado hoje; todos entram em 'liberados para faturar' quando o prazo vencer, salvo se o cliente comparecer e negociar antes.",
+          },
+        ],
+        { cellDates: true, dateNF: "dd/mm/yyyy" },
+      );
+      XLSX.utils.book_append_sheet(workbook, summary, "Resumo");
+      const detail = XLSX.utils.json_to_sheet(
+        records.map((record) => {
+          const irregularity = termIrregularityCode(record);
+          const average =
+            model.termForecastAverageByIrregularity[irregularity] ?? 0;
+          return {
+            ...exportableTermCase(record),
+            "Dias corridos": record.days,
+            "Dias restantes do prazo":
+              record.days === null ? "" : Math.max(0, 10 - record.days),
+            "Irregularidade de referência": irregularity,
+            "Potencial estimado do termo": average,
+            "Base disponível": average > 0 ? "Sim" : "Não",
+          };
+        }),
+        { cellDates: true, dateNF: "dd/mm/yyyy" },
+      );
+      XLSX.utils.book_append_sheet(workbook, detail, "Ainda_No_Prazo");
+      const period = month === "all" ? "todos-periodos" : month;
+      XLSX.writeFile(
+        workbook,
+        `termos_no_prazo_${period}_${new Date().toISOString().slice(0, 10)}.xlsx`,
+        { compression: true, cellDates: true },
+      );
+    } catch {
+      setMessage("Não foi possível gerar o Excel dos termos dentro do prazo.");
+    } finally {
+      setExportingExcel(false);
+    }
+  }
+
+  // As matrículas por trás do card "Matrículas únicas faturáveis". O card dá o
+  // total e a repartição por fonte; para ir atrás delas é preciso a lista, com
+  // a fonte de cada uma — é a fonte que explica por que a soma de Forms e Field
+  // não bate com o total.
+  async function exportFaturableMatriculasExcel() {
+    const XLSX = window.XLSX;
+    if (!XLSX) {
+      setMessage(
+        "O gerador de Excel ainda está carregando. Aguarde alguns segundos e tente novamente.",
+      );
+      return;
+    }
+    const records = model.exportData.vcgFaturableRecords;
+    if (!records.length) {
+      setMessage("Nenhuma matrícula faturável com os filtros atuais.");
+      return;
+    }
+    setExportingExcel(true);
+    setMessage(null);
+    await new Promise<void>((resolve) => window.setTimeout(resolve, 0));
+    try {
+      const workbook = XLSX.utils.book_new();
+      const summary = XLSX.utils.json_to_sheet(
+        [
+          { Indicador: "Data da exportação", Valor: new Date() },
+          { Indicador: "Período", Valor: periodLabel },
+          {
+            Indicador: "Cidade",
+            Valor: city === "all" ? "Todas as 12 cidades" : city,
+          },
+          {
+            Indicador: "Dia do Forms",
+            Valor:
+              vcgDay === "all" ? "Todos os dias" : dateLabel(parseDate(vcgDay)),
+          },
+          { Indicador: "Matrículas únicas faturáveis", Valor: model.vcgFaturable },
+          { Indicador: "No Forms", Valor: model.vcgFaturableForms },
+          { Indicador: "Só no Field", Valor: model.vcgFaturableFieldOnly },
+          { Indicador: "Nas duas fontes", Valor: model.vcgFaturableOverlap },
+          {
+            Indicador: "Critério",
+            Valor:
+              "Respostas Faturável do Forms somadas às O.S. de venda VCG do Field, unidas por mês + matrícula; a matrícula presente nas duas fontes conta uma vez",
+          },
+        ],
+        { cellDates: true, dateNF: "dd/mm/yyyy" },
+      );
+      XLSX.utils.book_append_sheet(workbook, summary, "Resumo");
+      const detail = XLSX.utils.json_to_sheet(
+        records.map((record) => ({
+          Matrícula: record.connection,
+          Fonte: record.source,
+          Mês: record.month ? monthLabel(record.month) : "",
+          Data: record.date,
+          Cidade: record.city,
+          Equipe: record.team,
+          "Chave de união": record.key,
+        })),
+        { cellDates: true, dateNF: "dd/mm/yyyy" },
+      );
+      XLSX.utils.book_append_sheet(workbook, detail, "Matriculas_Faturaveis");
+      const period = month === "all" ? "todos-periodos" : month;
+      XLSX.writeFile(
+        workbook,
+        `matriculas_faturaveis_${period}_${new Date().toISOString().slice(0, 10)}.xlsx`,
+        { compression: true, cellDates: true },
+      );
+    } catch {
+      setMessage("Não foi possível gerar o Excel das matrículas faturáveis.");
+    } finally {
+      setExportingExcel(false);
+    }
+  }
+
+  // A tabela de faturáveis por mês na forma em que ela é lida, mais os termos
+  // que a compõem. O botão ao lado do card Faturáveis baixa só o mês filtrado;
+  // este baixa o ano inteiro, que é o que a tabela mostra.
+  async function exportBillableByMonthExcel() {
+    const XLSX = window.XLSX;
+    if (!XLSX) {
+      setMessage(
+        "O gerador de Excel ainda está carregando. Aguarde alguns segundos e tente novamente.",
+      );
+      return;
+    }
+    if (!model.termBillableByMonth.length) {
+      setMessage("Nenhum termo faturável no ano com os filtros atuais.");
+      return;
+    }
+    setExportingExcel(true);
+    setMessage(null);
+    await new Promise<void>((resolve) => window.setTimeout(resolve, 0));
+    try {
+      const workbook = XLSX.utils.book_new();
+      // A planilha repete a tabela linha a linha, inclusive o total: quem
+      // recebe o arquivo precisa conferir contra a tela sem refazer somas.
+      const byMonth = XLSX.utils.json_to_sheet(
+        [
+          ...model.termBillableByMonth.map((item) => ({
+            Mês: monthLabel(item.month),
+            "Chave do mês": item.month,
+            "Do período selecionado": item.month === month ? "Sim" : "Não",
+            "No prazo": item.onTime,
+            Vencidos: item.expired,
+            "Sem status": item.noStatus,
+            Total: item.count,
+            "Valor projetado": item.value,
+          })),
+          {
+            Mês: "TOTAL",
+            "Chave do mês": "",
+            "Do período selecionado": "",
+            "No prazo": model.termBillableByMonth.reduce(
+              (sum, item) => sum + item.onTime,
+              0,
+            ),
+            Vencidos: model.termBillableByMonth.reduce(
+              (sum, item) => sum + item.expired,
+              0,
+            ),
+            "Sem status": model.termBillableByMonth.reduce(
+              (sum, item) => sum + item.noStatus,
+              0,
+            ),
+            Total: model.termBillableYearTotal.count,
+            "Valor projetado": model.termBillableYearTotal.value,
+          },
+        ],
+        { cellDates: true, dateNF: "dd/mm/yyyy" },
+      );
+      XLSX.utils.book_append_sheet(workbook, byMonth, "Faturaveis_Por_Mes");
+      const summary = XLSX.utils.json_to_sheet(
+        [
+          { Indicador: "Data da exportação", Valor: new Date() },
+          { Indicador: "Ano de referência", Valor: month.slice(0, 4) },
+          { Indicador: "Até o mês", Valor: monthLabel(month) },
+          {
+            Indicador: "Cidade",
+            Valor: city === "all" ? "Todas as 12 cidades" : city,
+          },
+          {
+            Indicador: "Frente",
+            Valor: front === "all" ? "Todas as frentes" : front,
+          },
+          {
+            Indicador: "Critério",
+            Valor:
+              "Aguardando comparecimento ou Sem Status, ainda não faturado e sem isenção; agrupado pelo mês de aplicação",
+          },
+          {
+            Indicador: "Prazo",
+            Valor:
+              "Os 10 dias correm da notificação (aplicação como reserva) e só existem para Aguardando comparecimento; Sem Status não tem prazo a vencer",
+          },
+          {
+            Indicador: "Filtro de dia",
+            Valor: "Não se aplica: um dia específico não recorta um ano",
+          },
+        ],
+        { cellDates: true, dateNF: "dd/mm/yyyy" },
+      );
+      XLSX.utils.book_append_sheet(workbook, summary, "Resumo");
+      const detail = XLSX.utils.json_to_sheet(
+        model.exportData.termBillableYearQueue.map((record) => {
+          const irregularity = termIrregularityCode(record);
+          const average =
+            model.termForecastAverageByIrregularity[irregularity] ?? 0;
+          return {
+            ...exportableTermCase(record),
+            "Irregularidade de referência": irregularity,
+            "Ticket médio da mesma irregularidade": average,
+            "Potencial estimado do termo": average,
+            "Base disponível": average > 0 ? "Sim" : "Não",
+          };
+        }),
+        { cellDates: true, dateNF: "dd/mm/yyyy" },
+      );
+      XLSX.utils.book_append_sheet(workbook, detail, "Termos");
+      XLSX.writeFile(
+        workbook,
+        `faturaveis_por_mes_${month}_${new Date().toISOString().slice(0, 10)}.xlsx`,
+        { compression: true, cellDates: true },
+      );
+    } catch {
+      setMessage("Não foi possível gerar o Excel de faturáveis por mês.");
+    } finally {
+      setExportingExcel(false);
+    }
+  }
+
   async function exportTermCycleExcel(
     bucket: TermCycleBucket | "total",
   ) {
@@ -6636,6 +7345,121 @@ export default function DashboardClient() {
       );
     } catch {
       setMessage(`Não foi possível gerar o Excel de ${labels[bucket]}.`);
+    } finally {
+      setExportingExcel(false);
+    }
+  }
+
+  // Baixar a lista por trás do número de Backlog e de Clientes sem cadastro.
+  // Os dois cards dizem quantas implantações finalizadas ficaram sem
+  // faturamento, mas quem vai atrás delas precisa das matrículas — e, mais
+  // ainda, do motivo pelo qual cada uma não conciliou. Sem o motivo a
+  // planilha é uma lista de matrículas sem pista do que conferir.
+  async function exportImplantationStatusExcel(
+    status: "Backlog" | "Clientes sem cadastro",
+  ) {
+    const XLSX = window.XLSX;
+    if (!XLSX) {
+      setMessage(
+        "O gerador de Excel ainda está carregando. Aguarde alguns segundos e tente novamente.",
+      );
+      return;
+    }
+    const criteria = {
+      Backlog:
+        "Implantações finalizadas, com nome de cliente válido, fora da categoria Social e sem faturamento localizado",
+      "Clientes sem cadastro":
+        "Implantações finalizadas e sem faturamento localizado, cujo nome de cliente não é válido",
+    }[status];
+    const records = model.exportData.realizedBillingRecords
+      .filter((record) => record.status === status)
+      .sort(
+        (a, b) =>
+          activityCity(a.row).localeCompare(activityCity(b.row)) ||
+          a.connection.localeCompare(b.connection),
+      );
+    if (!records.length) {
+      setMessage(`Nenhuma implantação em ${status} com os filtros atuais.`);
+      return;
+    }
+    // A conciliação já responde "por que esta matrícula não consta como
+    // faturada", e cobre todo registro que não é Faturada — inclusive estes
+    // dois status. A chave é frente + matrícula, a mesma do cruzamento.
+    const reconciliationByRecord = new Map(
+      model.exportData.billingReconciliation.map((item) => [
+        `${item.front}|${item.connection}`,
+        item,
+      ]),
+    );
+    setExportingExcel(true);
+    setMessage(null);
+    await new Promise<void>((resolve) => window.setTimeout(resolve, 0));
+    try {
+      const workbook = XLSX.utils.book_new();
+      const summary = XLSX.utils.json_to_sheet(
+        [
+          { Indicador: "Data da exportação", Valor: new Date() },
+          { Indicador: "Grupo", Valor: status },
+          { Indicador: "Quantidade", Valor: records.length },
+          {
+            Indicador: "Mês",
+            Valor: month === "all" ? "Todos os meses" : monthLabel(month),
+          },
+          {
+            Indicador: "Cidade",
+            Valor: city === "all" ? "Todas as 12 cidades" : city,
+          },
+          {
+            Indicador: "Frente",
+            Valor: front === "all" ? "Todas as frentes" : front,
+          },
+          {
+            Indicador: "Dia",
+            Valor: day === "all" ? "Todos os dias" : dateLabel(parseDate(day)),
+          },
+          { Indicador: "Critério", Valor: criteria },
+        ],
+        { cellDates: true, dateNF: "dd/mm/yyyy" },
+      );
+      XLSX.utils.book_append_sheet(workbook, summary, "Resumo");
+      const details = XLSX.utils.json_to_sheet(
+        records.map((record) => {
+          const reconciliation = reconciliationByRecord.get(
+            `${record.front}|${record.connection}`,
+          );
+          return {
+            Matrícula: record.connection,
+            Situação: record.status,
+            "Data da implantação": activityDate(record.row),
+            Cidade: activityCity(record.row),
+            Frente: record.front,
+            Equipe: activityTeam(record.row),
+            Cliente: record.customerName,
+            "Origem do nome": record.customerNameSource,
+            "Nome válido": record.hasValidCustomerName ? "Sim" : "Não",
+            Categoria: record.category,
+            "Motivo da não conciliação": reconciliation?.reason ?? "",
+            "Matrícula no Faturamento": reconciliation?.match ?? "",
+            "Linhas encontradas": reconciliation?.billingRows ?? 0,
+            "Cód. Protocolo Origem": text(
+              record.row,
+              "Cód. Protocolo Origem",
+              "Codigo Protocolo Origem",
+            ),
+          };
+        }),
+        { cellDates: true, dateNF: "dd/mm/yyyy" },
+      );
+      XLSX.utils.book_append_sheet(workbook, details, "Implantacoes");
+      const fileSlug =
+        status === "Backlog" ? "backlog" : "clientes_sem_cadastro";
+      XLSX.writeFile(
+        workbook,
+        `implantacoes_${fileSlug}_${new Date().toISOString().slice(0, 10)}.xlsx`,
+        { compression: true, cellDates: true },
+      );
+    } catch {
+      setMessage(`Não foi possível gerar o Excel de ${status}.`);
     } finally {
       setExportingExcel(false);
     }
@@ -7973,6 +8797,19 @@ export default function DashboardClient() {
                   }
                   icon={AlertTriangle}
                   tone="red"
+                  action={
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="h-8 w-full border-red-200 bg-red-50 text-xs text-red-800 hover:bg-red-100"
+                      onClick={() => void exportImplantationStatusExcel("Backlog")}
+                      disabled={exportingExcel || !model.realizedBacklog}
+                      aria-label="Baixar Excel do Backlog"
+                    >
+                      <FileSpreadsheet />
+                      Baixar Excel
+                    </Button>
+                  }
                 />
                 <KpiCard
                   label="Clientes sem cadastro"
@@ -7980,6 +8817,25 @@ export default function DashboardClient() {
                   note="Finalizadas sem faturamento e sem nome válido"
                   icon={Users}
                   tone="yellow"
+                  action={
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="h-8 w-full border-amber-200 bg-amber-50 text-xs text-amber-800 hover:bg-amber-100"
+                      onClick={() =>
+                        void exportImplantationStatusExcel(
+                          "Clientes sem cadastro",
+                        )
+                      }
+                      disabled={
+                        exportingExcel || !model.realizedWithoutRegistration
+                      }
+                      aria-label="Baixar Excel de clientes sem cadastro"
+                    >
+                      <FileSpreadsheet />
+                      Baixar Excel
+                    </Button>
+                  }
                 />
                 <KpiCard
                   label="Total faturado de implantação"
@@ -8011,6 +8867,23 @@ export default function DashboardClient() {
                     <p className="mt-2 break-words text-2xl leading-tight font-bold text-[#0B3B66] tabular-nums sm:text-3xl">
                       {brCurrency(model.realizedBilledValue)}
                     </p>
+                    {/* O valor acima é a coorte: só as implantações realizadas
+                        no período. O caixa do mês inclui a cobrança de
+                        implantações anteriores que saiu agora — dois números
+                        diferentes que a mesma pessoa precisa, lado a lado em
+                        vez de em abas distintas. */}
+                    <div className="mt-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-t border-sky-200 pt-3">
+                      <p className="text-xs text-slate-600">
+                        Total faturado no período, incluindo implantações de
+                        outros meses
+                      </p>
+                      <p className="text-lg font-bold text-[#0B3B66] tabular-nums">
+                        {brCurrency(model.billedValue)}
+                        <span className="ml-2 text-xs font-normal text-slate-500">
+                          {brNumber(model.billed)} lançamentos
+                        </span>
+                      </p>
+                    </div>
                   </div>
                   <div className="mt-4 grid gap-3 md:grid-cols-2">
                     <div className="min-w-0 rounded-2xl border border-sky-200 bg-gradient-to-br from-sky-50/80 to-white p-4 shadow-sm">
@@ -8781,7 +9654,7 @@ export default function DashboardClient() {
                 title="Faturamento dos termos"
                 subtitle={`Termos aplicados em ${periodLabel} · valores da pasta Faturamento Termos`}
               >
-                <div className="grid gap-3 lg:grid-cols-2">
+                <div className="grid gap-3">
                   <div className="rounded-2xl border border-emerald-200 bg-emerald-50/80 p-4 sm:p-5">
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
@@ -8789,7 +9662,9 @@ export default function DashboardClient() {
                           Aplicados no período e já faturados
                         </p>
                         <p className="mt-1 text-xs leading-relaxed text-emerald-800/80">
-                          Termos aplicados no período · faturados no mesmo mês ou em outro mês
+                          {month === "all"
+                            ? "Aplicados no período · em que mês saiu o faturamento"
+                            : `Aplicados em ${periodLabel} · em que mês saiu o faturamento`}
                         </p>
                         <p className="mt-2 text-3xl font-bold leading-none text-[#072F55] sm:text-4xl">
                           {brNumber(model.termDashboardNegotiated)}
@@ -8842,7 +9717,15 @@ export default function DashboardClient() {
                       </span>
                     </div>
                       <p className="mt-2 text-sm leading-relaxed text-slate-500">
+                        {month === "all"
+                          ? "Faturado no período · de que mês veio a aplicação"
+                          : `Faturado em ${periodLabel} · de que mês veio a aplicação`}
+                      </p>
+                      <p className="mt-1 text-xs leading-relaxed text-slate-500">
                         O.S. com negociação registrada na pasta Faturamento Termos
+                        {month === "all"
+                          ? null
+                          : " · mês de calendário, do dia 1 ao último"}
                       </p>
                       <div className="mt-4 space-y-2 border-t border-blue-200 pt-3">
                         <div className="flex items-baseline justify-between gap-3">
@@ -8874,6 +9757,30 @@ export default function DashboardClient() {
                           </p>
                         ) : null}
                       </div>
+                      {month === "all" ? null : (
+                        <div className="mt-4 rounded-xl border border-blue-200 bg-white/70 p-3">
+                          <div className="flex items-baseline justify-between gap-3">
+                            <p className="text-xs font-semibold leading-snug text-blue-900">
+                              No ciclo 21 a 20 ·{" "}
+                              <span className="font-normal text-slate-600">
+                                {billingCycleRangeLabel(month)}
+                              </span>
+                            </p>
+                            <p className="shrink-0 text-lg font-bold text-[#072F55] tabular-nums">
+                              {brNumber(model.termCycleBilledInPeriod)}
+                            </p>
+                          </div>
+                          <p className="mt-1 text-xs leading-relaxed text-slate-500">
+                            Mesma conta da matriz por ciclo, mais abaixo nesta aba
+                            · {brNumber(model.termCycleBilledAppliedSameMonth)}{" "}
+                            aplicados no próprio mês e{" "}
+                            {brNumber(model.termCycleBilledAppliedOtherMonths)} em
+                            outros meses. O número grande acima é mês de
+                            calendário; do dia 21 em diante a negociação já conta
+                            para o ciclo seguinte.
+                          </p>
+                        </div>
+                      )}
                   </div>
                 </div>
               </Panel>
@@ -8887,10 +9794,10 @@ export default function DashboardClient() {
                     Situação e prazos
                   </h2>
                   <p className="mt-1 text-sm text-slate-500">
-                    Cada termo aparece em uma única situação; isentos não entram em Sem Status
+                    Cada termo aparece em uma única situação · Faturado, depois Cancelado, depois Isento, depois o prazo
                   </p>
                 </div>
-                <div className="dashboard-kpi-grid grid gap-3">
+                <div className="dashboard-kpi-grid grid gap-3" data-cards="5">
                   <KpiCard
                     label="Aguardando no prazo"
                     value={brNumber(model.termDashboardWaitingOnTime)}
@@ -8922,26 +9829,148 @@ export default function DashboardClient() {
                   <KpiCard
                     label="Isentos"
                     value={brNumber(model.termDashboardNonBillable)}
-                    note="Nome Genérico, Social ou situação da ligação"
+                    note="Nome Genérico, Social ou situação da ligação · não voltam a ser cobráveis por vencer o prazo"
                     icon={FileQuestion}
                     tone="red"
                   />
+                </div>
+              </section>
+
+              <section className="space-y-3" aria-labelledby="terms-billable-title">
+                <div>
+                  <h2
+                    id="terms-billable-title"
+                    className="text-base font-bold text-[#0B3B66]"
+                  >
+                    Fila faturável e previsão
+                  </h2>
+                  <p className="mt-1 text-sm text-slate-500">
+                    Termos ainda não faturados e sem isenção · vencer o prazo de
+                    10 dias não tira o termo da fila, só torna a ação mais urgente
+                  </p>
+                </div>
+                <div
+                  className="dashboard-kpi-grid grid gap-3"
+                  data-cards={month === "all" ? "4" : "5"}
+                >
                   <KpiCard
-                    label="Faturáveis"
+                    label="Total faturáveis"
                     value={brNumber(model.termDashboardBillableQueue)}
                     note="Aguardando ou Sem Status, sem isenção · fila de ação completa"
                     icon={CircleDollarSign}
                     tone="green"
                     detail={
+                      <div className="space-y-1.5 text-xs">
+                        <div className="flex items-baseline justify-between gap-3">
+                          <span className="text-slate-600">
+                            Já liberados para faturar
+                          </span>
+                          <span className="shrink-0 font-bold text-emerald-700 tabular-nums">
+                            {brNumber(model.termBillableReleased)}
+                          </span>
+                        </div>
+                        <div className="flex items-baseline justify-between gap-3">
+                          <span className="text-slate-600">
+                            Ainda no prazo · liberam depois
+                          </span>
+                          <span className="shrink-0 font-bold text-[#0B3B66] tabular-nums">
+                            {brNumber(model.termBillableWithinDeadline)}
+                          </span>
+                        </div>
+                        <p className="border-t border-slate-200/80 pt-1.5 leading-relaxed text-slate-500">
+                          Os dois cards ao lado somam este total
+                        </p>
+                      </div>
+                    }
+                    action={
                       <Button
                         size="sm"
                         variant="outline"
-                        className="w-full border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100"
+                        className="h-8 w-full border-emerald-200 bg-emerald-50 text-xs text-emerald-800 hover:bg-emerald-100"
                         onClick={() => void exportBillableTermsExcel()}
                         disabled={
                           exportingExcel || !model.termDashboardBillableQueue
                         }
-                        data-no-print
+                        aria-label="Baixar Excel da fila faturável completa"
+                      >
+                        {exportingExcel ? (
+                          <RefreshCw className="animate-spin" />
+                        ) : (
+                          <FileSpreadsheet />
+                        )}
+                        {exportingExcel ? "Gerando Excel..." : "Baixar Excel"}
+                      </Button>
+                    }
+                  />
+                  <KpiCard
+                    label="Faturáveis futuros"
+                    value={brNumber(model.termBillableWithinDeadline)}
+                    note={`Ainda no prazo de comparecimento · ${brCurrency(model.termBillableWithinDeadlineForecast)} projetados`}
+                    icon={Hourglass}
+                    tone="blue"
+                    detail={
+                      <div className="space-y-1.5 text-xs">
+                        <p className="leading-relaxed text-slate-600">
+                          Nenhum deles pode ser cobrado hoje. Entram em
+                          “Liberados para faturar” quando os 10 dias vencerem,
+                          salvo se o cliente comparecer e negociar antes.
+                        </p>
+                      </div>
+                    }
+                    action={
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="h-8 w-full border-[#0B3B66]/20 bg-[#EAF2F8] text-xs text-[#0B3B66] hover:bg-[#dbe9f4]"
+                        onClick={() => void exportUpcomingTermsExcel()}
+                        disabled={
+                          exportingExcel || !model.termBillableWithinDeadline
+                        }
+                        aria-label="Baixar Excel dos termos ainda no prazo"
+                      >
+                        {exportingExcel ? (
+                          <RefreshCw className="animate-spin" />
+                        ) : (
+                          <FileSpreadsheet />
+                        )}
+                        {exportingExcel ? "Gerando Excel..." : "Baixar Excel"}
+                      </Button>
+                    }
+                  />
+                  <KpiCard
+                    label="Liberados para faturar"
+                    value={brNumber(model.termBillableReleased)}
+                    note={`Fora do prazo de comparecimento · ${brCurrency(model.termBillableReleasedForecast)} projetados`}
+                    icon={CheckCircle2}
+                    tone="green"
+                    detail={
+                      <div className="space-y-1.5 text-xs">
+                        <div className="flex items-baseline justify-between gap-3">
+                          <span className="text-slate-600">
+                            Vencidos · passaram dos 10 dias
+                          </span>
+                          <span className="shrink-0 font-bold text-red-700 tabular-nums">
+                            {brNumber(model.termBillableExpired)}
+                          </span>
+                        </div>
+                        <div className="flex items-baseline justify-between gap-3">
+                          <span className="text-slate-600">
+                            Sem status · sem prazo correndo
+                          </span>
+                          <span className="shrink-0 font-bold text-amber-700 tabular-nums">
+                            {brNumber(model.termBillableNoStatus)}
+                          </span>
+                        </div>
+                      </div>
+                    }
+                    action={
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="h-8 w-full border-emerald-200 bg-emerald-50 text-xs text-emerald-800 hover:bg-emerald-100"
+                        onClick={() => void exportReleasedTermsExcel()}
+                        disabled={exportingExcel || !model.termBillableReleased}
+                        aria-label="Baixar Excel dos termos liberados para faturar"
                       >
                         {exportingExcel ? (
                           <RefreshCw className="animate-spin" />
@@ -8973,7 +10002,142 @@ export default function DashboardClient() {
                       </div>
                     }
                   />
+                  {month === "all" ? null : (
+                    <KpiCard
+                      label="Faturáveis acumulados no ano"
+                      value={brCurrency(model.termBillableYearTotal.value)}
+                      note={`${brNumber(model.termBillableYearTotal.count)} termos por mês de aplicação · não usa o filtro de dia`}
+                      icon={Gauge}
+                      tone="green"
+                      detail={
+                        <div className="space-y-2 text-xs">
+                          <div className="flex items-baseline justify-between gap-3">
+                            <span className="text-slate-600">
+                              {model.termBillableEarlierMonthsLabel ||
+                                "Nenhum mês anterior neste ano"}
+                            </span>
+                            <span className="shrink-0 font-bold text-[#072F55] tabular-nums">
+                              {brNumber(model.termBillableEarlierMonths.count)} ·{" "}
+                              {brCurrency(model.termBillableEarlierMonths.value)}
+                            </span>
+                          </div>
+                          <div className="flex items-baseline justify-between gap-3">
+                            <span className="text-slate-600">
+                              {periodLabel}
+                            </span>
+                            <span className="shrink-0 font-bold text-[#072F55] tabular-nums">
+                              {brNumber(model.termBillableCurrentMonth.count)} ·{" "}
+                              {brCurrency(model.termBillableCurrentMonth.value)}
+                            </span>
+                          </div>
+                        </div>
+                      }
+                    />
+                  )}
                 </div>
+                {model.termBillableByMonth.length ? (
+                  <Panel
+                    title="Faturáveis por mês de aplicação"
+                    subtitle="Em que situação cada um está hoje · o prazo de 10 dias corre da notificação e só existe para Aguardando comparecimento; Sem Status não tem prazo a vencer"
+                  >
+                    <div className="mb-4 flex flex-wrap gap-2" data-no-print>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100"
+                        onClick={() => void exportBillableByMonthExcel()}
+                        disabled={exportingExcel}
+                        aria-label="Baixar Excel dos faturáveis por mês"
+                      >
+                        {exportingExcel ? (
+                          <RefreshCw className="animate-spin" />
+                        ) : (
+                          <FileSpreadsheet />
+                        )}
+                        {exportingExcel
+                          ? "Gerando Excel..."
+                          : `Baixar Excel · ${brNumber(model.termBillableYearTotal.count)} termos`}
+                      </Button>
+                    </div>
+                    <div className="overflow-x-auto">
+                      <table className="w-full min-w-[620px] table-fixed border-collapse text-sm">
+                        <thead>
+                          <tr className="border-b border-slate-200 text-left text-xs font-bold uppercase tracking-[0.04em] text-slate-500">
+                            <th className="w-[16%] py-2 pr-3">Mês</th>
+                            <th className="py-2 pr-3 text-right">No prazo</th>
+                            <th className="py-2 pr-3 text-right">Vencidos</th>
+                            <th className="py-2 pr-3 text-right">Sem status</th>
+                            <th className="py-2 pr-3 text-right">Total</th>
+                            <th className="py-2 text-right">Valor projetado</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {model.termBillableByMonth.map((item) => (
+                            <tr
+                              key={item.month}
+                              className="border-b border-slate-100 tabular-nums"
+                              data-current={item.month === month}
+                            >
+                              <td className="py-2 pr-3 font-bold text-[#0B3B66]">
+                                {monthLabel(item.month)}
+                              </td>
+                              <td className="py-2 pr-3 text-right text-slate-600">
+                                {item.onTime ? brNumber(item.onTime) : "—"}
+                              </td>
+                              <td className="py-2 pr-3 text-right font-bold text-red-700">
+                                {item.expired ? brNumber(item.expired) : "—"}
+                              </td>
+                              <td className="py-2 pr-3 text-right text-amber-700">
+                                {item.noStatus ? brNumber(item.noStatus) : "—"}
+                              </td>
+                              <td className="py-2 pr-3 text-right font-bold text-[#072F55]">
+                                {brNumber(item.count)}
+                              </td>
+                              <td className="py-2 text-right text-slate-600">
+                                {brCurrency(item.value)}
+                              </td>
+                            </tr>
+                          ))}
+                          <tr className="tabular-nums">
+                            <td className="py-2 pr-3 text-xs font-bold uppercase tracking-[0.04em] text-slate-500">
+                              Total
+                            </td>
+                            <td className="py-2 pr-3 text-right font-bold text-slate-700">
+                              {brNumber(
+                                model.termBillableByMonth.reduce(
+                                  (sum, item) => sum + item.onTime,
+                                  0,
+                                ),
+                              )}
+                            </td>
+                            <td className="py-2 pr-3 text-right font-bold text-red-700">
+                              {brNumber(
+                                model.termBillableByMonth.reduce(
+                                  (sum, item) => sum + item.expired,
+                                  0,
+                                ),
+                              )}
+                            </td>
+                            <td className="py-2 pr-3 text-right font-bold text-amber-700">
+                              {brNumber(
+                                model.termBillableByMonth.reduce(
+                                  (sum, item) => sum + item.noStatus,
+                                  0,
+                                ),
+                              )}
+                            </td>
+                            <td className="py-2 pr-3 text-right font-bold text-[#072F55]">
+                              {brNumber(model.termBillableYearTotal.count)}
+                            </td>
+                            <td className="py-2 text-right font-bold text-[#072F55]">
+                              {brCurrency(model.termBillableYearTotal.value)}
+                            </td>
+                          </tr>
+                        </tbody>
+                      </table>
+                    </div>
+                  </Panel>
+                ) : null}
               </section>
               <div className="grid gap-5 xl:grid-cols-[1.15fr_.85fr]">
                 <Panel
@@ -9540,6 +10704,23 @@ export default function DashboardClient() {
                         </strong>
                       </div>
                     </div>
+                  }
+                  action={
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="h-8 w-full border-emerald-200 bg-emerald-50 text-xs text-emerald-800 hover:bg-emerald-100"
+                      onClick={() => void exportFaturableMatriculasExcel()}
+                      disabled={exportingExcel || !model.vcgFaturable}
+                      aria-label="Baixar Excel das matrículas únicas faturáveis"
+                    >
+                      {exportingExcel ? (
+                        <RefreshCw className="animate-spin" />
+                      ) : (
+                        <FileSpreadsheet />
+                      )}
+                      {exportingExcel ? "Gerando Excel..." : "Baixar Excel"}
+                    </Button>
                   }
                 />
                 <KpiCard

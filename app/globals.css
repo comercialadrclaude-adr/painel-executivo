@@ -194,9 +194,16 @@ button {
   }
 }
 
-/* Uma grade de cinco ganha a quinta coluna assim que couber, para não deixar
-   um card sozinho na segunda linha. */
-@media (min-width: 1440px) {
+/* Uma grade de cinco nunca passa por quatro colunas: 4+1 deixa um card sozinho
+   esticado na segunda linha, que é o arranjo mais feio possível. Vai de três
+   (3+2, equilibrado) direto para cinco assim que couber. */
+@media (min-width: 960px) {
+  .dashboard-kpi-grid[data-cards="5"] {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1280px) {
   .dashboard-kpi-grid[data-cards="5"] {
     grid-template-columns: repeat(5, minmax(0, 1fr));
   }

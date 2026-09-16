@@ -137,7 +137,7 @@ test("normalizedRow only forwards allowlisted columns, keeping export metadata s
   // guardados; o resto da coluna não entra na memória nem no cache.
   assert.match(
     block,
-    /TERM_SERVICE_COLUMN_KEYS\.has\(normalizedKey\)\s*\?\s*termServiceMarkers\(value\)\s*:\s*value/,
+    /TERM_SERVICE_COLUMN_KEYS\.has\(normalizedKey\)\s*\?\s*preservedServiceMarkers\(value\)\s*:\s*value/,
   );
   // The four source-tracking fields are set unconditionally, outside the
   // allowlisted copy loop — they must never depend on the keep list.
@@ -178,6 +178,15 @@ test("reads the applied-term code from every column that can carry it", async ()
 
   // Guardar esses blobs inteiros custaria mais memória que o resto da base
   // junta, então só os marcadores lidos pelas regras ficam retidos.
-  assert.ok(dashboard.includes(String.raw`const TERM_SERVICE_MARKERS = /\b(?:110013|210013|310013|RIOVCGEXTIN)\b/g;`));
+  // A lista cresceu para incluir 218003: um código fora dela é APAGADO na
+  // leitura do arquivo, antes de qualquer filtro ver a linha. Foi assim que a
+  // aba de esgoto ficou zerada. Ao reconhecer um serviço novo por esta
+  // coluna, o código entra aqui primeiro.
+  assert.ok(
+    dashboard.includes(
+      String.raw`const PRESERVED_SERVICE_MARKERS =
+  /\b(?:110013|210013|310013|218003|RIOVCGEXTIN)\b/g;`,
+    ),
+  );
   assert.match(dashboard, /"RESPOSTA ADICIONAL POSTERIOR JSON", "BODY ADICIONAL EXECUTADO",/);
 });

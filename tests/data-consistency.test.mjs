@@ -27,13 +27,21 @@ test("uses one Service Avulso snapshot while preserving every physical row", asy
     dashboard.indexOf("const otherChannelRows"),
   );
 
-  assert.match(preparation, /const namedServiceAvulsoRows/);
+  // A escolha do snapshot vive numa função só. Hoje só a água a chama — a aba
+  // de esgoto foi retirada para reconfiguração —, mas a extração continua
+  // sendo o ponto certo: qualquer rubrica nova do mesmo arquivo passa por ela
+  // em vez de reescrever a regra, e somar dois snapshots da mesma referência
+  // dobraria o faturamento sem aviso na tela.
+  assert.match(preparation, /const latestServiceAvulsoSnapshot = \(/);
   assert.match(preparation, /includes\("SERVICO AVULSO"\)/);
-  assert.match(preparation, /const latestServiceAvulsoFileByPeriod/);
+  assert.match(preparation, /const pool = named\.length \? named : candidates/);
+  assert.match(preparation, /latestByPeriod\.set\(period, \{ file, modified \}\)/);
   assert.match(
     preparation,
-    /const serviceAvulsoRows = serviceAvulsoPool\.filter/,
+    /const waterSnapshot = latestServiceAvulsoSnapshot\(serviceAvulsoCandidates\)/,
   );
+  // Nenhuma das duas pode voltar a deduplicar linha física: matrícula e valor
+  // repetidos dentro do mesmo snapshot são cobranças reais.
   assert.doesNotMatch(preparation, /uniqueRows\(/);
 });
 
@@ -305,7 +313,7 @@ test("skips a phantom sheet instead of losing the whole file", async () => {
   assert.match(guard, /note: "Aba sem conteúdo legível \(ignorada\)"/);
   assert.match(guard, /continue;/);
 
-  assert.match(dashboard, /const PARSER_VERSION = 16/);
+  assert.match(dashboard, /const PARSER_VERSION = 17/);
 });
 
 test("reads only as far as a sheet's real cells, not its declared range", async () => {
@@ -498,7 +506,7 @@ test("discards Atendimento rows at parse time that no calculation would ever use
 
   // A cache written before this filter existed must be redone, or it would
   // keep holding the untrimmed file until it next changes size or date.
-  assert.match(dashboard, /const PARSER_VERSION = 16;/);
+  assert.match(dashboard, /const PARSER_VERSION = 17;/);
 });
 
 test("builds sheet rows in one pass and skips the cell payloads nothing reads", async () => {

@@ -11,15 +11,17 @@ function functionSource(name) {
 
 test("a resposta atual sem termo não cai no histórico de JSON/Body", () => {
   const response = functionSource("termServiceResponse");
-  const authoritative = response.indexOf('if (response) return termServiceMarkers(response) ?? "";');
+  const authoritative = response.indexOf('if (response) return preservedServiceMarkers(response) ?? "";');
   const fallback = response.indexOf('"Resposta Adicional Posterior JSON"');
   assert.ok(authoritative >= 0 && authoritative < fallback);
-  assert.match(functionSource("termServiceMarkers"), /response \? "SEM CODIGO DE TERMO" : null/);
-  assert.match(dashboard, /const PARSER_VERSION = 16;/);
+  assert.match(functionSource("preservedServiceMarkers"), /response \? "SEM CODIGO DE TERMO" : null/);
+  assert.match(dashboard, /const PARSER_VERSION = 17;/);
 });
 
 test("código do termo é um serviço adicional completo, nunca a atividade principal ou parte de um ID", () => {
-  assert.ok(dashboard.includes(String.raw`/\b(?:110013|210013|310013|RIOVCGEXTIN)\b/g`));
+  // 218003 entrou na lista pela aba de esgoto; os três códigos de termo
+  // seguem preservados, que é o que este teste protege.
+  assert.ok(dashboard.includes(String.raw`/\b(?:110013|210013|310013|218003|RIOVCGEXTIN)\b/g`));
   for (const name of ["appliedTermFront", "isTermService", "isTermVcg", "referenceTermFront"]) {
     const source = functionSource(name);
     assert.match(source, /termServiceResponse\(row\)/);

@@ -71,21 +71,35 @@ test("separates exempt terms from every operational status", async () => {
     bucketStart,
     dashboard.indexOf("\n}", bucketStart),
   );
+  // A matriz segue a mesma ordem dos cards: o isento é resolvido ANTES do
+  // prazo. O contrário fazia as duas telas discordarem sobre os mesmos
+  // termos — a matriz os chamava de aguardando, os cards de isentos.
   assert.ok(
-    bucket.indexOf('record.status === "Aguardando comparecimento"') <
-      bucket.indexOf("record.nonBillable"),
-    "the current waiting status must win over an older exemption flag",
+    bucket.indexOf("record.nonBillable") <
+      bucket.indexOf('record.status === "Aguardando comparecimento"'),
+    "exemption must be resolved before the deadline, as in the cards",
   );
   assert.match(bucket, /record\.status === "Cancelado"/);
   assert.match(bucket, /record\.nonBillable/);
   assert.match(dashboard, /!row\.billed && !row\.nonBillable && row\.status === "Sem Status"/);
+  // O card de Isentos passou a contar TODO isento não faturado, e não só os
+  // que estavam em Sem Status: antes, o isento com status "Aguardando"
+  // engordava os cards de prazo e não aparecia em lugar nenhum como isento.
   assert.match(
     dashboard,
-    /!row\.billed && row\.nonBillable && row\.status === "Sem Status"/,
+    /!row\.billed && row\.nonBillable && row\.status !== "Cancelado"/,
+  );
+  // E os cards de prazo descontam o isento, como a fila faturável sempre fez.
+  assert.match(
+    dashboard,
+    /!row\.billed &&\s*!row\.nonBillable &&\s*row\.status === "Aguardando comparecimento"/,
   );
   assert.match(dashboard, /termCycleBucket\(row\) === "cancelledOrExempt"/);
   assert.match(dashboard, /termCycleBucket\(row\) === "noStatus"/);
-  assert.match(dashboard, /isentos não entram em Sem Status/);
+  assert.match(
+    dashboard,
+    /Faturado, depois Cancelado, depois Isento, depois o prazo/,
+  );
 });
 
 test("uses the newest Status Termos snapshot for each O.S.", async () => {
@@ -170,23 +184,43 @@ test("counts the full billable queue and estimates its forecast", async () => {
   );
   assert.match(panel, /mostra até 15 O\.S\./);
 
+  // A fila faturável saiu de "Situação e prazos" para a sua própria seção: as
+  // duas responder perguntas diferentes — uma é o retrato das situações, a
+  // outra é o que ainda dá para faturar e quanto vale.
+  const billableStart = dashboard.indexOf(
+    'aria-labelledby="terms-billable-title"',
+  );
+  assert.ok(billableStart > 0, "seção da fila faturável não encontrada");
+  const billableSection = dashboard.slice(
+    billableStart,
+    dashboard.indexOf("</section>", billableStart),
+  );
+  assert.match(billableSection, /label="Total faturáveis"/);
+  // O total abre em dois cards que somam ele: o que já pode faturar e o que
+  // ainda vai liberar. Antes o segundo era só uma nota de rodapé.
+  assert.match(billableSection, /label="Faturáveis futuros"/);
+  assert.match(billableSection, /label="Liberados para faturar"/);
+  assert.match(
+    billableSection,
+    /value=\{brNumber\(model\.termDashboardBillableQueue\)\}/,
+  );
+  assert.match(billableSection, /label="Previsão de faturamento"/);
+  assert.match(
+    billableSection,
+    /brCurrency\(model\.termDashboardBillableQueueForecast\)/,
+  );
+  assert.match(billableSection, /Baixar Excel/);
+  assert.match(billableSection, /exportBillableTermsExcel/);
+
+  // E a seção de situações ficou só com as cinco situações.
   const situationStart = dashboard.indexOf("Situação e prazos");
   const situationPanel = dashboard.slice(
     situationStart,
     dashboard.indexOf("</section>", situationStart),
   );
-  assert.match(situationPanel, /label="Faturáveis"/);
-  assert.match(
-    situationPanel,
-    /value=\{brNumber\(model\.termDashboardBillableQueue\)\}/,
-  );
-  assert.match(situationPanel, /label="Previsão de faturamento"/);
-  assert.match(
-    situationPanel,
-    /brCurrency\(model\.termDashboardBillableQueueForecast\)/,
-  );
-  assert.match(situationPanel, /Baixar Excel/);
-  assert.match(situationPanel, /exportBillableTermsExcel/);
+  assert.doesNotMatch(situationPanel, /label="Faturáveis"/);
+  assert.doesNotMatch(situationPanel, /label="Previsão de faturamento"/);
+  assert.equal(situationPanel.match(/<KpiCard/g)?.length, 5);
   assert.match(dashboard, /model\.exportData\.termBillableQueue\.map/);
   assert.match(dashboard, /"Arquivo da aplicação"/);
   assert.match(dashboard, /"Arquivo de status"/);
@@ -281,7 +315,12 @@ test("explains the gap between the two applied-and-billed counters", async () =>
   assert.doesNotMatch(dashboard, /model\.termAppliedBilledLaterMonth/);
   assert.doesNotMatch(dashboard, /const termAppliedBilledLaterMonth/);
   assert.match(dashboard, /const termAppliedBilledWithoutDate = termCases\.filter/);
-  assert.match(dashboard, /Termos aplicados no período · faturados no mesmo mês ou em outro mês/);
+  // A legenda dos dois cards passou a nomear o eixo que cada um fixa — o verde
+  // fixa a aplicação, o azul o faturamento. São transpostos da mesma matriz, e
+  // era essa direção que faltava dizer para os dois pararem de parecer o mesmo
+  // indicador com resultados diferentes.
+  assert.match(dashboard, /em que mês saiu o faturamento/);
+  assert.match(dashboard, /de que mês veio a aplicação/);
   assert.match(dashboard, /Faturamento ocorrido no período/);
   assert.doesNotMatch(dashboard, /Total dos termos faturados/);
   assert.match(dashboard, /sem data\s+de negociação registrada/);

@@ -81,9 +81,24 @@ const MELHORIAS = [
   {
     area: "Visual e navegação",
     nome: "Legenda do card de termos sem o jargão “coorte”",
+    porque:
+      "“coorte de aplicação” não é como ninguém descreve o próprio trabalho; a legenda diz em português o que o card conta",
+    // A âncora acompanhou a reescrita da legenda: o texto antigo ("Termos
+    // aplicados no período · faturados...") deu lugar ao que nomeia o eixo
+    // fixado pelo card. O que esta linha trava continua sendo o mesmo — existe
+    // legenda, e ela não usa o jargão.
     presente: () =>
-      contem(dashboard, "Termos aplicados no período") &&
+      contem(dashboard, "em que mês saiu o faturamento") &&
       !dashboard.includes("Coorte de aplicação"),
+  },
+
+  {
+    area: "Visual e navegação",
+    nome: "Gráfico de situações sem o status “Negociado”",
+    porque: "essa situação não existe na operação; a fatia era sempre zero",
+    presente: () =>
+      !dashboard.includes("Negociados sem faturamento") &&
+      !dashboard.includes("termDashboardNegotiatedWithoutBilling"),
   },
 
   // --- Faturamento -------------------------------------------------------
@@ -168,12 +183,207 @@ const MELHORIAS = [
   },
   {
     area: "Faturamento",
+    nome: "Faturáveis por mês de aplicação, com a situação de cada um",
+    porque:
+      "responde de uma vez quantos são por mês e em que pé estão; o prazo de 10 dias corre da notificação e só existe para Aguardando comparecimento, então Sem Status nunca aparece como vencido",
+    presente: () =>
+      contem(
+        dashboard,
+        'title="Faturáveis por mês de aplicação"',
+        "termBillableByMonth",
+        "Sem Status não tem prazo a vencer",
+      ),
+  },
+  {
+    area: "Faturamento",
+    nome: "Excel da tabela de faturáveis por mês",
+    porque:
+      "leva a tabela como ela é lida na tela, para conferir sem refazer somas, e os termos por trás dela, para trabalhar a fila do ano inteiro",
+    presente: () =>
+      contem(
+        dashboard,
+        "exportBillableByMonthExcel",
+        '"Faturaveis_Por_Mes"',
+        "termBillableYearQueue",
+      ),
+  },
+  {
+    area: "Faturamento",
+    nome: "Total faturado do período ao lado da coorte das realizadas",
+    porque:
+      "o valor da coorte conta só as implantações do período; o caixa do mês inclui a cobrança de implantações anteriores, e são duas perguntas que a mesma pessoa faz",
+    presente: () =>
+      contem(
+        dashboard,
+        "Total faturado no período, incluindo implantações de",
+        "brCurrency(model.billedValue)",
+      ),
+  },
+  {
+    area: "Faturamento",
+    nome: "Faturáveis acumulados no ano, em seção própria",
+    porque:
+      "a fila faturável conta só o mês filtrado; termo de março ainda aguardando comparecimento continua faturável e sumia da tela, fazendo o total parado parecer menor do que é",
+    presente: () =>
+      contem(
+        dashboard,
+        'aria-labelledby="terms-billable-title"',
+        "Fila faturável e previsão",
+        'label="Faturáveis acumulados no ano"',
+        "termBillableYearTotal",
+      ),
+  },
+  {
+    area: "Faturamento",
+    nome: "As cinco situações do termo particionam a base, sem isento invisível",
+    porque:
+      "“Aguardando” não descontava isentos e “Isentos” só contava os de Sem Status; o mesmo termo inflava Aguardando vencidos e não aparecia em Isentos — 315 na tela contra 95 na fila faturável",
+    presente: () =>
+      contem(
+        dashboard,
+        "Faturado > Cancelado > Isento > Aguardando / Sem Status",
+        "!row.nonBillable &&\n          row.status === \"Aguardando comparecimento\"",
+        'row.nonBillable && row.status !== "Cancelado"',
+      ),
+  },
+  {
+    area: "Faturamento",
+    nome: "Total, futuros e liberados como três cards que fecham a conta",
+    porque:
+      "a seção mostrava 140 e 116 e deixava o terceiro número como nota de rodapé; quem lia tinha de subtrair de cabeça para saber o que ainda não pode ser cobrado",
+    presente: () =>
+      contem(
+        dashboard,
+        'label="Total faturáveis"',
+        'label="Faturáveis futuros"',
+        "termBillableWithinDeadlineForecast",
+        "exportUpcomingTermsExcel",
+        "Os dois cards ao lado somam este total",
+      ),
+  },
+  {
+    area: "Faturamento",
+    nome: "A matriz de ciclo usa a mesma precedência dos cards de situação",
+    porque:
+      "a matriz classificava o isento aguardando como AGUARDANDO e os cards como ISENTO; as duas telas discordavam sobre os mesmos termos, e o dado dá razão ao isento — 1 em 230 dos que faturaram em set/26 tinha marca de isenção",
+    presente: () =>
+      contem(
+        dashboard,
+        'if (record.nonBillable) return "cancelledOrExempt";\n  if (record.status === "Aguardando comparecimento") return "waiting";',
+      ),
+  },
+  {
+    area: "Faturamento",
+    nome: "Liberados para faturar, separados de quem ainda tem prazo",
+    porque:
+      "a fila inteira conta quem ainda está nos 10 dias de comparecimento, e desse cliente não há o que cobrar; vencido e sem status chegam à lista por motivos diferentes e aparecem separados",
+    presente: () =>
+      contem(
+        dashboard,
+        'label="Liberados para faturar"',
+        "termBillableReleased",
+        "termBillableExpired",
+        "termBillableNoStatus",
+        "exportReleasedTermsExcel",
+        '"Por que está liberado"',
+      ),
+  },
+  {
+    area: "Faturamento",
+    nome: "Excel das matrículas únicas faturáveis, com a fonte de cada uma",
+    porque:
+      "o card dá o total e a repartição; a lista é o que permite ir atrás delas, e a fonte é o que explica por que Forms + Field não soma o total",
+    presente: () =>
+      contem(
+        dashboard,
+        "exportFaturableMatriculasExcel",
+        '"Matriculas_Faturaveis"',
+        "vcgFaturableRecords",
+        '"Forms e Field"',
+      ),
+  },
+  {
+    area: "Faturamento",
+    nome: "Baixar Excel direto dos cards de Backlog e Clientes sem cadastro",
+    porque:
+      "o número sozinho não é acionável; a lista sai com o motivo da não conciliação, que é o que diz o que conferir em cada matrícula",
+    presente: () =>
+      contem(
+        dashboard,
+        "exportImplantationStatusExcel",
+        '"Motivo da não conciliação": reconciliation?.reason',
+      ) &&
+      (dashboard.match(/void exportImplantationStatusExcel\(/g) ?? []).length ===
+        2,
+  },
+  {
+    area: "Faturamento",
+    nome: "Card de termos mostrando mês de calendário e ciclo 21 a 20",
+    porque:
+      "o card contava 01 a 30/09 e a matriz ao lado contava 21/08 a 20/09; como a negociação se concentra na virada do ciclo, o mesmo faturamento aparecia com dois totais e parecia erro",
+    presente: () =>
+      contem(
+        dashboard,
+        "billingCycleRangeLabel",
+        "termCycleBilledInPeriod",
+        "No ciclo 21 a 20 ·",
+        "mês de calendário, do dia 1 ao último",
+      ),
+  },
+  {
+    area: "Faturamento",
+    nome: "Cards de termos dizendo qual eixo cada um fixa",
+    porque:
+      "o verde fixa o mês de aplicação e o azul o de faturamento — são transpostos da mesma matriz, e sem dizer isso “Outro mês” parece repetir “Aplicados em meses anteriores”, que é a direção contrária",
+    presente: () =>
+      contem(
+        dashboard,
+        "em que mês saiu o faturamento",
+        "de que mês veio a aplicação",
+      ),
+  },
+  {
+    area: "Faturamento",
     nome: "Contador de termos nomeado pelo que calcula",
     porque:
       "a conta é de desigualdade (“outro mês”), não de mês posterior; o nome antigo prometia uma ordem que ela não garante",
     presente: () =>
       contem(dashboard, "termAppliedBilledOtherMonth") &&
       !dashboard.includes("const termAppliedBilledLaterMonth"),
+  },
+
+  {
+    area: "Layout dos cards",
+    nome: "Grade de cinco nunca passa por quatro colunas",
+    porque:
+      "4+1 deixa um card sozinho na segunda linha, o arranjo mais feio possível; vai de 3+2 direto para cinco",
+    presente: () =>
+      /@media \(min-width: 960px\)[\s\S]*?\.dashboard-kpi-grid\[data-cards="5"\][\s\S]*?repeat\(3,/.test(
+        css,
+      ) &&
+      /@media \(min-width: 1280px\)[\s\S]*?\.dashboard-kpi-grid\[data-cards="5"\][\s\S]*?repeat\(5,/.test(
+        css,
+      ),
+  },
+  {
+    area: "Layout dos cards",
+    nome: "Cards de faturamento de termos empilhados em largura total",
+    porque:
+      "lado a lado, o card azul espremia a nota do ciclo 21 a 20 em seis linhas",
+    presente: () =>
+      !dashboard.includes('<div className="grid gap-3 lg:grid-cols-2">'),
+  },
+
+  {
+    area: "Faturamento",
+    nome: "Snapshot do Serviço Avulso escolhido numa função só",
+    porque:
+      "somar dois snapshots da mesma referência dobraria o faturamento sem nenhum aviso na tela; com a regra extraída, uma rubrica nova do mesmo arquivo passa por ela em vez de reescrevê-la",
+    // Uma chamada hoje, a da água — a aba de esgoto foi retirada para
+    // reconfiguração. A definição usa "= (" e não entra nesta contagem.
+    presente: () =>
+      contem(dashboard, "const latestServiceAvulsoSnapshot = (") &&
+      (dashboard.match(/latestServiceAvulsoSnapshot\(/g) ?? []).length === 1,
   },
 
   // --- Layout dos cards --------------------------------------------------
