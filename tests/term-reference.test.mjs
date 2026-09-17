@@ -131,7 +131,13 @@ test("shows the official history source in the Auditoria tab", async () => {
 
 test("bumps PARSER_VERSION so a file already cached as Atividades gets reclassified", async () => {
   const dashboard = await dashboardSource();
-  assert.match(dashboard, /const PARSER_VERSION = 17;/);
+  // A versão do parser nunca volta atrás. O que importa aqui é o PISO — a
+  // versão que trouxe esta mudança —, não o número exato: fixar o número faz
+  // todo bump futuro quebrar um teste que não tem nada a ver com ele.
+  assert.ok(
+    Number(dashboard.match(/const PARSER_VERSION = (\d+);/)[1]) >= 17,
+    "PARSER_VERSION não pode ficar abaixo de 17",
+  );
   assert.match(
     dashboard,
     /A versão 15 reconhece "Termos de Janeiro a Agosto"/,

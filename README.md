@@ -9,7 +9,7 @@ Dashboard HTML integrado para Venda, Implantação, Faturamento, Termos e Produt
 3. Escolha:
 
 ```text
-C:\Users\fabio.passos\OneDrive - AEGEA Saneamento e Participações S.A\DashBoard - Interior
+C:\Users\fabio.passos\OneDrive - AEGEA Saneamento e Participações S.A\Dashboard Executivo Interior
 ```
 
 4. Autorize a leitura dos arquivos. A autorização fica gravada no navegador.
@@ -20,13 +20,36 @@ Os arquivos são processados apenas no navegador. Nenhuma planilha é enviada ao
 
 Depois da leitura, o painel seleciona automaticamente o mês mais recente encontrado na base de atividades. Isso vale tanto na primeira leitura quanto sempre que **Atualizar dashboard** encontrar um mês mais novo do que qualquer um já carregado antes — mesmo que algum filtro já tenha sido alterado na sessão. Para consultar outro período, escolha-o no filtro de mês; **Todos os meses** consolida todo o histórico carregado.
 
-Para termos, mantenha duas subpastas dentro de `DashBoard - Interior`:
+Para termos, mantenha duas subpastas dentro de `Dashboard Executivo Interior`:
 
 ```text
-DashBoard - Interior/
+Dashboard Executivo Interior/
 ├── Faturamento Termos/  # data de negociação e valor
 └── Status Termos/       # situação e data de notificação
 ```
+
+O Consulta Cliente pode ficar em qualquer subpasta da pasta conectada — o
+reconhecimento é pelas colunas, não pelo caminho. O que ele precisa é estar
+**dentro** da pasta que você autorizou; um arquivo fora dela não é lido.
+
+Ele classifica as matrículas faturáveis do VCG em quatro situações, nesta
+ordem de precedência:
+
+```text
+Provisória de venda  >  Sem base de consulta  >  Social  >  Ligação provisória  >  Faturável
+```
+
+- **Provisória de venda**: a matrícula ainda não é real (não tem 9 dígitos
+  começando em 1). Vem da venda de ligação nova e só vira matrícula de verdade
+  depois da tratativa.
+- **Sem base de consulta**: a cidade daquela matrícula não está no arquivo. O
+  painel não classifica o que não pode consultar.
+- **Social**: sub-categoria SOCIAL, CAD UNICO, PROJETOS ou BAIXA RENDA. Não
+  fatura, e a isenção não depende de tratativa.
+- **Ligação provisória**: matrícula real com a ligação ainda provisória — não
+  dá para saber se vai faturar antes de tratar.
+
+As quatro são exclusivas e somam o total apurado no Forms + Field.
 
 ## Bases reconhecidas pelas colunas
 
@@ -37,6 +60,9 @@ DashBoard - Interior/
 - **Status Termos**: Nº O.S/NUMERO_OS, Situação e Data Notificação; a pasta define esta função.
 - **Atendimento**: Descrição do Serviço, Localidade e Usuário emitiu O.S.
 - **Cadastro**: NUM_LIGACAO e CIDADE.
+- **Consulta Cliente**: N° da Ligação, Situação da Ligação e Sub-Categoria; é a
+  fotografia da base comercial e responde, por matrícula, se a ligação fatura
+  (sub-categoria) e se já foi tratada (situação da ligação).
 
 O nome do arquivo pode mudar. A estrutura das colunas é a referência principal.
 
@@ -110,7 +136,7 @@ encolhe o intervalo, nunca o estende, então nenhuma linha ou coluna com dado
 se perde.
 
 A pasta **Atendimento** costuma ser, de longe, a mais pesada em bytes
-dentro de "DashBoard - Interior" — ela cobre todo tipo de contato do
+dentro de "Dashboard Executivo Interior" — ela cobre todo tipo de contato do
 call center para a região inteira, embora o painel só use uma fatia bem
 pequena dela (implantações feitas por esse canal secundário, já filtradas
 pelo mesmo critério que a aba Vendas e Implantação mostra em "Outros

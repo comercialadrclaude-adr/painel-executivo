@@ -247,6 +247,35 @@ const MELHORIAS = [
       ),
   },
   {
+    area: "Faturamento",
+    nome: "A situação real de cada faturável, cruzada com o Consulta Cliente",
+    porque:
+      "das 29 apuradas em set/26, 8 eram Social e 12 provisórias — 18 apareciam como faturáveis e não apareciam em lugar nenhum como Social ou a tratar",
+    presente: () =>
+      contem(
+        dashboard,
+        "NON_BILLING_SUB_CATEGORIES",
+        "function faturableStatus(",
+        '"Consulta Cliente"',
+        'label="Faturável confirmado"',
+        "Sem base de consulta",
+      ),
+  },
+  {
+    area: "Faturamento",
+    nome: "A repartição das matrículas faturáveis soma o total",
+    porque:
+      "a parcela do Forms era inclusiva ao lado de duas exclusivas: 18 + 11 + 5 dava 34 para um total de 29, e o Resumo do Excel dizia 18 no Forms enquanto a aba de detalhe trazia 13 com essa fonte",
+    presente: () =>
+      contem(
+        dashboard,
+        "const vcgFaturableFormsOnly = [...vcgFaturableFormKeys].filter(",
+        "model.vcgFaturableFormsOnly",
+        '{ Indicador: "Só no Forms", Valor: model.vcgFaturableFormsOnly },',
+        "exclusivas entre si e somam o total",
+      ),
+  },
+  {
     area: "Implantação",
     nome: "Cards de implantação abrem a contagem em Serviços e VCG",
     porque:
@@ -306,14 +335,14 @@ const MELHORIAS = [
     area: "Faturamento",
     nome: "Excel das matrículas únicas faturáveis, com a fonte de cada uma",
     porque:
-      "o card dá o total e a repartição; a lista é o que permite ir atrás delas, e a fonte é o que explica por que Forms + Field não soma o total",
+      "o card dá o total e a repartição; a lista é o que permite ir atrás delas, e a fonte de cada matrícula é o que deixa conferir parcela por parcela",
     presente: () =>
       contem(
         dashboard,
         "exportFaturableMatriculasExcel",
         '"Matriculas_Faturaveis"',
         "vcgFaturableRecords",
-        '"Forms e Field"',
+        '"Nas duas fontes"',
       ),
   },
   {

@@ -52,8 +52,9 @@ errado**, que é bem pior.
 navegador:
 
 1. **A autorização da pasta** — quando você clica em "Conectar pasta" e
-   escolhe `DashBoard - Interior`, o navegador guarda essa permissão. É por
-   isso que nas vezes seguintes basta clicar em "Atualizar dashboard".
+   escolhe `Dashboard Executivo Interior`, o navegador guarda essa
+   permissão. É por isso que nas vezes seguintes basta clicar em
+   "Atualizar dashboard".
 2. **As planilhas já lidas** — ficam num armazenamento do próprio navegador
    para o painel não precisar reler tudo toda vez que você abre.
 
@@ -104,20 +105,24 @@ justamente o que se quis evitar.
 combinação de colunas que a identifica. Se o nome do arquivo mudar, o painel
 continua reconhecendo.
 
-São dez tipos reconhecidos: Atividades, Forms VCG, Faturamento Implantação,
+São onze tipos reconhecidos: Atividades, Forms VCG, Faturamento Implantação,
 Faturamento Termos, Status Termos, Acompanhamento Termos, Atendimento,
-Cadastro, Termos Referência e Metas.
+Cadastro, Termos Referência, Consulta Cliente e Metas.
 
 Dois deles — Faturamento Termos e Status Termos — têm colunas parecidas
 demais para se distinguirem sozinhos. Nesses dois casos é **a subpasta** que
 decide qual é qual. Por isso a estrutura de pastas precisa ser mantida:
 
 ```
-DashBoard - Interior/
+Dashboard Executivo Interior/
 ├── Faturamento Termos/   ← data de negociação e valor
 ├── Status Termos/        ← situação e data de notificação
+├── Consulta Cliente/     ← a situação real de cada matrícula
 └── Metas/                ← Metas.xlsx
 ```
+
+As outras pastas podem ter qualquer nome: o que vale é a combinação de
+colunas do arquivo.
 
 ### Um número parece errado. Como eu descubro o porquê?
 
@@ -147,7 +152,7 @@ O código está no GitHub. Toda mudança passa por um **Pull Request**, e todo
 Pull Request roda uma bateria automática de verificações: o código precisa
 compilar e os testes precisam passar.
 
-Hoje são **166 testes**. Eles não testam a aparência — testam as contas.
+Hoje são **188 testes**. Eles não testam a aparência — testam as contas.
 Cada regra de negócio que já causou confusão virou um teste, justamente para
 não voltar a causar.
 
@@ -174,4 +179,4 @@ levados a sério aqui.
 3. **Nenhum dado de planilha sai do seu computador.**
 4. Funciona no **Chrome e no Edge**, porque só eles têm o recurso necessário.
 5. Está hospedada na **Cloudflare** e o código vive no **GitHub**, com
-   166 testes automáticos protegendo as contas.
+   188 testes automáticos protegendo as contas.

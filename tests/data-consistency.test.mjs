@@ -313,7 +313,13 @@ test("skips a phantom sheet instead of losing the whole file", async () => {
   assert.match(guard, /note: "Aba sem conteúdo legível \(ignorada\)"/);
   assert.match(guard, /continue;/);
 
-  assert.match(dashboard, /const PARSER_VERSION = 17/);
+  // A versão do parser nunca volta atrás. O que importa aqui é o PISO — a
+  // versão que trouxe esta mudança —, não o número exato: fixar o número faz
+  // todo bump futuro quebrar um teste que não tem nada a ver com ele.
+  assert.ok(
+    Number(dashboard.match(/const PARSER_VERSION = (\d+);/)[1]) >= 17,
+    "PARSER_VERSION não pode ficar abaixo de 17",
+  );
 });
 
 test("reads only as far as a sheet's real cells, not its declared range", async () => {
@@ -506,7 +512,13 @@ test("discards Atendimento rows at parse time that no calculation would ever use
 
   // A cache written before this filter existed must be redone, or it would
   // keep holding the untrimmed file until it next changes size or date.
-  assert.match(dashboard, /const PARSER_VERSION = 17;/);
+  // A versão do parser nunca volta atrás. O que importa aqui é o PISO — a
+  // versão que trouxe esta mudança —, não o número exato: fixar o número faz
+  // todo bump futuro quebrar um teste que não tem nada a ver com ele.
+  assert.ok(
+    Number(dashboard.match(/const PARSER_VERSION = (\d+);/)[1]) >= 17,
+    "PARSER_VERSION não pode ficar abaixo de 17",
+  );
 });
 
 test("builds sheet rows in one pass and skips the cell payloads nothing reads", async () => {

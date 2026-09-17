@@ -5,9 +5,19 @@ import vm from "node:vm";
 import ts from "typescript";
 
 // O card "Matrículas únicas faturáveis" mostra o total e a repartição por
-// fonte. Quem vai atrás delas precisa da lista, e precisa da fonte de cada
-// uma: é a fonte que explica por que Forms + Só Field + Nas duas é o total, e
-// por que somar Forms com Field daria mais do que existe.
+// fonte. As três parcelas são EXCLUSIVAS entre si e somam o total:
+//
+//   Só Forms + Só Field + Nas duas fontes = total
+//
+// Nem sempre foi assim. A parcela do Forms contava toda matrícula presente no
+// Forms, inclusive as que também estavam no Field — as três juntas passavam do
+// total (18 + 11 + 5 = 34 para um total de 29), e o Resumo desta planilha
+// dizia 18 no Forms enquanto a aba de detalhe trazia 13 com essa fonte. Mesma
+// palavra, dois sentidos, no mesmo arquivo.
+//
+// Os rótulos do Resumo e da coluna Fonte são os mesmos de propósito: filtrar
+// a aba de detalhe por uma fonte tem de devolver exatamente o número do
+// Resumo.
 
 const source = await readFile(
   new URL("../app/dashboard-client.tsx", import.meta.url),
@@ -29,9 +39,16 @@ async function rodar(records) {
     Promise,
     model: {
       vcgFaturable: records.length,
-      vcgFaturableForms: 53,
-      vcgFaturableFieldOnly: 52,
-      vcgFaturableOverlap: 16,
+      vcgFaturableConfirmed: records.filter((r) => r.status === "Faturável").length,
+      vcgFaturableSocial: records.filter((r) => r.status === "Social").length,
+      vcgFaturableProvisional: records.filter((r) => r.status === "Provisória").length,
+      vcgFaturableNoLookup:
+        records.filter((r) => r.status === "Sem base de consulta").length,
+      // Contadas dos próprios registros: a planilha não pode dizer no Resumo
+      // um número que a aba de detalhe não sustenta.
+      vcgFaturableFormsOnly: records.filter((r) => r.source === "Só Forms").length,
+      vcgFaturableFieldOnly: records.filter((r) => r.source === "Só Field").length,
+      vcgFaturableOverlap: records.filter((r) => r.source === "Nas duas fontes").length,
       exportData: { vcgFaturableRecords: records },
     },
     month: "2026-09",
@@ -69,11 +86,16 @@ async function rodar(records) {
 }
 
 const REGISTROS = [
-  { key: "2026-09|MAT|101", connection: "101", source: "Forms", month: "2026-09",
+  { key: "2026-09|MAT|101", connection: "101", source: "Só Forms", month: "2026-09",
+    status: "Faturável", consultaSubCategory: "RESIDENCIAL NORMAL",
+    consultaConnectionStatus: "ATIVA",
     date: new Date(2026, 8, 3), city: "", team: "EQUIPE A" },
   { key: "2026-09|MAT|102", connection: "102", source: "Só Field", month: "2026-09",
+    status: "Social", consultaSubCategory: "CAD UNICO",
+    consultaConnectionStatus: "ATIVA",
     date: new Date(2026, 8, 4), city: "Miracema", team: "RIOVCGVENIN-001" },
-  { key: "2026-09|MAT|103", connection: "103", source: "Forms e Field", month: "2026-09",
+  { key: "2026-09|MAT|103", connection: "103", source: "Nas duas fontes", month: "2026-09",
+    status: "Provisória", consultaSubCategory: "", consultaConnectionStatus: "",
     date: new Date(2026, 8, 5), city: "Cordeiro", team: "RIOVCGVENIN-002" },
 ];
 
@@ -90,7 +112,7 @@ test("writes every matrícula with the source it came from", async () => {
   assert.equal(linhas.length, 3);
   assert.deepEqual(
     Array.from(linhas, (l) => l.Fonte),
-    ["Forms", "Só Field", "Forms e Field"],
+    ["Só Forms", "Só Field", "Nas duas fontes"],
   );
   // Matrícula como texto: zero à esquerda não pode ser convertido pelo Excel.
   assert.deepEqual(
@@ -102,17 +124,78 @@ test("writes every matrícula with the source it came from", async () => {
   assert.match(resultado.arquivo, /^matriculas_faturaveis_2026-09_\d{4}-\d{2}-\d{2}\.xlsx$/);
 });
 
-test("records the split that explains the total", async () => {
+test("records a split that adds up to the total", async () => {
   const resultado = await rodar(REGISTROS);
   const resumo = resultado.linhas(resultado.book, "Resumo");
   const valor = (i) => resumo.find((l) => l.Indicador === i)?.Valor;
 
-  assert.equal(valor("No Forms"), 53);
-  assert.equal(valor("Só no Field"), 52);
-  assert.equal(valor("Nas duas fontes"), 16);
-  // Sem o critério, quem recebe o arquivo não sabe por que 53 + 52 não é 105.
+  assert.equal(valor("Só no Forms"), 1);
+  assert.equal(valor("Só no Field"), 1);
+  assert.equal(valor("Nas duas fontes"), 1);
+  // A identidade que o card promete: as três parcelas somam o total, nem mais
+  // nem menos. É o que faltava quando a parcela do Forms era inclusiva.
+  assert.equal(
+    valor("Só no Forms") + valor("Só no Field") + valor("Nas duas fontes"),
+    valor("Apuradas no Forms + Field"),
+  );
   assert.match(valor("Critério"), /conta uma vez/);
   assert.match(valor("Critério"), /mês \+ matrícula/);
+  assert.match(valor("Critério"), /exclusivas entre si e somam o total/);
+});
+
+test("lets the detail sheet be filtered back to each Resumo number", async () => {
+  const resultado = await rodar(REGISTROS);
+  const resumo = resultado.linhas(resultado.book, "Resumo");
+  const valor = (i) => resumo.find((l) => l.Indicador === i)?.Valor;
+  const linhas = resultado.linhas(resultado.book, "Matriculas_Faturaveis");
+
+  // Os rótulos das duas abas são os mesmos: quem filtra a coluna Fonte chega
+  // exatamente ao número do Resumo. Antes, filtrar "Forms" devolvia menos do
+  // que o Resumo dizia, porque as duas abas usavam definições diferentes.
+  for (const [indicador, fonte] of [
+    ["Só no Forms", "Só Forms"],
+    ["Só no Field", "Só Field"],
+    ["Nas duas fontes", "Nas duas fontes"],
+  ])
+    assert.equal(
+      linhas.filter((l) => l.Fonte === fonte).length,
+      valor(indicador),
+      `filtrar Fonte="${fonte}" tem de dar ${indicador}`,
+    );
+
+  // E cada matrícula aparece uma única vez: a soma das partes é o número de
+  // linhas, sem repetição.
+  assert.equal(linhas.length, valor("Apuradas no Forms + Field"));
+  assert.equal(
+    new Set(linhas.map((l) => l["Chave de união"])).size,
+    linhas.length,
+  );
+});
+
+test("carries the real situation of each matrícula into the sheet", async () => {
+  const resultado = await rodar(REGISTROS);
+  const resumo = resultado.linhas(resultado.book, "Resumo");
+  const valor = (i) => resumo.find((l) => l.Indicador === i)?.Valor;
+  const linhas = resultado.linhas(resultado.book, "Matriculas_Faturaveis");
+
+  // As quatro situações também são exclusivas e somam o apurado: o card
+  // promete isso e a planilha tem de sustentar.
+  assert.equal(
+    valor("Faturável confirmado") +
+      valor("Social — não fatura") +
+      valor("Provisória — a tratar") +
+      valor("Sem base de consulta"),
+    valor("Apuradas no Forms + Field"),
+  );
+  assert.deepEqual(
+    Array.from(linhas, (l) => l.Situação),
+    ["Faturável", "Social", "Provisória"],
+  );
+  // As duas colunas que sustentam a decisão viajam junto, para dar para
+  // conferir sem abrir o Consulta Cliente.
+  assert.equal(linhas[1]["Sub-Categoria (Consulta Cliente)"], "CAD UNICO");
+  assert.match(valor("Critério da situação"), /CAD UNICO/);
+  assert.match(valor("Critério da situação"), /exclusivas e somam as apuradas/);
 });
 
 test("says so instead of writing an empty workbook", async () => {
@@ -133,8 +216,8 @@ test("builds the records from both key sets, without duplicating", () => {
     bloco,
     /\[\s*\.\.\.new Set\(\[\.\.\.vcgFaturableOsKeys, \.\.\.vcgFaturableFormKeys\]\),\s*\]/,
   );
-  assert.match(bloco, /fieldRow && formRow\s*\? "Forms e Field"/);
-  assert.match(bloco, /: fieldRow\s*\? "Só Field"\s*: "Forms"/);
+  assert.match(bloco, /fieldRow && formRow\s*\? "Nas duas fontes"/);
+  assert.match(bloco, /: fieldRow\s*\? "Só Field"\s*: "Só Forms"/);
 });
 
 test("puts the button on the card, out of the printed report", () => {

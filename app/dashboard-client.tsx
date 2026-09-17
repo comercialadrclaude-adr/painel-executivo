@@ -136,6 +136,7 @@ type SourceKind =
   | "Atendimento"
   | "Cadastro"
   | "Termos Referência"
+  | "Consulta Cliente"
   | "Metas"
   | "Não reconhecido";
 type FileAudit = {
@@ -153,6 +154,7 @@ type DataStore = {
   termStatus: Row[];
   attendance: Row[];
   cadastro: Row[];
+  consultaCliente: Row[];
   termReference: Row[];
   goals: Row[];
   files: FileAudit[];
@@ -176,6 +178,7 @@ type CachedFileData = {
   termStatus: Row[];
   attendance: Row[];
   cadastro: Row[];
+  consultaCliente: Row[];
   termReference: Row[];
   goals: Row[];
   files: FileAudit[];
@@ -361,6 +364,7 @@ const EMPTY: DataStore = {
   termStatus: [],
   attendance: [],
   cadastro: [],
+  consultaCliente: [],
   termReference: [],
   goals: [],
   files: [],
@@ -587,6 +591,11 @@ const NORMALIZED_ROW_KEEP_KEYS = new Set([
   "SERVICOS ADICIONAIS RESPOSTA", "SIT TERMO", "SITUACAO",
   "RESPOSTA ADICIONAL POSTERIOR JSON", "BODY ADICIONAL EXECUTADO",
   "SITUACAO DO TERMO", "SITUACAO LIGACAO", "STATUS", "STATUS DA ATIVIDADE",
+  // Do Consulta Cliente: a situação da ligação escrita com o artigo
+  // ("Situação DA Ligação") e a sub-categoria, que é o campo que separa quem
+  // fatura de quem é Social. Sem as duas nesta lista, normalizedRow as
+  // descarta na leitura e o cruzamento não encontra nada.
+  "SITUACAO DA LIGACAO", "SUB CATEGORIA",
   "TIPO", "TIPO DE ATIVIDADE", "TIPO DE MUDANCA", "TIPO DE SOLICITACAO",
   "TIPO SITUACAO", "TOTAL", "USUARIO EMITIU O S", "VAL TOTAL", "VALOR",
   "VALOR DA META", "VALOR DO SERVICO", "VALOR META", "VALOR PARCELA",
@@ -1198,6 +1207,16 @@ function classifyRows(rows: Row[]): SourceKind {
     )
   )
     return "Acompanhamento Termos";
+  // Consulta Cliente: a fotografia da base comercial. É ela que diz a
+  // situação real de cada matrícula — a sub-categoria, que define se fatura, e
+  // a situação da ligação, que define se já foi tratada. As três colunas
+  // juntas não existem em nenhuma outra base do painel.
+  if (
+    has("N° da Ligação", "N da Ligacao") &&
+    has("Situação da Ligação", "Situacao da Ligacao") &&
+    has("Sub-Categoria", "Sub Categoria")
+  )
+    return "Consulta Cliente";
   if (has("NUM_LIGACAO") && has("CIDADE")) return "Cadastro";
   return "Não reconhecido";
 }
@@ -1267,7 +1286,12 @@ function resolveTermSourceKind(rows: Row[], path: string): SourceKind {
 // marcadores conhecidos JÁ NA LEITURA, então acrescentar um código sem subir a
 // versão não muda nada para quem tem a pasta em cache — o arquivo continua
 // guardando "SEM CODIGO DE TERMO" no lugar do código.
-const PARSER_VERSION = 17;
+//
+// A versão 18 acrescenta "Situação da Ligação" e "Sub-Categoria" às colunas
+// preservadas, que é o que o Consulta Cliente traz. Vale a mesma lição: sem
+// subir a versão, a pasta em cache continuaria sem essas duas colunas e o
+// cruzamento das faturáveis não acharia nada.
+const PARSER_VERSION = 18;
 
 function appendRows<T>(target: T[], rows: T[]) {
   rows.forEach((row) => target.push(row));
@@ -1287,6 +1311,7 @@ function emptyCachedFile(input: SelectedFile): CachedFileData {
     termStatus: [],
     attendance: [],
     cadastro: [],
+    consultaCliente: [],
     termReference: [],
     goals: [],
     files: [],
@@ -1643,6 +1668,7 @@ async function parseSelectedFile(
       // above, so nothing is filtered a second time here.
       if (kind === "Atendimento") appendRows(parsed.attendance, rows);
       if (kind === "Cadastro") appendRows(parsed.cadastro, rows);
+      if (kind === "Consulta Cliente") appendRows(parsed.consultaCliente, rows);
       if (kind === "Termos Referência")
         appendRows(parsed.termReference, rows);
       if (kind === "Metas") appendRows(parsed.goals, rows);
@@ -1672,6 +1698,7 @@ function combineCachedFiles(
     termStatus: [],
     attendance: [],
     cadastro: [],
+    consultaCliente: [],
     termReference: [],
     goals: [],
     files: [],
@@ -1686,6 +1713,7 @@ function combineCachedFiles(
     appendRows(next.termStatus, cached.termStatus);
     appendRows(next.attendance, cached.attendance);
     appendRows(next.cadastro, cached.cadastro);
+    appendRows(next.consultaCliente, cached.consultaCliente ?? []);
     appendRows(next.termReference, cached.termReference ?? []);
     appendRows(next.goals, cached.goals ?? []);
     appendRows(next.files, cached.files);
@@ -1825,6 +1853,48 @@ function referenceTermFront(row: Row): "Serviços" | "VCG" {
   // Quando o arquivo consolidado não traz o código em uma das colunas
   // conhecidas, a equipe ainda permite separar VCG de Serviços.
   return activityTeam(row).includes("VCG") ? "VCG" : "Serviços";
+}
+// As sub-categorias que NÃO faturam. É uma lista, não uma palavra: procurar
+// por "SOCIAL" no texto acharia 3 das 8 que o negócio trata como Social —
+// CAD UNICO e PROJETOS não têm a palavra e também não faturam.
+const NON_BILLING_SUB_CATEGORIES = new Set([
+  "SOCIAL",
+  "CAD UNICO",
+  "PROJETOS",
+  "BAIXA RENDA",
+]);
+
+// Uma matrícula de verdade tem 9 dígitos e começa com 1. A venda de ligação
+// nova nasce com um número provisório de 11 dígitos (926...), que não existe
+// na base comercial e vira uma matrícula real só depois da tratativa.
+function isProvisionalConnectionNumber(value: string) {
+  return Boolean(value) && !/^1\d{8}$/.test(value);
+}
+
+type FaturableStatus =
+  | "Faturável"
+  | "Social"
+  | "Provisória"
+  | "Sem base de consulta";
+
+// A situação real de uma matrícula faturável, na ordem em que as regras
+// valem. Cada matrícula cai em exatamente uma:
+//
+//   Provisória de venda > Sem base > Social > Ligação provisória > Faturável
+//
+// Social vem antes de "ligação provisória" porque a isenção não depende de
+// tratativa: uma ligação Social não passa a faturar por ser tratada.
+function faturableStatus(
+  connection: string,
+  consulta:
+    | { subCategory: string; connectionStatus: string; city: string }
+    | undefined,
+): FaturableStatus {
+  if (isProvisionalConnectionNumber(connection)) return "Provisória";
+  if (!consulta) return "Sem base de consulta";
+  if (NON_BILLING_SUB_CATEGORIES.has(consulta.subCategory)) return "Social";
+  if (consulta.connectionStatus === "PROVISORIA") return "Provisória";
+  return "Faturável";
 }
 function isGenericTermRequester(value: unknown) {
   const requester = norm(value);
@@ -3578,6 +3648,32 @@ export default function DashboardClient() {
   // separado impede que cada clique em mês, cidade, frente ou dia refaça os
   // cruzamentos mais pesados do painel.
   const prepared = useMemo(() => {
+    // O Consulta Cliente é a fotografia da base comercial. Indexado pela
+    // matrícula, ele responde as duas perguntas que o Forms e o Field não
+    // sabem responder: esta ligação fatura, e ela já foi tratada.
+    const consultaClienteByConnection = new Map<
+      string,
+      { subCategory: string; connectionStatus: string; city: string }
+    >();
+    store.consultaCliente.forEach((row) => {
+      const key = connectionKey(val(row, "N° da Ligação", "N da Ligacao"));
+      if (!key || consultaClienteByConnection.has(key)) return;
+      consultaClienteByConnection.set(key, {
+        subCategory: norm(val(row, "Sub-Categoria", "Sub Categoria")),
+        connectionStatus: norm(
+          val(row, "Situação da Ligação", "Situacao da Ligacao"),
+        ),
+        city: text(row, "Localidade"),
+      });
+    });
+    // As localidades que a base cobre. Fora delas o painel NÃO pode
+    // reclassificar nada: a ausência da matrícula ali não significa que ela
+    // não exista, significa que a consulta não alcança aquela cidade.
+    const consultaClienteCities = new Set(
+      [...consultaClienteByConnection.values()]
+        .map((item) => norm(item.city))
+        .filter(Boolean),
+    );
     const cadastroCityByConnection = new Map<string, string>();
     const cadastroCategoryByConnection = new Map<string, string>();
     store.cadastro.forEach((row) => {
@@ -3944,6 +4040,8 @@ export default function DashboardClient() {
       store.activities.length - deduplicateActivities(store.activities).length,
     );
     return {
+      consultaClienteByConnection,
+      consultaClienteCities,
       cadastroCityByConnection,
       cadastroCategoryByConnection,
       customerCandidatesByConnection,
@@ -4038,6 +4136,8 @@ export default function DashboardClient() {
 
   const model = useMemo(() => {
     const {
+      consultaClienteByConnection,
+      consultaClienteCities,
       cadastroCityByConnection,
       cadastroCategoryByConnection,
       customerCandidatesByConnection,
@@ -4228,6 +4328,18 @@ export default function DashboardClient() {
     const vcgFaturableFieldOnly = [...vcgFaturableOsKeys].filter(
       (key) => !vcgFaturableFormKeys.has(key),
     ).length;
+    // A repartição do card precisa ser EXCLUSIVA, senão ela não soma.
+    // vcgFaturableForms conta toda matrícula presente no Forms, inclusive as
+    // que também estão no Field — é o número certo para o indicador solto do
+    // Resumo Executivo, e o número errado ao lado de "Só Field" e "Nas duas":
+    // quem lê os três juntos soma e chega a um total que não existe.
+    //
+    // Só Forms + Só Field + Nas duas = total. É também a mesma repartição da
+    // coluna "Fonte" do Excel, que já era exclusiva — o Resumo daquele arquivo
+    // dizia 18 no Forms enquanto a aba de detalhe trazia 13 com essa fonte.
+    const vcgFaturableFormsOnly = [...vcgFaturableFormKeys].filter(
+      (key) => !vcgFaturableOsKeys.has(key),
+    ).length;
     const vcgFaturable = new Set([
       ...vcgFaturableOsKeys,
       ...vcgFaturableFormKeys,
@@ -4254,19 +4366,32 @@ export default function DashboardClient() {
       .map((key) => {
         const fieldRow = vcgFaturableFieldRowByKey.get(key),
           formRow = vcgFaturableFormRowByKey.get(key),
-          date = fieldRow ? activityDate(fieldRow) : formRow ? formDate(formRow) : null;
-        return {
-          key,
-          connection:
+          date = fieldRow ? activityDate(fieldRow) : formRow ? formDate(formRow) : null,
+          connection =
             (fieldRow ? activityFaturableConnection(fieldRow) : "") ||
             (formRow ? formMatricula(formRow) : ""),
-          // A repartição do card: Forms, Só Field, ou nas duas fontes.
+          consulta = consultaClienteByConnection.get(connection);
+        return {
+          key,
+          connection,
+          // A situação real desta matrícula na base comercial. É ela que diz
+          // se o "faturável" do Forms vai mesmo virar cobrança, e as duas
+          // colunas que a sustentam viajam junto para dar para conferir.
+          status: faturableStatus(connection, consulta),
+          consultaSubCategory: consulta?.subCategory ?? "",
+          consultaConnectionStatus: consulta?.connectionStatus ?? "",
+          // Os mesmos três rótulos do card e do Resumo desta planilha, para
+          // que filtrar por Fonte devolva exatamente o número de lá. Antes a
+          // coluna dizia "Forms" para a matrícula que só existe no Forms,
+          // enquanto o Resumo chamava de "No Forms" um total que incluía as
+          // presentes nas duas — mesma palavra, dois sentidos, no mesmo
+          // arquivo.
           source:
             fieldRow && formRow
-              ? "Forms e Field"
+              ? "Nas duas fontes"
               : fieldRow
                 ? "Só Field"
-                : "Forms",
+                : "Só Forms",
           month: monthKey(date),
           date,
           city: fieldRow ? activityCity(fieldRow) : "",
@@ -4279,6 +4404,24 @@ export default function DashboardClient() {
           a.source.localeCompare(b.source) ||
           a.connection.localeCompare(b.connection),
       );
+    // As quatro situações são exclusivas e somam o total apurado: cada
+    // matrícula faturável do Forms/Field cai em exatamente uma.
+    const vcgFaturableConfirmed = vcgFaturableRecords.filter(
+      (record) => record.status === "Faturável",
+    ).length;
+    const vcgFaturableSocial = vcgFaturableRecords.filter(
+      (record) => record.status === "Social",
+    ).length;
+    const vcgFaturableProvisional = vcgFaturableRecords.filter(
+      (record) => record.status === "Provisória",
+    ).length;
+    const vcgFaturableNoLookup = vcgFaturableRecords.filter(
+      (record) => record.status === "Sem base de consulta",
+    ).length;
+    // Quantas cidades a consulta alcança hoje. Enquanto for só uma, dizer
+    // isso na tela é mais honesto do que deixar "Sem base de consulta"
+    // parecer um erro de cadastro.
+    const consultaClienteCityCount = consultaClienteCities.size;
     const otherRows = otherChannelRows.filter((row) => {
       const key = monthKey(
         parseDate(
@@ -6069,6 +6212,12 @@ export default function DashboardClient() {
       vcgFaturableFormRecords,
       vcgFaturableOverlap,
       vcgFaturableFieldOnly,
+      vcgFaturableFormsOnly,
+      vcgFaturableConfirmed,
+      vcgFaturableSocial,
+      vcgFaturableProvisional,
+      vcgFaturableNoLookup,
+      consultaClienteCityCount,
       otherSales,
       salesTotal,
       salesByTeam,
@@ -7145,14 +7294,29 @@ export default function DashboardClient() {
             Valor:
               vcgDay === "all" ? "Todos os dias" : dateLabel(parseDate(vcgDay)),
           },
-          { Indicador: "Matrículas únicas faturáveis", Valor: model.vcgFaturable },
-          { Indicador: "No Forms", Valor: model.vcgFaturableForms },
+          { Indicador: "Apuradas no Forms + Field", Valor: model.vcgFaturable },
+          { Indicador: "Faturável confirmado", Valor: model.vcgFaturableConfirmed },
+          { Indicador: "Social — não fatura", Valor: model.vcgFaturableSocial },
+          {
+            Indicador: "Provisória — a tratar",
+            Valor: model.vcgFaturableProvisional,
+          },
+          {
+            Indicador: "Sem base de consulta",
+            Valor: model.vcgFaturableNoLookup,
+          },
+          {
+            Indicador: "Critério da situação",
+            Valor:
+              "Provisória de venda (matrícula que não é 9 dígitos começando em 1) > Sem base de consulta > Social (sub-categoria SOCIAL, CAD UNICO, PROJETOS ou BAIXA RENDA) > Ligação provisória > Faturável. As quatro situações são exclusivas e somam as apuradas.",
+          },
+          { Indicador: "Só no Forms", Valor: model.vcgFaturableFormsOnly },
           { Indicador: "Só no Field", Valor: model.vcgFaturableFieldOnly },
           { Indicador: "Nas duas fontes", Valor: model.vcgFaturableOverlap },
           {
             Indicador: "Critério",
             Valor:
-              "Respostas Faturável do Forms somadas às O.S. de venda VCG do Field, unidas por mês + matrícula; a matrícula presente nas duas fontes conta uma vez",
+              "Respostas Faturável do Forms somadas às O.S. de venda VCG do Field, unidas por mês + matrícula; a matrícula presente nas duas fontes conta uma vez. As três linhas acima são exclusivas entre si e somam o total — são as mesmas da coluna Fonte na aba de detalhe.",
           },
         ],
         { cellDates: true, dateNF: "dd/mm/yyyy" },
@@ -7161,6 +7325,10 @@ export default function DashboardClient() {
       const detail = XLSX.utils.json_to_sheet(
         records.map((record) => ({
           Matrícula: record.connection,
+          Situação: record.status,
+          "Sub-Categoria (Consulta Cliente)": record.consultaSubCategory,
+          "Situação da Ligação (Consulta Cliente)":
+            record.consultaConnectionStatus,
           Fonte: record.source,
           Mês: record.month ? monthLabel(record.month) : "",
           Data: record.date,
@@ -7835,7 +8003,7 @@ export default function DashboardClient() {
                   Um painel único para decidir o que precisa de ação agora.
                 </h2>
                 <p className="mt-4 max-w-xl text-sm leading-6 text-slate-600">
-                  Conecte uma vez a pasta <strong>DashBoard - Interior</strong>.
+                  Conecte uma vez a pasta <strong>Dashboard Executivo Interior</strong>.
                   O painel guarda uma cópia local dos últimos dados e, nas
                   próximas atualizações, processa somente arquivos novos ou
                   alterados.
@@ -10733,31 +10901,44 @@ export default function DashboardClient() {
                   tone="green"
                 />
                 <KpiCard
-                  label="Matrículas únicas faturáveis"
-                  value={brNumber(model.vcgFaturable)}
-                  note={`Forms + Field, sem duplicidades · ${periodLabel}`}
+                  label="Faturável confirmado"
+                  value={brNumber(model.vcgFaturableConfirmed)}
+                  note={`de ${brNumber(model.vcgFaturable)} apuradas no Forms + Field · ${periodLabel}`}
                   icon={CircleDollarSign}
                   tone="green"
                   detail={
-                    <div className="grid grid-cols-3 gap-2 text-center text-[10px]">
-                      <div>
-                        <p className="text-slate-500">Forms</p>
-                        <strong className="text-sm text-[#0B3B66]">
-                          {brNumber(model.vcgFaturableForms)}
-                        </strong>
+                    <div className="space-y-1.5 text-xs">
+                      <div className="flex items-baseline justify-between gap-3">
+                        <span className="text-slate-600">
+                          Social · não fatura
+                        </span>
+                        <span className="shrink-0 font-bold text-amber-700 tabular-nums">
+                          {brNumber(model.vcgFaturableSocial)}
+                        </span>
                       </div>
-                      <div className="border-x border-slate-200 px-1">
-                        <p className="text-slate-500">Só Field</p>
-                        <strong className="text-sm text-amber-700">
-                          {brNumber(model.vcgFaturableFieldOnly)}
-                        </strong>
+                      <div className="flex items-baseline justify-between gap-3">
+                        <span className="text-slate-600">
+                          Provisória · a tratar
+                        </span>
+                        <span className="shrink-0 font-bold text-[#0B3B66] tabular-nums">
+                          {brNumber(model.vcgFaturableProvisional)}
+                        </span>
                       </div>
-                      <div>
-                        <p className="text-slate-500">Nas duas</p>
-                        <strong className="text-sm text-emerald-700">
-                          {brNumber(model.vcgFaturableOverlap)}
-                        </strong>
-                      </div>
+                      {model.vcgFaturableNoLookup ? (
+                        <div className="flex items-baseline justify-between gap-3">
+                          <span className="text-slate-600">
+                            Sem base de consulta
+                          </span>
+                          <span className="shrink-0 font-bold text-slate-500 tabular-nums">
+                            {brNumber(model.vcgFaturableNoLookup)}
+                          </span>
+                        </div>
+                      ) : null}
+                      <p className="border-t border-slate-200/80 pt-1.5 leading-relaxed text-slate-500">
+                        {model.consultaClienteCityCount
+                          ? `As quatro situações somam as ${brNumber(model.vcgFaturable)} apuradas · consulta cobre ${brNumber(model.consultaClienteCityCount)} cidade${model.consultaClienteCityCount > 1 ? "s" : ""}`
+                          : "Sem a pasta Consulta Cliente, nenhuma matrícula pode ser classificada"}
+                      </p>
                     </div>
                   }
                   action={
@@ -10889,7 +11070,7 @@ export default function DashboardClient() {
                                 {item.name === "Faturável" &&
                                 item.uniqueMatriculas !== null ? (
                                   <span className="mt-0.5 block text-[10px] font-normal text-slate-500">
-                                    {brNumber(model.vcgFaturableForms)} no Forms · {brNumber(model.vcgFaturableFieldOnly)} somente no Field · {brNumber(model.vcgFaturableOverlap)} nas duas fontes
+                                    {brNumber(model.vcgFaturableFormsOnly)} só no Forms · {brNumber(model.vcgFaturableFieldOnly)} só no Field · {brNumber(model.vcgFaturableOverlap)} nas duas fontes
                                   </span>
                                 ) : null}
                               </span>

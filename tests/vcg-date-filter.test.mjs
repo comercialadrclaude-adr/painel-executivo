@@ -36,9 +36,12 @@ test("shows only the consolidated unique VCG registrations", async () => {
   assert.match(dashboard, /const vcgFaturableOsKeys = new Set/);
   assert.match(dashboard, /const vcgFaturableFormKeys = new Set/);
   assert.match(dashboard, /const vcgFaturableOverlap =/);
-  assert.match(dashboard, /label="Matrículas únicas faturáveis"/);
-  assert.match(dashboard, /value=\{brNumber\(model\.vcgFaturable\)\}/);
-  assert.match(dashboard, /Forms \+ Field, sem duplicidades/);
+  // O número grande do card é o que vai mesmo faturar, não o que o Forms
+  // apurou: as apuradas incluem Social e provisórias, que não faturam. O
+  // total apurado continua visível, na nota e na repartição.
+  assert.match(dashboard, /label="Faturável confirmado"/);
+  assert.match(dashboard, /value=\{brNumber\(model\.vcgFaturableConfirmed\)\}/);
+  assert.match(dashboard, /de \$\{brNumber\(model\.vcgFaturable\)\} apuradas no Forms \+ Field/);
   assert.doesNotMatch(dashboard, /label="Faturáveis do Forms/);
   assert.doesNotMatch(dashboard, /label="Faturáveis base Field"/);
   assert.doesNotMatch(dashboard, /label="Total de faturáveis"/);
@@ -60,7 +63,10 @@ test("shows Forms improvements as the requested horizontal ranking", async () =>
   assert.match(dashboard, /const formServices =/);
   // A linha "Faturável" detalha a origem (Forms/Field/nas duas fontes) em
   // vez do rótulo genérico "origem: Forms" usado antes.
-  assert.match(panel, /no Forms · .*somente no Field · .*nas duas fontes/);
+  // Os três são exclusivos entre si e somam o total — por isso "só" nos dois
+  // primeiros. Com "no Forms" a parcela incluía as que também estão no Field,
+  // e as três juntas passavam do total.
+  assert.match(panel, /só no Forms · .*só no Field · .*nas duas fontes/);
   assert.match(panel, /model\.formServicesVisible\.map/);
   assert.match(
     dashboard,
@@ -152,7 +158,13 @@ test("deduplicates Forms snapshots by the response ID", async () => {
     "utf8",
   );
 
-  assert.match(dashboard, /const PARSER_VERSION = 17/);
+  // A versão do parser nunca volta atrás. O que importa aqui é o PISO — a
+  // versão que trouxe esta mudança —, não o número exato: fixar o número faz
+  // todo bump futuro quebrar um teste que não tem nada a ver com ele.
+  assert.ok(
+    Number(dashboard.match(/const PARSER_VERSION = (\d+);/)[1]) >= 17,
+    "PARSER_VERSION não pode ficar abaixo de 17",
+  );
   assert.match(dashboard, /if \(explicitId\) return `ID\|\$\{explicitId\}`/);
   assert.match(dashboard, /formDate\(row\)\?\.getTime\(\)/);
   assert.match(dashboard, /formMatricula\(row\) \|\| "SEM MATRICULA"/);

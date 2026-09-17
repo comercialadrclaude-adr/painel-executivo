@@ -15,7 +15,13 @@ test("a resposta atual sem termo não cai no histórico de JSON/Body", () => {
   const fallback = response.indexOf('"Resposta Adicional Posterior JSON"');
   assert.ok(authoritative >= 0 && authoritative < fallback);
   assert.match(functionSource("preservedServiceMarkers"), /response \? "SEM CODIGO DE TERMO" : null/);
-  assert.match(dashboard, /const PARSER_VERSION = 17;/);
+  // A versão do parser nunca volta atrás. O que importa aqui é o PISO — a
+  // versão que trouxe esta mudança —, não o número exato: fixar o número faz
+  // todo bump futuro quebrar um teste que não tem nada a ver com ele.
+  assert.ok(
+    Number(dashboard.match(/const PARSER_VERSION = (\d+);/)[1]) >= 17,
+    "PARSER_VERSION não pode ficar abaixo de 17",
+  );
 });
 
 test("código do termo é um serviço adicional completo, nunca a atividade principal ou parte de um ID", () => {
