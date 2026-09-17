@@ -184,23 +184,75 @@ test("keeps the two columns the lookup depends on, and bumps the parser", () => 
   );
 });
 
+// Os dois cards da frente Faturável — o da aba de Vendas e o da aba de
+// Cadastro - VCG — têm o mesmo rótulo de propósito: contam a mesma coisa em
+// populações ligeiramente diferentes. O ícone é o que distingue um do outro.
+function cardFaturavel(icone) {
+  const posicoes = [];
+  for (
+    let i = source.indexOf('label="Venda Faturável"');
+    i > 0;
+    i = source.indexOf('label="Venda Faturável"', i + 1)
+  ) {
+    posicoes.push(i);
+  }
+  assert.equal(posicoes.length, 2, "deveria haver dois cards da Venda Faturável");
+  const cards = posicoes.map((inicio) => {
+    // O card seguinte, no mesmo grid de KPIs, é o fim deste.
+    const fim = source.indexOf("\n                <KpiCard", inicio);
+    assert.ok(fim > inicio, "o card da Venda Faturável não tem vizinho depois");
+    return source.slice(inicio, fim);
+  });
+  const card = cards.find((texto) => texto.includes(`icon={${icone}}`));
+  assert.ok(card, `nenhum card da Venda Faturável usa icon={${icone}}`);
+  return card;
+}
+
 test("classifies every card's own population, not the neighbour's number", () => {
   // O card de Vendas e o de VCG contam conjuntos ligeiramente diferentes — o
   // de Vendas não passa pelo filtro de dia do Forms. Herdar o número do
   // vizinho faria os dois discordarem no dia em que os conjuntos divergissem.
   assert.match(source, /const vcgSalesStatus = faturableStatusCounts\(\s*faturableKeys,/);
 
-  const inicio = source.indexOf('label="Venda Faturável"');
-  assert.ok(inicio > 0, "o card da frente Faturável na aba de Vendas sumiu");
-  const card = source.slice(inicio, source.indexOf("icon={Users}", inicio));
-  assert.match(card, /value=\{brNumber\(model\.vcgSales\)\}/);
-  assert.match(card, /brNumber\(model\.vcgSalesStatus\["Faturável"\]\)/);
-  assert.match(card, /brNumber\(model\.vcgSalesStatus\.Social\)/);
-  assert.match(card, /brNumber\(model\.vcgSalesStatus\["Provisória"\]\)/);
-  // O card de VCG continua medindo cobrança, e por isso continua abrindo o
-  // confirmado no número grande — mas a partir do seu próprio conjunto.
-  assert.match(source, /value=\{brNumber\(model\.vcgFaturableConfirmed\)\}/);
-  assert.match(source, /de \$\{brNumber\(model\.vcgFaturable\)\} apuradas/);
+  const vendas = cardFaturavel("Users");
+  assert.match(vendas, /value=\{brNumber\(model\.vcgSales\)\}/);
+  assert.match(vendas, /brNumber\(model\.vcgSalesStatus\["Faturável"\]\)/);
+  assert.match(vendas, /brNumber\(model\.vcgSalesStatus\.Social\)/);
+  assert.match(vendas, /brNumber\(model\.vcgSalesStatus\["Provisória"\]\)/);
+
+  const vcg = cardFaturavel("CircleDollarSign");
+  assert.match(vcg, /value=\{brNumber\(model\.vcgFaturable\)\}/);
+  assert.match(vcg, /brNumber\(model\.vcgFaturableConfirmed\)/);
+  assert.match(vcg, /brNumber\(model\.vcgFaturableSocial\)/);
+  assert.match(vcg, /brNumber\(model\.vcgFaturableProvisional\)/);
+  // Nenhum dos dois pode ler o campo do vizinho.
+  assert.ok(!/vcgFaturable/.test(vendas));
+  assert.ok(!/vcgSalesStatus/.test(vcg));
+});
+
+test("both faturável cards show the figure the total adds up", () => {
+  // Os dois cards prometem quatro situações no rodapé. Com o confirmado no
+  // número grande só duas apareciam — a terceira era o próprio número grande
+  // e a quarta some quando é zero, então a soma não dava para refazer na
+  // tela. O número grande passa a ser o apurado, que é também o que o Total
+  // de vendas soma, e as quatro situações descem juntas para o detalhe.
+  for (const icone of ["Users", "CircleDollarSign"]) {
+    const card = cardFaturavel(icone);
+    assert.match(
+      card,
+      /entra inteiro no Total de vendas/,
+      `${icone}: o card não diz que o número grande entra no total`,
+    );
+    assert.match(
+      card,
+      /Faturável · confirmado/,
+      `${icone}: o confirmado sumiu do detalhe`,
+    );
+    assert.ok(
+      card.indexOf("Faturável · confirmado") < card.indexOf("Social · não fatura"),
+      `${icone}: o confirmado deveria abrir o detalhe`,
+    );
+  }
 });
 
 test("the sales card shows the same figure the total adds up", () => {
@@ -209,10 +261,8 @@ test("the sales card shows the same figure the total adds up", () => {
   // lado, e a conta só fechava para quem lesse a nota em letra miúda.
   assert.match(source, /const salesTotal = commercial \+ vcgSales;/);
 
-  const inicio = source.indexOf('label="Venda Faturável"');
-  const card = source.slice(inicio, source.indexOf("icon={Users}", inicio));
+  const card = cardFaturavel("Users");
   assert.match(card, /value=\{brNumber\(model\.vcgSales\)\}/);
-  assert.match(card, /entra inteiro no Total de vendas/);
 
   // E o card do total abre a soma em vez de só nomear as parcelas.
   const total = source.slice(

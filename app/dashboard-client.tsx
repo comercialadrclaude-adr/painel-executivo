@@ -541,6 +541,64 @@ function interiorCityFromRow(row: Row, ...aliases: string[]) {
   );
   return isInteriorCity(zone) ? interiorCityLabel(zone) : String(explicit ?? "");
 }
+// Uma cidade só pode virar uma barra no ranking. Cada base escreve o mesmo
+// município do seu jeito — "Rio Bonito" nas Atividades, "RIO BONITO" no Forms
+// — e quem agrupasse pela string crua acabava com as duas grafias lado a
+// lado, cada uma carregando parte das vendas. interiorCityLabel() resolve as
+// duas para o mesmo rótulo, então tudo que vira `city` passa por aqui.
+//
+// Quando a linha não traz cidade nenhuma, ainda há duas bases que sabem onde
+// a matrícula fica: o Cadastro e, para as cidades que ela cobre, o Consulta
+// Cliente. "Cidade não informada" é o último recurso, não o primeiro.
+function cityFromRowOrBases(
+  explicit: unknown,
+  connection: string,
+  cadastroCityByConnection: Map<string, string>,
+  consultaClienteByConnection: Map<string, ConsultaClienteRecord>,
+  team = "",
+  cityByTeam?: Map<string, string>,
+) {
+  const label = interiorCityLabel(explicit);
+  if (label) return label;
+  const fromCadastro = cadastroCityByConnection.get(connection);
+  if (fromCadastro) return fromCadastro;
+  const fromConsulta = consultaClienteByConnection.get(connection)?.city;
+  if (fromConsulta) return interiorCityLabel(fromConsulta) || "Cidade não informada";
+  // Último degrau antes de desistir: a equipe. As Atividades trazem venda,
+  // colaborador e cidade na mesma linha, então a equipe que só aparece numa
+  // cidade identifica a cidade da linha que não a traz.
+  const fromTeam = team ? cityByTeam?.get(team) : "";
+  if (fromTeam) return fromTeam;
+  return "Cidade não informada";
+}
+// Enquanto todas as vendas de uma frente que têm cidade conhecida apontam
+// para o mesmo município, a que não traz cidade é de lá também — é a cidade
+// onde essa frente está atuando. A regra se lê dos próprios dados em vez de
+// ficar escrita no código: no dia em que a frente abrir a segunda cidade, o
+// conjunto cresce, a dedução para de valer sozinha e a linha volta a ser
+// "Cidade não informada". Ninguém precisa lembrar de desligá-la.
+function resolveCityFromSingleOperatingCity<T extends { city: string }>(
+  records: T[],
+) {
+  const known = new Set(
+    records
+      .map((record) => record.city)
+      .filter((city) => city && city !== "Cidade não informada"),
+  );
+  if (known.size !== 1) return { records, city: "", deduced: 0 };
+  const city = [...known][0];
+  const deduced = records.filter(
+    (record) => record.city === "Cidade não informada",
+  ).length;
+  if (!deduced) return { records, city, deduced: 0 };
+  return {
+    records: records.map((record) =>
+      record.city === "Cidade não informada" ? { ...record, city } : record,
+    ),
+    city,
+    deduced,
+  };
+}
 function connectionKey(value: unknown) {
   return String(value ?? "").replace(/\D/g, "");
 }
@@ -2189,10 +2247,12 @@ function buildRealizedImplantationRecords(
       period: monthKey(activityDate(record.row)),
       ...record,
       sourceFront: activityFront(record.row),
-      city:
-        activityCity(record.row) ||
-        cadastroCityByConnection.get(record.connection) ||
-        "Cidade não informada",
+      city: cityFromRowOrBases(
+        activityCity(record.row),
+        record.connection,
+        cadastroCityByConnection,
+        consultaClienteByConnection,
+      ),
       team: activityTeam(record.row),
       activityDate: activityDate(record.row)?.toISOString() ?? "",
       category,
@@ -4723,6 +4783,26 @@ export default function DashboardClient() {
         sourceCategory || cadastroCategoryByConnection.get(connection) || "",
       );
     };
+    // Onde cada equipe trabalha, aprendido das próprias Atividades: elas
+    // trazem venda, colaborador e cidade na mesma linha. Só entra no mapa a
+    // equipe que aparece sempre na mesma cidade — quem roda em duas fica de
+    // fora, porque chutar entre elas seria pior que admitir que não se sabe.
+    const cityByTeam = (() => {
+      const seen = new Map<string, Set<string>>();
+      scopedActivities.forEach((row) => {
+        const team = activityTeam(row);
+        const city = interiorCityLabel(activityCity(row));
+        if (!team || !city) return;
+        const cities = seen.get(team) ?? new Set<string>();
+        cities.add(city);
+        seen.set(team, cities);
+      });
+      const resolved = new Map<string, string>();
+      seen.forEach((cities, team) => {
+        if (cities.size === 1) resolved.set(team, [...cities][0]);
+      });
+      return resolved;
+    })();
     const commercialSalesRecords: SalesRecord[] = commercialRows.map(
       (row, index) => {
         const connection = connectionKey(
@@ -4732,10 +4812,14 @@ export default function DashboardClient() {
           key: `COMERCIAL|${activityId(row) || index}`,
           channel: "Venda comercial",
           team: activityTeam(row) || "Equipe não informada",
-          city:
-            activityCity(row) ||
-            cadastroCityByConnection.get(connection) ||
-            "Cidade não informada",
+          city: cityFromRowOrBases(
+            activityCity(row),
+            connection,
+            cadastroCityByConnection,
+            consultaClienteByConnection,
+            activityTeam(row),
+            cityByTeam,
+          ),
           category: rowCategory(row, connection),
         };
       },
@@ -4762,13 +4846,32 @@ export default function DashboardClient() {
           (item.source === "Atividades"
             ? activityTeam(item.row)
             : formTeam(item.row)) || "Forms VCG",
-        city:
-          text(item.row, "Cidade", "CIDADE", "Localidade", "LOCALIDADE") ||
-          cadastroCityByConnection.get(connection) ||
-          "Cidade não informada",
+        city: cityFromRowOrBases(
+          interiorCityFromRow(
+            item.row,
+            "Cidade",
+            "CIDADE",
+            "Localidade",
+            "LOCALIDADE",
+          ),
+          connection,
+          cadastroCityByConnection,
+          consultaClienteByConnection,
+          item.source === "Atividades" ? activityTeam(item.row) : formTeam(item.row),
+          cityByTeam,
+        ),
         category: rowCategory(item.row, connection),
       };
     });
+    // A última tentativa, e só para as faturáveis: o VCG hoje atua numa
+    // cidade só, então a faturável sem cidade na base é dessa cidade. O
+    // `deduced` é o que vai para o rodapé do ranking — uma cidade deduzida
+    // que não se anuncia é uma cidade inventada.
+    const {
+      records: resolvedFaturableSalesRecords,
+      city: soleFaturableCity,
+      deduced: salesCityFromSingleVcgCity,
+    } = resolveCityFromSingleOperatingCity(faturableSalesRecords);
     const otherSalesRecords: SalesRecord[] = otherRows.map((row, index) => {
       const connection = connectionKey(
         val(row, "Nº LIGAÇÃO", "Numero Ligacao", "NUM_LIGACAO"),
@@ -4777,16 +4880,24 @@ export default function DashboardClient() {
         key: `OUTROS|${attendanceKey(row) || index}`,
         channel: "Outros canais",
         team: "Outros canais",
-        city:
-          text(row, "LOCALIDADE", "Localidade", "CIDADE", "Cidade") ||
-          cadastroCityByConnection.get(connection) ||
-          "Cidade não informada",
+        city: cityFromRowOrBases(
+          interiorCityFromRow(
+            row,
+            "LOCALIDADE",
+            "Localidade",
+            "CIDADE",
+            "Cidade",
+          ),
+          connection,
+          cadastroCityByConnection,
+          consultaClienteByConnection,
+        ),
         category: rowCategory(row, connection),
       };
     });
     const countedSalesRecords = [
       ...commercialSalesRecords,
-      ...faturableSalesRecords,
+      ...resolvedFaturableSalesRecords,
     ];
     const salesRecords = [
       ...countedSalesRecords,
@@ -4796,14 +4907,21 @@ export default function DashboardClient() {
       records: SalesRecord[],
       field: "team" | "city" | "channel",
     ) => {
-      const totals = new Map<string, number>();
+      // Rede de segurança do agrupamento de cidade: `city` já chega canônico
+      // por cityFromRowOrBases, mas um município fora da lista do interior
+      // volta com a grafia da base. Agrupar pela forma normalizada mantém as
+      // grafias na mesma linha em vez de abrir duas barras para o mesmo lugar.
+      const totals = new Map<string, { name: string; value: number }>();
       records.forEach((record) => {
         const label = record[field];
-        totals.set(label, (totals.get(label) ?? 0) + 1);
+        const key = field === "city" ? norm(label) : label;
+        const current = totals.get(key);
+        if (current) current.value += 1;
+        else totals.set(key, { name: label, value: 1 });
       });
-      return [...totals.entries()]
-        .map(([name, value]) => ({ name, value }))
-        .sort((a, b) => b.value - a.value || a.name.localeCompare(b.name));
+      return [...totals.values()].sort(
+        (a, b) => b.value - a.value || a.name.localeCompare(b.name),
+      );
     };
     const salesByTeam = rankedSales(countedSalesRecords, "team").slice(0, 10);
     const salesByCity = rankedSales(countedSalesRecords, "city").slice(0, 10);
@@ -6505,6 +6623,8 @@ export default function DashboardClient() {
       salesTotal,
       salesByTeam,
       salesByCity,
+      salesCityFromSingleVcgCity,
+      soleFaturableCity,
       salesByFront,
       implServices,
       implVcg,
@@ -9404,7 +9524,14 @@ export default function DashboardClient() {
 
                 <Panel
                   title="Ranking de vendas por cidade"
-                  subtitle="Venda Comercial + Faturável · Outros Canais não entram · top 10 cidades"
+                  subtitle={
+                    // Uma cidade deduzida que não se anuncia é uma cidade
+                    // inventada. Quando a dedução acontece, o rodapé diz
+                    // quantas linhas foram e de onde veio a regra.
+                    model.salesCityFromSingleVcgCity
+                      ? `Venda Comercial + Faturável · Outros Canais não entram · top 10 cidades · ${brNumber(model.salesCityFromSingleVcgCity)} faturáveis sem cidade na base foram atribuídas a ${model.soleFaturableCity}, a única cidade em que o VCG aparece no período`
+                      : "Venda Comercial + Faturável · Outros Canais não entram · top 10 cidades"
+                  }
                 >
                   <div className="h-[300px] sm:h-[340px]">
                     <ResponsiveContainer width="100%" height="100%">
@@ -11679,14 +11806,28 @@ export default function DashboardClient() {
                   icon={Target}
                   tone="green"
                 />
+                {/* Mesma leitura do card da aba de Vendas: o número grande é o
+                    que entra no Total de vendas, e o confirmado é a primeira
+                    linha do detalhe. Enquanto o confirmado ficava no topo, o
+                    rodapé prometia quatro situações e só mostrava duas — a
+                    terceira era o próprio número grande e a quarta some quando
+                    é zero, então ninguém conseguia refazer a soma na tela. */}
                 <KpiCard
-                  label="Faturável confirmado"
-                  value={brNumber(model.vcgFaturableConfirmed)}
-                  note={`de ${brNumber(model.vcgFaturable)} apuradas no Forms + Field · ${periodLabel}`}
+                  label="Venda Faturável"
+                  value={brNumber(model.vcgFaturable)}
+                  note={`apuradas no Forms + Field · ${periodLabel} · entra inteiro no Total de vendas`}
                   icon={CircleDollarSign}
                   tone="green"
                   detail={
                     <div className="space-y-1.5 text-xs">
+                      <div className="flex items-baseline justify-between gap-3">
+                        <span className="text-slate-600">
+                          Faturável · confirmado
+                        </span>
+                        <span className="shrink-0 font-bold text-emerald-700 tabular-nums">
+                          {brNumber(model.vcgFaturableConfirmed)}
+                        </span>
+                      </div>
                       <div className="flex items-baseline justify-between gap-3">
                         <span className="text-slate-600">
                           Social · não fatura
@@ -11715,7 +11856,7 @@ export default function DashboardClient() {
                       ) : null}
                       <p className="border-t border-slate-200/80 pt-1.5 leading-relaxed text-slate-500">
                         {model.consultaClienteCityCount
-                          ? `As quatro situações somam as ${brNumber(model.vcgFaturable)} apuradas, que entram inteiras no Total de vendas · consulta cobre ${brNumber(model.consultaClienteCityCount)} cidade${model.consultaClienteCityCount > 1 ? "s" : ""}`
+                          ? `As quatro situações somam o número grande · consulta cobre ${brNumber(model.consultaClienteCityCount)} cidade${model.consultaClienteCityCount > 1 ? "s" : ""}`
                           : "Sem a pasta Consulta Cliente, nenhuma matrícula pode ser classificada"}
                       </p>
                     </div>

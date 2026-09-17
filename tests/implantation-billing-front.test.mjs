@@ -58,6 +58,7 @@ const extracted = [
   "isValidImplantationCustomerName",
   "implantationMatricula",
   "interiorCityFromRow",
+  "cityFromRowOrBases",
   "interiorCityLabel",
   "zoneKey",
   "consolidateImplantationBillingRows",

@@ -312,7 +312,7 @@ const MELHORIAS = [
         "NON_BILLING_SUB_CATEGORIES",
         "function faturableStatus(",
         '"Consulta Cliente"',
-        'label="Faturável confirmado"',
+        "Faturável · confirmado",
         "Sem base de consulta",
       ),
   },

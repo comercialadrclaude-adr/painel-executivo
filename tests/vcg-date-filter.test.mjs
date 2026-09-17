@@ -36,12 +36,12 @@ test("shows only the consolidated unique VCG registrations", async () => {
   assert.match(dashboard, /const vcgFaturableOsKeys = new Set/);
   assert.match(dashboard, /const vcgFaturableFormKeys = new Set/);
   assert.match(dashboard, /const vcgFaturableOverlap =/);
-  // O número grande do card é o que vai mesmo faturar, não o que o Forms
-  // apurou: as apuradas incluem Social e provisórias, que não faturam. O
-  // total apurado continua visível, na nota e na repartição.
-  assert.match(dashboard, /label="Faturável confirmado"/);
-  assert.match(dashboard, /value=\{brNumber\(model\.vcgFaturableConfirmed\)\}/);
-  assert.match(dashboard, /de \$\{brNumber\(model\.vcgFaturable\)\} apuradas no Forms \+ Field/);
+  // O número grande do card é o apurado, que é o que o Total de vendas soma.
+  // Quanto disso vai mesmo faturar abre no detalhe, junto com Social e
+  // provisórias — as três somam o número grande na própria tela.
+  assert.match(dashboard, /value=\{brNumber\(model\.vcgFaturable\)\}/);
+  assert.match(dashboard, /brNumber\(model\.vcgFaturableConfirmed\)/);
+  assert.match(dashboard, /apuradas no Forms \+ Field/);
   assert.doesNotMatch(dashboard, /label="Faturáveis do Forms/);
   assert.doesNotMatch(dashboard, /label="Faturáveis base Field"/);
   assert.doesNotMatch(dashboard, /label="Total de faturáveis"/);
