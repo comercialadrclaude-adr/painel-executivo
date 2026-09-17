@@ -183,3 +183,23 @@ test("keeps the two columns the lookup depends on, and bumps the parser", () => 
     "PARSER_VERSION não pode ficar abaixo de 18",
   );
 });
+
+test("classifies every card's own population, not the neighbour's number", () => {
+  // O card de Vendas e o de VCG contam conjuntos ligeiramente diferentes — o
+  // de Vendas não passa pelo filtro de dia do Forms. Herdar o número do
+  // vizinho faria os dois discordarem no dia em que os conjuntos divergissem.
+  assert.match(source, /const vcgSalesStatus = faturableStatusCounts\(\s*faturableKeys,/);
+  assert.match(source, /value=\{brNumber\(model\.vcgSalesStatus\["Faturável"\]\)\}/);
+  assert.match(source, /de \$\{brNumber\(model\.vcgSales\)\} apuradas/);
+});
+
+test("reads the matrícula out of the key, and admits when there is none", () => {
+  const contador = source.slice(
+    source.indexOf("function faturableStatusCounts"),
+    source.indexOf("function isGenericTermRequester"),
+  );
+  assert.match(contador, /key\.includes\("\|MAT\|"\) \? key\.split\("\|MAT\|"\)\[1\] : ""/);
+  // Sem matrícula não há o que consultar. A chave vazia cai em "Sem base de
+  // consulta" pela própria regra, que é a resposta honesta.
+  assert.equal(faturableStatus("", undefined), "Sem base de consulta");
+});

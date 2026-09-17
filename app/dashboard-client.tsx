@@ -1854,6 +1854,14 @@ function referenceTermFront(row: Row): "Serviços" | "VCG" {
   // conhecidas, a equipe ainda permite separar VCG de Serviços.
   return activityTeam(row).includes("VCG") ? "VCG" : "Serviços";
 }
+// Uma linha do Consulta Cliente, reduzida ao que o painel usa.
+type ConsultaClienteRecord = {
+  subCategory: string;
+  connectionStatus: string;
+  city: string;
+  customerName: string;
+};
+
 // As sub-categorias que NÃO faturam. É uma lista, não uma palavra: procurar
 // por "SOCIAL" no texto acharia 3 das 8 que o negócio trata como Social —
 // CAD UNICO e PROJETOS não têm a palavra e também não faturam.
@@ -1886,15 +1894,37 @@ type FaturableStatus =
 // tratativa: uma ligação Social não passa a faturar por ser tratada.
 function faturableStatus(
   connection: string,
-  consulta:
-    | { subCategory: string; connectionStatus: string; city: string }
-    | undefined,
+  consulta: ConsultaClienteRecord | undefined,
 ): FaturableStatus {
   if (isProvisionalConnectionNumber(connection)) return "Provisória";
   if (!consulta) return "Sem base de consulta";
   if (NON_BILLING_SUB_CATEGORIES.has(consulta.subCategory)) return "Social";
   if (consulta.connectionStatus === "PROVISORIA") return "Provisória";
   return "Faturável";
+}
+// A mesma classificação aplicada a um conjunto de chaves faturáveis. Os cards
+// de Vendas e de VCG contam populações ligeiramente diferentes — o de Vendas
+// não passa pelo filtro de dia do Forms —, então cada um precisa classificar a
+// SUA, e não herdar o número do outro.
+//
+// A chave é `mês|MAT|matrícula` quando há matrícula. Quando não há (`|OS|` ou
+// `|FORMS|`), não existe o que consultar: cai em "Sem base de consulta", que é
+// a resposta honesta — não sabemos, em vez de supor que fatura.
+function faturableStatusCounts(
+  keys: Iterable<string>,
+  lookup: Map<string, ConsultaClienteRecord>,
+) {
+  const counts: Record<FaturableStatus, number> = {
+    "Faturável": 0,
+    Social: 0,
+    "Provisória": 0,
+    "Sem base de consulta": 0,
+  };
+  for (const key of keys) {
+    const connection = key.includes("|MAT|") ? key.split("|MAT|")[1] : "";
+    counts[faturableStatus(connection, lookup.get(connection))] += 1;
+  }
+  return counts;
 }
 function isGenericTermRequester(value: unknown) {
   const requester = norm(value);
@@ -2017,6 +2047,7 @@ function buildRealizedImplantationRecords(
   customerCandidatesByConnection: Map<string, CustomerNameCandidate[]>,
   cadastroCategoryByConnection: Map<string, string>,
   cadastroCityByConnection: Map<string, string>,
+  consultaClienteByConnection: Map<string, ConsultaClienteRecord>,
 ) {
   const realized = new Map<
     string,
@@ -2079,16 +2110,29 @@ function buildRealizedImplantationRecords(
           cadastroCategoryByConnection.get(record.connection) ||
           "",
       ),
-      social = norm(category).includes("SOCIAL"),
+      consulta = consultaClienteByConnection.get(record.connection),
+      // "Social" pela categoria da O.S. OU pela sub-categoria da base
+      // comercial. A categoria da O.S. só diz "Social" quando alguém
+      // preencheu assim; a base comercial sabe que CAD UNICO, PROJETOS e
+      // BAIXA RENDA também não faturam.
+      social =
+        norm(category).includes("SOCIAL") ||
+        (consulta
+          ? NON_BILLING_SUB_CATEGORIES.has(consulta.subCategory)
+          : false),
       customerCandidates =
         customerCandidatesByConnection.get(record.connection) ?? [],
       validCustomer = customerCandidates.find((item) =>
         isValidImplantationCustomerName(item.name),
       ),
-      customer = validCustomer ?? customerCandidates[0] ?? {
-        name: "Não informado",
-        source: "Atividades",
-      },
+      customer = validCustomer ??
+        (consulta?.customerName
+          ? { name: consulta.customerName, source: "Consulta Cliente" }
+          : null) ??
+        customerCandidates[0] ?? {
+          name: "Não informado",
+          source: "Atividades",
+        },
       billedByServiceAvulso =
         serviceAvulsoLocated && (serviceAvulsoValue ?? 0) > 0,
       billedByLegacy = billing?.status === "Faturada",
@@ -2097,7 +2141,15 @@ function buildRealizedImplantationRecords(
           ? "Faturada"
           : social
             ? "Não faturada — Social"
-            : validCustomer
+            : // Uma matrícula que existe na base comercial TEM cliente
+              // cadastrado — o que falta é o nome na O.S., não o cadastro.
+              // Chamá-la de "cliente sem cadastro" mandava para o balde
+              // errado um trabalho que só precisa ser cobrado.
+              //
+              // A consulta só promove: quando ela não encontra, o critério
+              // antigo continua valendo. Fora das cidades que ela cobre, a
+              // ausência não prova nada.
+              validCustomer || consulta
               ? "Backlog"
               : "Clientes sem cadastro";
     return {
@@ -3653,7 +3705,12 @@ export default function DashboardClient() {
     // sabem responder: esta ligação fatura, e ela já foi tratada.
     const consultaClienteByConnection = new Map<
       string,
-      { subCategory: string; connectionStatus: string; city: string }
+      {
+        subCategory: string;
+        connectionStatus: string;
+        city: string;
+        customerName: string;
+      }
     >();
     store.consultaCliente.forEach((row) => {
       const key = connectionKey(val(row, "N° da Ligação", "N da Ligacao"));
@@ -3664,6 +3721,7 @@ export default function DashboardClient() {
           val(row, "Situação da Ligação", "Situacao da Ligacao"),
         ),
         city: text(row, "Localidade"),
+        customerName: text(row, "Nome do Cliente"),
       });
     });
     // As localidades que a base cobre. Fora delas o painel NÃO pode
@@ -3937,6 +3995,7 @@ export default function DashboardClient() {
           customerCandidatesByConnection,
           cadastroCategoryByConnection,
           cadastroCityByConnection,
+          consultaClienteByConnection,
         ).map(toClosedImplantationRecord),
       );
     });
@@ -4315,6 +4374,13 @@ export default function DashboardClient() {
         faturableSourceByKey.set(key, { row, source: "Forms" });
     });
     const vcgSales = faturableKeys.size;
+    // O card "Faturável" da aba Vendas conta a MESMA coisa que o da aba VCG,
+    // por um recorte um pouco mais largo (sem o filtro de dia do Forms). Ele
+    // tem de dizer a mesma verdade: o número grande é o que vai faturar.
+    const vcgSalesStatus = faturableStatusCounts(
+      faturableKeys,
+      consultaClienteByConnection,
+    );
     const vcgFaturableOsKeys = new Set(
       vcgDaySaleRows.map(activityFaturableKey).filter(Boolean),
     );
@@ -4901,6 +4967,7 @@ export default function DashboardClient() {
         customerCandidatesByConnection,
         cadastroCategoryByConnection,
         cadastroCityByConnection,
+        consultaClienteByConnection,
       ),
       currentRealizedByKey = new Map(
         currentRealizedBillingRecords.map((record) => [record.key, record]),
@@ -6213,6 +6280,7 @@ export default function DashboardClient() {
       vcgFaturableOverlap,
       vcgFaturableFieldOnly,
       vcgFaturableFormsOnly,
+      vcgSalesStatus,
       vcgFaturableConfirmed,
       vcgFaturableSocial,
       vcgFaturableProvisional,
@@ -8800,9 +8868,39 @@ export default function DashboardClient() {
                   icon={TrendingUp}
                 />
                 <KpiCard
-                  label="Faturável"
-                  value={brNumber(model.vcgSales)}
-                  note={`${periodLabel} · 313001 + Forms · matrícula única`}
+                  label="Faturável confirmado"
+                  value={brNumber(model.vcgSalesStatus["Faturável"])}
+                  note={`de ${brNumber(model.vcgSales)} apuradas · ${periodLabel} · 313001 + Forms · matrícula única`}
+                  detail={
+                    <div className="space-y-1.5 text-xs">
+                      <div className="flex items-baseline justify-between gap-3">
+                        <span className="text-slate-600">
+                          Social · não fatura
+                        </span>
+                        <span className="shrink-0 font-bold text-amber-700 tabular-nums">
+                          {brNumber(model.vcgSalesStatus.Social)}
+                        </span>
+                      </div>
+                      <div className="flex items-baseline justify-between gap-3">
+                        <span className="text-slate-600">
+                          Provisória · a tratar
+                        </span>
+                        <span className="shrink-0 font-bold text-[#0B3B66] tabular-nums">
+                          {brNumber(model.vcgSalesStatus["Provisória"])}
+                        </span>
+                      </div>
+                      {model.vcgSalesStatus["Sem base de consulta"] ? (
+                        <div className="flex items-baseline justify-between gap-3">
+                          <span className="text-slate-600">
+                            Sem base de consulta
+                          </span>
+                          <span className="shrink-0 font-bold text-slate-500 tabular-nums">
+                            {brNumber(model.vcgSalesStatus["Sem base de consulta"])}
+                          </span>
+                        </div>
+                      ) : null}
+                    </div>
+                  }
                   icon={Users}
                 />
                 <KpiCard
@@ -11070,7 +11168,7 @@ export default function DashboardClient() {
                                 {item.name === "Faturável" &&
                                 item.uniqueMatriculas !== null ? (
                                   <span className="mt-0.5 block text-[10px] font-normal text-slate-500">
-                                    {brNumber(model.vcgFaturableFormsOnly)} só no Forms · {brNumber(model.vcgFaturableFieldOnly)} só no Field · {brNumber(model.vcgFaturableOverlap)} nas duas fontes
+                                    {brNumber(model.vcgFaturableConfirmed)} faturáveis · {brNumber(model.vcgFaturableSocial)} Social · {brNumber(model.vcgFaturableProvisional)} a tratar
                                   </span>
                                 ) : null}
                               </span>

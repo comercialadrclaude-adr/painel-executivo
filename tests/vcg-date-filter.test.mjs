@@ -61,12 +61,10 @@ test("shows Forms improvements as the requested horizontal ranking", async () =>
   );
 
   assert.match(dashboard, /const formServices =/);
-  // A linha "Faturável" detalha a origem (Forms/Field/nas duas fontes) em
-  // vez do rótulo genérico "origem: Forms" usado antes.
-  // Os três são exclusivos entre si e somam o total — por isso "só" nos dois
-  // primeiros. Com "no Forms" a parcela incluía as que também estão no Field,
-  // e as três juntas passavam do total.
-  assert.match(panel, /só no Forms · .*só no Field · .*nas duas fontes/);
+  // A linha "Faturável" detalha a SITUAÇÃO de cada matrícula, não mais a
+  // origem. A origem responde "de onde veio", e quem lê o ranking quer saber
+  // "quanto disso vai faturar" — a repartição por fonte continua no Excel.
+  assert.match(panel, /faturáveis · .*Social · .*a tratar/);
   assert.match(panel, /model\.formServicesVisible\.map/);
   assert.match(
     dashboard,

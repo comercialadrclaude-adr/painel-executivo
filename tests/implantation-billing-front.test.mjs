@@ -154,6 +154,9 @@ function realizadas(activities, billingRows, serviceAvulsoRows = []) {
     CLIENTES,
     new Map(),
     new Map(),
+    // Sem Consulta Cliente: o cruzamento com a base comercial não interfere
+    // no que se testa aqui, que é o crédito da frente.
+    new Map(),
   );
 }
 

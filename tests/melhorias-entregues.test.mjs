@@ -247,6 +247,19 @@ const MELHORIAS = [
       ),
   },
   {
+    area: "Implantação",
+    nome: "Cliente cadastrado deixa de ser contado como sem cadastro",
+    porque:
+      "o rótulo decidia pelo nome na O.S., e 43 de 48 implantações VCG caíam nele; a matrícula que existe na base comercial tem cliente — o que falta é o nome na ordem de serviço",
+    presente: () =>
+      contem(
+        dashboard,
+        "validCustomer || consulta",
+        'name: consulta.customerName, source: "Consulta Cliente"',
+        "NON_BILLING_SUB_CATEGORIES.has(consulta.subCategory)",
+      ),
+  },
+  {
     area: "Faturamento",
     nome: "A situação real de cada faturável, cruzada com o Consulta Cliente",
     porque:
