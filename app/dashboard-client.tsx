@@ -3243,11 +3243,16 @@ function FrontSplit({
 function Panel({
   title,
   subtitle,
+  step,
   children,
   className = "",
 }: {
   title: string;
   subtitle?: string;
+  // Passo da leitura dentro da seção. Existe para que a ordem dos painéis
+  // seja lida como uma sequência — o quê, onde, por quê — e não como uma
+  // pilha de gráficos que por acaso ficaram nessa posição.
+  step?: string;
   children: React.ReactNode;
   className?: string;
 }) {
@@ -3256,6 +3261,11 @@ function Panel({
       className={`min-w-0 gap-4 overflow-hidden border-slate-200 py-0 shadow-none ${className}`}
     >
       <CardHeader className="min-w-0 border-b border-slate-100 px-4 py-4 sm:px-5">
+        {step ? (
+          <p className="text-[10px] font-bold uppercase tracking-[0.08em] text-slate-400">
+            {step}
+          </p>
+        ) : null}
         <CardTitle className="break-words text-sm leading-snug font-bold text-[#0B3B66]">
           {title}
         </CardTitle>
@@ -9249,7 +9259,7 @@ export default function DashboardClient() {
                 <KpiCard
                   label="Total de vendas"
                   value={brNumber(model.salesTotal)}
-                  note="Venda comercial + Faturável"
+                  note={`${brNumber(model.commercial)} Comercial + ${brNumber(model.vcgSales)} Faturável · Outros Canais fica fora`}
                   icon={Target}
                 />
                 <KpiCard
@@ -9258,12 +9268,25 @@ export default function DashboardClient() {
                   note={`${periodLabel} · Finalizada`}
                   icon={TrendingUp}
                 />
+                {/* O número grande aqui é o mesmo que o Total de vendas soma:
+                    a venda existe assim que é apurada, independente de já poder
+                    ser cobrada. Quanto disso vira cobrança é o detalhe abaixo —
+                    mostrar só o confirmado no topo fazia o card parecer não
+                    fechar com o total. */}
                 <KpiCard
-                  label="Faturável confirmado"
-                  value={brNumber(model.vcgSalesStatus["Faturável"])}
-                  note={`de ${brNumber(model.vcgSales)} apuradas · ${periodLabel} · 313001 + Forms · matrícula única`}
+                  label="Venda Faturável"
+                  value={brNumber(model.vcgSales)}
+                  note={`${periodLabel} · 313001 + Forms · matrícula única · entra inteiro no Total de vendas`}
                   detail={
                     <div className="space-y-1.5 text-xs">
+                      <div className="flex items-baseline justify-between gap-3">
+                        <span className="text-slate-600">
+                          Faturável · confirmado
+                        </span>
+                        <span className="shrink-0 font-bold text-emerald-700 tabular-nums">
+                          {brNumber(model.vcgSalesStatus["Faturável"])}
+                        </span>
+                      </div>
                       <div className="flex items-baseline justify-between gap-3">
                         <span className="text-slate-600">
                           Social · não fatura
@@ -9300,6 +9323,54 @@ export default function DashboardClient() {
                   note={`${periodLabel} · separado do Total de vendas`}
                   icon={Target}
                 />
+              </div>
+
+              <div className="grid gap-5">
+                <Panel
+                  title="Vendas por origem"
+                  subtitle="Comercial e Faturável compõem o total; Outros Canais aparece separado"
+                >
+                  <div className="h-[280px] sm:h-[320px]">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <BarChart
+                        data={model.salesByFront}
+                        margin={{ top: 28, right: 18, bottom: 12, left: -10 }}
+                      >
+                        <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                        <XAxis
+                          dataKey="name"
+                          type="category"
+                          interval={0}
+                          tick={{ fontSize: 12, fill: "#475569" }}
+                        />
+                        <YAxis type="number" allowDecimals={false} width={40} />
+                        <Tooltip content={<ChartTip />} />
+                        <Bar isAnimationActive={false}
+                          dataKey="value"
+                          name="Vendas"
+                          radius={[8, 8, 0, 0]}
+                          maxBarSize={130}
+                        >
+                          {model.salesByFront.map((item, index) => (
+                            <Cell
+                              key={item.name}
+                              fill={
+                                [COLORS.blue, COLORS.cyan, COLORS.gray][
+                                  index % 3
+                                ]
+                              }
+                            />
+                          ))}
+                          <LabelList
+                            dataKey="value"
+                            position="top"
+                            className="fill-slate-700 text-[11px] font-semibold"
+                          />
+                        </Bar>
+                      </BarChart>
+                    </ResponsiveContainer>
+                  </div>
+                </Panel>
               </div>
 
               <div className="grid gap-5 xl:grid-cols-2">
@@ -9353,54 +9424,6 @@ export default function DashboardClient() {
                         <Tooltip content={<ChartTip />} />
                         <Bar isAnimationActive={false} dataKey="value" name="Vendas" fill={COLORS.cyan} radius={[0, 6, 6, 0]}>
                           <LabelList dataKey="value" position="right" className="fill-slate-700 text-[10px]" />
-                        </Bar>
-                      </BarChart>
-                    </ResponsiveContainer>
-                  </div>
-                </Panel>
-              </div>
-
-              <div className="grid gap-5">
-                <Panel
-                  title="Vendas por origem"
-                  subtitle="Comercial e Faturável compõem o total; Outros Canais aparece separado"
-                >
-                  <div className="h-[280px] sm:h-[320px]">
-                    <ResponsiveContainer width="100%" height="100%">
-                      <BarChart
-                        data={model.salesByFront}
-                        margin={{ top: 28, right: 18, bottom: 12, left: -10 }}
-                      >
-                        <CartesianGrid strokeDasharray="3 3" vertical={false} />
-                        <XAxis
-                          dataKey="name"
-                          type="category"
-                          interval={0}
-                          tick={{ fontSize: 12, fill: "#475569" }}
-                        />
-                        <YAxis type="number" allowDecimals={false} width={40} />
-                        <Tooltip content={<ChartTip />} />
-                        <Bar isAnimationActive={false}
-                          dataKey="value"
-                          name="Vendas"
-                          radius={[8, 8, 0, 0]}
-                          maxBarSize={130}
-                        >
-                          {model.salesByFront.map((item, index) => (
-                            <Cell
-                              key={item.name}
-                              fill={
-                                [COLORS.blue, COLORS.cyan, COLORS.gray][
-                                  index % 3
-                                ]
-                              }
-                            />
-                          ))}
-                          <LabelList
-                            dataKey="value"
-                            position="top"
-                            className="fill-slate-700 text-[11px] font-semibold"
-                          />
                         </Bar>
                       </BarChart>
                     </ResponsiveContainer>
@@ -9562,6 +9585,7 @@ export default function DashboardClient() {
               </div>
               <div className="grid gap-5">
                 <Panel
+                  step="O que foi implantado"
                   title="Situação das implantações finalizadas"
                   subtitle={`Implantações finalizadas em ${periodLabel} · cruzamento pela matrícula e pela frente. Os cards no topo da aba já abrem a contagem em Serviços e VCG — aqui entra o dinheiro de cada frente: valores, parcelas de 48x e o que foi cobrado de implantações de outros meses.`}
                 >
@@ -9850,6 +9874,7 @@ export default function DashboardClient() {
                 </Panel>
               </div>
               <Panel
+                step="Quando a cobrança saiu"
                 title="Faturamento do período por mês de implantação"
                 subtitle={`Faturamento de ${periodLabel} · a cobrança sai pela referência de leitura, então um mês de faturamento mistura implantações do próprio mês com implantações anteriores cuja cobrança só saiu agora`}
               >
@@ -9973,8 +9998,315 @@ export default function DashboardClient() {
                   </p>
                 )}
               </Panel>
+              <Panel
+                step="Onde as implantações acontecem"
+                title="Ranking de implantações por cidade"
+                subtitle={`Implantações finalizadas em ${periodLabel} · top 10 cidades${model.monthlyClosureApplied ? " · mês fechado" : ""}`}
+              >
+                <div className="h-[300px] sm:h-[350px]">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart
+                      data={model.byCity}
+                      margin={{ top: 28, right: 12, bottom: 76, left: 4 }}
+                    >
+                      <CartesianGrid
+                        strokeDasharray="3 3"
+                        stroke="#E2E8F0"
+                        vertical={false}
+                      />
+                      <XAxis
+                        dataKey="city"
+                        type="category"
+                        interval={0}
+                        angle={-38}
+                        textAnchor="end"
+                        height={92}
+                        tickMargin={8}
+                        tick={{ fontSize: 10, fill: "#475569" }}
+                        tickFormatter={compactCityChartLabel}
+                      />
+                      <YAxis
+                        type="number"
+                        allowDecimals={false}
+                        width={42}
+                        tick={{ fontSize: 10 }}
+                      />
+                      <Tooltip content={<ChartTip />} />
+                      <Bar isAnimationActive={false}
+                        dataKey="implantations"
+                        name="Implantações"
+                        fill={COLORS.green}
+                        radius={[8, 8, 0, 0]}
+                        maxBarSize={76}
+                      >
+                        <LabelList
+                          dataKey="implantations"
+                          position="top"
+                          className="fill-slate-700 text-[10px] font-semibold"
+                        />
+                      </Bar>
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              </Panel>
+              <Panel
+                step="Onde não há o que faturar"
+                title="Implantações Social por cidade"
+                subtitle={`Implantações finalizadas na categoria Social em ${periodLabel} · Serviços e VCG`}
+              >
+                <div className="overflow-x-auto pb-2">
+                  <div className="h-[340px] min-w-[780px] sm:h-[390px]">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <BarChart
+                        data={model.socialImplantationsByCity}
+                        margin={{ top: 28, right: 18, bottom: 58, left: -10 }}
+                      >
+                        <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                        <XAxis
+                          dataKey="city"
+                          type="category"
+                          interval={0}
+                          angle={-28}
+                          textAnchor="end"
+                          height={88}
+                          tick={{ fontSize: 10 }}
+                        />
+                        <YAxis type="number" allowDecimals={false} width={38} />
+                        <Tooltip content={<ChartTip />} />
+                        <Legend
+                          verticalAlign="top"
+                          align="right"
+                          wrapperStyle={{ fontSize: 11, top: 0 }}
+                        />
+                        <Bar isAnimationActive={false}
+                          dataKey="services"
+                          name="Serviços"
+                          fill={COLORS.blue2}
+                          radius={[6, 6, 0, 0]}
+                        >
+                          <LabelList
+                            dataKey="services"
+                            position="top"
+                            className="fill-slate-700 text-[10px]"
+                          />
+                        </Bar>
+                        <Bar isAnimationActive={false}
+                          dataKey="vcg"
+                          name="VCG"
+                          fill={COLORS.green}
+                          radius={[6, 6, 0, 0]}
+                        >
+                          <LabelList
+                            dataKey="vcg"
+                            position="top"
+                            className="fill-slate-700 text-[10px]"
+                          />
+                        </Bar>
+                      </BarChart>
+                    </ResponsiveContainer>
+                  </div>
+                </div>
+              </Panel>
+              {model.vcgUnbilledReviewRecords.length ? (
+                <Panel
+                  step="Por que o restante não faturou"
+                  title="Revisão dos casos VCG sem faturamento"
+                  subtitle={`${brNumber(model.vcgUnbilledReviewRecords.length)} implantações finalizadas · classificação pelo nome e pela categoria`}
+                >
+                  <div
+                    className={
+                      vcgReviewExpanded
+                        ? "max-h-[560px] overflow-y-auto pr-1"
+                        : ""
+                    }
+                  >
+                    <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+                      {model.vcgUnbilledReviewRecords
+                        .slice(0, vcgReviewExpanded ? undefined : 12)
+                        .map((record) => (
+                          <div
+                            key={`${record.front}|${record.connection}`}
+                            className="min-w-0 rounded-2xl border border-slate-200 bg-slate-50/60 p-4"
+                          >
+                            <div className="flex flex-wrap items-start justify-between gap-2">
+                              <div>
+                                <p className="text-[10px] font-bold tracking-[0.06em] text-slate-500 uppercase">
+                                  Matrícula
+                                </p>
+                                <p className="mt-1 text-lg font-bold text-[#0B3B66] tabular-nums">
+                                  {record.connection}
+                                </p>
+                              </div>
+                              <span
+                                className={
+                                  record.status === "Backlog"
+                                    ? "rounded-full bg-red-50 px-2.5 py-1 text-[11px] font-bold text-red-700 ring-1 ring-red-200"
+                                    : "rounded-full bg-slate-200 px-2.5 py-1 text-[11px] font-bold text-slate-700 ring-1 ring-slate-300"
+                                }
+                              >
+                                {implantationStatusLabel(record.status)}
+                              </span>
+                            </div>
+                            <p className="mt-3 break-words text-sm font-semibold text-slate-900">
+                              {record.customerName}
+                            </p>
+                            <p className="mt-1 text-xs text-slate-500">
+                              {activityCity(record.row) || "Cidade não informada"}
+                              {record.category ? ` · ${record.category}` : ""}
+                            </p>
+                            <p className="mt-3 border-t border-slate-200 pt-2 text-[11px] text-slate-500">
+                              O.S. {text(
+                                record.row,
+                                "Cód. Protocolo Origem",
+                                "Codigo Protocolo Origem",
+                              ) || "não informada"} · nome em {record.customerNameSource}
+                            </p>
+                          </div>
+                        ))}
+                    </div>
+                  </div>
+                  {model.vcgUnbilledReviewRecords.length > 12 ? (
+                    <div
+                      className="mt-3 flex flex-wrap items-center justify-between gap-2"
+                      data-no-print
+                    >
+                      <p className="text-xs text-slate-500">
+                        {vcgReviewExpanded
+                          ? `Exibindo os ${brNumber(model.vcgUnbilledReviewRecords.length)} casos · role a lista para ver todos.`
+                          : `Exibindo 12 de ${brNumber(model.vcgUnbilledReviewRecords.length)} casos.`}{" "}
+                        O Excel exportado contém a lista completa.
+                      </p>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => setVcgReviewExpanded((value) => !value)}
+                      >
+                        {vcgReviewExpanded
+                          ? "Mostrar menos"
+                          : `Mostrar todos os ${brNumber(model.vcgUnbilledReviewRecords.length)} casos`}
+                      </Button>
+                    </div>
+                  ) : null}
+                </Panel>
+              ) : null}
+              {model.vcgProvisionalSale ? (
+                <Panel
+                  step="O que ainda espera tratativa"
+                  title="Matrículas provisórias de venda"
+                  subtitle={`${brNumber(model.vcgProvisionalSale)} vendas de ligação nova esperando tratativa · a matrícula definitiva ainda não existe`}
+                >
+                  <div className="mb-4 rounded-2xl border border-amber-200 bg-amber-50/60 p-4 text-xs leading-relaxed text-amber-900">
+                    <strong className="block text-sm">
+                      Por que não existe uma contagem de “tratadas”
+                    </strong>
+                    <p className="mt-1.5">
+                      A venda de ligação nova nasce com um número provisório de
+                      11 dígitos começando em <strong>92</strong>. Depois da
+                      tratativa ela vira uma matrícula real de 9 dígitos, com
+                      outra numeração — e o número provisório não fica guardado
+                      em campo nenhum, nem no Forms, nem no Field, nem na base
+                      comercial. Não há como saber o destino de uma delas em
+                      particular.
+                    </p>
+                    <p className="mt-1.5">
+                      O que esta tabela mostra é o que se sabe com certeza:{" "}
+                      <strong>quantas entraram e há quanto tempo esperam</strong>
+                      . Uma provisória de três meses parada não está esperando —
+                      ou a tratativa emperrou, ou a venda se perdeu.
+                    </p>
+                  </div>
+                  <div className="dashboard-kpi-grid-quad mb-4 grid gap-3">
+                    {model.vcgProvisionalAging.map((faixa) => (
+                      <div
+                        key={faixa.label}
+                        className="min-w-0 rounded-2xl border border-slate-200 bg-white p-3 text-center shadow-sm"
+                      >
+                        <p className="text-[11px] font-bold uppercase tracking-[0.04em] text-slate-500">
+                          {faixa.label}
+                        </p>
+                        <p
+                          className={`mt-1 text-2xl font-bold tabular-nums ${
+                            faixa.min >= 91
+                              ? "text-red-700"
+                              : faixa.min >= 61
+                                ? "text-amber-700"
+                                : "text-[#0B3B66]"
+                          }`}
+                        >
+                          {brNumber(faixa.count)}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="overflow-x-auto">
+                    <table className="w-full min-w-[420px] text-sm">
+                      <thead>
+                        <tr className="border-b border-slate-200 text-left text-xs uppercase tracking-[0.04em] text-slate-500">
+                          <th className="py-2 pr-3 font-bold">Mês da venda</th>
+                          <th className="py-2 pr-3 text-right font-bold">
+                            Entraram
+                          </th>
+                          <th className="py-2 text-right font-bold">
+                            Mais antiga
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {model.vcgProvisionalByMonth.map((item) => (
+                          <tr
+                            key={item.month}
+                            className="border-b border-slate-100 last:border-0"
+                          >
+                            <td className="py-2 pr-3 font-medium text-slate-700">
+                              {item.month ? monthLabel(item.month) : "Sem mês"}
+                            </td>
+                            <td className="py-2 pr-3 text-right font-bold tabular-nums text-[#0B3B66]">
+                              {brNumber(item.count)}
+                            </td>
+                            <td className="py-2 text-right tabular-nums text-slate-600">
+                              {brNumber(item.oldestDays)} dias
+                            </td>
+                          </tr>
+                        ))}
+                        <tr className="border-t-2 border-slate-300">
+                          <td className="py-2 pr-3 font-bold text-slate-700">
+                            Estoque hoje
+                          </td>
+                          <td className="py-2 pr-3 text-right font-bold tabular-nums text-[#0B3B66]">
+                            {brNumber(model.vcgProvisionalSale)}
+                          </td>
+                          <td className="py-2 text-right text-xs text-slate-500">
+                            {model.vcgProvisionalConnection
+                              ? `+ ${brNumber(model.vcgProvisionalConnection)} com ligação provisória`
+                              : ""}
+                          </td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
+                  <div className="mt-4" data-no-print>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="border-amber-200 bg-amber-50 text-amber-900 hover:bg-amber-100"
+                      onClick={() => void exportProvisionalSalesExcel()}
+                      disabled={exportingExcel}
+                      aria-label="Baixar Excel das matrículas provisórias de venda"
+                    >
+                      {exportingExcel ? (
+                        <RefreshCw className="animate-spin" />
+                      ) : (
+                        <FileSpreadsheet />
+                      )}
+                      {exportingExcel ? "Gerando Excel..." : "Baixar Excel"}
+                    </Button>
+                  </div>
+                </Panel>
+              ) : null}
               {model.vcgCadastralTotal ? (
                 <Panel
+                  step="O que o time já converteu"
                   title="Verificação cadastral do VCG"
                   subtitle={`${brNumber(model.vcgCadastralTotal)} matrículas tocadas pelo VCG e localizadas na base comercial · retrato de hoje`}
                 >
@@ -10120,308 +10452,6 @@ export default function DashboardClient() {
                   ) : null}
                 </Panel>
               ) : null}
-              {model.vcgProvisionalSale ? (
-                <Panel
-                  title="Matrículas provisórias de venda"
-                  subtitle={`${brNumber(model.vcgProvisionalSale)} vendas de ligação nova esperando tratativa · a matrícula definitiva ainda não existe`}
-                >
-                  <div className="mb-4 rounded-2xl border border-amber-200 bg-amber-50/60 p-4 text-xs leading-relaxed text-amber-900">
-                    <strong className="block text-sm">
-                      Por que não existe uma contagem de “tratadas”
-                    </strong>
-                    <p className="mt-1.5">
-                      A venda de ligação nova nasce com um número provisório de
-                      11 dígitos começando em <strong>92</strong>. Depois da
-                      tratativa ela vira uma matrícula real de 9 dígitos, com
-                      outra numeração — e o número provisório não fica guardado
-                      em campo nenhum, nem no Forms, nem no Field, nem na base
-                      comercial. Não há como saber o destino de uma delas em
-                      particular.
-                    </p>
-                    <p className="mt-1.5">
-                      O que esta tabela mostra é o que se sabe com certeza:{" "}
-                      <strong>quantas entraram e há quanto tempo esperam</strong>
-                      . Uma provisória de três meses parada não está esperando —
-                      ou a tratativa emperrou, ou a venda se perdeu.
-                    </p>
-                  </div>
-                  <div className="dashboard-kpi-grid-quad mb-4 grid gap-3">
-                    {model.vcgProvisionalAging.map((faixa) => (
-                      <div
-                        key={faixa.label}
-                        className="min-w-0 rounded-2xl border border-slate-200 bg-white p-3 text-center shadow-sm"
-                      >
-                        <p className="text-[11px] font-bold uppercase tracking-[0.04em] text-slate-500">
-                          {faixa.label}
-                        </p>
-                        <p
-                          className={`mt-1 text-2xl font-bold tabular-nums ${
-                            faixa.min >= 91
-                              ? "text-red-700"
-                              : faixa.min >= 61
-                                ? "text-amber-700"
-                                : "text-[#0B3B66]"
-                          }`}
-                        >
-                          {brNumber(faixa.count)}
-                        </p>
-                      </div>
-                    ))}
-                  </div>
-                  <div className="overflow-x-auto">
-                    <table className="w-full min-w-[420px] text-sm">
-                      <thead>
-                        <tr className="border-b border-slate-200 text-left text-xs uppercase tracking-[0.04em] text-slate-500">
-                          <th className="py-2 pr-3 font-bold">Mês da venda</th>
-                          <th className="py-2 pr-3 text-right font-bold">
-                            Entraram
-                          </th>
-                          <th className="py-2 text-right font-bold">
-                            Mais antiga
-                          </th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {model.vcgProvisionalByMonth.map((item) => (
-                          <tr
-                            key={item.month}
-                            className="border-b border-slate-100 last:border-0"
-                          >
-                            <td className="py-2 pr-3 font-medium text-slate-700">
-                              {item.month ? monthLabel(item.month) : "Sem mês"}
-                            </td>
-                            <td className="py-2 pr-3 text-right font-bold tabular-nums text-[#0B3B66]">
-                              {brNumber(item.count)}
-                            </td>
-                            <td className="py-2 text-right tabular-nums text-slate-600">
-                              {brNumber(item.oldestDays)} dias
-                            </td>
-                          </tr>
-                        ))}
-                        <tr className="border-t-2 border-slate-300">
-                          <td className="py-2 pr-3 font-bold text-slate-700">
-                            Estoque hoje
-                          </td>
-                          <td className="py-2 pr-3 text-right font-bold tabular-nums text-[#0B3B66]">
-                            {brNumber(model.vcgProvisionalSale)}
-                          </td>
-                          <td className="py-2 text-right text-xs text-slate-500">
-                            {model.vcgProvisionalConnection
-                              ? `+ ${brNumber(model.vcgProvisionalConnection)} com ligação provisória`
-                              : ""}
-                          </td>
-                        </tr>
-                      </tbody>
-                    </table>
-                  </div>
-                  <div className="mt-4" data-no-print>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="border-amber-200 bg-amber-50 text-amber-900 hover:bg-amber-100"
-                      onClick={() => void exportProvisionalSalesExcel()}
-                      disabled={exportingExcel}
-                      aria-label="Baixar Excel das matrículas provisórias de venda"
-                    >
-                      {exportingExcel ? (
-                        <RefreshCw className="animate-spin" />
-                      ) : (
-                        <FileSpreadsheet />
-                      )}
-                      {exportingExcel ? "Gerando Excel..." : "Baixar Excel"}
-                    </Button>
-                  </div>
-                </Panel>
-              ) : null}
-              {model.vcgUnbilledReviewRecords.length ? (
-                <Panel
-                  title="Revisão dos casos VCG sem faturamento"
-                  subtitle={`${brNumber(model.vcgUnbilledReviewRecords.length)} implantações finalizadas · classificação pelo nome e pela categoria`}
-                >
-                  <div
-                    className={
-                      vcgReviewExpanded
-                        ? "max-h-[560px] overflow-y-auto pr-1"
-                        : ""
-                    }
-                  >
-                    <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-                      {model.vcgUnbilledReviewRecords
-                        .slice(0, vcgReviewExpanded ? undefined : 12)
-                        .map((record) => (
-                          <div
-                            key={`${record.front}|${record.connection}`}
-                            className="min-w-0 rounded-2xl border border-slate-200 bg-slate-50/60 p-4"
-                          >
-                            <div className="flex flex-wrap items-start justify-between gap-2">
-                              <div>
-                                <p className="text-[10px] font-bold tracking-[0.06em] text-slate-500 uppercase">
-                                  Matrícula
-                                </p>
-                                <p className="mt-1 text-lg font-bold text-[#0B3B66] tabular-nums">
-                                  {record.connection}
-                                </p>
-                              </div>
-                              <span
-                                className={
-                                  record.status === "Backlog"
-                                    ? "rounded-full bg-red-50 px-2.5 py-1 text-[11px] font-bold text-red-700 ring-1 ring-red-200"
-                                    : "rounded-full bg-slate-200 px-2.5 py-1 text-[11px] font-bold text-slate-700 ring-1 ring-slate-300"
-                                }
-                              >
-                                {implantationStatusLabel(record.status)}
-                              </span>
-                            </div>
-                            <p className="mt-3 break-words text-sm font-semibold text-slate-900">
-                              {record.customerName}
-                            </p>
-                            <p className="mt-1 text-xs text-slate-500">
-                              {activityCity(record.row) || "Cidade não informada"}
-                              {record.category ? ` · ${record.category}` : ""}
-                            </p>
-                            <p className="mt-3 border-t border-slate-200 pt-2 text-[11px] text-slate-500">
-                              O.S. {text(
-                                record.row,
-                                "Cód. Protocolo Origem",
-                                "Codigo Protocolo Origem",
-                              ) || "não informada"} · nome em {record.customerNameSource}
-                            </p>
-                          </div>
-                        ))}
-                    </div>
-                  </div>
-                  {model.vcgUnbilledReviewRecords.length > 12 ? (
-                    <div
-                      className="mt-3 flex flex-wrap items-center justify-between gap-2"
-                      data-no-print
-                    >
-                      <p className="text-xs text-slate-500">
-                        {vcgReviewExpanded
-                          ? `Exibindo os ${brNumber(model.vcgUnbilledReviewRecords.length)} casos · role a lista para ver todos.`
-                          : `Exibindo 12 de ${brNumber(model.vcgUnbilledReviewRecords.length)} casos.`}{" "}
-                        O Excel exportado contém a lista completa.
-                      </p>
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        onClick={() => setVcgReviewExpanded((value) => !value)}
-                      >
-                        {vcgReviewExpanded
-                          ? "Mostrar menos"
-                          : `Mostrar todos os ${brNumber(model.vcgUnbilledReviewRecords.length)} casos`}
-                      </Button>
-                    </div>
-                  ) : null}
-                </Panel>
-              ) : null}
-              <Panel
-                title="Ranking de implantações por cidade"
-                subtitle={`Implantações finalizadas em ${periodLabel} · top 10 cidades${model.monthlyClosureApplied ? " · mês fechado" : ""}`}
-              >
-                <div className="h-[300px] sm:h-[350px]">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <BarChart
-                      data={model.byCity}
-                      margin={{ top: 28, right: 12, bottom: 76, left: 4 }}
-                    >
-                      <CartesianGrid
-                        strokeDasharray="3 3"
-                        stroke="#E2E8F0"
-                        vertical={false}
-                      />
-                      <XAxis
-                        dataKey="city"
-                        type="category"
-                        interval={0}
-                        angle={-38}
-                        textAnchor="end"
-                        height={92}
-                        tickMargin={8}
-                        tick={{ fontSize: 10, fill: "#475569" }}
-                        tickFormatter={compactCityChartLabel}
-                      />
-                      <YAxis
-                        type="number"
-                        allowDecimals={false}
-                        width={42}
-                        tick={{ fontSize: 10 }}
-                      />
-                      <Tooltip content={<ChartTip />} />
-                      <Bar isAnimationActive={false}
-                        dataKey="implantations"
-                        name="Implantações"
-                        fill={COLORS.green}
-                        radius={[8, 8, 0, 0]}
-                        maxBarSize={76}
-                      >
-                        <LabelList
-                          dataKey="implantations"
-                          position="top"
-                          className="fill-slate-700 text-[10px] font-semibold"
-                        />
-                      </Bar>
-                    </BarChart>
-                  </ResponsiveContainer>
-                </div>
-              </Panel>
-              <Panel
-                title="Implantações Social por cidade"
-                subtitle={`Implantações finalizadas na categoria Social em ${periodLabel} · Serviços e VCG`}
-              >
-                <div className="overflow-x-auto pb-2">
-                  <div className="h-[340px] min-w-[780px] sm:h-[390px]">
-                    <ResponsiveContainer width="100%" height="100%">
-                      <BarChart
-                        data={model.socialImplantationsByCity}
-                        margin={{ top: 28, right: 18, bottom: 58, left: -10 }}
-                      >
-                        <CartesianGrid strokeDasharray="3 3" vertical={false} />
-                        <XAxis
-                          dataKey="city"
-                          type="category"
-                          interval={0}
-                          angle={-28}
-                          textAnchor="end"
-                          height={88}
-                          tick={{ fontSize: 10 }}
-                        />
-                        <YAxis type="number" allowDecimals={false} width={38} />
-                        <Tooltip content={<ChartTip />} />
-                        <Legend
-                          verticalAlign="top"
-                          align="right"
-                          wrapperStyle={{ fontSize: 11, top: 0 }}
-                        />
-                        <Bar isAnimationActive={false}
-                          dataKey="services"
-                          name="Serviços"
-                          fill={COLORS.blue2}
-                          radius={[6, 6, 0, 0]}
-                        >
-                          <LabelList
-                            dataKey="services"
-                            position="top"
-                            className="fill-slate-700 text-[10px]"
-                          />
-                        </Bar>
-                        <Bar isAnimationActive={false}
-                          dataKey="vcg"
-                          name="VCG"
-                          fill={COLORS.green}
-                          radius={[6, 6, 0, 0]}
-                        >
-                          <LabelList
-                            dataKey="vcg"
-                            position="top"
-                            className="fill-slate-700 text-[10px]"
-                          />
-                        </Bar>
-                      </BarChart>
-                    </ResponsiveContainer>
-                  </div>
-                </div>
-              </Panel>
               </section>
 
               <aside
@@ -10806,6 +10836,116 @@ export default function DashboardClient() {
                     tone="red"
                   />
                 </div>
+                <div className="grid gap-5 xl:grid-cols-[1.15fr_.85fr]">
+                  <Panel
+                    title="Situação dos termos aplicados"
+                    subtitle="Status pela pasta Status Termos; faturados pela pasta Faturamento Termos"
+                  >
+                    <div className="h-[280px]">
+                      <ResponsiveContainer width="100%" height="100%">
+                        <BarChart
+                          data={model.termStatusDistribution}
+                          layout="vertical"
+                          margin={{ top: 8, right: 38, left: 12, bottom: 8 }}
+                        >
+                          <CartesianGrid
+                            strokeDasharray="3 3"
+                            horizontal={false}
+                          />
+                          <XAxis type="number" allowDecimals={false} />
+                          <YAxis
+                            type="category"
+                            dataKey="name"
+                            width={138}
+                            tick={{ fontSize: 11 }}
+                          />
+                          <Tooltip content={<ChartTip />} />
+                          <Bar isAnimationActive={false}
+                            dataKey="value"
+                            name="Termos"
+                            radius={[0, 6, 6, 0]}
+                          >
+                            {model.termStatusDistribution.map((entry, index) => (
+                              <Cell
+                                key={entry.name}
+                                fill={
+                                  [
+                                    COLORS.green,
+                                    COLORS.yellow,
+                                    COLORS.gray,
+                                    COLORS.red,
+                                    COLORS.blue2,
+                                    COLORS.blue,
+                                    COLORS.red,
+                                  ][index]
+                                }
+                              />
+                            ))}
+                            <LabelList
+                              dataKey="value"
+                              position="right"
+                              className="fill-slate-700 text-[11px]"
+                            />
+                          </Bar>
+                        </BarChart>
+                      </ResponsiveContainer>
+                    </div>
+                  </Panel>
+                  <Panel
+                    title="Tempo até o faturamento"
+                    subtitle="Notificação do Status Termos até a data do Faturamento Termos"
+                  >
+                    <div className="grid gap-3 sm:grid-cols-3 xl:grid-cols-1 2xl:grid-cols-3">
+                      <div className="rounded-xl bg-[#EAF2F8] p-4">
+                        <p className="text-xs font-semibold text-slate-500">
+                          Média de dias
+                        </p>
+                        <p className="mt-2 text-3xl font-bold text-[#0B3B66]">
+                          {brDecimal(model.termAverageNegotiationDays)}
+                        </p>
+                      </div>
+                      <div className="rounded-xl bg-emerald-50 p-4">
+                        <p className="text-xs font-semibold text-emerald-700">
+                          Em até 10 dias
+                        </p>
+                        <p className="mt-2 text-3xl font-bold text-emerald-900">
+                          {brNumber(model.termDashboardNegotiatedOnTime)}
+                        </p>
+                      </div>
+                      <div className="rounded-xl bg-red-50 p-4">
+                        <p className="text-xs font-semibold text-red-700">
+                          Após 10 dias
+                        </p>
+                        <p className="mt-2 text-3xl font-bold text-red-900">
+                          {brNumber(model.termDashboardNegotiatedLate)}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="mt-5">
+                      <div className="mb-2 flex items-center justify-between gap-3 text-xs">
+                        <span>Faturamentos dentro do prazo</span>
+                        <strong>
+                          {brPercent(
+                            model.termDashboardNegotiated
+                              ? model.termDashboardNegotiatedOnTime /
+                                  model.termDashboardNegotiated
+                              : 0,
+                          )}
+                        </strong>
+                      </div>
+                      <Progress
+                        value={
+                          model.termDashboardNegotiated
+                            ? (model.termDashboardNegotiatedOnTime /
+                                model.termDashboardNegotiated) *
+                              100
+                            : 0
+                        }
+                        className="h-3 [&_[data-slot=progress-indicator]]:bg-emerald-600"
+                      />
+                    </div>
+                  </Panel>
+                </div>
               </section>
 
               <section className="space-y-3" aria-labelledby="terms-billable-title">
@@ -11111,116 +11251,6 @@ export default function DashboardClient() {
                   </Panel>
                 ) : null}
               </section>
-              <div className="grid gap-5 xl:grid-cols-[1.15fr_.85fr]">
-                <Panel
-                  title="Situação dos termos aplicados"
-                  subtitle="Status pela pasta Status Termos; faturados pela pasta Faturamento Termos"
-                >
-                  <div className="h-[280px]">
-                    <ResponsiveContainer width="100%" height="100%">
-                      <BarChart
-                        data={model.termStatusDistribution}
-                        layout="vertical"
-                        margin={{ top: 8, right: 38, left: 12, bottom: 8 }}
-                      >
-                        <CartesianGrid
-                          strokeDasharray="3 3"
-                          horizontal={false}
-                        />
-                        <XAxis type="number" allowDecimals={false} />
-                        <YAxis
-                          type="category"
-                          dataKey="name"
-                          width={138}
-                          tick={{ fontSize: 11 }}
-                        />
-                        <Tooltip content={<ChartTip />} />
-                        <Bar isAnimationActive={false}
-                          dataKey="value"
-                          name="Termos"
-                          radius={[0, 6, 6, 0]}
-                        >
-                          {model.termStatusDistribution.map((entry, index) => (
-                            <Cell
-                              key={entry.name}
-                              fill={
-                                [
-                                  COLORS.green,
-                                  COLORS.yellow,
-                                  COLORS.gray,
-                                  COLORS.red,
-                                  COLORS.blue2,
-                                  COLORS.blue,
-                                  COLORS.red,
-                                ][index]
-                              }
-                            />
-                          ))}
-                          <LabelList
-                            dataKey="value"
-                            position="right"
-                            className="fill-slate-700 text-[11px]"
-                          />
-                        </Bar>
-                      </BarChart>
-                    </ResponsiveContainer>
-                  </div>
-                </Panel>
-                <Panel
-                  title="Tempo até o faturamento"
-                  subtitle="Notificação do Status Termos até a data do Faturamento Termos"
-                >
-                  <div className="grid gap-3 sm:grid-cols-3 xl:grid-cols-1 2xl:grid-cols-3">
-                    <div className="rounded-xl bg-[#EAF2F8] p-4">
-                      <p className="text-xs font-semibold text-slate-500">
-                        Média de dias
-                      </p>
-                      <p className="mt-2 text-3xl font-bold text-[#0B3B66]">
-                        {brDecimal(model.termAverageNegotiationDays)}
-                      </p>
-                    </div>
-                    <div className="rounded-xl bg-emerald-50 p-4">
-                      <p className="text-xs font-semibold text-emerald-700">
-                        Em até 10 dias
-                      </p>
-                      <p className="mt-2 text-3xl font-bold text-emerald-900">
-                        {brNumber(model.termDashboardNegotiatedOnTime)}
-                      </p>
-                    </div>
-                    <div className="rounded-xl bg-red-50 p-4">
-                      <p className="text-xs font-semibold text-red-700">
-                        Após 10 dias
-                      </p>
-                      <p className="mt-2 text-3xl font-bold text-red-900">
-                        {brNumber(model.termDashboardNegotiatedLate)}
-                      </p>
-                    </div>
-                  </div>
-                  <div className="mt-5">
-                    <div className="mb-2 flex items-center justify-between gap-3 text-xs">
-                      <span>Faturamentos dentro do prazo</span>
-                      <strong>
-                        {brPercent(
-                          model.termDashboardNegotiated
-                            ? model.termDashboardNegotiatedOnTime /
-                                model.termDashboardNegotiated
-                            : 0,
-                        )}
-                      </strong>
-                    </div>
-                    <Progress
-                      value={
-                        model.termDashboardNegotiated
-                          ? (model.termDashboardNegotiatedOnTime /
-                              model.termDashboardNegotiated) *
-                            100
-                          : 0
-                      }
-                      className="h-3 [&_[data-slot=progress-indicator]]:bg-emerald-600"
-                    />
-                  </div>
-                </Panel>
-              </div>
               <Panel
                 title="Mês de aplicação × ciclo de faturamento (21 a 20)"
                 subtitle="Visão complementar: cada mês de faturamento considera do dia 21 do mês anterior ao dia 20 do mês indicado, respeitando os 10 dias para comparecimento do cliente"
@@ -11685,7 +11715,7 @@ export default function DashboardClient() {
                       ) : null}
                       <p className="border-t border-slate-200/80 pt-1.5 leading-relaxed text-slate-500">
                         {model.consultaClienteCityCount
-                          ? `As quatro situações somam as ${brNumber(model.vcgFaturable)} apuradas · consulta cobre ${brNumber(model.consultaClienteCityCount)} cidade${model.consultaClienteCityCount > 1 ? "s" : ""}`
+                          ? `As quatro situações somam as ${brNumber(model.vcgFaturable)} apuradas, que entram inteiras no Total de vendas · consulta cobre ${brNumber(model.consultaClienteCityCount)} cidade${model.consultaClienteCityCount > 1 ? "s" : ""}`
                           : "Sem a pasta Consulta Cliente, nenhuma matrícula pode ser classificada"}
                       </p>
                     </div>

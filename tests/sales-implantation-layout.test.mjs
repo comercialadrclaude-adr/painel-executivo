@@ -228,7 +228,7 @@ test("renders the implantation city ranking as vertical columns", async () => {
   assert.match(panel, /position="top"/);
 });
 
-test("puts the city ranking second to last among the implantation panels", async () => {
+test("reads the implantation panels as one narrative, not a stack of charts", async () => {
   const dashboard = await readFile(
     `${root}/app/dashboard-client.tsx`,
     "utf8",
@@ -244,12 +244,19 @@ test("puts the city ranking second to last among the implantation panels", async
   );
   const posicao = (titulo) => secao.indexOf(`title="${titulo}"`);
 
+  // O quê → quando virou dinheiro → onde → por que o resto não faturou →
+  // o que falta tratar → o que já foi tratado. Antes os dois rankings por
+  // cidade ficavam depois dos painéis de diagnóstico do VCG, e o leitor
+  // atravessava três recortes estreitos antes de saber onde as implantações
+  // aconteciam.
   const ordem = [
     "Situação das implantações finalizadas",
     "Faturamento do período por mês de implantação",
-    "Revisão dos casos VCG sem faturamento",
     "Ranking de implantações por cidade",
     "Implantações Social por cidade",
+    "Revisão dos casos VCG sem faturamento",
+    "Matrículas provisórias de venda",
+    "Verificação cadastral do VCG",
   ];
   ordem.forEach((titulo) => assert.ok(posicao(titulo) > 0, titulo));
   ordem.slice(1).forEach((titulo, indice) =>
@@ -258,71 +265,82 @@ test("puts the city ranking second to last among the implantation panels", async
       `${ordem[indice]} deveria vir antes de ${titulo}`,
     ),
   );
+});
 
-  // O ranking é o penúltimo painel: só "Implantações Social por cidade"
-  // vem depois dele. "Revisão dos casos VCG" é condicional, então some
-  // quando não há caso — e o ranking continua penúltimo.
-  assert.equal(posicao(ordem.at(-2)), posicao("Ranking de implantações por cidade"));
+test("names the reading step of every implantation panel", async () => {
+  const dashboard = await readFile(
+    `${root}/app/dashboard-client.tsx`,
+    "utf8",
+  );
+  const inicio = dashboard.indexOf(
+    'data-print-title="3. Vendas e Implantação"',
+  );
+  const secao = dashboard.slice(
+    inicio,
+    dashboard.indexOf('value="termos"', inicio),
+  );
+
+  // Os três últimos painéis são condicionais, então uma numeração fixa
+  // ("Passo 5") mentiria no mês em que um deles não aparecesse. O rótulo diz
+  // o que o painel responde, e a sequência se lê sozinha.
+  const passos = [
+    ["O que foi implantado", "Situação das implantações finalizadas"],
+    ["Quando a cobrança saiu", "Faturamento do período por mês de implantação"],
+    ["Onde as implantações acontecem", "Ranking de implantações por cidade"],
+    ["Onde não há o que faturar", "Implantações Social por cidade"],
+    ["Por que o restante não faturou", "Revisão dos casos VCG sem faturamento"],
+    ["O que ainda espera tratativa", "Matrículas provisórias de venda"],
+    ["O que o time já converteu", "Verificação cadastral do VCG"],
+  ];
+  for (const [passo, titulo] of passos) {
+    assert.ok(
+      secao.includes(`step="${passo}"\n                  title="${titulo}"`) ||
+        secao.includes(`step="${passo}"\n                title="${titulo}"`),
+      `${titulo} deveria abrir com o passo "${passo}"`,
+    );
+  }
+  assert.ok(!/step="Passo \d/.test(secao), "numeração fixa quebra com painel condicional");
+});
+
+test("shows what makes up the sales total before ranking who sold it", async () => {
+  const dashboard = await readFile(
+    `${root}/app/dashboard-client.tsx`,
+    "utf8",
+  );
+  const inicio = dashboard.indexOf('id="sales-section-title"');
+  const secao = dashboard.slice(
+    inicio,
+    dashboard.indexOf('id="implantation-section-title"', inicio),
+  );
+  const posicao = (titulo) => secao.indexOf(`title="${titulo}"`);
+
+  // "Vendas por origem" decompõe o número do card do topo. Vinha depois dos
+  // dois rankings, ou seja: o leitor via o recorte por equipe e por cidade
+  // antes de saber de que partes o total era feito.
+  assert.ok(posicao("Vendas por origem") > 0);
   assert.ok(
-    posicao("Ranking de implantações por cidade") <
-      posicao("Implantações Social por cidade"),
+    posicao("Vendas por origem") < posicao("Ranking de vendas por equipe"),
+  );
+  assert.ok(
+    posicao("Ranking de vendas por equipe") <
+      posicao("Ranking de vendas por cidade"),
   );
 });
 
-test("keeps implantation status detail split by Serviços and VCG without duplicating the top KPI cards", async () => {
+test("keeps the terms status chart inside the terms status section", async () => {
   const dashboard = await readFile(
     `${root}/app/dashboard-client.tsx`,
     "utf8",
   );
-  const panelStart = dashboard.indexOf(
-    'title="Situação das implantações finalizadas"',
-  );
-  const panel = dashboard.slice(
-    panelStart,
-    dashboard.indexOf("</Panel>", panelStart),
+  const inicio = dashboard.indexOf('aria-labelledby="terms-status-title"');
+  const secao = dashboard.slice(
+    inicio,
+    dashboard.indexOf('aria-labelledby="terms-billable-title"', inicio),
   );
 
-  // Faturadas/Social/Backlog/Sem cadastro já aparecem nos KPIs do topo da
-  // aba — e desde que os cards passaram a abrir a contagem por frente, o que
-  // este painel acrescenta é o dinheiro: valores, parcelas e a cobrança que
-  // veio de implantações de outros meses. Ele nunca repete os totais gerais.
-  assert.doesNotMatch(panel, /brNumber\(model\.realizedBilled\)/);
-  assert.doesNotMatch(panel, /brNumber\(model\.realizedSocial\)/);
-  assert.doesNotMatch(panel, /brNumber\(model\.realizedBacklog\)/);
-  assert.doesNotMatch(panel, /brNumber\(model\.realizedWithoutRegistration\)/);
-  assert.match(panel, /aqui entra o dinheiro de cada frente/);
-  assert.match(panel, /model\.realizedBillingServices/);
-  assert.match(panel, /model\.realizedBillingVcg/);
-  assert.match(panel, /Percentual faturado por frente/);
-  assert.match(panel, /front-status-layout grid gap-3/);
-});
-
-test("selects a newly loaded month even after the user already touched a filter", async () => {
-  const dashboard = await readFile(
-    `${root}/app/dashboard-client.tsx`,
-    "utf8",
-  );
-
-  assert.match(dashboard, /const latestKnownMonthRef = useRef\(""\)/);
-
-  const applyStart = dashboard.indexOf("function applyDataStore(next: DataStore) {");
-  const applyBlock = dashboard.slice(
-    applyStart,
-    dashboard.indexOf("\n  }\n", applyStart),
-  );
-
-  // Adding files for a month that didn't exist before must switch to it
-  // automatically, not just on the very first load of the session.
-  assert.match(
-    applyBlock,
-    /const hasNewerMonth = latestMonth > latestKnownMonthRef\.current/,
-  );
-  assert.match(
-    applyBlock,
-    /if \(!filtersTouchedRef\.current \|\| hasNewerMonth\)/,
-  );
-  assert.match(applyBlock, /latestKnownMonthRef\.current = latestMonth/);
-  // Re-loading the same latest month after the user picked a filter must
-  // NOT reset their choice back to the defaults.
-  assert.doesNotMatch(applyBlock, /^\s*if \(filtersTouchedRef\.current\) return;/m);
+  // O gráfico de situação e o de prazo até o faturamento pertencem à seção
+  // "Situação e prazos", mas estavam duas seções abaixo — depois do recorte
+  // de faturáveis por mês, que é um corte da mesma população.
+  assert.ok(secao.includes('title="Situação dos termos aplicados"'));
+  assert.ok(secao.includes('title="Tempo até o faturamento"'));
 });

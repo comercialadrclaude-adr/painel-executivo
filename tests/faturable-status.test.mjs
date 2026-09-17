@@ -189,8 +189,39 @@ test("classifies every card's own population, not the neighbour's number", () =>
   // de Vendas não passa pelo filtro de dia do Forms. Herdar o número do
   // vizinho faria os dois discordarem no dia em que os conjuntos divergissem.
   assert.match(source, /const vcgSalesStatus = faturableStatusCounts\(\s*faturableKeys,/);
-  assert.match(source, /value=\{brNumber\(model\.vcgSalesStatus\["Faturável"\]\)\}/);
-  assert.match(source, /de \$\{brNumber\(model\.vcgSales\)\} apuradas/);
+
+  const inicio = source.indexOf('label="Venda Faturável"');
+  assert.ok(inicio > 0, "o card da frente Faturável na aba de Vendas sumiu");
+  const card = source.slice(inicio, source.indexOf("icon={Users}", inicio));
+  assert.match(card, /value=\{brNumber\(model\.vcgSales\)\}/);
+  assert.match(card, /brNumber\(model\.vcgSalesStatus\["Faturável"\]\)/);
+  assert.match(card, /brNumber\(model\.vcgSalesStatus\.Social\)/);
+  assert.match(card, /brNumber\(model\.vcgSalesStatus\["Provisória"\]\)/);
+  // O card de VCG continua medindo cobrança, e por isso continua abrindo o
+  // confirmado no número grande — mas a partir do seu próprio conjunto.
+  assert.match(source, /value=\{brNumber\(model\.vcgFaturableConfirmed\)\}/);
+  assert.match(source, /de \$\{brNumber\(model\.vcgFaturable\)\} apuradas/);
+});
+
+test("the sales card shows the same figure the total adds up", () => {
+  // O Total de vendas soma as apuradas, não as confirmadas. Enquanto o número
+  // grande do card era o confirmado, 110 + 10 não dava os 141 exibidos ao
+  // lado, e a conta só fechava para quem lesse a nota em letra miúda.
+  assert.match(source, /const salesTotal = commercial \+ vcgSales;/);
+
+  const inicio = source.indexOf('label="Venda Faturável"');
+  const card = source.slice(inicio, source.indexOf("icon={Users}", inicio));
+  assert.match(card, /value=\{brNumber\(model\.vcgSales\)\}/);
+  assert.match(card, /entra inteiro no Total de vendas/);
+
+  // E o card do total abre a soma em vez de só nomear as parcelas.
+  const total = source.slice(
+    source.indexOf('label="Total de vendas"\n                  value='),
+  );
+  assert.match(
+    total.slice(0, 400),
+    /\$\{brNumber\(model\.commercial\)\} Comercial \+ \$\{brNumber\(model\.vcgSales\)\} Faturável/,
+  );
 });
 
 test("reads the matrícula out of the key, and admits when there is none", () => {
