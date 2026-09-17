@@ -320,17 +320,45 @@ Registros de outras cidades são descartados antes dos cálculos. Quando uma bas
 - Tipo: Venda Potenciais/Factíveis.
 - Status: Finalizada.
 - Exclui 114003 e 118048.
-- Exclui VCG, exceto 113001 em RIOVCGVENIN.
+- Exclui equipe VCG (RIOVCGPOPIN, RIOVCGEXTIN ou RIOVCGVENIN), **exceto no código
+  113001**, que entra como Venda comercial venha de qual equipe VCG vier. É por
+  aqui que as vendas do RIOVCGPOPIN em S. Fco. do Itabapoana são contadas.
 - Cálculo: quantidade de linhas, igual a `COUNTROWS(Interior)`.
 - Antes da contagem, cópias repetidas da mesma atividade são removidas pela `Chave Atividade` ou pela combinação Data + Matrícula + Código + Recurso + Tipo + Status + Protocolo.
 - Cada linha entra somente no `AnoMes` correspondente à sua Data. Agosto de 2026 deve apresentar 215 vendas comerciais na base de referência.
 
-### Venda VCG
+### Venda VCG (Faturável)
 
-- Equipes RIOVCGPOPIN, RIOVCGEXTIN e RIOVCGVENIN.
+- Equipes **RIOVCGVENIN-001 a 004**, e só elas (a constante `VCG_TEAMS`).
 - Status Finalizada.
 - Código 313001.
 - Cálculo: quantidade de linhas, igual a `COUNTROWS(Interior)`.
+
+RIOVCGPOPIN e RIOVCGEXTIN têm o prefixo VCG mas não entram no faturável: a
+régua é a equipe de vendas do VCG, não a sigla.
+
+#### O vão entre as duas contagens, e por que ele fica
+
+As duas regras acima não cobrem todas as linhas de equipe VCG. Uma venda de
+equipe VCG que não seja 113001 (não vira comercial) e que não seja
+VENIN + 313001 (não vira faturável) não é contada em lugar nenhum.
+
+Na base de referência de 2026 isso são 18 linhas, todas Finalizadas:
+
+| Equipe | Código | Cidade | Linhas |
+|---|---|---|---|
+| RIOVCGEXTIN-\* | 313001 | Rio Bonito | 14 |
+| RIOVCGPOPIN-\* | 213001 | S. Fco. do Itabapoana | 4 |
+
+**Isso é uma decisão, não um esquecimento** — foi revisto e mantido assim. Está
+escrito aqui porque um vão que ninguém documentou vira, mais tarde, um número
+que não fecha e que ninguém sabe explicar. `tests/vendas-fora-da-conta.test.mjs`
+trava as duas regras: se alguém ampliar uma delas sem querer, o teste avisa.
+
+Se um dia essas 18 forem para alguma conta, vale lembrar o efeito colateral:
+as 4 do POPIN são de S. Fco. do Itabapoana, então levá-las para o faturável
+faz o faturável passar a ter duas cidades — e a dedução automática de cidade
+(ver "Ranking de vendas por cidade") se desliga sozinha, como projetado.
 
 ### Implantação
 
