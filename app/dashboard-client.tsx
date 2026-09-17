@@ -3055,6 +3055,37 @@ function KpiCard({
     </Card>
   );
 }
+// A repartição por frente dos cards de implantação. Serviços e VCG são os
+// dois únicos valores possíveis de `front`, então as duas linhas sempre somam
+// o número grande do card — não é uma amostra, é a conta inteira.
+//
+// As cores são as mesmas que a aba usa para as frentes em todo lugar: azul
+// para Serviços, verde para VCG. Quem já associou a cor não precisa ler o
+// rótulo.
+function FrontSplit({
+  services,
+  vcg,
+}: {
+  services: number;
+  vcg: number;
+}) {
+  return (
+    <div className="space-y-1.5 text-xs">
+      <div className="flex items-baseline justify-between gap-3">
+        <span className="text-slate-600">Serviços</span>
+        <span className="shrink-0 font-bold text-[#0B3B66] tabular-nums">
+          {brNumber(services)}
+        </span>
+      </div>
+      <div className="flex items-baseline justify-between gap-3">
+        <span className="text-slate-600">VCG</span>
+        <span className="shrink-0 font-bold text-emerald-700 tabular-nums">
+          {brNumber(vcg)}
+        </span>
+      </div>
+    </div>
+  );
+}
 function Panel({
   title,
   subtitle,
@@ -8779,6 +8810,12 @@ export default function DashboardClient() {
                   note="Finalizadas e localizadas com valor"
                   icon={CheckCircle2}
                   tone="green"
+                  detail={
+                    <FrontSplit
+                      services={model.realizedBillingServices.billed}
+                      vcg={model.realizedBillingVcg.billed}
+                    />
+                  }
                 />
                 <KpiCard
                   label="Não faturadas — Social"
@@ -8786,6 +8823,12 @@ export default function DashboardClient() {
                   note="Categoria com variação de Social"
                   icon={FileCheck2}
                   tone="yellow"
+                  detail={
+                    <FrontSplit
+                      services={model.realizedBillingServices.social}
+                      vcg={model.realizedBillingVcg.social}
+                    />
+                  }
                 />
                 <KpiCard
                   label="Backlog"
@@ -8797,6 +8840,12 @@ export default function DashboardClient() {
                   }
                   icon={AlertTriangle}
                   tone="red"
+                  detail={
+                    <FrontSplit
+                      services={model.realizedBillingServices.backlog}
+                      vcg={model.realizedBillingVcg.backlog}
+                    />
+                  }
                   action={
                     <Button
                       size="sm"
@@ -8817,6 +8866,12 @@ export default function DashboardClient() {
                   note="Finalizadas sem faturamento e sem nome válido"
                   icon={Users}
                   tone="yellow"
+                  detail={
+                    <FrontSplit
+                      services={model.realizedBillingServices.withoutRegistration}
+                      vcg={model.realizedBillingVcg.withoutRegistration}
+                    />
+                  }
                   action={
                     <Button
                       size="sm"
@@ -8851,7 +8906,7 @@ export default function DashboardClient() {
               <div className="grid gap-5">
                 <Panel
                   title="Situação das implantações finalizadas"
-                  subtitle={`Implantações finalizadas em ${periodLabel} · cruzamento pela matrícula e pela frente. Faturadas, Social, Backlog e sem cadastro já aparecem nos cards no topo da aba — aqui vai direto para o detalhamento por Serviços e VCG.`}
+                  subtitle={`Implantações finalizadas em ${periodLabel} · cruzamento pela matrícula e pela frente. Os cards no topo da aba já abrem a contagem em Serviços e VCG — aqui entra o dinheiro de cada frente: valores, parcelas de 48x e o que foi cobrado de implantações de outros meses.`}
                 >
                   <div className="min-w-0 rounded-2xl border border-sky-200 bg-gradient-to-br from-[#EAF2F8] to-white p-4 shadow-sm">
                     <div className="flex flex-wrap items-baseline justify-between gap-2">

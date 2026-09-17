@@ -283,13 +283,14 @@ test("keeps implantation status detail split by Serviços and VCG without duplic
   );
 
   // Faturadas/Social/Backlog/Sem cadastro já aparecem nos KPIs do topo da
-  // aba — este painel não repete esses totais gerais, só o detalhamento
-  // por frente (Serviços/VCG).
+  // aba — e desde que os cards passaram a abrir a contagem por frente, o que
+  // este painel acrescenta é o dinheiro: valores, parcelas e a cobrança que
+  // veio de implantações de outros meses. Ele nunca repete os totais gerais.
   assert.doesNotMatch(panel, /brNumber\(model\.realizedBilled\)/);
   assert.doesNotMatch(panel, /brNumber\(model\.realizedSocial\)/);
   assert.doesNotMatch(panel, /brNumber\(model\.realizedBacklog\)/);
   assert.doesNotMatch(panel, /brNumber\(model\.realizedWithoutRegistration\)/);
-  assert.match(panel, /já aparecem nos cards no topo da aba/);
+  assert.match(panel, /aqui entra o dinheiro de cada frente/);
   assert.match(panel, /model\.realizedBillingServices/);
   assert.match(panel, /model\.realizedBillingVcg/);
   assert.match(panel, /Percentual faturado por frente/);

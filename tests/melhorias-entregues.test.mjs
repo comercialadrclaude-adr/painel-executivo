@@ -247,6 +247,20 @@ const MELHORIAS = [
       ),
   },
   {
+    area: "Implantação",
+    nome: "Cards de implantação abrem a contagem em Serviços e VCG",
+    porque:
+      "Faturadas, Social, Backlog e sem cadastro davam só o total; saber quanto era de cada frente exigia rolar até o painel de baixo, onde os números vêm junto com valor — que é outra pergunta",
+    presente: () =>
+      contem(
+        dashboard,
+        "function FrontSplit({",
+        "services={model.realizedBillingServices.billed}",
+        "services={model.realizedBillingServices.backlog}",
+        "vcg={model.realizedBillingVcg.withoutRegistration}",
+      ),
+  },
+  {
     area: "Faturamento",
     nome: "Total, futuros e liberados como três cards que fecham a conta",
     porque:
@@ -452,15 +466,19 @@ test("todas as melhorias entregues continuam no painel", () => {
   );
 });
 
-test("o inventário cobre as quatro áreas e não tem nome repetido", () => {
+test("o inventário cobre as cinco áreas e não tem nome repetido", () => {
   const nomes = MELHORIAS.map((item) => item.nome);
   assert.equal(new Set(nomes).size, nomes.length, "há melhoria repetida");
 
   const areas = [...new Set(MELHORIAS.map((item) => item.area))];
+  // A ordem é a de primeira aparição na lista. "Implantação" nasceu quando os
+  // cards da seção passaram a abrir a contagem por frente: agrupá-la em
+  // "Faturamento" diria que é sobre cobrança, e é sobre quantas foram feitas.
   assert.deepEqual(areas, [
     "Produção",
     "Visual e navegação",
     "Faturamento",
+    "Implantação",
     "Layout dos cards",
   ]);
 });
