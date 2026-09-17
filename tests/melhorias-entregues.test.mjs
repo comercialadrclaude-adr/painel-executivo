@@ -248,6 +248,35 @@ const MELHORIAS = [
   },
   {
     area: "Implantação",
+    nome: "Verificação cadastral do VCG, medida contra a régua da cidade",
+    porque:
+      "o toque do VCG serve de marcador do cadastro feito, contra 47% da cidade sem cadastro; e a troca de titularidade fica à parte, porque não se troca o titular de um lote não cadastrado — contá-la como cadastro novo inflaria a conversão",
+    presente: () =>
+      contem(
+        dashboard,
+        "vcgCadastralRecords",
+        "Titularidade trocada",
+        "A cidade, para comparar",
+        "É o retrato de hoje, não uma medição antes e depois",
+        "exportCadastralPendingExcel",
+      ),
+  },
+  {
+    area: "Implantação",
+    nome: "Provisórias de venda com entradas por mês e envelhecimento",
+    porque:
+      "elas apareciam como um bloco sem idade, e sem ponte para a matrícula real pareciam um problema eterno; a idade é o que transforma isso numa fila com prazo",
+    presente: () =>
+      contem(
+        dashboard,
+        "vcgProvisionalSaleRecords",
+        "vcgProvisionalAging",
+        "Por que não existe uma contagem de “tratadas”",
+        "exportProvisionalSalesExcel",
+      ),
+  },
+  {
+    area: "Implantação",
     nome: "Cliente cadastrado deixa de ser contado como sem cadastro",
     porque:
       "o rótulo decidia só pelo nome na O.S., e 43 de 48 implantações VCG caíam nele; a base comercial resolve quando traz um cliente de verdade com a ligação em serviço — existir na base não prova, porque 47% das matrículas estão lá com nome genérico",

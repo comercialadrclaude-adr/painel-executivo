@@ -3749,6 +3749,14 @@ export default function DashboardClient() {
     // As localidades que a base cobre. Fora delas o painel NÃO pode
     // reclassificar nada: a ausência da matrícula ali não significa que ela
     // não exista, significa que a consulta não alcança aquela cidade.
+    // Quantas matrículas da base inteira estão sem cadastro. É a régua que dá
+    // sentido ao número da conversão: sozinho, "18 de 20 cadastradas" não diz
+    // se foi o VCG que fez ou se a cidade toda já é assim.
+    const consultaClienteTotal = consultaClienteByConnection.size;
+    const consultaClienteWithoutRegistration = [
+      ...consultaClienteByConnection.values(),
+    ].filter((item) => !isValidImplantationCustomerName(item.customerName))
+      .length;
     const consultaClienteCities = new Set(
       [...consultaClienteByConnection.values()]
         .map((item) => norm(item.city))
@@ -4123,6 +4131,8 @@ export default function DashboardClient() {
     return {
       consultaClienteByConnection,
       consultaClienteCities,
+      consultaClienteTotal,
+      consultaClienteWithoutRegistration,
       cadastroCityByConnection,
       cadastroCategoryByConnection,
       customerCandidatesByConnection,
@@ -4219,6 +4229,8 @@ export default function DashboardClient() {
     const {
       consultaClienteByConnection,
       consultaClienteCities,
+      consultaClienteTotal,
+      consultaClienteWithoutRegistration,
       cadastroCityByConnection,
       cadastroCategoryByConnection,
       customerCandidatesByConnection,
@@ -4468,6 +4480,7 @@ export default function DashboardClient() {
           status: faturableStatus(connection, consulta),
           consultaSubCategory: consulta?.subCategory ?? "",
           consultaConnectionStatus: consulta?.connectionStatus ?? "",
+          consultaCustomerName: consulta?.customerName ?? "",
           // Os mesmos três rótulos do card e do Resumo desta planilha, para
           // que filtrar por Fonte devolva exatamente o número de lá. Antes a
           // coluna dizia "Forms" para a matrícula que só existe no Forms,
@@ -4494,6 +4507,153 @@ export default function DashboardClient() {
       );
     // As quatro situações são exclusivas e somam o total apurado: cada
     // matrícula faturável do Forms/Field cai em exatamente uma.
+    // A verificação cadastral do VCG, medida.
+    //
+    // A equipe só visita matrícula que precisa de cadastro — é o trabalho
+    // dela. Então o TOQUE do VCG serve de marcador: se a matrícula que ele
+    // tocou hoje tem nome de cliente de verdade na base comercial, o cadastro
+    // foi feito. Em set/26 foram 18 de 20, contra 47% da cidade inteira sem
+    // cadastro. Dez por cento contra quarenta e sete não é ruído.
+    //
+    // É inferência, não prova: alguma podia já ter nome antes do VCG chegar.
+    // A prova viria de comparar dois retratos do Consulta Cliente em datas
+    // diferentes, e por isso a tela diz que é o retrato de hoje.
+    //
+    // Só entram as matrículas REAIS localizadas na base. A provisória de venda
+    // não existe lá, e a matrícula fora das cidades cobertas não pode ser
+    // avaliada — nos dois casos a ausência não é resposta.
+    // Os serviços que o VCG registrou para cada matrícula. "Troca de
+    // Titularidade" é a prova de que ela JÁ TINHA nome: não se troca o titular
+    // de um lote não cadastrado. Sem essa distinção, uma atualização de
+    // titular contava como cadastro feito, inflando a conversão.
+    //
+    // Usa os Forms sem o filtro de dia de propósito: "esta matrícula já tinha
+    // nome?" é uma pergunta sobre o histórico dela, não sobre o dia que está
+    // selecionado na tela.
+    const formTypesByConnection = new Map<string, Set<string>>();
+    generalValidForms.forEach((row) => {
+      const key = formMatricula(row);
+      if (!key) return;
+      const current = formTypesByConnection.get(key) ?? new Set<string>();
+      current.add(formType(row));
+      formTypesByConnection.set(key, current);
+    });
+    const hadOwnerChange = (connection: string) =>
+      formTypesByConnection.get(connection)?.has("Troca de Titularidade") ??
+      false;
+
+    const vcgCadastralRecords = vcgFaturableRecords.filter(
+      (record) =>
+        !isProvisionalConnectionNumber(record.connection) &&
+        consultaClienteByConnection.has(record.connection),
+    );
+    // Três estados, nesta ordem: quem ainda está genérico não está feito, seja
+    // qual for o serviço; quem teve troca de titularidade já tinha nome antes;
+    // o que sobra é cadastro que o VCG fez nascer.
+    // O nome que o Field registrou NA VISITA. É o "antes" que faltava: o
+    // Consulta Cliente diz o nome de hoje, e a O.S. diz o nome que estava lá
+    // quando a equipe chegou. Quando o Field trouxe genérico e a base traz
+    // nome de verdade, a conversão está PROVADA — não é mais inferência.
+    //
+    // Só as fontes de Atividades servem de "antes". O Cadastro e a base de
+    // faturamento são retratos de hoje, como o próprio Consulta Cliente.
+    const fieldNameWasGeneric = (connection: string) => {
+      const doField = (
+        customerCandidatesByConnection.get(connection) ?? []
+      ).filter((item) => item.source.startsWith("Atividades"));
+      if (!doField.length) return false;
+      return !doField.some((item) =>
+        isValidImplantationCustomerName(item.name),
+      );
+    };
+    const vcgCadastralPending = vcgCadastralRecords.filter(
+      (record) => !isValidImplantationCustomerName(record.consultaCustomerName),
+    );
+    const vcgCadastralOwnerChange = vcgCadastralRecords.filter(
+      (record) =>
+        isValidImplantationCustomerName(record.consultaCustomerName) &&
+        hadOwnerChange(record.connection),
+    );
+    const vcgCadastralDone = vcgCadastralRecords.filter(
+      (record) =>
+        isValidImplantationCustomerName(record.consultaCustomerName) &&
+        !hadOwnerChange(record.connection),
+    );
+    // O subconjunto com prova documental, dentro de "cadastro feito".
+    const vcgCadastralProven = vcgCadastralDone.filter((record) =>
+      fieldNameWasGeneric(record.connection),
+    );
+    const vcgCadastralByTeam = [
+      ...vcgCadastralRecords.reduce((map, record) => {
+        const team = record.team || "Sem equipe";
+        const current = map.get(team) ?? { team, total: 0, done: 0 };
+        current.total += 1;
+        if (
+          isValidImplantationCustomerName(record.consultaCustomerName) &&
+          !hadOwnerChange(record.connection)
+        )
+          current.done += 1;
+        map.set(team, current);
+        return map;
+      }, new Map<string, { team: string; total: number; done: number }>()).values(),
+    ].sort((a, b) => b.total - a.total || a.team.localeCompare(b.team));
+
+    // As provisórias de VENDA, separadas das outras. Duas coisas diferentes
+    // caem em "Provisória": o número de 11 dígitos que a venda de ligação nova
+    // cria (926...), que não existe na base comercial, e a matrícula real cuja
+    // ligação ainda está provisória. Só a primeira é um cadastro que ainda
+    // precisa nascer — e é dela que não se sabe o destino.
+    const vcgProvisionalSaleRecords = vcgFaturableRecords.filter(
+      (record) =>
+        record.status === "Provisória" &&
+        isProvisionalConnectionNumber(record.connection),
+    );
+    const vcgProvisionalConnectionRecords = vcgFaturableRecords.filter(
+      (record) =>
+        record.status === "Provisória" &&
+        !isProvisionalConnectionNumber(record.connection),
+    );
+    // Quantas entraram em cada mês de venda, e há quanto tempo esperam. O
+    // "tratadas" NÃO é calculável: o número provisório não existe em base
+    // nenhuma depois da tratativa, então não há como saber o destino de uma
+    // delas em particular. O que dá para mostrar é a idade — e uma provisória
+    // de três meses parada é uma informação acionável, enquanto um bloco sem
+    // idade parece um problema eterno.
+    const hoje = Date.now();
+    const vcgProvisionalAgeDays = (record: { date: Date | null }) =>
+      record.date
+        ? Math.max(0, Math.floor((hoje - record.date.getTime()) / 86400000))
+        : null;
+    const vcgProvisionalByMonth = [
+      ...vcgProvisionalSaleRecords.reduce((map, record) => {
+        const current = map.get(record.month) ?? {
+          month: record.month,
+          count: 0,
+          oldestDays: 0,
+        };
+        current.count += 1;
+        current.oldestDays = Math.max(
+          current.oldestDays,
+          vcgProvisionalAgeDays(record) ?? 0,
+        );
+        map.set(record.month, current);
+        return map;
+      }, new Map<string, { month: string; count: number; oldestDays: number }>()).values(),
+    ].sort((a, b) => a.month.localeCompare(b.month));
+    // As faixas de idade. Quem está há mais de 90 dias esperando não está
+    // esperando: ou a tratativa emperrou, ou a venda se perdeu.
+    const vcgProvisionalAging = [
+      { label: "Até 30 dias", min: 0, max: 30 },
+      { label: "31 a 60 dias", min: 31, max: 60 },
+      { label: "61 a 90 dias", min: 61, max: 90 },
+      { label: "Mais de 90 dias", min: 91, max: Infinity },
+    ].map((faixa) => ({
+      ...faixa,
+      count: vcgProvisionalSaleRecords.filter((record) => {
+        const idade = vcgProvisionalAgeDays(record);
+        return idade !== null && idade >= faixa.min && idade <= faixa.max;
+      }).length,
+    }));
     const vcgFaturableConfirmed = vcgFaturableRecords.filter(
       (record) => record.status === "Faturável",
     ).length;
@@ -6303,6 +6463,19 @@ export default function DashboardClient() {
       vcgFaturableFieldOnly,
       vcgFaturableFormsOnly,
       vcgSalesStatus,
+      vcgCadastralTotal: vcgCadastralRecords.length,
+      vcgCadastralDone: vcgCadastralDone.length,
+      vcgCadastralProven: vcgCadastralProven.length,
+      vcgCadastralOwnerChange: vcgCadastralOwnerChange.length,
+      vcgCadastralPending: vcgCadastralPending.length,
+      vcgCadastralByTeam,
+      // A régua: quanto da cidade inteira está sem cadastro.
+      consultaClienteTotal,
+      consultaClienteWithoutRegistration,
+      vcgProvisionalSale: vcgProvisionalSaleRecords.length,
+      vcgProvisionalConnection: vcgProvisionalConnectionRecords.length,
+      vcgProvisionalByMonth,
+      vcgProvisionalAging,
       vcgFaturableConfirmed,
       vcgFaturableSocial,
       vcgFaturableProvisional,
@@ -6468,6 +6641,8 @@ export default function DashboardClient() {
         termBillableQueue: termDashboardBillableQueue,
         termBillableReleasedQueue: termBillableReleased,
         termBillableWithinDeadlineQueue: termBillableWithinDeadline,
+        vcgProvisionalSaleRecords,
+        vcgCadastralPendingRecords: vcgCadastralPending,
         termBillableYearQueue,
         termCycleExportRows,
         termBillingRows: [...termBillingByOs.values()].map((item) => item.row),
@@ -7437,6 +7612,186 @@ export default function DashboardClient() {
       );
     } catch {
       setMessage("Não foi possível gerar o Excel das matrículas faturáveis.");
+    } finally {
+      setExportingExcel(false);
+    }
+  }
+
+  // As matrículas que o VCG tocou e que continuam sem cadastro na base
+  // comercial. O painel dá a proporção; esta lista é o que permite voltar lá.
+  async function exportCadastralPendingExcel() {
+    const XLSX = window.XLSX;
+    if (!XLSX) {
+      setMessage(
+        "O gerador de Excel ainda está carregando. Aguarde alguns segundos e tente novamente.",
+      );
+      return;
+    }
+    const records = model.exportData.vcgCadastralPendingRecords;
+    if (!records.length) {
+      setMessage("Nenhuma matrícula com cadastro pendente nos filtros atuais.");
+      return;
+    }
+    setExportingExcel(true);
+    setMessage(null);
+    await new Promise<void>((resolve) => window.setTimeout(resolve, 0));
+    try {
+      const workbook = XLSX.utils.book_new();
+      const summary = XLSX.utils.json_to_sheet(
+        [
+          { Indicador: "Data da exportação", Valor: new Date() },
+          { Indicador: "Período", Valor: periodLabel },
+          {
+            Indicador: "Cidade",
+            Valor: city === "all" ? "Todas as 12 cidades" : city,
+          },
+          {
+            Indicador: "Matrículas tocadas e localizadas",
+            Valor: model.vcgCadastralTotal,
+          },
+          { Indicador: "Cadastro feito", Valor: model.vcgCadastralDone },
+          {
+            Indicador: "Cadastro feito — com prova no Field",
+            Valor: model.vcgCadastralProven,
+          },
+          {
+            Indicador: "Titularidade trocada (já tinham nome)",
+            Valor: model.vcgCadastralOwnerChange,
+          },
+          { Indicador: "Cadastro pendente", Valor: model.vcgCadastralPending },
+          {
+            Indicador: "Sem cadastro na base inteira",
+            Valor: model.consultaClienteWithoutRegistration,
+          },
+          {
+            Indicador: "Matrículas na base inteira",
+            Valor: model.consultaClienteTotal,
+          },
+          {
+            Indicador: "Critério",
+            Valor:
+              "Matrícula real tocada pelo VCG e localizada no Consulta Cliente, cujo Nome do Cliente ainda é genérico (LOTE NAO CADASTRADO, REALIZE SEU CADASTRO, AO CONSUMIDOR e semelhantes).",
+          },
+          {
+            Indicador: "Troca de Titularidade",
+            Valor:
+              "Não se troca o titular de um lote não cadastrado: essas matrículas já tinham nome e foram apenas atualizadas, então não contam como cadastro novo.",
+          },
+          {
+            Indicador: "Ressalva",
+            Valor:
+              "É o retrato de hoje, não uma medição antes e depois: alguma matrícula pode já ter nascido cadastrada. Guardar um Consulta Cliente por mês permitiria datar cada conversão.",
+          },
+        ],
+        { cellDates: true, dateNF: "dd/mm/yyyy" },
+      );
+      XLSX.utils.book_append_sheet(workbook, summary, "Resumo");
+      const detail = XLSX.utils.json_to_sheet(
+        records.map((record) => ({
+          Matrícula: record.connection,
+          "Nome na base": record.consultaCustomerName,
+          "Situação da Ligação": record.consultaConnectionStatus,
+          "Sub-Categoria": record.consultaSubCategory,
+          Mês: record.month ? monthLabel(record.month) : "",
+          Data: record.date,
+          Equipe: record.team,
+          Fonte: record.source,
+        })),
+        { cellDates: true, dateNF: "dd/mm/yyyy" },
+      );
+      XLSX.utils.book_append_sheet(workbook, detail, "Cadastro_Pendente");
+      const period = month === "all" ? "todos-periodos" : month;
+      XLSX.writeFile(
+        workbook,
+        `cadastro_pendente_${period}_${new Date().toISOString().slice(0, 10)}.xlsx`,
+        { compression: true, cellDates: true },
+      );
+    } catch {
+      setMessage("Não foi possível gerar o Excel do cadastro pendente.");
+    } finally {
+      setExportingExcel(false);
+    }
+  }
+
+  // A lista das provisórias de venda. O painel diz quantas e há quanto tempo;
+  // para ir atrás delas é preciso o número, a equipe e a data — é com isso que
+  // se cobra a tratativa de quem vendeu.
+  async function exportProvisionalSalesExcel() {
+    const XLSX = window.XLSX;
+    if (!XLSX) {
+      setMessage(
+        "O gerador de Excel ainda está carregando. Aguarde alguns segundos e tente novamente.",
+      );
+      return;
+    }
+    const records = model.exportData.vcgProvisionalSaleRecords;
+    if (!records.length) {
+      setMessage("Nenhuma matrícula provisória com os filtros atuais.");
+      return;
+    }
+    setExportingExcel(true);
+    setMessage(null);
+    await new Promise<void>((resolve) => window.setTimeout(resolve, 0));
+    try {
+      const agora = Date.now();
+      const workbook = XLSX.utils.book_new();
+      const summary = XLSX.utils.json_to_sheet(
+        [
+          { Indicador: "Data da exportação", Valor: new Date() },
+          { Indicador: "Período", Valor: periodLabel },
+          {
+            Indicador: "Cidade",
+            Valor: city === "all" ? "Todas as 12 cidades" : city,
+          },
+          { Indicador: "Provisórias de venda", Valor: model.vcgProvisionalSale },
+          {
+            Indicador: "Matrículas reais com ligação provisória",
+            Valor: model.vcgProvisionalConnection,
+          },
+          ...model.vcgProvisionalAging.map((faixa) => ({
+            Indicador: `Esperando ${faixa.label.toLowerCase()}`,
+            Valor: faixa.count,
+          })),
+          {
+            Indicador: "Critério",
+            Valor:
+              "Venda de ligação nova cuja matrícula ainda é provisória: 11 dígitos começando em 92, em vez dos 9 dígitos começando em 1 de uma matrícula real.",
+          },
+          {
+            Indicador: "Por que não há contagem de tratadas",
+            Valor:
+              "Depois da tratativa a provisória vira uma matrícula real com outra numeração, e o número provisório não fica guardado em campo nenhum — nem no Forms, nem no Field, nem na base comercial. Não há como saber o destino de uma delas em particular.",
+          },
+        ],
+        { cellDates: true, dateNF: "dd/mm/yyyy" },
+      );
+      XLSX.utils.book_append_sheet(workbook, summary, "Resumo");
+      const detail = XLSX.utils.json_to_sheet(
+        records.map((record) => ({
+          "Matrícula provisória": record.connection,
+          "Mês da venda": record.month ? monthLabel(record.month) : "",
+          "Data da venda": record.date,
+          "Dias esperando": record.date
+            ? Math.max(
+                0,
+                Math.floor((agora - record.date.getTime()) / 86400000),
+              )
+            : "",
+          Equipe: record.team,
+          Cidade: record.city,
+          Fonte: record.source,
+        })),
+        { cellDates: true, dateNF: "dd/mm/yyyy" },
+      );
+      XLSX.utils.book_append_sheet(workbook, detail, "Provisorias_De_Venda");
+      const period = month === "all" ? "todos-periodos" : month;
+      XLSX.writeFile(
+        workbook,
+        `provisorias_venda_${period}_${new Date().toISOString().slice(0, 10)}.xlsx`,
+        { compression: true, cellDates: true },
+      );
+    } catch {
+      setMessage("Não foi possível gerar o Excel das provisórias de venda.");
     } finally {
       setExportingExcel(false);
     }
@@ -9604,6 +9959,266 @@ export default function DashboardClient() {
                   </p>
                 )}
               </Panel>
+              {model.vcgCadastralTotal ? (
+                <Panel
+                  title="Verificação cadastral do VCG"
+                  subtitle={`${brNumber(model.vcgCadastralTotal)} matrículas tocadas pelo VCG e localizadas na base comercial · retrato de hoje`}
+                >
+                  <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+                    <div className="min-w-0 rounded-2xl border border-emerald-200 bg-gradient-to-br from-emerald-50/80 to-white p-4 shadow-sm">
+                      <p className="text-xs font-bold uppercase tracking-[0.04em] text-emerald-800">
+                        Cadastro feito
+                      </p>
+                      <p className="mt-2 text-3xl font-bold tabular-nums text-emerald-700">
+                        {brNumber(model.vcgCadastralDone)}
+                      </p>
+                      <p className="mt-1 text-xs text-slate-600">
+                        {model.vcgCadastralTotal
+                          ? `${((model.vcgCadastralDone / model.vcgCadastralTotal) * 100).toFixed(0)}% das tocadas`
+                          : ""}
+                      </p>
+                      {model.vcgCadastralProven ? (
+                        <p className="mt-2 border-t border-emerald-200/70 pt-2 text-xs leading-relaxed text-emerald-800">
+                          <strong>
+                            {brNumber(model.vcgCadastralProven)} com prova
+                          </strong>{" "}
+                          — o Field registrou nome genérico na visita e hoje
+                          têm nome de verdade
+                        </p>
+                      ) : null}
+                    </div>
+                    <div className="min-w-0 rounded-2xl border border-sky-200 bg-gradient-to-br from-sky-50/80 to-white p-4 shadow-sm">
+                      <p className="text-xs font-bold uppercase tracking-[0.04em] text-[#0B3B66]">
+                        Titularidade trocada
+                      </p>
+                      <p className="mt-2 text-3xl font-bold tabular-nums text-[#0B3B66]">
+                        {brNumber(model.vcgCadastralOwnerChange)}
+                      </p>
+                      <p className="mt-1 text-xs text-slate-600">
+                        já tinham nome · só atualizadas
+                      </p>
+                    </div>
+                    <div className="min-w-0 rounded-2xl border border-amber-200 bg-gradient-to-br from-amber-50/80 to-white p-4 shadow-sm">
+                      <p className="text-xs font-bold uppercase tracking-[0.04em] text-amber-800">
+                        Cadastro pendente
+                      </p>
+                      <p className="mt-2 text-3xl font-bold tabular-nums text-amber-700">
+                        {brNumber(model.vcgCadastralPending)}
+                      </p>
+                      <p className="mt-1 text-xs text-slate-600">
+                        ainda com nome genérico
+                      </p>
+                    </div>
+                    <div className="min-w-0 rounded-2xl border border-slate-200 bg-gradient-to-br from-slate-50 to-white p-4 shadow-sm">
+                      <p className="text-xs font-bold uppercase tracking-[0.04em] text-slate-600">
+                        A cidade, para comparar
+                      </p>
+                      <p className="mt-2 text-3xl font-bold tabular-nums text-slate-700">
+                        {model.consultaClienteTotal
+                          ? `${((model.consultaClienteWithoutRegistration / model.consultaClienteTotal) * 100).toFixed(0)}%`
+                          : "—"}
+                      </p>
+                      <p className="mt-1 text-xs text-slate-600">
+                        das {brNumber(model.consultaClienteTotal)} matrículas da
+                        base estão sem cadastro
+                      </p>
+                    </div>
+                  </div>
+                  <p className="mt-3 rounded-2xl border border-slate-200 bg-slate-50/70 p-3 text-xs leading-relaxed text-slate-600">
+                    A equipe só visita matrícula que precisa de cadastro, então
+                    o toque do VCG serve de marcador: se a matrícula que ele
+                    tocou hoje tem nome de cliente de verdade, o cadastro foi
+                    feito. A troca de titularidade fica à parte: não se troca o
+                    titular de um lote não cadastrado, então essas já tinham
+                    nome e foram apenas atualizadas — contá-las como cadastro
+                    novo inflaria a conversão. É a diferença entre “cadastro
+                    feito” e a régua da cidade que mostra o efeito do trabalho.{" "}
+                    Onde o Field registrou o nome na hora da visita, a
+                    comparação deixa de ser inferência:{" "}
+                    <strong>
+                      nome genérico na O.S. e nome de verdade hoje é conversão
+                      comprovada
+                    </strong>
+                    . Para o resto vale o retrato de hoje — a matrícula pode já
+                    ter nascido cadastrada. Guardar um Consulta Cliente por mês
+                    na pasta daria a data de cada conversão, inclusive das que
+                    o Field não registrou.
+                  </p>
+                  {model.vcgCadastralByTeam.length > 1 ? (
+                    <div className="mt-4 overflow-x-auto">
+                      <table className="w-full min-w-[420px] text-sm">
+                        <thead>
+                          <tr className="border-b border-slate-200 text-left text-xs uppercase tracking-[0.04em] text-slate-500">
+                            <th className="py-2 pr-3 font-bold">Equipe</th>
+                            <th className="py-2 pr-3 text-right font-bold">
+                              Tocadas
+                            </th>
+                            <th className="py-2 pr-3 text-right font-bold">
+                              Com cadastro
+                            </th>
+                            <th className="py-2 text-right font-bold">%</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {model.vcgCadastralByTeam.map((item) => (
+                            <tr
+                              key={item.team}
+                              className="border-b border-slate-100 last:border-0"
+                            >
+                              <td className="py-2 pr-3 font-medium text-slate-700">
+                                {item.team}
+                              </td>
+                              <td className="py-2 pr-3 text-right tabular-nums text-slate-600">
+                                {brNumber(item.total)}
+                              </td>
+                              <td className="py-2 pr-3 text-right font-bold tabular-nums text-emerald-700">
+                                {brNumber(item.done)}
+                              </td>
+                              <td className="py-2 text-right tabular-nums text-slate-600">
+                                {((item.done / item.total) * 100).toFixed(0)}%
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  ) : null}
+                  {model.vcgCadastralPending ? (
+                    <div className="mt-4" data-no-print>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="border-amber-200 bg-amber-50 text-amber-900 hover:bg-amber-100"
+                        onClick={() => void exportCadastralPendingExcel()}
+                        disabled={exportingExcel}
+                        aria-label="Baixar Excel das matrículas com cadastro pendente"
+                      >
+                        {exportingExcel ? (
+                          <RefreshCw className="animate-spin" />
+                        ) : (
+                          <FileSpreadsheet />
+                        )}
+                        {exportingExcel
+                          ? "Gerando Excel..."
+                          : "Baixar as pendentes"}
+                      </Button>
+                    </div>
+                  ) : null}
+                </Panel>
+              ) : null}
+              {model.vcgProvisionalSale ? (
+                <Panel
+                  title="Matrículas provisórias de venda"
+                  subtitle={`${brNumber(model.vcgProvisionalSale)} vendas de ligação nova esperando tratativa · a matrícula definitiva ainda não existe`}
+                >
+                  <div className="mb-4 rounded-2xl border border-amber-200 bg-amber-50/60 p-4 text-xs leading-relaxed text-amber-900">
+                    <strong className="block text-sm">
+                      Por que não existe uma contagem de “tratadas”
+                    </strong>
+                    <p className="mt-1.5">
+                      A venda de ligação nova nasce com um número provisório de
+                      11 dígitos começando em <strong>92</strong>. Depois da
+                      tratativa ela vira uma matrícula real de 9 dígitos, com
+                      outra numeração — e o número provisório não fica guardado
+                      em campo nenhum, nem no Forms, nem no Field, nem na base
+                      comercial. Não há como saber o destino de uma delas em
+                      particular.
+                    </p>
+                    <p className="mt-1.5">
+                      O que esta tabela mostra é o que se sabe com certeza:{" "}
+                      <strong>quantas entraram e há quanto tempo esperam</strong>
+                      . Uma provisória de três meses parada não está esperando —
+                      ou a tratativa emperrou, ou a venda se perdeu.
+                    </p>
+                  </div>
+                  <div className="dashboard-kpi-grid-quad mb-4 grid gap-3">
+                    {model.vcgProvisionalAging.map((faixa) => (
+                      <div
+                        key={faixa.label}
+                        className="min-w-0 rounded-2xl border border-slate-200 bg-white p-3 text-center shadow-sm"
+                      >
+                        <p className="text-[11px] font-bold uppercase tracking-[0.04em] text-slate-500">
+                          {faixa.label}
+                        </p>
+                        <p
+                          className={`mt-1 text-2xl font-bold tabular-nums ${
+                            faixa.min >= 91
+                              ? "text-red-700"
+                              : faixa.min >= 61
+                                ? "text-amber-700"
+                                : "text-[#0B3B66]"
+                          }`}
+                        >
+                          {brNumber(faixa.count)}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="overflow-x-auto">
+                    <table className="w-full min-w-[420px] text-sm">
+                      <thead>
+                        <tr className="border-b border-slate-200 text-left text-xs uppercase tracking-[0.04em] text-slate-500">
+                          <th className="py-2 pr-3 font-bold">Mês da venda</th>
+                          <th className="py-2 pr-3 text-right font-bold">
+                            Entraram
+                          </th>
+                          <th className="py-2 text-right font-bold">
+                            Mais antiga
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {model.vcgProvisionalByMonth.map((item) => (
+                          <tr
+                            key={item.month}
+                            className="border-b border-slate-100 last:border-0"
+                          >
+                            <td className="py-2 pr-3 font-medium text-slate-700">
+                              {item.month ? monthLabel(item.month) : "Sem mês"}
+                            </td>
+                            <td className="py-2 pr-3 text-right font-bold tabular-nums text-[#0B3B66]">
+                              {brNumber(item.count)}
+                            </td>
+                            <td className="py-2 text-right tabular-nums text-slate-600">
+                              {brNumber(item.oldestDays)} dias
+                            </td>
+                          </tr>
+                        ))}
+                        <tr className="border-t-2 border-slate-300">
+                          <td className="py-2 pr-3 font-bold text-slate-700">
+                            Estoque hoje
+                          </td>
+                          <td className="py-2 pr-3 text-right font-bold tabular-nums text-[#0B3B66]">
+                            {brNumber(model.vcgProvisionalSale)}
+                          </td>
+                          <td className="py-2 text-right text-xs text-slate-500">
+                            {model.vcgProvisionalConnection
+                              ? `+ ${brNumber(model.vcgProvisionalConnection)} com ligação provisória`
+                              : ""}
+                          </td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
+                  <div className="mt-4" data-no-print>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="border-amber-200 bg-amber-50 text-amber-900 hover:bg-amber-100"
+                      onClick={() => void exportProvisionalSalesExcel()}
+                      disabled={exportingExcel}
+                      aria-label="Baixar Excel das matrículas provisórias de venda"
+                    >
+                      {exportingExcel ? (
+                        <RefreshCw className="animate-spin" />
+                      ) : (
+                        <FileSpreadsheet />
+                      )}
+                      {exportingExcel ? "Gerando Excel..." : "Baixar Excel"}
+                    </Button>
+                  </div>
+                </Panel>
+              ) : null}
               {model.vcgUnbilledReviewRecords.length ? (
                 <Panel
                   title="Revisão dos casos VCG sem faturamento"
