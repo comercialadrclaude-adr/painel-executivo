@@ -1956,6 +1956,28 @@ function isValidImplantationCustomerName(value: unknown) {
     "HABITADO",
   ].some((pattern) => customer.includes(pattern));
 }
+// Uma ligação nestes estados não passou por tratativa: ela não está em
+// serviço. "Cortada" e "Corte Pedido" ficam de fora da lista de propósito —
+// ali existe cliente, com dívida, e é justamente alguém a cobrar.
+const UNTREATED_CONNECTION_STATUSES = new Set([
+  "INATIVA",
+  "DESATIVADA",
+  "PROVISORIA",
+]);
+
+// A base comercial só serve de prova de cadastro quando traz um cliente DE
+// VERDADE e a ligação está em serviço. A mera existência da matrícula não
+// prova nada: 12.411 das 26.416 linhas de Rio Bonito — 47% — estão com nome
+// genérico ("LOTE NAO CADASTRADO", "REALIZE SEU CADASTRO"), e 7.453 delas
+// também estão inativas. Foi assumir o contrário que mandou para Backlog
+// dezenas de casos em que a tratativa nunca aconteceu.
+function isTreatedConsultaCliente(consulta: ConsultaClienteRecord | undefined) {
+  return Boolean(
+    consulta &&
+      isValidImplantationCustomerName(consulta.customerName) &&
+      !UNTREATED_CONNECTION_STATUSES.has(consulta.connectionStatus),
+  );
+}
 function consolidateImplantationBillingRows(rows: Row[]) {
   const billingByRequest = new Map<string, ImplantationBillingRecord>();
   rows.forEach((row) => {
@@ -2126,8 +2148,8 @@ function buildRealizedImplantationRecords(
         isValidImplantationCustomerName(item.name),
       ),
       customer = validCustomer ??
-        (consulta?.customerName
-          ? { name: consulta.customerName, source: "Consulta Cliente" }
+        (isValidImplantationCustomerName(consulta?.customerName)
+          ? { name: consulta!.customerName, source: "Consulta Cliente" }
           : null) ??
         customerCandidates[0] ?? {
           name: "Não informado",
@@ -2141,15 +2163,15 @@ function buildRealizedImplantationRecords(
           ? "Faturada"
           : social
             ? "Não faturada — Social"
-            : // Uma matrícula que existe na base comercial TEM cliente
-              // cadastrado — o que falta é o nome na O.S., não o cadastro.
-              // Chamá-la de "cliente sem cadastro" mandava para o balde
-              // errado um trabalho que só precisa ser cobrado.
+            : // A consulta promove para Backlog só quando PROVA que há
+              // cliente: nome de verdade e ligação em serviço. Existir na
+              // base não prova — quase metade das matrículas de Rio Bonito
+              // está lá com nome genérico, esperando a mesma tratativa.
               //
-              // A consulta só promove: quando ela não encontra, o critério
-              // antigo continua valendo. Fora das cidades que ela cobre, a
-              // ausência não prova nada.
-              validCustomer || consulta
+              // E promove apenas: quando a consulta não encontra ou não
+              // prova, o critério antigo continua valendo. Fora das cidades
+              // cobertas a ausência não diz nada.
+              validCustomer || isTreatedConsultaCliente(consulta)
               ? "Backlog"
               : "Clientes sem cadastro";
     return {

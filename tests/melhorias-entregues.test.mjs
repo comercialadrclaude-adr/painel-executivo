@@ -250,12 +250,12 @@ const MELHORIAS = [
     area: "Implantação",
     nome: "Cliente cadastrado deixa de ser contado como sem cadastro",
     porque:
-      "o rótulo decidia pelo nome na O.S., e 43 de 48 implantações VCG caíam nele; a matrícula que existe na base comercial tem cliente — o que falta é o nome na ordem de serviço",
+      "o rótulo decidia só pelo nome na O.S., e 43 de 48 implantações VCG caíam nele; a base comercial resolve quando traz um cliente de verdade com a ligação em serviço — existir na base não prova, porque 47% das matrículas estão lá com nome genérico",
     presente: () =>
       contem(
         dashboard,
-        "validCustomer || consulta",
-        'name: consulta.customerName, source: "Consulta Cliente"',
+        "validCustomer || isTreatedConsultaCliente(consulta)",
+        "UNTREATED_CONNECTION_STATUSES",
         "NON_BILLING_SUB_CATEGORIES.has(consulta.subCategory)",
       ),
   },

@@ -29,11 +29,44 @@ test("uses the sub-category list for Social, not just the word", () => {
   assert.match(decisao, /NON_BILLING_SUB_CATEGORIES\.has\(consulta\.subCategory\)/);
 });
 
-test("stops calling registered customers unregistered", () => {
-  assert.match(decisao, /validCustomer \|\| consulta/);
-  // E o nome vem da base comercial quando a O.S. não trouxe um válido: um
-  // Backlog sem nome de cliente não dá para trabalhar.
-  assert.match(source, /name: consulta\.customerName, source: "Consulta Cliente"/);
+test("demands proof of a customer, not the mere existence of the matrícula", () => {
+  // O primeiro corte desta mudança promovia qualquer matrícula encontrada na
+  // base. Mas 12.411 das 26.416 linhas de Rio Bonito — 47% — estão lá com
+  // nome genérico, esperando exatamente a mesma tratativa: existir não prova
+  // cadastro. Dezenas de casos "LOTE NAO CADASTRADO · Inativa" foram parar em
+  // Backlog, onde não deviam estar.
+  assert.match(decisao, /validCustomer \|\| isTreatedConsultaCliente\(consulta\)/);
+  assert.doesNotMatch(decisao, /validCustomer \|\| consulta\b/);
+
+  const prova = source.slice(
+    source.indexOf("function isTreatedConsultaCliente"),
+    source.indexOf("function consolidateImplantationBillingRows"),
+  );
+  assert.ok(prova.length > 0, "função de prova não encontrada");
+  // As duas condições que o usuário nomeou: nome de verdade e ligação em
+  // serviço. O validador de nome já existia e já rejeita LOTE NAO CADASTRADO.
+  assert.match(prova, /isValidImplantationCustomerName\(consulta\.customerName\)/);
+  assert.match(prova, /!UNTREATED_CONNECTION_STATUSES\.has\(consulta\.connectionStatus\)/);
+
+  // E o nome da base só é aproveitado quando é um nome de verdade.
+  assert.match(
+    source,
+    /isValidImplantationCustomerName\(consulta\?\.customerName\)/,
+  );
+});
+
+test("counts a cut connection as a customer, because it is one", () => {
+  const lista = source.slice(
+    source.indexOf("const UNTREATED_CONNECTION_STATUSES"),
+    source.indexOf("function isTreatedConsultaCliente"),
+  );
+  // Inativa, Desativada e Provisória: não houve tratativa.
+  for (const estado of ["INATIVA", "DESATIVADA", "PROVISORIA"])
+    assert.match(lista, new RegExp(`"${estado}"`));
+  // Cortada e Corte Pedido ficam de fora: ali existe cliente, com dívida, e é
+  // justamente alguém a cobrar.
+  assert.doesNotMatch(lista, /"CORTADA"/);
+  assert.doesNotMatch(lista, /"CORTE PEDIDO"/);
 });
 
 test("only ever promotes — never invents a cadastro that is missing", () => {
@@ -42,7 +75,7 @@ test("only ever promotes — never invents a cadastro that is missing", () => {
   const ordem = [
     'billedByServiceAvulso || billedByLegacy',
     '"Não faturada — Social"',
-    'validCustomer || consulta',
+    'validCustomer || isTreatedConsultaCliente(consulta)',
     '"Clientes sem cadastro"',
   ];
   let anterior = -1;
