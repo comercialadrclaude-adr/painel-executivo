@@ -248,6 +248,19 @@ const MELHORIAS = [
   },
   {
     area: "Implantação",
+    nome: "Backlog de faturamento com um nome só em todas as telas",
+    porque:
+      "o mesmo número aparecia como “Backlog” num lugar e “Backlog de faturamento” no painel de cobertura, e backlog sozinho não diz backlog de quê",
+    presente: () =>
+      contem(
+        dashboard,
+        "function implantationStatusLabel(",
+        'label="Backlog de faturamento"',
+        "implantationStatusLabel(record.status)",
+      ),
+  },
+  {
+    area: "Implantação",
     nome: "Verificação cadastral do VCG, medida contra a régua da cidade",
     porque:
       "o toque do VCG serve de marcador do cadastro feito, contra 47% da cidade sem cadastro; e a troca de titularidade fica à parte, porque não se troca o titular de um lote não cadastrado — contá-la como cadastro novo inflaria a conversão",

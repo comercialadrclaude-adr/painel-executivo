@@ -1937,6 +1937,16 @@ function isGenericTermRequester(value: unknown) {
     "NAO INFORMADO",
   ].some((pattern) => requester.includes(pattern));
 }
+// O rótulo de tela do status da implantação. O VALOR do status não muda:
+// ele é gravado nas fotografias dos meses fechados, e renomeá-lo faria o
+// painel deixar de reconhecer o que já está salvo em disco.
+//
+// "Backlog", sozinho, não diz backlog de quê. O painel de cobertura já
+// chamava de "Backlog de faturamento" — o mesmo número tinha dois nomes em
+// telas diferentes, que é como se cria a dúvida de estar vendo duas coisas.
+function implantationStatusLabel(status: ImplantationBillingStatus) {
+  return status === "Backlog" ? "Backlog de faturamento" : status;
+}
 function isValidImplantationCustomerName(value: unknown) {
   const customer = norm(value);
   if (!customer || customer.length < 5) return false;
@@ -7024,7 +7034,11 @@ export default function DashboardClient() {
         { Seção: "Implantação", Indicador: "VCG", Valor: model.implVcg },
         { Seção: "Implantação", Indicador: "Faturadas", Valor: model.realizedBilled },
         { Seção: "Implantação", Indicador: "Não faturadas - Social", Valor: model.realizedSocial },
-        { Seção: "Implantação", Indicador: "Backlog", Valor: model.realizedBacklog },
+        {
+          Seção: "Implantação",
+          Indicador: "Backlog de faturamento",
+          Valor: model.realizedBacklog,
+        },
         { Seção: "Implantação", Indicador: "Clientes sem cadastro", Valor: model.realizedWithoutRegistration },
         { Seção: "Faturamento", Indicador: "Valor faturado", Valor: model.billedValue },
       ]);
@@ -9474,7 +9488,7 @@ export default function DashboardClient() {
                   }
                 />
                 <KpiCard
-                  label="Backlog"
+                  label="Backlog de faturamento"
                   value={brNumber(model.realizedBacklog)}
                   note={
                     model.monthlyClosureApplied
@@ -9608,7 +9622,7 @@ export default function DashboardClient() {
                           <strong className="block text-lg">
                             {brNumber(model.realizedBillingServices.backlog)}
                           </strong>
-                          Backlog
+                          Backlog de faturamento
                         </span>
                         <span>
                           <strong className="block text-lg">
@@ -9664,7 +9678,7 @@ export default function DashboardClient() {
                           <strong className="block text-lg">
                             {brNumber(model.realizedBillingVcg.backlog)}
                           </strong>
-                          Backlog
+                          Backlog de faturamento
                         </span>
                         <span>
                           <strong className="block text-lg">
@@ -9771,7 +9785,7 @@ export default function DashboardClient() {
                               <div className="front-status-metric min-w-0 rounded-xl border border-red-200 bg-white/80 p-3">
                                 <span className="flex min-w-0 items-center gap-1.5 text-sm leading-snug text-slate-600">
                                   <span className="size-2 shrink-0 rounded-full bg-red-600" />
-                                  <span>Backlog</span>
+                                  <span>Backlog de faturamento</span>
                                 </span>
                                 <p className="mt-1 whitespace-nowrap font-bold text-red-800 tabular-nums">
                                   {brPercent(backlogRate)} · {brNumber(metrics.backlog)}
@@ -10255,7 +10269,7 @@ export default function DashboardClient() {
                                     : "rounded-full bg-slate-200 px-2.5 py-1 text-[11px] font-bold text-slate-700 ring-1 ring-slate-300"
                                 }
                               >
-                                {record.status}
+                                {implantationStatusLabel(record.status)}
                               </span>
                             </div>
                             <p className="mt-3 break-words text-sm font-semibold text-slate-900">

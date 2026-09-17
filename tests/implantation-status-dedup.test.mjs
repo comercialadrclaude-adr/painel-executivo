@@ -30,7 +30,11 @@ test("stops repeating the implantation status totals already shown in the KPI gr
   // A fonte única desses quatro totais agora é o KPI grid no topo da aba.
   assert.match(kpiGrid, /label="Faturadas"/);
   assert.match(kpiGrid, /label="Não faturadas — Social"/);
-  assert.match(kpiGrid, /label="Backlog"/);
+  // "Backlog" sozinho não diz backlog de quê, e o painel de cobertura já
+  // chamava de "Backlog de faturamento": o mesmo número tinha dois nomes em
+  // telas diferentes. O rótulo é um só agora; o VALOR do status continua
+  // "Backlog", porque ele é gravado nas fotografias dos meses fechados.
+  assert.match(kpiGrid, /label="Backlog de faturamento"/);
   assert.match(kpiGrid, /label="Clientes sem cadastro"/);
 
   // O painel de detalhamento não repete mais esses quatro números.
@@ -65,7 +69,10 @@ test("keeps exporting the implantation status totals to Excel", async () => {
     exportBody,
     /Indicador: "Não faturadas - Social", Valor: model\.realizedSocial/,
   );
-  assert.match(exportBody, /Indicador: "Backlog", Valor: model\.realizedBacklog/);
+  assert.match(
+    exportBody,
+    /Indicador: "Backlog de faturamento",\s*Valor: model\.realizedBacklog/,
+  );
   assert.match(
     exportBody,
     /Indicador: "Clientes sem cadastro", Valor: model\.realizedWithoutRegistration/,
@@ -91,4 +98,28 @@ test("keeps the implantation status panel inside the printed Vendas e Implantaç
 
   assert.ok(sectionStart > 0);
   assert.ok(panelStart > sectionStart && panelStart < sectionEnd);
+});
+
+test("gives the status one label everywhere, without renaming the stored value", async () => {
+  const dashboard = await readFile(
+    `${root}/app/dashboard-client.tsx`,
+    "utf8",
+  );
+
+  // Um rótulo só, numa função só. Espalhar a string pela tela é como o mesmo
+  // número acabou com dois nomes em telas diferentes.
+  assert.match(
+    dashboard,
+    /function implantationStatusLabel\(status: ImplantationBillingStatus\) \{\s*return status === "Backlog" \? "Backlog de faturamento" : status;/,
+  );
+
+  // O VALOR não pode ser renomeado: ele é gravado nas fotografias dos meses
+  // fechados, e o painel compara contra o que está salvo em disco. Trocar a
+  // string faria cada mês já encerrado deixar de ser reconhecido.
+  assert.match(dashboard, /if \(saved === "Backlog" && current && current !== "Backlog"\)/);
+  assert.match(dashboard, /\? "Backlog"\s*: "Clientes sem cadastro";/);
+
+  // E nenhuma tela imprime mais o rótulo antigo sozinho.
+  assert.doesNotMatch(dashboard, /<span>Backlog<\/span>/);
+  assert.doesNotMatch(dashboard, /label="Backlog"/);
 });
