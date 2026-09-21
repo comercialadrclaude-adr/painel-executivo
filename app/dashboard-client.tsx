@@ -271,7 +271,8 @@ function termIrregularityCode(
 
 type TermCycleBucket =
   | "billed"
-  | "cancelledOrExempt"
+  | "cancelled"
+  | "exempt"
   | "noStatus"
   | "waiting";
 
@@ -285,11 +286,17 @@ type TermCycleBucket =
 //
 // A troca não mexe em nenhum total: o corpo da matriz sai de billedRows, e o
 // total de cada linha é a contagem bruta de aplicações. Só muda o rateio entre
-// "waiting" e "cancelledOrExempt", cuja soma é constante.
+// "waiting" e a isenção, cuja soma é constante.
+//
+// Cancelado e isento são colunas separadas: são dois destinos diferentes da
+// O.S. — um é a ordem encerrada, o outro é o termo que existe mas não fatura
+// — e somá-los escondia quanto do total aplicado era cada coisa. A ordem de
+// precedência acima não muda, então nenhum total se mexe: a coluna única
+// apenas se abre em duas.
 function termCycleBucket(record: TermCase): TermCycleBucket {
   if (record.billed) return "billed";
-  if (record.status === "Cancelado") return "cancelledOrExempt";
-  if (record.nonBillable) return "cancelledOrExempt";
+  if (record.status === "Cancelado") return "cancelled";
+  if (record.nonBillable) return "exempt";
   if (record.status === "Aguardando comparecimento") return "waiting";
   return "noStatus";
 }
@@ -6080,10 +6087,14 @@ export default function DashboardClient() {
           ]),
         );
         // A situação atual da O.S. define uma única coluna, com faturamento
-        // em primeiro lugar e isenção separada dos casos realmente sem status.
-        // Assim, cada linha sempre fecha exatamente no total aplicado.
-        const cancelledOrExempt = applicationRows.filter(
-          (row) => termCycleBucket(row) === "cancelledOrExempt",
+        // em primeiro lugar, cancelamento e isenção em colunas próprias e os
+        // casos realmente sem status à parte. Assim, cada linha sempre fecha
+        // exatamente no total aplicado.
+        const cancelled = applicationRows.filter(
+          (row) => termCycleBucket(row) === "cancelled",
+        ).length;
+        const exempt = applicationRows.filter(
+          (row) => termCycleBucket(row) === "exempt",
         ).length;
         const waiting = applicationRows.filter(
           (row) => termCycleBucket(row) === "waiting",
@@ -6095,7 +6106,8 @@ export default function DashboardClient() {
           applicationMonth,
           values,
           billed: billedRows.length,
-          cancelledOrExempt,
+          cancelled,
+          exempt,
           noStatus,
           waiting,
           total: applicationRows.length,
@@ -6114,15 +6126,16 @@ export default function DashboardClient() {
     const termCycleTotals = termCycleRows.reduce(
       (totals, row) => ({
         billed: totals.billed + row.billed,
-        cancelledOrExempt:
-          totals.cancelledOrExempt + row.cancelledOrExempt,
+        cancelled: totals.cancelled + row.cancelled,
+        exempt: totals.exempt + row.exempt,
         noStatus: totals.noStatus + row.noStatus,
         waiting: totals.waiting + row.waiting,
         total: totals.total + row.total,
       }),
       {
         billed: 0,
-        cancelledOrExempt: 0,
+        cancelled: 0,
+        exempt: 0,
         noStatus: 0,
         waiting: 0,
         total: 0,
@@ -6154,8 +6167,11 @@ export default function DashboardClient() {
       billed: termCasesAllPeriods.filter(
         (row) => termCycleBucket(row) === "billed",
       ),
-      cancelledOrExempt: termCasesAllPeriods.filter(
-        (row) => termCycleBucket(row) === "cancelledOrExempt",
+      cancelled: termCasesAllPeriods.filter(
+        (row) => termCycleBucket(row) === "cancelled",
+      ),
+      exempt: termCasesAllPeriods.filter(
+        (row) => termCycleBucket(row) === "exempt",
       ),
       noStatus: termCasesAllPeriods.filter(
         (row) => termCycleBucket(row) === "noStatus",
@@ -7295,7 +7311,8 @@ export default function DashboardClient() {
             ]),
           ),
           "Total faturado": row.billed,
-          "Cancelado/Isento": row.cancelledOrExempt,
+          Cancelado: row.cancelled,
+          Isento: row.exempt,
           "Sem Status": row.noStatus,
           "Aguardando comparecimento": row.waiting,
           Total: row.total,
@@ -7304,7 +7321,8 @@ export default function DashboardClient() {
           "Mês de aplicação": "TOTAL",
           ...model.termCycleColumnTotals,
           "Total faturado": model.termCycleTotals.billed,
-          "Cancelado/Isento": model.termCycleTotals.cancelledOrExempt,
+          Cancelado: model.termCycleTotals.cancelled,
+          Isento: model.termCycleTotals.exempt,
           "Sem Status": model.termCycleTotals.noStatus,
           "Aguardando comparecimento": model.termCycleTotals.waiting,
           Total: model.termCycleTotals.total,
@@ -8069,15 +8087,17 @@ export default function DashboardClient() {
     }
     const labels: Record<TermCycleBucket | "total", string> = {
       billed: "Total faturado",
-      cancelledOrExempt: "Cancelados e isentos",
+      cancelled: "Cancelados",
+      exempt: "Isentos",
       noStatus: "Sem status",
       waiting: "Aguardando comparecimento",
       total: "Todos os termos",
     };
     const criteria: Record<TermCycleBucket | "total", string> = {
       billed: "Termos com faturamento identificado",
-      cancelledOrExempt:
-        "Termos cancelados ou isentos por nome genérico, categoria Social ou situação da ligação",
+      cancelled: "Termos com situação Cancelado na O.S.",
+      exempt:
+        "Termos isentos por nome genérico, categoria Social ou situação da ligação",
       noStatus: "Termos não faturados fora das demais situações",
       waiting: "Termos aguardando comparecimento, no prazo ou vencidos",
       total: "Todos os termos exibidos no quadro do ciclo de faturamento",
@@ -8121,7 +8141,8 @@ export default function DashboardClient() {
       XLSX.utils.book_append_sheet(workbook, details, "Termos");
       const fileSlug = {
         billed: "total_faturado",
-        cancelledOrExempt: "cancelados_isentos",
+        cancelled: "cancelados",
+        exempt: "isentos",
         noStatus: "sem_status",
         waiting: "aguardando_comparecimento",
         total: "todos_os_termos",
@@ -11398,17 +11419,23 @@ export default function DashboardClient() {
                     size="sm"
                     variant="outline"
                     className="border-red-200 bg-red-50 text-red-800 hover:bg-red-100"
-                    onClick={() =>
-                      void exportTermCycleExcel("cancelledOrExempt")
-                    }
-                    disabled={
-                      exportingExcel ||
-                      !model.termCycleTotals.cancelledOrExempt
-                    }
-                    aria-label="Baixar Excel dos cancelados e isentos"
+                    onClick={() => void exportTermCycleExcel("cancelled")}
+                    disabled={exportingExcel || !model.termCycleTotals.cancelled}
+                    aria-label="Baixar Excel dos termos cancelados"
                   >
                     <FileSpreadsheet />
-                    Canc./Isento · {brNumber(model.termCycleTotals.cancelledOrExempt)}
+                    Cancelado · {brNumber(model.termCycleTotals.cancelled)}
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="border-violet-200 bg-violet-50 text-violet-800 hover:bg-violet-100"
+                    onClick={() => void exportTermCycleExcel("exempt")}
+                    disabled={exportingExcel || !model.termCycleTotals.exempt}
+                    aria-label="Baixar Excel dos termos isentos"
+                  >
+                    <FileSpreadsheet />
+                    Isento · {brNumber(model.termCycleTotals.exempt)}
                   </Button>
                   <Button
                     size="sm"
@@ -11458,7 +11485,7 @@ export default function DashboardClient() {
                     de trocar para um layout diferente, para que o link
                     aberto por qualquer pessoa mostre sempre a mesma visão. */}
                     <div className="overflow-x-auto">
-                    <Table className="w-full min-w-[860px] table-fixed text-[11px]">
+                    <Table className="w-full min-w-[920px] table-fixed text-[11px]">
                       <TableHeader className="bg-[#123F69] text-white">
                         <TableRow className="border-[#123F69] hover:bg-[#123F69]">
                           <TableHead className="w-[10%] whitespace-normal px-1.5 font-bold text-white">
@@ -11475,8 +11502,11 @@ export default function DashboardClient() {
                           <TableHead className="w-[8%] bg-emerald-600 px-1 text-center font-bold text-white">
                             Total faturado
                           </TableHead>
-                          <TableHead className="w-[7%] px-1 text-center font-bold text-white">
-                            Canc./Isento
+                          <TableHead className="w-[6%] px-1 text-center font-bold text-white">
+                            Cancelado
+                          </TableHead>
+                          <TableHead className="w-[5%] px-1 text-center font-bold text-white">
+                            Isento
                           </TableHead>
                           <TableHead className="w-[6%] px-1 text-center font-bold text-white">
                             Sem Status
@@ -11512,7 +11542,10 @@ export default function DashboardClient() {
                               {brNumber(row.billed)}
                             </TableCell>
                             <TableCell className="text-center tabular-nums">
-                              {brNumber(row.cancelledOrExempt)}
+                              {brNumber(row.cancelled)}
+                            </TableCell>
+                            <TableCell className="text-center tabular-nums">
+                              {brNumber(row.exempt)}
                             </TableCell>
                             <TableCell className="text-center tabular-nums">
                               {brNumber(row.noStatus)}
@@ -11545,7 +11578,10 @@ export default function DashboardClient() {
                             {brNumber(model.termCycleTotals.billed)}
                           </TableCell>
                           <TableCell className="text-center text-white tabular-nums">
-                            {brNumber(model.termCycleTotals.cancelledOrExempt)}
+                            {brNumber(model.termCycleTotals.cancelled)}
+                          </TableCell>
+                          <TableCell className="text-center text-white tabular-nums">
+                            {brNumber(model.termCycleTotals.exempt)}
                           </TableCell>
                           <TableCell className="text-center text-white tabular-nums">
                             {brNumber(model.termCycleTotals.noStatus)}

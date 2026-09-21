@@ -94,8 +94,8 @@ test("round-trips the Excel export with every tab and numeric matrix totals", as
   const model = new Proxy({ ...arrays, exportData: dataArrays, salesTotal: 37, termsProduced: 8,
     termMatrixRows: [{ applicationMonth: "2026-01", values: { "2026-01": 3, "Sem faturamento": 5 }, total: 8 }],
     termMatrixColumns: ["2026-01", "Sem faturamento"], termMatrixColumnTotals: { "2026-01": 3, "Sem faturamento": 5 }, termMatrixTotal: 8,
-    termCycleColumns: ["2026-01"], termCycleRows: [{ applicationMonth: "2026-01", values: { "2026-01": 3 }, billed: 3, cancelledOrExempt: 1, noStatus: 2, waiting: 2, total: 8 }],
-    termCycleColumnTotals: { "2026-01": 3 }, termCycleTotals: { billed: 3, cancelledOrExempt: 1, noStatus: 2, waiting: 2, total: 8 },
+    termCycleColumns: ["2026-01"], termCycleRows: [{ applicationMonth: "2026-01", values: { "2026-01": 3 }, billed: 3, cancelled: 1, exempt: 0, noStatus: 2, waiting: 2, total: 8 }],
+    termCycleColumnTotals: { "2026-01": 3 }, termCycleTotals: { billed: 3, cancelled: 1, exempt: 0, noStatus: 2, waiting: 2, total: 8 },
   }, { get: (target, key) => target[key] ?? 0 });
   const messages = [];
   const context = vm.createContext({ console, setTimeout, Uint8Array, ArrayBuffer, Date,

@@ -49,7 +49,7 @@ const MELHORIAS = [
     nome: "Tabela de ciclo igual em qualquer largura de tela",
     porque:
       "era o layout alternativo por viewport que fazia o mesmo link parecer diferente para cada pessoa",
-    presente: () => contem(dashboard, "min-w-[860px] table-fixed"),
+    presente: () => contem(dashboard, "min-w-[920px] table-fixed"),
   },
   {
     area: "Visual e navegação",
@@ -367,7 +367,19 @@ const MELHORIAS = [
     presente: () =>
       contem(
         dashboard,
-        'if (record.nonBillable) return "cancelledOrExempt";\n  if (record.status === "Aguardando comparecimento") return "waiting";',
+        'if (record.nonBillable) return "exempt";\n  if (record.status === "Aguardando comparecimento") return "waiting";',
+      ),
+  },
+  {
+    area: "Faturamento",
+    nome: "Cancelado e isento em colunas separadas na matriz de ciclo",
+    porque:
+      "os dois viviam somados numa coluna só, e o quadro não dizia quanto do total aplicado era ordem encerrada e quanto era termo que não fatura",
+    presente: () =>
+      contem(
+        dashboard,
+        'if (record.status === "Cancelado") return "cancelled";',
+        'if (record.nonBillable) return "exempt";',
       ),
   },
   {

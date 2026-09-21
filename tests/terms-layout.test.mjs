@@ -29,7 +29,8 @@ test("renders the term cycle as a scalable table with Excel downloads", async ()
   assert.match(panel, /<Table/);
   for (const bucket of [
     "billed",
-    "cancelledOrExempt",
+    "cancelled",
+    "exempt",
     "noStatus",
     "waiting",
     "total",
@@ -94,7 +95,8 @@ test("separates exempt terms from every operational status", async () => {
     dashboard,
     /!row\.billed &&\s*!row\.nonBillable &&\s*row\.status === "Aguardando comparecimento"/,
   );
-  assert.match(dashboard, /termCycleBucket\(row\) === "cancelledOrExempt"/);
+  assert.match(dashboard, /termCycleBucket\(row\) === "cancelled"/);
+  assert.match(dashboard, /termCycleBucket\(row\) === "exempt"/);
   assert.match(dashboard, /termCycleBucket\(row\) === "noStatus"/);
   assert.match(
     dashboard,
