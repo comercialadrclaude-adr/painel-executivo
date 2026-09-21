@@ -24,7 +24,7 @@ test("combines sales and implantation while preserving separate sections", async
   assert.match(combinedTab, /id="implantation-section-title"/);
   assert.match(combinedTab, /label="Total de vendas"/);
   assert.match(combinedTab, /label="Implantações"/);
-  assert.match(combinedTab, /label="Total faturado de implantação"/);
+  assert.match(combinedTab, /label="Implantações Faturadas no Mês"/);
   assert.match(combinedTab, /Faturamento deste mês/);
 });
 
@@ -140,11 +140,11 @@ test("uses fluid card grids without squeezing status labels", async () => {
   );
   assert.ok(
     resumo.indexOf('data-cards="3"') <
-      resumo.indexOf('label="Total faturado de implantação"'),
+      resumo.indexOf('label="Implantações Faturadas no Mês"'),
   );
   assert.ok(
     resumo.indexOf('data-cards="2"') <
-      resumo.indexOf('label="Total faturado de implantação"'),
+      resumo.indexOf('label="Implantações Faturadas no Mês"'),
   );
   assert.ok(
     resumo.indexOf('data-cards="3"') < resumo.indexOf('data-cards="2"'),

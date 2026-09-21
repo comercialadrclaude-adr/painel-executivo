@@ -53,6 +53,31 @@ const MELHORIAS = [
   },
   {
     area: "Visual e navegação",
+    nome: "Resumo executivo em texto para compartilhar no grupo",
+    porque:
+      "a equipe redigitava à mão todo dia os mesmos números que o painel já tem; o texto sai no formato do WhatsApp e sempre bate com os filtros ativos",
+    presente: () =>
+      contem(
+        dashboard,
+        "function buildExecutiveSummaryText(",
+        "copyExecutiveSummary()",
+        "downloadExecutiveSummary",
+      ),
+  },
+  {
+    area: "Faturamento",
+    nome: "Fim de semana não conta como dia útil restante",
+    porque:
+      "o +1 de hoje era somado sempre, então sábado e domingo entravam como dia útil e inflavam a contagem em 1 — a medida ficava maior do que o mês tinha para dar",
+    presente: () =>
+      contem(
+        dashboard,
+        "const todayWeekday = now.getDay();",
+        "todayWeekday !== 0 && todayWeekday !== 6 ? 1 : 0",
+      ),
+  },
+  {
+    area: "Visual e navegação",
     nome: "Badge de dias úteis restantes ao lado das abas",
     presente: () =>
       contem(dashboard, "dias úteis restantes", "remainingBusinessDays"),

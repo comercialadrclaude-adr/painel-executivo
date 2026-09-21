@@ -12,6 +12,7 @@ import {
   ChevronRight,
   CircleDollarSign,
   ClipboardCheck,
+  Copy,
   Download,
   FileCheck2,
   FileSpreadsheet,
@@ -414,7 +415,11 @@ const MONTH_NAMES = [
 function remainingBusinessDays(now = new Date()) {
   const year = now.getFullYear();
   const month = now.getMonth();
-  let total = 1; // Equivale ao +1 da medida: inclui o dia de hoje.
+  const todayWeekday = now.getDay();
+  // Só inclui hoje quando hoje já é dia útil (seg-sex). Antes o +1 era
+  // somado incondicionalmente, então um sábado ou domingo entrava como
+  // "dia útil restante" e inflava a contagem em 1.
+  let total = todayWeekday !== 0 && todayWeekday !== 6 ? 1 : 0;
   const date = new Date(year, month, now.getDate() + 1);
   while (date.getMonth() === month && date.getFullYear() === year) {
     const weekday = date.getDay();
@@ -3203,6 +3208,67 @@ const brGoalPercent = (value: number) =>
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   })}%`;
+
+type ExecutiveSummaryData = {
+  commercial: number;
+  vcgSales: number;
+  salesTotal: number;
+  otherSales: number;
+  implServices: number;
+  implVcg: number;
+  implantationTotal: number;
+  realizedBilled: number;
+  realizedBilledValue: number;
+  billedValue: number;
+  socialServices: number;
+  socialVcg: number;
+  realizedSocial: number;
+  termServices: number;
+  termVcg: number;
+  termsProduced: number;
+  termDashboardNegotiated: number;
+  termDashboardAppliedBilledValue: number;
+  termDashboardBilledInPeriod: number;
+  termDashboardNegotiatedValue: number;
+};
+// Texto no formato que a equipe já compartilha manualmente todo dia num grupo
+// (WhatsApp) junto com o PDF exportado — os *asteriscos* e _sublinhados_ são a
+// formatação de negrito/itálico do próprio WhatsApp, não Markdown genérico.
+// Cada indicador usa exatamente os mesmos campos de `model` já exibidos nos
+// cards da tela, então o texto sempre bate com o que está no painel no
+// momento em que é gerado (dias/mês/cidade/frente conforme os filtros ativos).
+function buildExecutiveSummaryText(
+  data: ExecutiveSummaryData,
+  periodLabel: string,
+) {
+  return [
+    "*ACOMPANHAMENTO EXECUTIVO*",
+    `_${new Date().toLocaleDateString("pt-BR")} · ${periodLabel}_`,
+    "",
+    `*Vendas Comercial:* ${brNumber(data.commercial)}`,
+    `*Vendas VCG:* ${brNumber(data.vcgSales)}`,
+    `*Total Vendas:* ${brNumber(data.salesTotal)}`,
+    `*Vendas Outros Canais:* ${brNumber(data.otherSales)}`,
+    "",
+    `*Implantações Serviços:* ${brNumber(data.implServices)}`,
+    `*Implantações VCG:* ${brNumber(data.implVcg)}`,
+    `*Total Implantações:* ${brNumber(data.implantationTotal)}`,
+    `*Implantações Faturadas:* ${brNumber(data.realizedBilled)}`,
+    `*Valor Faturado Neste Mês:* ${brCurrency(data.realizedBilledValue)}`,
+    `*Valor Total Faturado:* ${brCurrency(data.billedValue)}`,
+    `*Social Serviços:* ${brNumber(data.socialServices)}`,
+    `*Social VCG:* ${brNumber(data.socialVcg)}`,
+    `*Total Social:* ${brNumber(data.realizedSocial)}`,
+    "",
+    `*Termos Serviços:* ${brNumber(data.termServices)}`,
+    `*Termos VCG:* ${brNumber(data.termVcg)}`,
+    `*Total Termos:* ${brNumber(data.termsProduced)}`,
+    `*Termos Faturados Deste Mês:* ${brNumber(data.termDashboardNegotiated)}`,
+    `*Valor Faturado Deste Mês:* ${brCurrency(data.termDashboardAppliedBilledValue)}`,
+    `*Total Termos Faturados:* ${brNumber(data.termDashboardBilledInPeriod)}`,
+    `*Valor Total Faturado:* ${brCurrency(data.termDashboardNegotiatedValue)}`,
+  ].join("\n");
+}
 
 function KpiCard({
   label,
@@ -6943,6 +7009,60 @@ export default function DashboardClient() {
     setFilterResetVersion((version) => version + 1);
   };
 
+  function executiveSummaryText() {
+    return buildExecutiveSummaryText(
+      {
+        commercial: model.commercial,
+        vcgSales: model.vcgSales,
+        salesTotal: model.salesTotal,
+        otherSales: model.otherSales,
+        implServices: model.implServices,
+        implVcg: model.implVcg,
+        implantationTotal: model.implantationTotal,
+        realizedBilled: model.realizedBilled,
+        realizedBilledValue: model.realizedBilledValue,
+        billedValue: model.billedValue,
+        socialServices: model.realizedBillingServices.social,
+        socialVcg: model.realizedBillingVcg.social,
+        realizedSocial: model.realizedSocial,
+        termServices: model.termServices,
+        termVcg: model.termVcg,
+        termsProduced: model.termsProduced,
+        termDashboardNegotiated: model.termDashboardNegotiated,
+        termDashboardAppliedBilledValue: model.termDashboardAppliedBilledValue,
+        termDashboardBilledInPeriod: model.termDashboardBilledInPeriod,
+        termDashboardNegotiatedValue: model.termDashboardNegotiatedValue,
+      },
+      periodLabel,
+    );
+  }
+
+  async function copyExecutiveSummary() {
+    try {
+      await navigator.clipboard.writeText(executiveSummaryText());
+      setMessage("Resumo copiado! É só colar no grupo.");
+    } catch {
+      setMessage(
+        "Não foi possível copiar o resumo automaticamente. Use Baixar resumo.",
+      );
+    }
+  }
+
+  function downloadExecutiveSummary() {
+    const period = month === "all" ? "todos_periodos" : month;
+    const blob = new Blob([executiveSummaryText()], {
+      type: "text/plain;charset=utf-8",
+    });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `Resumo_Executivo_${period}.txt`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  }
+
   async function exportPdf() {
     if (exportingPdf) return;
     setExportingPdf(true);
@@ -8425,6 +8545,26 @@ export default function DashboardClient() {
                   {exportingExcel ? "Gerando Excel..." : "Exportar Excel"}
                 </Button>
                 <Button
+                  variant="outline"
+                  className="w-full whitespace-nowrap border-white/25 bg-white/10 text-white hover:bg-white/20 hover:text-white xl:w-auto"
+                  onClick={() => void copyExecutiveSummary()}
+                  disabled={loading}
+                  data-no-print
+                >
+                  <Copy />
+                  Copiar Resumo
+                </Button>
+                <Button
+                  variant="outline"
+                  className="w-full whitespace-nowrap border-white/25 bg-white/10 text-white hover:bg-white/20 hover:text-white xl:w-auto"
+                  onClick={downloadExecutiveSummary}
+                  disabled={loading}
+                  data-no-print
+                >
+                  <Download />
+                  Baixar Resumo
+                </Button>
+                <Button
                   variant="ghost"
                   size="sm"
                   className="w-full whitespace-nowrap text-white/60 hover:bg-white/10 hover:text-white xl:w-auto"
@@ -8777,7 +8917,7 @@ export default function DashboardClient() {
                 </div>
                 <div className="dashboard-kpi-grid grid gap-3" data-cards="2">
                   <KpiCard
-                    label="Total faturado de implantação"
+                    label="Implantações Faturadas no Mês"
                     value={brCurrency(model.billedValue)}
                     note={`${brNumber(model.billed)} lançamentos · ${model.billedValueSource}`}
                     icon={CircleDollarSign}
@@ -9721,7 +9861,7 @@ export default function DashboardClient() {
                   }
                 />
                 <KpiCard
-                  label="Total faturado de implantação"
+                  label="Implantações Faturadas no Mês"
                   value={brCurrency(model.billedValue)}
                   note={
                     month === "all"

@@ -182,7 +182,7 @@ test("shows quantity and value billed from implantations of other months", async
   assert.match(dashboard, /const latestImplantationBeforeBilling/);
   assert.match(dashboard, /monthKey\(implantationDate\) !== billingPeriod/);
   assert.match(dashboard, /billedFromOtherMonthsValue/);
-  // O bloco que ficava dentro do KpiCard "Total faturado de implantação"
+  // O bloco que ficava dentro do KpiCard "Implantações Faturadas no Mês"
   // saiu: a mesma informação já aparecia no painel de coorte por mês e na
   // linha por frente, e o card com detalhe deixava a segunda faixa da aba
   // 28% mais alta que a primeira. Os dois lugares que restaram precisam
