@@ -1,3 +1,5 @@
+import { DurableObject } from "cloudflare:workers";
+
 const UPDATE_KEY = "latest";
 
 function json(value, init = {}) {
@@ -14,11 +16,14 @@ function cleanEmail(value) {
     : "Usuário não identificado";
 }
 
-export class DashboardUpdate {
-  constructor(ctx) {
-    this.ctx = ctx;
-  }
-
+// Precisa estender DurableObject: o worker chama object.latest() e
+// object.publish() como métodos (RPC), e o runtime só aceita RPC numa classe
+// declarada assim. Sem isso toda chamada a /api/dashboard-update morria em
+// "The receiving Durable Object does not support RPC" — o HTML continuava
+// servindo normal, então o erro não aparecia na tela, só no contador de
+// exceções do Worker. A classe base já expõe this.ctx e this.env, por isso o
+// construtor próprio sai.
+export class DashboardUpdate extends DurableObject {
   async latest() {
     return (await this.ctx.storage.get(UPDATE_KEY)) ?? null;
   }
