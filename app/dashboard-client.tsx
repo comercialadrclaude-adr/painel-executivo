@@ -1991,7 +1991,7 @@ function faturableStatus(
 function faturableStatusCounts(
   keys: Iterable<string>,
   lookup: Map<string, ConsultaClienteRecord>,
-  serviceAvulsoByConnection: Map<string, number>,
+  billedConnections: Set<string>,
 ) {
   const counts: Record<FaturableStatus, number> = {
     Faturada: 0,
@@ -2002,10 +2002,34 @@ function faturableStatusCounts(
   };
   for (const key of keys) {
     const connection = key.includes("|MAT|") ? key.split("|MAT|")[1] : "";
-    const billed = (serviceAvulsoByConnection.get(connection) ?? 0) > 0;
-    counts[faturableStatus(connection, lookup.get(connection), billed)] += 1;
+    counts[
+      faturableStatus(
+        connection,
+        lookup.get(connection),
+        billedConnections.has(connection),
+      )
+    ] += 1;
   }
   return counts;
+}
+// As matrículas com cobrança lançada, pela mesma regra da aba de
+// Implantações: parcela positiva no Serviço Avulso OU lançamento faturado no
+// Faturamento Implantação, de qualquer frente. Olhar só o Serviço Avulso
+// deixava como "Faturável" matrícula que a aba de Implantações já mostrava
+// como implantação faturada.
+function billedConnectionSet(
+  serviceAvulsoByConnection: Map<string, number>,
+  billingByFrontConnection: Map<string, ImplantationBillingMatch>,
+) {
+  const billed = new Set<string>();
+  serviceAvulsoByConnection.forEach((value, connection) => {
+    if (connection && value > 0) billed.add(connection);
+  });
+  billingByFrontConnection.forEach((match, key) => {
+    const connection = key.slice(key.indexOf("|") + 1);
+    if (connection && match.status === "Faturada") billed.add(connection);
+  });
+  return billed;
 }
 function isGenericTermRequester(value: unknown) {
   const requester = norm(value);
@@ -4575,10 +4599,14 @@ export default function DashboardClient() {
     // O card "Faturável" da aba Vendas conta a MESMA coisa que o da aba VCG,
     // por um recorte um pouco mais largo (sem o filtro de dia do Forms). Ele
     // tem de dizer a mesma verdade: o número grande é o que vai faturar.
+    const billedFaturableConnections = billedConnectionSet(
+      serviceAvulsoByConnection,
+      billingByFrontConnection,
+    );
     const vcgSalesStatus = faturableStatusCounts(
       faturableKeys,
       consultaClienteByConnection,
-      serviceAvulsoByConnection,
+      billedFaturableConnections,
     );
     const vcgFaturableOsKeys = new Set(
       vcgDaySaleRows.map(activityFaturableKey).filter(Boolean),
@@ -4642,13 +4670,12 @@ export default function DashboardClient() {
           // A situação real desta matrícula na base comercial. É ela que diz
           // se o "faturável" do Forms vai mesmo virar cobrança, e as duas
           // colunas que a sustentam viajam junto para dar para conferir. Uma
-          // matrícula já faturada no Serviço Avulso cai em "Faturada" e sai
-          // das outras quatro — encontramos matrícula já faturada contando
-          // como Faturável sem sinalização nenhuma.
+          // matrícula já faturada (Serviço Avulso ou Faturamento
+          // Implantação) cai em "Faturada" e sai das outras quatro.
           status: faturableStatus(
             connection,
             consulta,
-            (serviceAvulsoByConnection.get(connection) ?? 0) > 0,
+            billedFaturableConnections.has(connection),
           ),
           consultaSubCategory: consulta?.subCategory ?? "",
           consultaConnectionStatus: consulta?.connectionStatus ?? "",
@@ -7866,7 +7893,7 @@ export default function DashboardClient() {
           },
           { Indicador: "Apuradas no Forms + Field", Valor: model.vcgFaturable },
           {
-            Indicador: "Já faturada (Serviço Avulso)",
+            Indicador: "Já faturada",
             Valor: model.vcgFaturableBilled,
           },
           { Indicador: "Faturável confirmado", Valor: model.vcgFaturableConfirmed },
@@ -7882,7 +7909,7 @@ export default function DashboardClient() {
           {
             Indicador: "Critério da situação",
             Valor:
-              "Já faturada (parcela lançada no Serviço Avulso) > Provisória de venda (matrícula que não é 9 dígitos começando em 1) > Sem base de consulta > Social (sub-categoria SOCIAL, CAD UNICO, PROJETOS ou BAIXA RENDA) > Ligação provisória > Faturável. As cinco situações são exclusivas e somam as apuradas — uma matrícula já faturada sai das outras quatro e entra só nesta.",
+              "Já faturada (parcela no Serviço Avulso ou lançamento no Faturamento Implantação — a mesma regra da aba de Implantações) > Provisória de venda (matrícula que não é 9 dígitos começando em 1) > Sem base de consulta > Social (sub-categoria SOCIAL, CAD UNICO, PROJETOS ou BAIXA RENDA) > Ligação provisória > Faturável. As cinco situações são exclusivas e somam as apuradas — uma matrícula já faturada sai das outras quatro e entra só nesta.",
           },
           { Indicador: "Só no Forms", Valor: model.vcgFaturableFormsOnly },
           { Indicador: "Só no Field", Valor: model.vcgFaturableFieldOnly },

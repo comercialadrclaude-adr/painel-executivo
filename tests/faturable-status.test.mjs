@@ -32,10 +32,15 @@ vm.runInContext(
       module: ts.ModuleKind.None,
     },
   }).outputText +
-    "\nglobalThis.__out = { faturableStatus, isProvisionalConnectionNumber };",
+    "\nglobalThis.__out = { faturableStatus, isProvisionalConnectionNumber, faturableStatusCounts, billedConnectionSet };",
   context,
 );
-const { faturableStatus, isProvisionalConnectionNumber } = context.__out;
+const {
+  faturableStatus,
+  isProvisionalConnectionNumber,
+  faturableStatusCounts,
+  billedConnectionSet,
+} = context.__out;
 
 const consulta = (subCategory, connectionStatus = "ATIVA") => ({
   subCategory,
@@ -325,10 +330,51 @@ test("classifies each record with the billed flag, so a paid matrícula leaves t
     source.indexOf("status: faturableStatus(\n"),
     source.indexOf("consultaSubCategory: consulta?.subCategory"),
   );
+  assert.match(bloco, /billedFaturableConnections\.has\(connection\),/);
+  // Os dois cards partem do MESMO conjunto de faturadas.
   assert.match(
-    bloco,
-    /\(serviceAvulsoByConnection\.get\(connection\) \?\? 0\) > 0,/,
+    source,
+    /const billedFaturableConnections = billedConnectionSet\(\s*serviceAvulsoByConnection,\s*billingByFrontConnection,\s*\);/,
   );
+  assert.match(
+    source,
+    /faturableStatusCounts\(\s*faturableKeys,\s*consultaClienteByConnection,\s*billedFaturableConnections,\s*\)/,
+  );
+});
+
+test("counts as billed what the Implantações tab counts as billed: Serviço Avulso or Faturamento Implantação", () => {
+  // O card olhava só o Serviço Avulso e deixava como "Faturável" matrícula
+  // que a aba de Implantações já mostrava como implantação faturada VCG.
+  const faturadas = billedConnectionSet(
+    new Map([
+      ["103121399", 1272.96],
+      ["103123072", 0],
+    ]),
+    new Map([
+      ["VCG|103489581", { status: "Faturada", value: 1272.96 }],
+      ["Serviços|103140818", { status: "Faturada", value: 900 }],
+      ["VCG|103283678", { status: "Não faturada", value: 0 }],
+    ]),
+  );
+  assert.deepEqual(
+    [...faturadas].sort(),
+    ["103121399", "103140818", "103489581"],
+  );
+
+  const contagem = faturableStatusCounts(
+    [
+      "2026-09|MAT|103121399",
+      "2026-08|MAT|103489581",
+      "2026-07|MAT|103140818",
+      "2026-07|MAT|103283678",
+    ],
+    new Map([
+      ["103283678", { subCategory: "RESIDENCIAL NORMAL", connectionStatus: "ATIVA" }],
+    ]),
+    faturadas,
+  );
+  assert.equal(contagem.Faturada, 3);
+  assert.equal(contagem["Faturável"], 1);
 });
 
 test("reads the matrícula out of the key, and admits when there is none", () => {

@@ -183,7 +183,7 @@ test("carries the real situation of each matrícula into the sheet", async () =>
   // Faturável, sem sinalização nenhuma disso. "Faturada" tira a matrícula
   // das outras quatro — as cinco situações são exclusivas e somam o apurado.
   assert.equal(
-    valor("Já faturada (Serviço Avulso)") +
+    valor("Já faturada") +
       valor("Faturável confirmado") +
       valor("Social — não fatura") +
       valor("Provisória — a tratar") +
@@ -199,6 +199,7 @@ test("carries the real situation of each matrícula into the sheet", async () =>
   assert.equal(linhas[1]["Sub-Categoria (Consulta Cliente)"], "CAD UNICO");
   assert.match(valor("Critério da situação"), /CAD UNICO/);
   assert.match(valor("Critério da situação"), /Já faturada/);
+  assert.match(valor("Critério da situação"), /Faturamento Implantação/);
   assert.match(valor("Critério da situação"), /exclusivas e somam as apuradas/);
 });
 
