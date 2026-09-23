@@ -44,6 +44,7 @@ async function rodar(records) {
       vcgFaturableProvisional: records.filter((r) => r.status === "Provisória").length,
       vcgFaturableNoLookup:
         records.filter((r) => r.status === "Sem base de consulta").length,
+      vcgFaturableBilled: records.filter((r) => r.status === "Faturada").length,
       // Contadas dos próprios registros: a planilha não pode dizer no Resumo
       // um número que a aba de detalhe não sustenta.
       vcgFaturableFormsOnly: records.filter((r) => r.source === "Só Forms").length,
@@ -87,7 +88,7 @@ async function rodar(records) {
 
 const REGISTROS = [
   { key: "2026-09|MAT|101", connection: "101", source: "Só Forms", month: "2026-09",
-    status: "Faturável", consultaSubCategory: "RESIDENCIAL NORMAL",
+    status: "Faturada", consultaSubCategory: "RESIDENCIAL NORMAL",
     consultaConnectionStatus: "ATIVA",
     date: new Date(2026, 8, 3), city: "", team: "EQUIPE A" },
   { key: "2026-09|MAT|102", connection: "102", source: "Só Field", month: "2026-09",
@@ -178,10 +179,12 @@ test("carries the real situation of each matrícula into the sheet", async () =>
   const valor = (i) => resumo.find((l) => l.Indicador === i)?.Valor;
   const linhas = resultado.linhas(resultado.book, "Matriculas_Faturaveis");
 
-  // As quatro situações também são exclusivas e somam o apurado: o card
-  // promete isso e a planilha tem de sustentar.
+  // Encontramos matrícula que já tinha faturado ainda contando como
+  // Faturável, sem sinalização nenhuma disso. "Faturada" tira a matrícula
+  // das outras quatro — as cinco situações são exclusivas e somam o apurado.
   assert.equal(
-    valor("Faturável confirmado") +
+    valor("Já faturada (Serviço Avulso)") +
+      valor("Faturável confirmado") +
       valor("Social — não fatura") +
       valor("Provisória — a tratar") +
       valor("Sem base de consulta"),
@@ -189,12 +192,13 @@ test("carries the real situation of each matrícula into the sheet", async () =>
   );
   assert.deepEqual(
     Array.from(linhas, (l) => l.Situação),
-    ["Faturável", "Social", "Provisória"],
+    ["Faturada", "Social", "Provisória"],
   );
   // As duas colunas que sustentam a decisão viajam junto, para dar para
   // conferir sem abrir o Consulta Cliente.
   assert.equal(linhas[1]["Sub-Categoria (Consulta Cliente)"], "CAD UNICO");
   assert.match(valor("Critério da situação"), /CAD UNICO/);
+  assert.match(valor("Critério da situação"), /Já faturada/);
   assert.match(valor("Critério da situação"), /exclusivas e somam as apuradas/);
 });
 

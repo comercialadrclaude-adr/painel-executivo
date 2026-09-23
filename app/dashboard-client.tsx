@@ -1950,6 +1950,7 @@ function isProvisionalConnectionNumber(value: string) {
 }
 
 type FaturableStatus =
+  | "Faturada"
   | "Faturável"
   | "Social"
   | "Provisória"
@@ -1958,14 +1959,21 @@ type FaturableStatus =
 // A situação real de uma matrícula faturável, na ordem em que as regras
 // valem. Cada matrícula cai em exatamente uma:
 //
-//   Provisória de venda > Sem base > Social > Ligação provisória > Faturável
+//   Faturada > Provisória de venda > Sem base > Social > Ligação provisória
+//   > Faturável
 //
-// Social vem antes de "ligação provisória" porque a isenção não depende de
-// tratativa: uma ligação Social não passa a faturar por ser tratada.
+// Faturada vem antes de tudo: se já tem parcela lançada no Serviço Avulso, a
+// cobrança é fato consumado, e nenhuma outra regra tem o que dizer sobre uma
+// matrícula que encontramos faturada sem sinalização nenhuma — Social,
+// provisória ou não. Social vem antes de "ligação provisória" porque a
+// isenção não depende de tratativa: uma ligação Social não passa a faturar
+// por ser tratada.
 function faturableStatus(
   connection: string,
   consulta: ConsultaClienteRecord | undefined,
+  billed = false,
 ): FaturableStatus {
+  if (billed) return "Faturada";
   if (isProvisionalConnectionNumber(connection)) return "Provisória";
   if (!consulta) return "Sem base de consulta";
   if (NON_BILLING_SUB_CATEGORIES.has(consulta.subCategory)) return "Social";
@@ -1983,8 +1991,10 @@ function faturableStatus(
 function faturableStatusCounts(
   keys: Iterable<string>,
   lookup: Map<string, ConsultaClienteRecord>,
+  serviceAvulsoByConnection: Map<string, number>,
 ) {
   const counts: Record<FaturableStatus, number> = {
+    Faturada: 0,
     "Faturável": 0,
     Social: 0,
     "Provisória": 0,
@@ -1992,7 +2002,8 @@ function faturableStatusCounts(
   };
   for (const key of keys) {
     const connection = key.includes("|MAT|") ? key.split("|MAT|")[1] : "";
-    counts[faturableStatus(connection, lookup.get(connection))] += 1;
+    const billed = (serviceAvulsoByConnection.get(connection) ?? 0) > 0;
+    counts[faturableStatus(connection, lookup.get(connection), billed)] += 1;
   }
   return counts;
 }
@@ -4567,6 +4578,7 @@ export default function DashboardClient() {
     const vcgSalesStatus = faturableStatusCounts(
       faturableKeys,
       consultaClienteByConnection,
+      serviceAvulsoByConnection,
     );
     const vcgFaturableOsKeys = new Set(
       vcgDaySaleRows.map(activityFaturableKey).filter(Boolean),
@@ -4629,8 +4641,15 @@ export default function DashboardClient() {
           connection,
           // A situação real desta matrícula na base comercial. É ela que diz
           // se o "faturável" do Forms vai mesmo virar cobrança, e as duas
-          // colunas que a sustentam viajam junto para dar para conferir.
-          status: faturableStatus(connection, consulta),
+          // colunas que a sustentam viajam junto para dar para conferir. Uma
+          // matrícula já faturada no Serviço Avulso cai em "Faturada" e sai
+          // das outras quatro — encontramos matrícula já faturada contando
+          // como Faturável sem sinalização nenhuma.
+          status: faturableStatus(
+            connection,
+            consulta,
+            (serviceAvulsoByConnection.get(connection) ?? 0) > 0,
+          ),
           consultaSubCategory: consulta?.subCategory ?? "",
           consultaConnectionStatus: consulta?.connectionStatus ?? "",
           consultaCustomerName: consulta?.customerName ?? "",
@@ -4658,7 +4677,7 @@ export default function DashboardClient() {
           a.source.localeCompare(b.source) ||
           a.connection.localeCompare(b.connection),
       );
-    // As quatro situações são exclusivas e somam o total apurado: cada
+    // As cinco situações são exclusivas e somam o total apurado: cada
     // matrícula faturável do Forms/Field cai em exatamente uma.
     // A verificação cadastral do VCG, medida.
     //
@@ -4818,6 +4837,9 @@ export default function DashboardClient() {
     ).length;
     const vcgFaturableNoLookup = vcgFaturableRecords.filter(
       (record) => record.status === "Sem base de consulta",
+    ).length;
+    const vcgFaturableBilled = vcgFaturableRecords.filter(
+      (record) => record.status === "Faturada",
     ).length;
     // Quantas cidades a consulta alcança hoje. Enquanto for só uma, dizer
     // isso na tela é mais honesto do que deixar "Sem base de consulta"
@@ -6700,6 +6722,7 @@ export default function DashboardClient() {
       vcgFaturableSocial,
       vcgFaturableProvisional,
       vcgFaturableNoLookup,
+      vcgFaturableBilled,
       consultaClienteCityCount,
       otherSales,
       salesTotal,
@@ -7842,6 +7865,10 @@ export default function DashboardClient() {
               vcgDay === "all" ? "Todos os dias" : dateLabel(parseDate(vcgDay)),
           },
           { Indicador: "Apuradas no Forms + Field", Valor: model.vcgFaturable },
+          {
+            Indicador: "Já faturada (Serviço Avulso)",
+            Valor: model.vcgFaturableBilled,
+          },
           { Indicador: "Faturável confirmado", Valor: model.vcgFaturableConfirmed },
           { Indicador: "Social — não fatura", Valor: model.vcgFaturableSocial },
           {
@@ -7855,7 +7882,7 @@ export default function DashboardClient() {
           {
             Indicador: "Critério da situação",
             Valor:
-              "Provisória de venda (matrícula que não é 9 dígitos começando em 1) > Sem base de consulta > Social (sub-categoria SOCIAL, CAD UNICO, PROJETOS ou BAIXA RENDA) > Ligação provisória > Faturável. As quatro situações são exclusivas e somam as apuradas.",
+              "Já faturada (parcela lançada no Serviço Avulso) > Provisória de venda (matrícula que não é 9 dígitos começando em 1) > Sem base de consulta > Social (sub-categoria SOCIAL, CAD UNICO, PROJETOS ou BAIXA RENDA) > Ligação provisória > Faturável. As cinco situações são exclusivas e somam as apuradas — uma matrícula já faturada sai das outras quatro e entra só nesta.",
           },
           { Indicador: "Só no Forms", Valor: model.vcgFaturableFormsOnly },
           { Indicador: "Só no Field", Valor: model.vcgFaturableFieldOnly },
@@ -9594,6 +9621,12 @@ export default function DashboardClient() {
                           </span>
                         </div>
                       ) : null}
+                      <div className="flex items-baseline justify-between gap-3 border-t border-slate-200/80 pt-1.5">
+                        <span className="text-slate-600">Faturadas</span>
+                        <span className="shrink-0 font-bold text-emerald-700 tabular-nums">
+                          {brNumber(model.vcgSalesStatus["Faturada"])}
+                        </span>
+                      </div>
                     </div>
                   }
                   icon={Users}
@@ -12030,11 +12063,12 @@ export default function DashboardClient() {
                           </span>
                         </div>
                       ) : null}
-                      <p className="border-t border-slate-200/80 pt-1.5 leading-relaxed text-slate-500">
-                        {model.consultaClienteCityCount
-                          ? `As quatro situações somam o número grande · consulta cobre ${brNumber(model.consultaClienteCityCount)} cidade${model.consultaClienteCityCount > 1 ? "s" : ""}`
-                          : "Sem a pasta Consulta Cliente, nenhuma matrícula pode ser classificada"}
-                      </p>
+                      <div className="flex items-baseline justify-between gap-3 border-t border-slate-200/80 pt-1.5">
+                        <span className="text-slate-600">Faturadas</span>
+                        <span className="shrink-0 font-bold text-emerald-700 tabular-nums">
+                          {brNumber(model.vcgFaturableBilled)}
+                        </span>
+                      </div>
                     </div>
                   }
                   action={
@@ -12166,7 +12200,7 @@ export default function DashboardClient() {
                                 {item.name === "Faturável" &&
                                 item.uniqueMatriculas !== null ? (
                                   <span className="mt-0.5 block text-[10px] font-normal text-slate-500">
-                                    {brNumber(model.vcgFaturableConfirmed)} faturáveis · {brNumber(model.vcgFaturableSocial)} Social · {brNumber(model.vcgFaturableProvisional)} a tratar
+                                    {brNumber(model.vcgFaturableConfirmed)} faturáveis · {brNumber(model.vcgFaturableSocial)} Social · {brNumber(model.vcgFaturableProvisional)} a tratar · {brNumber(model.vcgFaturableBilled)} faturadas
                                   </span>
                                 ) : null}
                               </span>

@@ -274,6 +274,63 @@ test("the sales card shows the same figure the total adds up", () => {
   );
 });
 
+// Encontramos matrícula que já tinha parcela lançada no Serviço Avulso
+// contando ainda como Faturável, sem sinalização nenhuma disso no painel.
+// "Faturada" tem de tirar a matrícula das outras quatro, não somar-se a
+// elas — senão a conta do card passa a dar mais que o apurado.
+test("puts \"Faturada\" ahead of every other situação, since real billing is ground truth", () => {
+  // Já faturada tira a matrícula de onde quer que ela estivesse: provisória
+  // de venda, sem base, Social ou ligação provisória.
+  assert.equal(faturableStatus("92602642990", undefined, true), "Faturada");
+  assert.equal(faturableStatus("103999999", undefined, true), "Faturada");
+  assert.equal(
+    faturableStatus("103123149", consulta("SOCIAL"), true),
+    "Faturada",
+  );
+  assert.equal(
+    faturableStatus(
+      "103123149",
+      consulta("RESIDENCIAL NORMAL", "PROVISORIA"),
+      true,
+    ),
+    "Faturada",
+  );
+  assert.equal(
+    faturableStatus("103123149", consulta("RESIDENCIAL NORMAL"), true),
+    "Faturada",
+  );
+  // Sem cobrança lançada, cada uma continua na sua situação de sempre.
+  assert.equal(
+    faturableStatus("103123149", consulta("SOCIAL"), false),
+    "Social",
+  );
+});
+
+test("both faturável cards show a fifth line for what is already billed, without leaking to the neighbour", () => {
+  const vendas = cardFaturavel("Users");
+  assert.match(vendas, /Faturadas/);
+  assert.match(vendas, /brNumber\(model\.vcgSalesStatus\["Faturada"\]\)/);
+
+  const vcg = cardFaturavel("CircleDollarSign");
+  assert.match(vcg, /Faturadas/);
+  assert.match(vcg, /brNumber\(model\.vcgFaturableBilled\)/);
+
+  // Nenhum dos dois lê o campo "já faturada" do vizinho.
+  assert.ok(!/vcgFaturableBilled/.test(vendas));
+  assert.ok(!/vcgSalesStatus\["Faturada"\]/.test(vcg));
+});
+
+test("classifies each record with the billed flag, so a paid matrícula leaves the other four", () => {
+  const bloco = source.slice(
+    source.indexOf("status: faturableStatus(\n"),
+    source.indexOf("consultaSubCategory: consulta?.subCategory"),
+  );
+  assert.match(
+    bloco,
+    /\(serviceAvulsoByConnection\.get\(connection\) \?\? 0\) > 0,/,
+  );
+});
+
 test("reads the matrícula out of the key, and admits when there is none", () => {
   const contador = source.slice(
     source.indexOf("function faturableStatusCounts"),
