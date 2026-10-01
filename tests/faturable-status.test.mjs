@@ -221,26 +221,25 @@ test("classifies every card's own population, not the neighbour's number", () =>
 
   const vendas = cardFaturavel("Users");
   assert.match(vendas, /value=\{brNumber\(model\.vcgSales\)\}/);
-  assert.match(vendas, /brNumber\(model\.vcgSalesStatus\["Faturável"\]\)/);
+  assert.match(vendas, /brNumber\(model\.vcgSalesStatus\["Faturada"\]\)/);
   assert.match(vendas, /brNumber\(model\.vcgSalesStatus\.Social\)/);
-  assert.match(vendas, /brNumber\(model\.vcgSalesStatus\["Provisória"\]\)/);
+  assert.match(vendas, /brNumber\(model\.vcgSalesBacklog\)/);
 
   const vcg = cardFaturavel("CircleDollarSign");
   assert.match(vcg, /value=\{brNumber\(model\.vcgFaturable\)\}/);
-  assert.match(vcg, /brNumber\(model\.vcgFaturableConfirmed\)/);
+  assert.match(vcg, /brNumber\(model\.vcgFaturableBilled\)/);
   assert.match(vcg, /brNumber\(model\.vcgFaturableSocial\)/);
-  assert.match(vcg, /brNumber\(model\.vcgFaturableProvisional\)/);
+  assert.match(vcg, /brNumber\(model\.vcgFaturableBacklog\)/);
   // Nenhum dos dois pode ler o campo do vizinho.
   assert.ok(!/vcgFaturable/.test(vendas));
   assert.ok(!/vcgSalesStatus/.test(vcg));
 });
 
-test("both faturável cards show the figure the total adds up", () => {
-  // Os dois cards prometem quatro situações no rodapé. Com o confirmado no
-  // número grande só duas apareciam — a terceira era o próprio número grande
-  // e a quarta some quando é zero, então a soma não dava para refazer na
-  // tela. O número grande passa a ser o apurado, que é também o que o Total
-  // de vendas soma, e as quatro situações descem juntas para o detalhe.
+test("both faturável cards split the total into Faturadas, Social and Backlog", () => {
+  // O número grande é o apurado, que é também o que o Total de vendas soma.
+  // O detalhe o abre em três partes que somam ele: o que já faturou, o que
+  // tem o impedimento de Social e o backlog — tudo o mais, que ainda falta
+  // faturar (faturável confirmada, provisória e sem base de consulta).
   for (const icone of ["Users", "CircleDollarSign"]) {
     const card = cardFaturavel(icone);
     assert.match(
@@ -248,16 +247,20 @@ test("both faturável cards show the figure the total adds up", () => {
       /entra inteiro no Total de vendas/,
       `${icone}: o card não diz que o número grande entra no total`,
     );
-    assert.match(
-      card,
-      /Faturável · confirmado/,
-      `${icone}: o confirmado sumiu do detalhe`,
-    );
-    assert.ok(
-      card.indexOf("Faturável · confirmado") < card.indexOf("Social · não fatura"),
-      `${icone}: o confirmado deveria abrir o detalhe`,
-    );
+    const faturadas = card.indexOf(">Faturadas<");
+    const social = card.indexOf("Social · não fatura");
+    const backlog = card.indexOf("Backlog · a faturar");
+    assert.ok(faturadas > 0 && social > faturadas && backlog > social, `${icone}: ordem do detalhe`);
+    assert.doesNotMatch(card, /Faturável · confirmado|Provisória · a tratar/);
   }
+  assert.match(
+    source,
+    /const vcgFaturableBacklog =\s*vcgFaturableConfirmed \+ vcgFaturableProvisional \+ vcgFaturableNoLookup;/,
+  );
+  assert.match(
+    source,
+    /const vcgSalesBacklog =\s*vcgSalesStatus\["Faturável"\] \+\s*vcgSalesStatus\["Provisória"\] \+\s*vcgSalesStatus\["Sem base de consulta"\];/,
+  );
 });
 
 test("the sales card shows the same figure the total adds up", () => {

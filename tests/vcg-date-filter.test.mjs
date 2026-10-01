@@ -37,10 +37,10 @@ test("shows only the consolidated unique VCG registrations", async () => {
   assert.match(dashboard, /const vcgFaturableFormKeys = new Set/);
   assert.match(dashboard, /const vcgFaturableOverlap =/);
   // O número grande do card é o apurado, que é o que o Total de vendas soma.
-  // Quanto disso vai mesmo faturar abre no detalhe, junto com Social e
-  // provisórias — as três somam o número grande na própria tela.
+  // O detalhe o abre em Faturadas, Social e Backlog — as três somam o número
+  // grande na própria tela.
   assert.match(dashboard, /value=\{brNumber\(model\.vcgFaturable\)\}/);
-  assert.match(dashboard, /brNumber\(model\.vcgFaturableConfirmed\)/);
+  assert.match(dashboard, /brNumber\(model\.vcgFaturableBacklog\)/);
   assert.match(dashboard, /apuradas no Forms \+ Field/);
   assert.doesNotMatch(dashboard, /label="Faturáveis do Forms/);
   assert.doesNotMatch(dashboard, /label="Faturáveis base Field"/);
@@ -64,7 +64,7 @@ test("shows Forms improvements as the requested horizontal ranking", async () =>
   // A linha "Faturável" detalha a SITUAÇÃO de cada matrícula, não mais a
   // origem. A origem responde "de onde veio", e quem lê o ranking quer saber
   // "quanto disso vai faturar" — a repartição por fonte continua no Excel.
-  assert.match(panel, /faturáveis · .*Social · .*a tratar/);
+  assert.match(panel, /faturadas · .*Social · .*backlog/);
   assert.match(panel, /model\.formServicesVisible\.map/);
   assert.match(
     dashboard,

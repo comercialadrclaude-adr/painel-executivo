@@ -45,7 +45,7 @@ function reportData(overrides = {}) {
     ],
     vcg: {
       visited: 1069, results: 171, effectiveness: 0.16, faturable: 62,
-      billed: 14, confirmed: 11, social: 32, provisional: 5, noLookup: 0,
+      billed: 14, social: 32, backlog: 16,
       teams: [{ name: "RIOVCGVENIN 001", visited: 226, results: 44, effectiveness: 0.195 }],
     },
     insights: {
@@ -131,9 +131,9 @@ test("keeps the implantation situation per front, with Social as a share of what
   );
   assert.ok(implantacoes.length > 0);
   assert.doesNotMatch(implantacoes, /<th[^>]*>Backlog<\/th>/);
-  // Venda faturável VCG: quantidade, Social e o backlog (faturável +
-  // provisória + sem base de consulta).
-  assert.match(text, /Venda faturável VCG Quantidade de venda Social Backlog 62 32 16/);
+  // Venda faturável VCG: quantidade, faturadas, Social e o backlog
+  // (faturável + provisória + sem base de consulta) — as três somam 62.
+  assert.match(text, /Venda faturável VCG Quantidade de venda Faturadas Social Backlog 62 14 32 16/);
   assert.match(text, /Resultado 171/);
   assert.doesNotMatch(text, /Resultados do Forms/);
   assert.match(text, /RIOVCGVENIN 001 226 44 19,5%/);
@@ -172,6 +172,7 @@ test("feeds the PDF from the same fields as the dashboard cards", () => {
     ["terms", "model.goalReferenceTotals.termos"],
     ["implanted", "model.implServices"],
     ["implanted", "model.implVcg"],
+    ["backlog", "model.vcgFaturableBacklog"],
   ])
     assert.match(body, new RegExp(`${field}: ${source.replace(".", "\\.")},`));
 });

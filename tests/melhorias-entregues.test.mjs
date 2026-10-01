@@ -337,7 +337,8 @@ const MELHORIAS = [
         "NON_BILLING_SUB_CATEGORIES",
         "function faturableStatus(",
         '"Consulta Cliente"',
-        "Faturável · confirmado",
+        // O card agrupa faturável, provisória e sem base em "Backlog".
+        "Backlog · a faturar",
         "Sem base de consulta",
       ),
   },

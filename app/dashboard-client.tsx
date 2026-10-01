@@ -43,6 +43,7 @@ import {
   LabelList,
   Legend,
   Line,
+  ReferenceLine,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -431,6 +432,41 @@ function remainingBusinessDays(now = new Date()) {
     date.setDate(date.getDate() + 1);
   }
   return total;
+}
+// Dias úteis (segunda a sexta) do mês "AAAA-MM". É o divisor da meta diária:
+// a meta do mês distribuída só pelos dias em que a equipe trabalha.
+function businessDaysInMonth(key: string) {
+  const [year, month] = key.split("-").map(Number);
+  if (!year || !month) return 0;
+  let total = 0;
+  const date = new Date(year, month - 1, 1);
+  while (date.getMonth() === month - 1) {
+    const weekday = date.getDay();
+    if (weekday !== 0 && weekday !== 6) total += 1;
+    date.setDate(date.getDate() + 1);
+  }
+  return total;
+}
+function dailyGoalValue(goal: number | null, monthKeyValue: string) {
+  const days = businessDaysInMonth(monthKeyValue);
+  return goal !== null && goal > 0 && days ? goal / days : null;
+}
+// Agrupa por dia (AAAA-MM-DD) quantos itens de cada frente caíram nele. A
+// soma das colunas é, por construção, o número do card que conta os mesmos
+// itens.
+function dailyProductionSeries(
+  items: { day: string; front: "services" | "vcg" }[],
+) {
+  const byDay = new Map<string, { day: string; services: number; vcg: number }>();
+  items.forEach(({ day, front }) => {
+    if (!day) return;
+    const current = byDay.get(day) ?? { day, services: 0, vcg: 0 };
+    current[front] += 1;
+    byDay.set(day, current);
+  });
+  return [...byDay.values()]
+    .sort((a, b) => a.day.localeCompare(b.day))
+    .map((row) => ({ ...row, total: row.services + row.vcg }));
 }
 
 const OTHER_CHANNEL_SERVICES = new Set(
@@ -3444,6 +3480,126 @@ function FrontSplit({
     </div>
   );
 }
+// A linha tracejada da meta diária, comum aos três gráficos de produção.
+function dailyGoalLine(dailyGoal: number | null) {
+  return dailyGoal !== null ? (
+    <ReferenceLine
+      y={dailyGoal}
+      stroke="#DC2626"
+      strokeDasharray="6 4"
+      strokeWidth={2}
+      ifOverflow="extendDomain"
+      label={{
+        value: `Meta diária: ${brDecimal(dailyGoal)}`,
+        position: "insideTopRight",
+        fill: "#B91C1C",
+        fontSize: 11,
+        fontWeight: 700,
+      }}
+    />
+  ) : null;
+}
+// Realizado por dia, com as duas frentes empilhadas — a altura da coluna é o
+// total do dia, que é o que se compara com a meta diária.
+function DailyGoalChart({
+  data,
+  servicesLabel,
+  vcgLabel,
+  dailyGoal,
+  totals,
+}: {
+  data: { day: string; services: number; vcg: number; total: number }[];
+  servicesLabel: string;
+  vcgLabel: string;
+  dailyGoal: number | null;
+  totals: { services: number; vcg: number; total: number };
+}) {
+  return (
+    <>
+      <div className="h-[280px] w-full sm:h-[320px]">
+        <ResponsiveContainer width="100%" height="100%">
+          <BarChart
+            data={data}
+            margin={{ top: 16, right: 8, left: -18, bottom: 0 }}
+            barCategoryGap="22%"
+          >
+            <CartesianGrid strokeDasharray="3 3" vertical={false} />
+            <XAxis
+              dataKey="day"
+              tickFormatter={(value) => {
+                const day = String(value);
+                return `${day.slice(8, 10)}/${day.slice(5, 7)}`;
+              }}
+              minTickGap={18}
+              tickLine={false}
+              axisLine={false}
+            />
+            <YAxis allowDecimals={false} tickLine={false} axisLine={false} />
+            <Tooltip
+              labelFormatter={(value) => dateLabel(parseDate(String(value)))}
+              formatter={(value, name) => [brNumber(Number(value)), name]}
+              cursor={{ fill: "#E2E8F0", opacity: 0.45 }}
+            />
+            <Legend verticalAlign="top" align="right" iconType="circle" />
+            <Bar
+              isAnimationActive={false}
+              dataKey="services"
+              name={servicesLabel}
+              stackId="dia"
+              fill="#146B88"
+              maxBarSize={44}
+            />
+            <Bar
+              isAnimationActive={false}
+              dataKey="vcg"
+              name={vcgLabel}
+              stackId="dia"
+              fill="#10B981"
+              radius={[5, 5, 0, 0]}
+              maxBarSize={44}
+            >
+              <LabelList
+                dataKey="total"
+                position="top"
+                formatter={(value) =>
+                  Number(value) > 0 ? brNumber(Number(value)) : ""
+                }
+                className="fill-[#0B3B66] text-[10px] font-bold"
+              />
+            </Bar>
+            {dailyGoalLine(dailyGoal)}
+          </BarChart>
+        </ResponsiveContainer>
+      </div>
+      <div className="mt-3 grid grid-cols-2 gap-2 border-t border-slate-200 pt-3 text-center sm:grid-cols-4">
+        <div>
+          <p className="text-xs text-slate-500">{servicesLabel}</p>
+          <p className="text-lg font-bold text-[#146B88]">
+            {brNumber(totals.services)}
+          </p>
+        </div>
+        <div>
+          <p className="text-xs text-slate-500">{vcgLabel}</p>
+          <p className="text-lg font-bold text-emerald-600">
+            {brNumber(totals.vcg)}
+          </p>
+        </div>
+        <div>
+          <p className="text-xs text-slate-500">Total</p>
+          <p className="text-lg font-bold text-[#0B3B66]">
+            {brNumber(totals.total)}
+          </p>
+        </div>
+        <div>
+          <p className="text-xs text-slate-500">Meta diária</p>
+          <p className="text-lg font-bold text-red-700">
+            {dailyGoal !== null ? brDecimal(dailyGoal) : "—"}
+          </p>
+        </div>
+      </div>
+    </>
+  );
+}
 function Panel({
   title,
   subtitle,
@@ -4910,6 +5066,15 @@ export default function DashboardClient() {
     const vcgFaturableBilled = vcgFaturableRecords.filter(
       (record) => record.status === "Faturada",
     ).length;
+    // Backlog da venda faturável: o que ainda não foi faturado e não tem o
+    // impedimento de Social — a faturável confirmada, a provisória e a que
+    // ainda não tem base de consulta. Faturadas + Social + Backlog = total.
+    const vcgFaturableBacklog =
+      vcgFaturableConfirmed + vcgFaturableProvisional + vcgFaturableNoLookup;
+    const vcgSalesBacklog =
+      vcgSalesStatus["Faturável"] +
+      vcgSalesStatus["Provisória"] +
+      vcgSalesStatus["Sem base de consulta"];
     // Quantas cidades a consulta alcança hoje. Enquanto for só uma, dizer
     // isso na tela é mais honesto do que deixar "Sem base de consulta"
     // parecer um erro de cadastro.
@@ -5131,6 +5296,42 @@ export default function DashboardClient() {
       : 0;
     const avgImplVcgDay = implVcgDays ? implVcg / implVcgDays : 0;
     const avgSalesDay = finalizedDays ? salesTotal / finalizedDays : 0;
+    // As mesmas linhas que os cards contam, cada uma no seu dia: a venda
+    // comercial por O.S. e a faturável por chave única (mês + matrícula), na
+    // data da O.S. ou da resposta do Forms que a trouxe.
+    const salesDailyProduction = dailyProductionSeries([
+      ...commercialRows.map((row) => ({
+        day: dateKey(activityDate(row)),
+        front: "services" as const,
+      })),
+      ...[...faturableSourceByKey.values()].map(({ row, source }) => ({
+        day: dateKey(source === "Atividades" ? activityDate(row) : formDate(row)),
+        front: "vcg" as const,
+      })),
+    ]);
+    // Implantação conta matrícula distinta: cada uma entra uma vez, no
+    // primeiro dia em que foi implantada na frente.
+    const firstImplantationDays = (rows: Row[]) => {
+      const days = new Map<string, string>();
+      rows.forEach((row) => {
+        const connection = implantationMatricula(row);
+        const day = dateKey(activityDate(row));
+        if (!connection || !day) return;
+        const current = days.get(connection);
+        if (!current || day < current) days.set(connection, day);
+      });
+      return [...days.values()];
+    };
+    const implantationDailyProduction = dailyProductionSeries([
+      ...firstImplantationDays(implServicesRows).map((day) => ({
+        day,
+        front: "services" as const,
+      })),
+      ...firstImplantationDays(implVcgRows).map((day) => ({
+        day,
+        front: "vcg" as const,
+      })),
+    ]);
 
     // O Serviço Avulso é a fonte do valor faturado no mês. A referência de
     // leitura define o período de faturamento, independentemente do mês em que
@@ -6716,6 +6917,15 @@ export default function DashboardClient() {
       implantacao: goalTotalValue(goalEntries, goalReferenceMonth, "implantacao"),
       termos: goalTotalValue(goalEntries, goalReferenceMonth, "termos"),
     };
+    // Meta diária = meta do mês ÷ dias úteis do mês (segunda a sexta).
+    const dailyGoals = {
+      venda: dailyGoalValue(goalReferenceTotals.venda, goalReferenceMonth),
+      implantacao: dailyGoalValue(
+        goalReferenceTotals.implantacao,
+        goalReferenceMonth,
+      ),
+      termos: dailyGoalValue(goalReferenceTotals.termos, goalReferenceMonth),
+    };
     const selectedGoalFront =
       front === "all"
         ? null
@@ -6792,6 +7002,8 @@ export default function DashboardClient() {
       vcgFaturableProvisional,
       vcgFaturableNoLookup,
       vcgFaturableBilled,
+      vcgFaturableBacklog,
+      vcgSalesBacklog,
       consultaClienteCityCount,
       otherSales,
       salesTotal,
@@ -6810,6 +7022,9 @@ export default function DashboardClient() {
       termVcg: appliedVcg,
       termsProduced: appliedTotal,
       termDailyProduction,
+      salesDailyProduction,
+      implantationDailyProduction,
+      dailyGoals,
       adjustedAppliedEnabled,
       billed,
       notBilled,
@@ -7229,10 +7444,8 @@ export default function DashboardClient() {
         effectiveness: model.effectiveness,
         faturable: model.vcgFaturable,
         billed: model.vcgFaturableBilled,
-        confirmed: model.vcgFaturableConfirmed,
         social: model.vcgFaturableSocial,
-        provisional: model.vcgFaturableProvisional,
-        noLookup: model.vcgFaturableNoLookup,
+        backlog: model.vcgFaturableBacklog,
         teams: model.teams.map((team) => ({
           name: team.team,
           visited: team.visited,
@@ -9716,9 +9929,8 @@ export default function DashboardClient() {
                 />
                 {/* O número grande aqui é o mesmo que o Total de vendas soma:
                     a venda existe assim que é apurada, independente de já poder
-                    ser cobrada. Quanto disso vira cobrança é o detalhe abaixo —
-                    mostrar só o confirmado no topo fazia o card parecer não
-                    fechar com o total. */}
+                    ser cobrada. Quanto disso vira cobrança é o detalhe abaixo:
+                    Faturadas + Social + Backlog somam o número grande. */}
                 <KpiCard
                   label="Venda Faturável"
                   value={brNumber(model.vcgSales)}
@@ -9726,11 +9938,9 @@ export default function DashboardClient() {
                   detail={
                     <div className="space-y-1.5 text-xs">
                       <div className="flex items-baseline justify-between gap-3">
-                        <span className="text-slate-600">
-                          Faturável · confirmado
-                        </span>
+                        <span className="text-slate-600">Faturadas</span>
                         <span className="shrink-0 font-bold text-emerald-700 tabular-nums">
-                          {brNumber(model.vcgSalesStatus["Faturável"])}
+                          {brNumber(model.vcgSalesStatus["Faturada"])}
                         </span>
                       </div>
                       <div className="flex items-baseline justify-between gap-3">
@@ -9743,26 +9953,10 @@ export default function DashboardClient() {
                       </div>
                       <div className="flex items-baseline justify-between gap-3">
                         <span className="text-slate-600">
-                          Provisória · a tratar
+                          Backlog · a faturar
                         </span>
                         <span className="shrink-0 font-bold text-[#0B3B66] tabular-nums">
-                          {brNumber(model.vcgSalesStatus["Provisória"])}
-                        </span>
-                      </div>
-                      {model.vcgSalesStatus["Sem base de consulta"] ? (
-                        <div className="flex items-baseline justify-between gap-3">
-                          <span className="text-slate-600">
-                            Sem base de consulta
-                          </span>
-                          <span className="shrink-0 font-bold text-slate-500 tabular-nums">
-                            {brNumber(model.vcgSalesStatus["Sem base de consulta"])}
-                          </span>
-                        </div>
-                      ) : null}
-                      <div className="flex items-baseline justify-between gap-3 border-t border-slate-200/80 pt-1.5">
-                        <span className="text-slate-600">Faturadas</span>
-                        <span className="shrink-0 font-bold text-emerald-700 tabular-nums">
-                          {brNumber(model.vcgSalesStatus["Faturada"])}
+                          {brNumber(model.vcgSalesBacklog)}
                         </span>
                       </div>
                     </div>
@@ -9776,6 +9970,22 @@ export default function DashboardClient() {
                   icon={Target}
                 />
               </div>
+              <Panel
+                title="Vendas por dia"
+                subtitle="Venda Comercial + Faturável realizada em cada dia · linha tracejada: meta diária (meta do mês ÷ dias úteis)"
+              >
+                <DailyGoalChart
+                  data={model.salesDailyProduction}
+                  servicesLabel="Comercial"
+                  vcgLabel="Faturável"
+                  dailyGoal={model.dailyGoals.venda}
+                  totals={{
+                    services: model.commercial,
+                    vcg: model.vcgSales,
+                    total: model.salesTotal,
+                  }}
+                />
+              </Panel>
 
               <div className="grid gap-5">
                 <Panel
@@ -10042,6 +10252,22 @@ export default function DashboardClient() {
                   icon={CircleDollarSign}
                 />
               </div>
+              <Panel
+                title="Implantações por dia"
+                subtitle="Matrícula distinta implantada em cada dia, Serviços + VCG · linha tracejada: meta diária (meta do mês ÷ dias úteis)"
+              >
+                <DailyGoalChart
+                  data={model.implantationDailyProduction}
+                  servicesLabel="Serviços"
+                  vcgLabel="VCG"
+                  dailyGoal={model.dailyGoals.implantacao}
+                  totals={{
+                    services: model.implServices,
+                    vcg: model.implVcg,
+                    total: model.implantationTotal,
+                  }}
+                />
+              </Panel>
               <div className="grid gap-5">
                 <Panel
                   step="O que foi implantado"
@@ -11084,6 +11310,7 @@ export default function DashboardClient() {
                             className="fill-emerald-700 text-[10px] font-bold"
                           />
                         </Bar>
+                        {dailyGoalLine(model.dailyGoals.termos)}
                       </BarChart>
                     </ResponsiveContainer>
                   </div>
@@ -12152,11 +12379,8 @@ export default function DashboardClient() {
                   tone="green"
                 />
                 {/* Mesma leitura do card da aba de Vendas: o número grande é o
-                    que entra no Total de vendas, e o confirmado é a primeira
-                    linha do detalhe. Enquanto o confirmado ficava no topo, o
-                    rodapé prometia quatro situações e só mostrava duas — a
-                    terceira era o próprio número grande e a quarta some quando
-                    é zero, então ninguém conseguia refazer a soma na tela. */}
+                    que entra no Total de vendas, e o detalhe o abre em
+                    Faturadas + Social + Backlog, que somam o número grande. */}
                 <KpiCard
                   label="Venda Faturável"
                   value={brNumber(model.vcgFaturable)}
@@ -12166,11 +12390,9 @@ export default function DashboardClient() {
                   detail={
                     <div className="space-y-1.5 text-xs">
                       <div className="flex items-baseline justify-between gap-3">
-                        <span className="text-slate-600">
-                          Faturável · confirmado
-                        </span>
+                        <span className="text-slate-600">Faturadas</span>
                         <span className="shrink-0 font-bold text-emerald-700 tabular-nums">
-                          {brNumber(model.vcgFaturableConfirmed)}
+                          {brNumber(model.vcgFaturableBilled)}
                         </span>
                       </div>
                       <div className="flex items-baseline justify-between gap-3">
@@ -12183,26 +12405,10 @@ export default function DashboardClient() {
                       </div>
                       <div className="flex items-baseline justify-between gap-3">
                         <span className="text-slate-600">
-                          Provisória · a tratar
+                          Backlog · a faturar
                         </span>
                         <span className="shrink-0 font-bold text-[#0B3B66] tabular-nums">
-                          {brNumber(model.vcgFaturableProvisional)}
-                        </span>
-                      </div>
-                      {model.vcgFaturableNoLookup ? (
-                        <div className="flex items-baseline justify-between gap-3">
-                          <span className="text-slate-600">
-                            Sem base de consulta
-                          </span>
-                          <span className="shrink-0 font-bold text-slate-500 tabular-nums">
-                            {brNumber(model.vcgFaturableNoLookup)}
-                          </span>
-                        </div>
-                      ) : null}
-                      <div className="flex items-baseline justify-between gap-3 border-t border-slate-200/80 pt-1.5">
-                        <span className="text-slate-600">Faturadas</span>
-                        <span className="shrink-0 font-bold text-emerald-700 tabular-nums">
-                          {brNumber(model.vcgFaturableBilled)}
+                          {brNumber(model.vcgFaturableBacklog)}
                         </span>
                       </div>
                     </div>
@@ -12336,7 +12542,7 @@ export default function DashboardClient() {
                                 {item.name === "Faturável" &&
                                 item.uniqueMatriculas !== null ? (
                                   <span className="mt-0.5 block text-[10px] font-normal text-slate-500">
-                                    {brNumber(model.vcgFaturableConfirmed)} faturáveis · {brNumber(model.vcgFaturableSocial)} Social · {brNumber(model.vcgFaturableProvisional)} a tratar · {brNumber(model.vcgFaturableBilled)} faturadas
+                                    {brNumber(model.vcgFaturableBilled)} faturadas · {brNumber(model.vcgFaturableSocial)} Social · {brNumber(model.vcgFaturableBacklog)} backlog
                                   </span>
                                 ) : null}
                               </span>
