@@ -23,43 +23,41 @@ function loadSummaryReport() {
 
 function reportData(overrides = {}) {
   return {
-    generatedAt: new Date(2026, 8, 9, 17, 46),
+    generatedAt: new Date(2026, 9, 1, 9, 38),
     periodNoun: "mês",
     filters: ["Período: set/26", "Cidade: Todas as 12 cidades", "Frente: Todas as frentes"],
-    businessDaysRemaining: 15,
-    goals: [
-      { label: "Vendas · Comercial", goal: 253, actual: 61 },
-      { label: "Vendas · VCG", goal: 0, actual: 12 },
-      { label: "Termos · VCG", goal: null, actual: 7 },
-    ],
-    otherChannelSales: 3,
-    implantation: {
-      fronts: [
-        { name: "Serviços", billed: 15, social: 15, backlog: 3, withoutRegistration: 0, value: 21876.48 },
-        { name: "VCG", billed: 2, social: 1, backlog: 1, withoutRegistration: 33, value: 2545.92 },
-      ],
-      billedLaunches: 147,
-      billedValue: 204061.9,
+    businessDaysRemaining: 22,
+    production: {
+      sales: { services: 215, vcg: 62, total: 277 },
+      implantation: { services: 214, vcg: 141, total: 355 },
+      terms: { services: 334, vcg: 50, total: 384 },
+      otherChannelSales: 17,
+    },
+    billing: {
+      implantationValue: 204061.9,
+      implantationLaunches: 147,
+      termsValue: 533997.84,
+      termsCount: 180,
       otherMonths: [
-        { name: "Serviços", connections: 4, installments: 0, value: 6400.5 },
-        { name: "VCG", connections: 6, installments: 3, value: 4238.74 },
+        { name: "Serviços", connections: 2, installments: 0, value: 2943.36 },
+        { name: "VCG", connections: 9, installments: 1, value: 7726.54 },
       ],
     },
-    terms: {
-      appliedBilled: 0, appliedBilledValue: 0, billedInPeriod: 4, billedInPeriodValue: 18494.34,
-      waitingOnTime: 1, waitingExpired: 0, noStatus: 48, cancelled: 0, exempt: 25, billable: 48,
-    },
+    implantationFronts: [
+      { name: "Serviços", billed: 115, social: 78, backlog: 11, withoutRegistration: 0 },
+      { name: "VCG", billed: 20, social: 15, backlog: 6, withoutRegistration: 82 },
+    ],
     vcg: {
-      visited: 319, results: 36, effectiveness: 0.113, faturable: 51,
-      billed: 8, confirmed: 10, social: 12, provisional: 21, noLookup: 0,
-      teams: [{ name: "RIOVCGVENIN 001", visited: 65, results: 12, effectiveness: 0.185 }],
+      visited: 1069, results: 171, effectiveness: 0.16, faturable: 62,
+      billed: 14, confirmed: 11, social: 32, provisional: 5, noLookup: 0,
+      teams: [{ name: "RIOVCGVENIN 001", visited: 226, results: 44, effectiveness: 0.195 }],
     },
     insights: {
-      recoverableCases: 37,
-      recoverableRevenue: 53961.98,
-      conversionOpportunity: 22,
-      actions: [{ priority: "Alta", title: "Converter backlog em faturamento", impact: "R$ 5.833,73 estimados." }],
-      citiesBelowAverage: [{ name: "Aperibé", value: 5 }],
+      recoverableCases: 99,
+      recoverableRevenue: 141033.02,
+      conversionOpportunity: 85,
+      actions: [{ priority: "Alta", title: "Converter backlog em faturamento", impact: "R$ 24.217,79 estimados." }],
+      citiesBelowAverage: [{ name: "Cordeiro", value: 24 }],
     },
     ...overrides,
   };
@@ -67,16 +65,15 @@ function reportData(overrides = {}) {
 
 const textOf = (html) => html.replace(/<style>[\s\S]*?<\/style>/, "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
 
-test("builds the PDF as a numbers-only summary, one section per tab", () => {
+test("builds the PDF as a numbers-only summary, one section per subject", () => {
   const { buildSummaryReportHtml } = loadSummaryReport();
   const html = buildSummaryReportHtml(reportData(), "Resumo_Executivo_2026-09");
   // Sem gráficos: nada de imagem, SVG ou canvas no relatório.
   assert.doesNotMatch(html, /<(svg|img|canvas)\b/i);
   const headings = [...html.matchAll(/<h2>([^<]+)<\/h2>/g)].map((match) => match[1]);
   assert.deepEqual(headings, [
-    "Metas e realizado",
-    "Implantação e faturamento",
-    "Termos",
+    "Produção do mês",
+    "Faturamento",
     "Cadastro e Venda VCG",
     "Oportunidades e plano de ação",
   ]);
@@ -84,60 +81,43 @@ test("builds the PDF as a numbers-only summary, one section per tab", () => {
   assert.match(html, /@page \{ size: A4 portrait/);
 });
 
-test("says how far each front is from its goal", () => {
+test("shows only what was done, without goals, attainment or status", () => {
   const { buildSummaryReportHtml } = loadSummaryReport();
   const text = textOf(buildSummaryReportHtml(reportData(), "t"));
-  assert.match(text, /Vendas · Comercial 253 61 24,11% Faltam 192/);
-  // Meta zero não vira divisão por zero; meta ausente é dita como ausente.
-  assert.match(text, /Vendas · VCG 0 12 — Superou em 12/);
-  assert.match(text, /Termos · VCG — 7 — Sem meta no Metas\.xlsx/);
-  assert.match(text, /Vendas de outros canais: 3/);
+  assert.match(text, /Vendas 215 62 277/);
+  assert.match(text, /Implantações 214 141 355/);
+  assert.match(text, /Termos aplicados 334 50 384/);
+  assert.match(text, /Vendas de outros canais: 17/);
+  assert.doesNotMatch(text, /Meta|Atingimento|Faltam|Superou/);
 });
 
-test("does not repeat what the goals table already shows", () => {
-  const { buildSummaryReportHtml } = loadSummaryReport();
-  const html = buildSummaryReportHtml(reportData(), "t");
-  const text = textOf(html);
-  // O realizado de vendas, implantações e termos já está na tabela de metas:
-  // nenhum card repete esses totais.
-  const cards = [...html.matchAll(/<div class="kpi"><span>([^<]+)<\/span>/g)].map((match) => match[1]);
-  assert.ok(cards.length > 0);
-  assert.ok(!cards.some((card) => /Total de vendas|Implantações|Termos aplicados/.test(card)), cards.join(" | "));
-  // E o número de casos destraváveis aparece uma vez, junto do potencial.
-  assert.equal(text.match(/37 casos/g)?.length, 1);
-});
-
-test("adds the implantation fronts up and keeps the VCG faturável split", () => {
+test("brings the total billed value, never the this-month slice", () => {
   const { buildSummaryReportHtml } = loadSummaryReport();
   const text = textOf(buildSummaryReportHtml(reportData(), "t"));
-  assert.match(text, /Total R\$\s24\.422,40 17 16 4 33/);
-  assert.match(text, /51 matrículas únicas/);
-  assert.match(text, /8 10 12 21 0/);
-  assert.match(text, /RIOVCGVENIN 001 65 12 18,5%/);
+  assert.match(text, /Implantações · valor total faturado R\$\s204\.061,90 147 lançamentos/);
+  assert.match(text, /Termos · valor total faturado R\$\s533\.997,84 180 termos faturados/);
+  // Os termos trazem só o total: nada de "aplicados e já faturados", nem a
+  // situação dos termos, nem previsão.
+  assert.doesNotMatch(text, /já faturados|Situação dos termos|Aguardando|Previsão/);
+  // O faturado de outros meses continua aberto por frente, dentro do total.
+  assert.match(text, /Já incluído no total de implantações/);
+  assert.match(text, /Implantações de outros meses · Serviços R\$\s2\.943,36 2 matrículas/);
+  assert.match(text, /Implantações de outros meses · VCG R\$\s7\.726,54 9 matrículas · 1 parcela/);
 });
 
-test("puts the money first: values highlighted, counts underneath", () => {
+test("keeps the implantation situation per front, adding up", () => {
   const { buildSummaryReportHtml } = loadSummaryReport();
-  const html = buildSummaryReportHtml(reportData(), "t");
-  const text = textOf(html);
-  // O total faturado no mês aparece nas duas seções que faturam.
-  assert.match(text, /Implantação e faturamento Total faturado no mês R\$\s204\.061,90 147 lançamentos/);
-  assert.match(text, /Termos Total faturado no mês R\$\s18\.494,34 4 termos faturados/);
-  assert.match(text, /Aplicados no mês e já faturados R\$\s0,00 0 termos/);
-  // O faturado de outros meses vem separado por frente, com o valor no topo.
-  assert.match(text, /Faturado de outros meses · Serviços R\$\s6\.400,50 4 matrículas/);
-  assert.match(text, /Faturado de outros meses · VCG R\$\s4\.238,74 6 matrículas · 3 parcelas/);
-  // Na tabela de implantações, o valor é a primeira coluna depois da frente.
-  assert.match(html, /<td class="n v">R\$\s21\.876,48<\/td>/);
-  // A previsão de faturamento saiu.
-  assert.doesNotMatch(text, /Previsão/);
+  const text = textOf(buildSummaryReportHtml(reportData(), "t"));
+  assert.match(text, /Serviços 115 78 11 0 VCG 20 15 6 82 Total 135 93 17 82/);
+  assert.match(text, /62 matrículas únicas/);
+  assert.match(text, /14 11 32 5 0/);
+  assert.match(text, /RIOVCGVENIN 001 226 44 19,5%/);
 });
 
 test("says período instead of mês when all months are selected", () => {
   const { buildSummaryReportHtml } = loadSummaryReport();
   const text = textOf(buildSummaryReportHtml(reportData({ periodNoun: "período" }), "t"));
-  assert.match(text, /Total faturado no período/);
-  assert.doesNotMatch(text, /faturado no mês|finalizadas no mês|Aplicados no mês/);
+  assert.match(text, /Produção do período/);
 });
 
 test("escapes everything that comes from the spreadsheets", () => {
@@ -153,6 +133,23 @@ test("escapes everything that comes from the spreadsheets", () => {
   );
   assert.doesNotMatch(html, /<img src=x/);
   assert.match(html, /&lt;img src=x onerror=&quot;alert\(1\)&quot;&gt;/);
+});
+
+test("feeds the PDF from the same fields as the dashboard cards", () => {
+  // Painel e PDF não batiam porque a tabela de metas lia o realizado da série
+  // de evolução, e não dos cards. Agora cada número do PDF aponta para o
+  // campo do card correspondente.
+  const start = dashboard.indexOf("  function summaryReportData(): SummaryReportData {");
+  const body = dashboard.slice(start, dashboard.indexOf("  async function exportPdf() {", start));
+  assert.doesNotMatch(body, /goalCards/);
+  for (const [field, source] of [
+    ["services", "model.commercial"], ["vcg", "model.vcgSales"], ["total", "model.salesTotal"],
+    ["services", "model.implServices"], ["vcg", "model.implVcg"], ["total", "model.implantationTotal"],
+    ["services", "model.termServices"], ["vcg", "model.termVcg"], ["total", "model.termsProduced"],
+    ["implantationValue", "model.billedValue"],
+    ["termsValue", "model.termDashboardNegotiatedValue"],
+  ])
+    assert.match(body, new RegExp(`${field}: ${source.replace(".", "\\.")},`));
 });
 
 test("opens the summary from the dashboard numbers, without mounting the tabs", () => {

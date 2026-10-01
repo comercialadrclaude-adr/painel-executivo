@@ -1,8 +1,9 @@
-// O PDF do painel é um resumo de números, montado a partir dos mesmos campos
-// que a tela mostra. Não copia as abas: sem gráficos, sem listas de casos e
-// cada número aparece uma única vez, na seção a que pertence.
+// O PDF do painel é um resumo de números, montado a partir dos MESMOS campos
+// que os cards da tela mostram — nenhum número do PDF tem fonte própria, para
+// que painel e PDF batam sempre. Sem gráficos, sem metas, sem listas de casos
+// e cada número aparece uma única vez, na seção a que pertence.
 
-export type SummaryGoal = { label: string; goal: number | null; actual: number };
+export type SummaryFrontSplit = { services: number; vcg: number; total: number };
 
 export type SummaryImplantationFront = {
   name: string;
@@ -10,7 +11,6 @@ export type SummaryImplantationFront = {
   social: number;
   backlog: number;
   withoutRegistration: number;
-  value: number;
 };
 
 export type SummaryOtherMonthsFront = {
@@ -26,26 +26,22 @@ export type SummaryReportData = {
   periodNoun: "mês" | "período";
   filters: string[];
   businessDaysRemaining: number;
-  goals: SummaryGoal[];
-  otherChannelSales: number;
-  implantation: {
-    fronts: SummaryImplantationFront[];
-    billedLaunches: number;
-    billedValue: number;
+  // Os três cards do topo da aba Resumo: Total de vendas, Implantações e
+  // Termos aplicados, abertos por frente.
+  production: {
+    sales: SummaryFrontSplit;
+    implantation: SummaryFrontSplit;
+    terms: SummaryFrontSplit;
+    otherChannelSales: number;
+  };
+  billing: {
+    implantationValue: number;
+    implantationLaunches: number;
+    termsValue: number;
+    termsCount: number;
     otherMonths: SummaryOtherMonthsFront[];
   };
-  terms: {
-    appliedBilled: number;
-    appliedBilledValue: number;
-    billedInPeriod: number;
-    billedInPeriodValue: number;
-    waitingOnTime: number;
-    waitingExpired: number;
-    noStatus: number;
-    cancelled: number;
-    exempt: number;
-    billable: number;
-  };
+  implantationFronts: SummaryImplantationFront[];
   vcg: {
     visited: number;
     results: number;
@@ -119,57 +115,38 @@ const table = (
 const plural = (count: number, singular: string, pluralForm: string) =>
   `${number(count)} ${count === 1 ? singular : pluralForm}`;
 
-function goalsSection(goals: SummaryGoal[], otherChannelSales: number) {
-  const rows = goals.map(({ label, goal, actual }) => [
+function productionSection(
+  production: SummaryReportData["production"],
+  periodNoun: SummaryReportData["periodNoun"],
+) {
+  const row = (label: string, split: SummaryFrontSplit) => [
     label,
-    goal === null ? "—" : number(goal),
-    number(actual),
-    goal ? percent(actual / goal, 2) : "—",
-    goal === null
-      ? "Sem meta no Metas.xlsx"
-      : actual >= goal
-        ? `Superou em ${number(actual - goal)}`
-        : `Faltam ${number(goal - actual)}`,
-  ]);
-  return `<section><h2>Metas e realizado</h2>${
-    rows.length
-      ? table(["Frente", "Meta", "Realizado", "Atingimento", "Situação"], rows)
-      : ""
-  }<p class="note">Vendas de outros canais: ${escapeHtml(
-    number(otherChannelSales),
+    number(split.services),
+    number(split.vcg),
+    number(split.total),
+  ];
+  return `<section><h2>Produção do ${periodNoun}</h2>${table(
+    ["Indicador", "Comercial / Serviços", "VCG", "Total"],
+    [
+      row("Vendas", production.sales),
+      row("Implantações", production.implantation),
+      row("Termos aplicados", production.terms),
+    ],
+    1,
+    3,
+  )}<p class="note">Vendas de outros canais: ${escapeHtml(
+    number(production.otherChannelSales),
   )} · ficam fora do total de vendas.</p></section>`;
 }
 
-function implantationSection(
-  data: SummaryReportData["implantation"],
-  periodNoun: SummaryReportData["periodNoun"],
+function billingSection(
+  billing: SummaryReportData["billing"],
+  fronts: SummaryImplantationFront[],
 ) {
-  const sum = (key: keyof Omit<SummaryImplantationFront, "name">) =>
-    data.fronts.reduce((total, front) => total + front[key], 0);
-  // O valor vem logo depois da frente e em destaque; as quantidades ao lado.
-  const row = (name: string, front: Omit<SummaryImplantationFront, "name">) => [
-    name,
-    currency(front.value),
-    number(front.billed),
-    number(front.social),
-    number(front.backlog),
-    number(front.withoutRegistration),
-  ];
-  const rows = data.fronts.map((front) => row(front.name, front));
-  if (data.fronts.length > 1)
-    rows.push(
-      row("Total", {
-        billed: sum("billed"),
-        social: sum("social"),
-        backlog: sum("backlog"),
-        withoutRegistration: sum("withoutRegistration"),
-        value: sum("value"),
-      }),
-    );
-  const otherMonths = data.otherMonths
+  const otherMonths = billing.otherMonths
     .map((front) =>
       kpi(
-        `Faturado de outros meses · ${front.name}`,
+        `Implantações de outros meses · ${front.name}`,
         currency(front.value),
         [
           plural(front.connections, "matrícula", "matrículas"),
@@ -180,43 +157,40 @@ function implantationSection(
       ),
     )
     .join("");
-  return `<section><h2>Implantação e faturamento</h2><div class="kpis">${kpi(
-    `Total faturado no ${periodNoun}`,
-    currency(data.billedValue),
-    plural(data.billedLaunches, "lançamento", "lançamentos"),
-  )}${otherMonths}</div><h3>Implantações finalizadas no ${periodNoun}</h3>${table(
-    ["Frente", "Valor faturado", "Faturadas", "Social", "Backlog", "Sem cadastro"],
-    rows,
-    1,
-    1,
-  )}</section>`;
-}
-
-function termsSection(
-  terms: SummaryReportData["terms"],
-  periodNoun: SummaryReportData["periodNoun"],
-) {
-  return `<section><h2>Termos</h2><div class="kpis">${kpi(
-    `Total faturado no ${periodNoun}`,
-    currency(terms.billedInPeriodValue),
-    plural(terms.billedInPeriod, "termo faturado", "termos faturados"),
+  const sum = (key: keyof Omit<SummaryImplantationFront, "name">) =>
+    fronts.reduce((total, front) => total + front[key], 0);
+  const row = (name: string, front: Omit<SummaryImplantationFront, "name">) => [
+    name,
+    number(front.billed),
+    number(front.social),
+    number(front.backlog),
+    number(front.withoutRegistration),
+  ];
+  const rows = fronts.map((front) => row(front.name, front));
+  if (fronts.length > 1)
+    rows.push(
+      row("Total", {
+        billed: sum("billed"),
+        social: sum("social"),
+        backlog: sum("backlog"),
+        withoutRegistration: sum("withoutRegistration"),
+      }),
+    );
+  return `<section><h2>Faturamento</h2><div class="kpis">${kpi(
+    "Implantações · valor total faturado",
+    currency(billing.implantationValue),
+    plural(billing.implantationLaunches, "lançamento", "lançamentos"),
   )}${kpi(
-    `Aplicados no ${periodNoun} e já faturados`,
-    currency(terms.appliedBilledValue),
-    plural(terms.appliedBilled, "termo", "termos"),
-  )}</div><h3>Situação dos termos</h3>${table(
-    ["Aguardando no prazo", "Aguardando vencidos", "Sem status", "Cancelados", "Isentos", "Faturáveis"],
-    [
-      [
-        number(terms.waitingOnTime),
-        number(terms.waitingExpired),
-        number(terms.noStatus),
-        number(terms.cancelled),
-        number(terms.exempt),
-        number(terms.billable),
-      ],
-    ],
-    0,
+    "Termos · valor total faturado",
+    currency(billing.termsValue),
+    plural(billing.termsCount, "termo faturado", "termos faturados"),
+  )}</div>${
+    otherMonths
+      ? `<h3>Já incluído no total de implantações</h3><div class="kpis">${otherMonths}</div>`
+      : ""
+  }<h3>Situação das implantações finalizadas</h3>${table(
+    ["Frente", "Faturadas", "Social", "Backlog", "Sem cadastro"],
+    rows,
   )}</section>`;
 }
 
@@ -326,13 +300,10 @@ export function buildSummaryReportHtml(data: SummaryReportData, title: string) {
     .map(escapeHtml)
     .join(" · ")}</p><p>Gerado em ${escapeHtml(
     data.generatedAt.toLocaleString("pt-BR"),
-  )} · ${escapeHtml(number(data.businessDaysRemaining))} dias úteis restantes no mês</p></header>${goalsSection(
-    data.goals,
-    data.otherChannelSales,
-  )}${implantationSection(
-    data.implantation,
+  )} · ${escapeHtml(number(data.businessDaysRemaining))} dias úteis restantes no mês</p></header>${productionSection(
+    data.production,
     data.periodNoun,
-  )}${termsSection(data.terms, data.periodNoun)}${vcgSection(data.vcg)}${insightsSection(
+  )}${billingSection(data.billing, data.implantationFronts)}${vcgSection(data.vcg)}${insightsSection(
     data.insights,
   )}</main></body></html>`;
 }

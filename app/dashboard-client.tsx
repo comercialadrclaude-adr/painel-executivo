@@ -7120,7 +7120,6 @@ export default function DashboardClient() {
   // O PDF é um resumo de números: os mesmos campos da tela, uma vez cada,
   // sem gráficos e sem as listas de casos (essas ficam no Excel).
   function summaryReportData(): SummaryReportData {
-    const goalOrder = ["venda", "implantacao", "termos"];
     const includesFront = (name: "Serviços" | "VCG") =>
       front === "all" || (name === "VCG") === front.includes("VCG");
     return {
@@ -7136,30 +7135,31 @@ export default function DashboardClient() {
           : []),
       ],
       businessDaysRemaining: daysRemaining,
-      goals: [...model.goalCards]
-        .sort(
-          (a, b) =>
-            goalOrder.indexOf(a.indicator) - goalOrder.indexOf(b.indicator) ||
-            Number(a.front === "Total") - Number(b.front === "Total"),
-        )
-        .map(({ label, goal, actual }) => ({ label, goal, actual })),
-      otherChannelSales: model.otherSales,
-      implantation: {
-        fronts: [
-          { name: "Serviços" as const, ...model.realizedBillingServices },
-          { name: "VCG" as const, ...model.realizedBillingVcg },
-        ]
-          .filter((item) => includesFront(item.name))
-          .map(({ name, billed, social, backlog, withoutRegistration, value }) => ({
-            name,
-            billed,
-            social,
-            backlog,
-            withoutRegistration,
-            value,
-          })),
-        billedLaunches: model.billed,
-        billedValue: model.billedValue,
+      // Os mesmos campos dos cards do topo da aba Resumo: o PDF não tem
+      // fonte própria, para bater sempre com o painel.
+      production: {
+        sales: {
+          services: model.commercial,
+          vcg: model.vcgSales,
+          total: model.salesTotal,
+        },
+        implantation: {
+          services: model.implServices,
+          vcg: model.implVcg,
+          total: model.implantationTotal,
+        },
+        terms: {
+          services: model.termServices,
+          vcg: model.termVcg,
+          total: model.termsProduced,
+        },
+        otherChannelSales: model.otherSales,
+      },
+      billing: {
+        implantationValue: model.billedValue,
+        implantationLaunches: model.billed,
+        termsValue: model.termDashboardNegotiatedValue,
+        termsCount: model.termDashboardBilledInPeriod,
         otherMonths: [
           { name: "Serviços" as const, ...model.billingFromOtherMonthsServices },
           { name: "VCG" as const, ...model.billingFromOtherMonthsVcg },
@@ -7172,18 +7172,18 @@ export default function DashboardClient() {
             value,
           })),
       },
-      terms: {
-        appliedBilled: model.termDashboardNegotiated,
-        appliedBilledValue: model.termDashboardAppliedBilledValue,
-        billedInPeriod: model.termDashboardBilledInPeriod,
-        billedInPeriodValue: model.termDashboardNegotiatedValue,
-        waitingOnTime: model.termDashboardWaitingOnTime,
-        waitingExpired: model.termDashboardWaitingExpired,
-        noStatus: model.termDashboardNoStatus,
-        cancelled: model.termDashboardCancelled,
-        exempt: model.termDashboardNonBillable,
-        billable: model.termDashboardBillableQueue,
-      },
+      implantationFronts: [
+        { name: "Serviços" as const, ...model.realizedBillingServices },
+        { name: "VCG" as const, ...model.realizedBillingVcg },
+      ]
+        .filter((item) => includesFront(item.name))
+        .map(({ name, billed, social, backlog, withoutRegistration }) => ({
+          name,
+          billed,
+          social,
+          backlog,
+          withoutRegistration,
+        })),
       vcg: {
         visited: model.visited,
         results: model.results,
