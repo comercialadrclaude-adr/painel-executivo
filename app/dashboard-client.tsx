@@ -327,6 +327,7 @@ type ImplantationBillingStatus =
   | "Faturada"
   | "Não faturada — Social"
   | "Backlog"
+  | "Com serviço adicional"
   | "Clientes sem cadastro";
 type CustomerNameCandidate = { name: string; source: string };
 type RealizedImplantationRecord = {
@@ -791,6 +792,17 @@ function preserveCurrentTermResponses(rows: Row[]) {
       row["SERVICO ADICIONAIS RESPOSTA"] = "SEM CODIGO DE TERMO";
   });
 }
+// Marca da linha cuja coluna "Serviço adicionais resposta" veio preenchida
+// com qualquer serviço (vistoria, substituição de HD, termo…). A implantação
+// só é Backlog de faturamento quando essa coluna está vazia.
+const ADDITIONAL_SERVICE_FLAG = "__SERVICO_ADICIONAL";
+const ADDITIONAL_SERVICE_COLUMN_KEYS = new Set([
+  "SERVICO ADICIONAIS RESPOSTA",
+  "SERVICOS ADICIONAIS RESPOSTA",
+]);
+function hasAdditionalService(row: Row | null | undefined) {
+  return row?.[ADDITIONAL_SERVICE_FLAG] === true;
+}
 function normalizedRow(
   row: Record<string, unknown>,
   file: string,
@@ -807,6 +819,8 @@ function normalizedRow(
   };
   Object.entries(row).forEach(([key, value]) => {
     const normalizedKey = norm(key);
+    if (ADDITIONAL_SERVICE_COLUMN_KEYS.has(normalizedKey) && norm(value))
+      output[ADDITIONAL_SERVICE_FLAG] = true;
     if (!keepAllColumns && !NORMALIZED_ROW_KEEP_KEYS.has(normalizedKey)) return;
     output[normalizedKey] = TERM_SERVICE_COLUMN_KEYS.has(normalizedKey)
       ? preservedServiceMarkers(value)
@@ -1424,7 +1438,13 @@ function resolveTermSourceKind(rows: Row[], path: string): SourceKind {
 // preservadas, que é o que o Consulta Cliente traz. Vale a mesma lição: sem
 // subir a versão, a pasta em cache continuaria sem essas duas colunas e o
 // cruzamento das faturáveis não acharia nada.
-const PARSER_VERSION = 18;
+//
+// A versão 19 marca, já na leitura, se a coluna "Serviço adicionais resposta"
+// veio preenchida (ADDITIONAL_SERVICE_FLAG). A coluna em si é reduzida aos
+// códigos de termo, então sem essa marca uma "VISTORIA DE IRREGULARIDADE" e
+// uma célula vazia ficavam iguais — e a implantação com serviço adicional
+// caía no Backlog.
+const PARSER_VERSION = 19;
 
 function appendRows<T>(target: T[], rows: T[]) {
   rows.forEach((row) => target.push(row));
@@ -2285,6 +2305,9 @@ function buildRealizedImplantationRecords(
     string,
     { row: Row; front: "Serviços" | "VCG"; connection: string }
   >();
+  // Qualquer linha da implantação com serviço adicional basta: a matrícula
+  // pode ter mais de uma linha e só a primeira vira o registro.
+  const additionalServiceKeys = new Set<string>();
   rows.forEach((row) => {
     const sourceFront = activityFront(row);
     if (sourceFront !== "Serviços" && !sourceFront.includes("VCG")) return;
@@ -2295,6 +2318,7 @@ function buildRealizedImplantationRecords(
       key = `${groupedFront}|${connection}`;
     if (connection && !realized.has(key))
       realized.set(key, { row, front: groupedFront, connection });
+    if (connection && hasAdditionalService(row)) additionalServiceKeys.add(key);
   });
   // A frente da implantação vem da equipe que executou ("Recurso", ver
   // activityFront); a frente do faturamento vem do "Nome Departamento" da
@@ -2382,7 +2406,12 @@ function buildRealizedImplantationRecords(
               // prova, o critério antigo continua valendo. Fora das cidades
               // cobertas a ausência não diz nada.
               validCustomer || isTreatedConsultaCliente(consulta)
-              ? "Backlog"
+              ? // Só é Backlog com a coluna "Serviço adicionais resposta"
+                // vazia: um serviço adicional ali (vistoria pós-varredura,
+                // substituição de HD…) impede o faturamento da implantação.
+                additionalServiceKeys.has(key)
+                ? "Com serviço adicional"
+                : "Backlog"
               : "Clientes sem cadastro";
     return {
       key,
@@ -5780,6 +5809,9 @@ export default function DashboardClient() {
         backlog: records.filter(
           (record) => record.status === "Backlog",
         ).length,
+        additionalService: records.filter(
+          (record) => record.status === "Com serviço adicional",
+        ).length,
         withoutRegistration: records.filter(
           (record) => record.status === "Clientes sem cadastro",
         ).length,
@@ -5819,6 +5851,7 @@ export default function DashboardClient() {
       realizedBilled = realizedBillingTotal.billed,
       realizedSocial = realizedBillingTotal.social,
       realizedBacklog = realizedBillingTotal.backlog,
+      realizedAdditionalService = realizedBillingTotal.additionalService,
       realizedWithoutRegistration = realizedBillingTotal.withoutRegistration,
       realizedBilledValue = realizedBillingTotal.value,
       vcgUnbilledReviewRecords = realizedBillingRecords
@@ -7153,6 +7186,7 @@ export default function DashboardClient() {
       realizedBilled,
       realizedSocial,
       realizedBacklog,
+      realizedAdditionalService,
       realizedWithoutRegistration,
       realizedBilledValue,
       realizedBillingServices,
@@ -7828,6 +7862,7 @@ export default function DashboardClient() {
           Indicador: "Backlog de faturamento",
           Valor: model.realizedBacklog,
         },
+        { Seção: "Implantação", Indicador: "Com serviço adicional (fora do Backlog)", Valor: model.realizedAdditionalService },
         { Seção: "Implantação", Indicador: "Clientes sem cadastro", Valor: model.realizedWithoutRegistration },
         { Seção: "Faturamento", Indicador: "Valor faturado", Valor: model.billedValue },
       ]);
@@ -8823,7 +8858,7 @@ export default function DashboardClient() {
     }
     const criteria = {
       Backlog:
-        "Implantações finalizadas, com nome de cliente válido, fora da categoria Social e sem faturamento localizado",
+        "Implantações finalizadas, com nome de cliente válido, fora da categoria Social, sem serviço adicional e sem faturamento localizado",
       "Clientes sem cadastro":
         "Implantações finalizadas e sem faturamento localizado, cujo nome de cliente não é válido",
     }[status];
@@ -9839,8 +9874,19 @@ export default function DashboardClient() {
                         value: model.realizedBacklog,
                         services: model.realizedBillingServices.backlog,
                         vcg: model.realizedBillingVcg.backlog,
-                        action: "Finalizada, cliente válido e não Social",
+                        action:
+                          "Finalizada, cliente válido, não Social e sem serviço adicional",
                         color: COLORS.red,
+                      },
+                      {
+                        label: "Com serviço adicional — não é Backlog",
+                        value: model.realizedAdditionalService,
+                        services:
+                          model.realizedBillingServices.additionalService,
+                        vcg: model.realizedBillingVcg.additionalService,
+                        action:
+                          "Coluna Serviço adicionais resposta preenchida (vistoria, substituição de HD…)",
+                        color: COLORS.gray,
                       },
                       {
                         label: "Clientes sem cadastro",
@@ -10319,7 +10365,7 @@ export default function DashboardClient() {
                   note={
                     model.monthlyClosureApplied
                       ? "Mês fechado · só diminui quando houver faturamento"
-                      : "Finalizadas · cliente válido · não Social"
+                      : "Finalizadas · cliente válido · não Social · sem serviço adicional"
                   }
                   icon={AlertTriangle}
                   tone="red"
@@ -10679,7 +10725,7 @@ export default function DashboardClient() {
                       })}
                     </div>
                     <p className="mt-2 text-[11px] text-slate-500">
-                      Backlog = finalizadas, não Social, com nome válido e sem faturamento. Clientes sem cadastro = demais finalizadas não Social sem nome válido.{" "}
+                      Backlog = finalizadas, não Social, com nome válido, sem serviço adicional e sem faturamento. Clientes sem cadastro = demais finalizadas não Social sem nome válido.{" "}
                       <strong>Faturadas</strong> e o valor logo abaixo contam
                       somente implantações finalizadas{" "}
                       {month === "all"

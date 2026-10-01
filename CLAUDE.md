@@ -1,0 +1,123 @@
+# Painel Executivo Interior Lagos — instruções para a Claude
+
+Leia este arquivo inteiro antes de mexer em qualquer coisa. Ele vale para
+qualquer conta ou sessão que abrir este repositório. Converse com o usuário
+sempre em **português do Brasil**, de forma direta.
+
+Os outros documentos, por ordem de importância:
+- `PROMPT_PARA_CONTINUAR.md`: regras de negócio permanentes.
+- `README.md`: regras de leitura das planilhas e o porquê de cada cálculo.
+- `ARQUITETURA.md`: visão geral para quem não é da área técnica.
+- `HANDOFF.md` e `COMO_ATUALIZAR.md`: **históricos e desatualizados** no que
+  diz respeito a branch e publicação (veja "Publicação" abaixo).
+
+## O que é
+
+É um dashboard em Next.js (export estático) que lê as planilhas `.xlsx` e
+`.csv` direto da pasta do OneDrive do usuário, no próprio navegador (File
+System Access API, só funciona no Chrome e no Edge). Nenhum dado de planilha
+sai da máquina. O site fica hospedado na Cloudflare Workers.
+
+- **Lógica e telas**: quase tudo está em `app/dashboard-client.tsx` (arquivo
+  grande, com parsing, cálculos e UI).
+- **PDF**: é um HTML montado em `lib/summary-report.ts`
+  (`buildSummaryReportHtml`), mostrado numa prévia por
+  `lib/print-dashboard.ts`, em A4 retrato. Todo texto vindo das planilhas
+  passa por `escapeHtml`. Os gráficos do PDF são SVG desenhados ali mesmo.
+- **Gráficos do painel**: Recharts.
+- **SheetJS**: vendorizado em `public/vendor/xlsx.full.min.js`.
+
+## Regras permanentes do usuário
+
+1. **Metas só vêm do `Metas.xlsx`** (pasta `Metas/`). Nunca deixe uma meta
+   fixa no código.
+2. **Preserve o que já foi validado.** Não mude cálculo, aba, filtro ou
+   exportação além do que foi pedido.
+3. **Painel e PDF precisam bater.** O PDF (`summaryReportData()`) lê só os
+   mesmos campos do `model` que os cards da tela usam, nunca uma fonte própria.
+4. **Todo ajuste ganha um teste de regressão** em `tests/*.test.mjs`.
+5. **Antes de cada commit**, rode:
+   ```
+   npx tsc --noEmit
+   npm run lint      # hoje há 4 avisos antigos e conhecidos, nenhum erro
+   npm test          # faz o build e roda node --test
+   ```
+6. **Contagem de testes**: o `ARQUITETURA.md` cita o número de testes em
+   dois lugares ("**N testes**" e "N testes automáticos").
+   `tests/documentacao-atual.test.mjs` exige que ele seja igual à quantidade
+   de linhas `^test(` em `tests/*.mjs`. Atualize os dois sempre que
+   acrescentar um teste.
+7. **Mudança visível na tela**: suba `APP_BUILD` em `app/page.tsx`
+   (formato `AAAA-MM-DD-descricao`). É isso que força o navegador a carregar
+   a versão nova.
+8. **Mudança na forma de LER as planilhas** (colunas preservadas, marcas
+   gravadas em `normalizedRow`): suba `PARSER_VERSION`. Sem isso, a pasta em
+   cache não é relida e nada muda para o usuário.
+9. **Nunca diga que algo foi publicado sem conferir.** Só afirme quando o
+   check `Workers Builds: painel-executivo` do commit tiver conclusão
+   `success`. Mesmo assim, deixe claro se você não abriu o site.
+10. **PDF**: depois de mudar o layout, gere uma prévia com Playwright e o
+    Chromium pré-instalado, olhe a imagem e confira se continua com 2 páginas
+    A4.
+
+## Fluxo de trabalho com o GitHub
+
+- Repositório: `analistafjp-design/painel-executivo` (privado), base `main`.
+- Para cada pedido, crie um branch a partir do `main` atualizado
+  (`feature/<descricao>`), faça commit, envie e abra o PR como **draft**.
+- **Só mescle quando o usuário disser "Pode mesclar"** (ou "Pode"). Antes de
+  mesclar, tire o PR do modo draft e faça squash merge com
+  `expectedHeadSha`.
+- Mensagens de commit e descrições de PR em português.
+
+## Publicação (Cloudflare) — atenção
+
+- O Cloudflare Workers Builds **publica em produção qualquer branch
+  enviado**, não só o `main`. Um envio num branch de PR já vai ao ar. O bot
+  comenta "Deployment successful" no PR.
+- **Branch antigo perigoso**: `claude/painel-repositorio-git-75nbqt` tem
+  código muito antigo. Já foi publicado por engano uma vez e o painel
+  "retrocedeu" (o usuário reverteu pela Cloudflare). **Não envie nada para
+  ele.** A solução combinada é o usuário apagá-lo no GitHub, ou autorizar
+  explicitamente que ele seja substituído pelo conteúdo do `main`.
+- Pendente com o usuário: configurar na Cloudflare que só o `main` vá para
+  produção (Settings → Builds → Branch control).
+
+## Regras de negócio que mais causam confusão
+
+- **Venda faturável**: cada chave é Faturada, Social, Provisória, Sem base de
+  consulta ou Faturável. A precedência é:
+  1. Faturada
+  2. Social por outra base (O.S./Cadastro)
+  3. Provisória de venda
+  4. Sem base
+  5. Social pela Consulta Cliente
+  6. Ligação provisória
+  7. Faturável
+
+  O **Backlog da venda faturável** é Faturável + Provisória + Sem base de
+  consulta, e Faturadas + Social + Backlog = total.
+- **Social da venda faturável não soma com o Social das implantações**: são
+  etapas diferentes e somar contaria duas vezes.
+- **Implantação**:
+  - É uma Ligação de Água finalizada, contada por matrícula distinta.
+  - Status possíveis: Faturada, Não faturada — Social, Backlog, Com serviço
+    adicional e Clientes sem cadastro.
+  - **Backlog** = finalizada, não Social, com nome válido, coluna "Serviço
+    adicionais resposta" **vazia** e sem faturamento.
+  - Com qualquer serviço adicional preenchido (vistoria pós-varredura,
+    substituição de HD…), a implantação fica fora do Backlog. Essa marca
+    (`__SERVICO_ADICIONAL`) é gravada em `normalizedRow`.
+- **Mês fechado**: o Backlog de um mês encerrado só diminui, nunca cresce
+  (`closedImplantationStatus`).
+- **Meta diária** = meta do mês da frente ÷ dias úteis do mês (segunda a
+  sexta). Há uma linha por frente (Comercial/Serviços e VCG). A frente sem
+  meta fica sem linha.
+- **PDF**, nesta ordem:
+  1. Resultado (realizado, Meta, Falta e Falta %)
+  2. Evolução diária e meta
+  3. Faturamento (valor TOTAL faturado, não só o do mês)
+  4. Cadastro e Venda VCG
+  5. Oportunidades e plano de ação
+
+  Cada seção fica num quadro com borda e cor própria.

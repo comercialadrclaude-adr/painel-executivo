@@ -144,7 +144,7 @@ test("separates backlog from clients without a valid registration name", async (
   assert.match(dashboard, /"LOTE NAO CADASTRADO"/);
   assert.match(
     dashboard,
-    /validCustomer[\s\S]*\? "Backlog"[\s\S]*: "Clientes sem cadastro"/,
+    /validCustomer[\s\S]*\? "Com serviço adicional"\s*: "Backlog"\s*: "Clientes sem cadastro"/,
   );
   assert.match(dashboard, /status === "Backlog"/);
   assert.match(dashboard, /status === "Clientes sem cadastro"/);

@@ -48,7 +48,9 @@ Antes de alterar qualquer cálculo:
 
 - Implantação executada: Ligação de Água finalizada, por matrícula distinta.
 - Social não entra no backlog de faturamento.
-- Backlog: finalizada, não Social, nome válido e ainda sem faturamento.
+- Backlog: finalizada, não Social, nome válido, coluna "Serviço adicionais
+  resposta" vazia e ainda sem faturamento. Com serviço adicional preenchido
+  a implantação vai para "Com serviço adicional", fora do Backlog.
 - Clientes sem cadastro: finalizadas sem faturamento e sem nome válido.
 - Em mês encerrado, o grupo de implantações deve permanecer fechado: o backlog
   pode diminuir quando houver faturamento, mas não pode receber implantações

@@ -117,7 +117,7 @@ test("gives the status one label everywhere, without renaming the stored value",
   // fechados, e o painel compara contra o que está salvo em disco. Trocar a
   // string faria cada mês já encerrado deixar de ser reconhecido.
   assert.match(dashboard, /if \(saved === "Backlog" && current && current !== "Backlog"\)/);
-  assert.match(dashboard, /\? "Backlog"\s*: "Clientes sem cadastro";/);
+  assert.match(dashboard, /: "Backlog"\s*: "Clientes sem cadastro";/);
 
   // E nenhuma tela imprime mais o rótulo antigo sozinho.
   assert.doesNotMatch(dashboard, /<span>Backlog<\/span>/);

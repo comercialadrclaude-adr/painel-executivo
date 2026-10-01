@@ -56,6 +56,7 @@ const extracted = [
   "activityCity",
   "activityFront",
   "isValidImplantationCustomerName",
+  "hasAdditionalService",
   "implantationMatricula",
   "interiorCityFromRow",
   "cityFromRowOrBases",
@@ -81,6 +82,7 @@ const context = vm.createContext({
   // Resolução de cidade e chave do Serviço Avulso não são o objeto deste
   // teste; bastam versões mínimas para as funções extraídas rodarem.
   INTERIOR_CITY_LABELS: ["Araruama"],
+  ADDITIONAL_SERVICE_FLAG: "__SERVICO_ADICIONAL",
   INTERIOR_CITY_BY_ZONE: new Map(),
   isInteriorCity: (value) => String(value ?? "").trim() !== "",
   serviceAvulsoConnection: (row) =>
@@ -228,6 +230,25 @@ test("leaves a matrícula without any billing in the backlog", () => {
   assert.equal(record.front, "VCG");
   assert.equal(record.status, "Backlog");
   assert.equal(record.value, 0);
+});
+
+test("keeps an implantation with an additional service out of the backlog", () => {
+  // "Serviço adicionais resposta" preenchida (ex.: VISTORIA DE IRREGULARIDADE
+  // - PÓS VARREDURA, SUBSTITUIÇÃO DE HD): não é Backlog de faturamento.
+  const [record] = realizadas(
+    [{ ...IMPLANTACAO_VCG, __SERVICO_ADICIONAL: true }],
+    [],
+  );
+  assert.equal(record.status, "Com serviço adicional");
+  assert.equal(record.value, 0);
+
+  // Basta uma linha da matrícula com serviço adicional, mesmo que não seja
+  // a primeira (a que vira o registro).
+  const [segunda] = realizadas(
+    [IMPLANTACAO_VCG, { ...IMPLANTACAO_VCG, __SERVICO_ADICIONAL: true }],
+    [],
+  );
+  assert.equal(segunda.status, "Com serviço adicional");
 });
 
 test("falls back to both fronts when looking up the implantation date", () => {
