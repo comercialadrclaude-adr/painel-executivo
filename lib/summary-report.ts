@@ -9,15 +9,7 @@ export type SummaryImplantationFront = {
   name: string;
   billed: number;
   social: number;
-  backlog: number;
   withoutRegistration: number;
-};
-
-export type SummaryOtherMonthsFront = {
-  name: string;
-  connections: number;
-  installments: number;
-  value: number;
 };
 
 export type SummaryReportData = {
@@ -39,7 +31,6 @@ export type SummaryReportData = {
     implantationLaunches: number;
     termsValue: number;
     termsCount: number;
-    otherMonths: SummaryOtherMonthsFront[];
   };
   implantationFronts: SummaryImplantationFront[];
   vcg: {
@@ -143,27 +134,12 @@ function billingSection(
   billing: SummaryReportData["billing"],
   fronts: SummaryImplantationFront[],
 ) {
-  const otherMonths = billing.otherMonths
-    .map((front) =>
-      kpi(
-        `Implantações de outros meses · ${front.name}`,
-        currency(front.value),
-        [
-          plural(front.connections, "matrícula", "matrículas"),
-          ...(front.installments
-            ? [plural(front.installments, "parcela", "parcelas")]
-            : []),
-        ].join(" · "),
-      ),
-    )
-    .join("");
   const sum = (key: keyof Omit<SummaryImplantationFront, "name">) =>
     fronts.reduce((total, front) => total + front[key], 0);
   const row = (name: string, front: Omit<SummaryImplantationFront, "name">) => [
     name,
     number(front.billed),
     number(front.social),
-    number(front.backlog),
     number(front.withoutRegistration),
   ];
   const rows = fronts.map((front) => row(front.name, front));
@@ -172,7 +148,6 @@ function billingSection(
       row("Total", {
         billed: sum("billed"),
         social: sum("social"),
-        backlog: sum("backlog"),
         withoutRegistration: sum("withoutRegistration"),
       }),
     );
@@ -184,12 +159,8 @@ function billingSection(
     "Termos · valor total faturado",
     currency(billing.termsValue),
     plural(billing.termsCount, "termo faturado", "termos faturados"),
-  )}</div>${
-    otherMonths
-      ? `<h3>Já incluído no total de implantações</h3><div class="kpis">${otherMonths}</div>`
-      : ""
-  }<h3>Situação das implantações finalizadas</h3>${table(
-    ["Frente", "Faturadas", "Social", "Backlog", "Sem cadastro"],
+  )}</div><h3>Situação das implantações finalizadas</h3>${table(
+    ["Frente", "Faturadas", "Social", "Sem cadastro"],
     rows,
   )}</section>`;
 }

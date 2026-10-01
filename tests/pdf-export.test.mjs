@@ -38,14 +38,10 @@ function reportData(overrides = {}) {
       implantationLaunches: 147,
       termsValue: 533997.84,
       termsCount: 180,
-      otherMonths: [
-        { name: "Serviços", connections: 2, installments: 0, value: 2943.36 },
-        { name: "VCG", connections: 9, installments: 1, value: 7726.54 },
-      ],
     },
     implantationFronts: [
-      { name: "Serviços", billed: 115, social: 78, backlog: 11, withoutRegistration: 0 },
-      { name: "VCG", billed: 20, social: 15, backlog: 6, withoutRegistration: 82 },
+      { name: "Serviços", billed: 115, social: 78, withoutRegistration: 0 },
+      { name: "VCG", billed: 20, social: 15, withoutRegistration: 82 },
     ],
     vcg: {
       visited: 1069, results: 171, effectiveness: 0.16, faturable: 62,
@@ -99,16 +95,17 @@ test("brings the total billed value, never the this-month slice", () => {
   // Os termos trazem só o total: nada de "aplicados e já faturados", nem a
   // situação dos termos, nem previsão.
   assert.doesNotMatch(text, /já faturados|Situação dos termos|Aguardando|Previsão/);
-  // O faturado de outros meses continua aberto por frente, dentro do total.
-  assert.match(text, /Já incluído no total de implantações/);
-  assert.match(text, /Implantações de outros meses · Serviços R\$\s2\.943,36 2 matrículas/);
-  assert.match(text, /Implantações de outros meses · VCG R\$\s7\.726,54 9 matrículas · 1 parcela/);
+  // O detalhe de outros meses saiu: o total já os inclui.
+  assert.doesNotMatch(text, /outros meses|Já incluído/i);
 });
 
-test("keeps the implantation situation per front, adding up", () => {
+test("keeps the implantation situation per front, adding up, without backlog", () => {
   const { buildSummaryReportHtml } = loadSummaryReport();
-  const text = textOf(buildSummaryReportHtml(reportData(), "t"));
-  assert.match(text, /Serviços 115 78 11 0 VCG 20 15 6 82 Total 135 93 17 82/);
+  const html = buildSummaryReportHtml(reportData(), "t");
+  const text = textOf(html);
+  assert.match(text, /Faturadas Social Sem cadastro Serviços 115 78 0 VCG 20 15 82 Total 135 93 82/);
+  // A coluna Backlog saiu da tabela (o plano de ação ainda cita o backlog).
+  assert.doesNotMatch(html, /<th[^>]*>Backlog<\/th>/);
   assert.match(text, /62 matrículas únicas/);
   assert.match(text, /14 11 32 5 0/);
   assert.match(text, /RIOVCGVENIN 001 226 44 19,5%/);
@@ -156,9 +153,6 @@ test("opens the summary from the dashboard numbers, without mounting the tabs", 
   assert.doesNotMatch(dashboard, /forceMount=\{exportingPdf/);
   assert.doesNotMatch(dashboard, /pdf-export-preparing|print-report-heading|createPrintReport/);
   assert.match(dashboard, /openPrintPreview\(\s*buildSummaryReportHtml\(summaryReportData\(\), title\)/);
-  // O faturado de outros meses vem dos mesmos campos que a aba de Implantação mostra.
-  assert.match(dashboard, /\.\.\.model\.billingFromOtherMonthsServices \}/);
-  assert.match(dashboard, /\.\.\.model\.billingFromOtherMonthsVcg \}/);
   assert.match(printing, /frame\.srcdoc = html/);
   assert.match(printing, /\[data-action="print"\]/);
   assert.match(printing, /\[data-action="close"\]/);

@@ -7160,28 +7160,16 @@ export default function DashboardClient() {
         implantationLaunches: model.billed,
         termsValue: model.termDashboardNegotiatedValue,
         termsCount: model.termDashboardBilledInPeriod,
-        otherMonths: [
-          { name: "Serviços" as const, ...model.billingFromOtherMonthsServices },
-          { name: "VCG" as const, ...model.billingFromOtherMonthsVcg },
-        ]
-          .filter((item) => includesFront(item.name))
-          .map(({ name, connections, installments, value }) => ({
-            name,
-            connections,
-            installments,
-            value,
-          })),
       },
       implantationFronts: [
         { name: "Serviços" as const, ...model.realizedBillingServices },
         { name: "VCG" as const, ...model.realizedBillingVcg },
       ]
         .filter((item) => includesFront(item.name))
-        .map(({ name, billed, social, backlog, withoutRegistration }) => ({
+        .map(({ name, billed, social, withoutRegistration }) => ({
           name,
           billed,
           social,
-          backlog,
           withoutRegistration,
         })),
       vcg: {
