@@ -105,6 +105,25 @@ test("builds the PDF as a numbers summary, one section per subject", () => {
   assert.match(html, /@page \{ size: A4 portrait/);
 });
 
+test("frames each subject in its own bordered block, with a colored title band", () => {
+  const { buildSummaryReportHtml } = loadSummaryReport();
+  const html = buildSummaryReportHtml(reportData(), "t");
+  const blocks = [...html.matchAll(/<section class="block (s-[a-z]+)[^"]*"><h2>([^<]+)<\/h2>/g)].map(
+    (match) => [match[1], match[2]],
+  );
+  assert.deepEqual(blocks, [
+    ["s-result", "Resultado"],
+    ["s-daily", "Evolução diária e meta"],
+    ["s-billing", "Faturamento"],
+    ["s-vcg", "Cadastro e Venda VCG"],
+    ["s-insights", "Oportunidades e plano de ação"],
+  ]);
+  assert.match(html, /section\.block \{[^}]*border: 1px solid[^}]*border-left: 5px solid var\(--accent\)/);
+  assert.match(html, /section\.block > h2 \{[^}]*background: var\(--band\)/);
+  // A borda se repete quando a seção quebra de página.
+  assert.match(html, /box-decoration-break: clone/);
+});
+
 test("draws the daily evolution with one daily goal line per front", () => {
   const { buildSummaryReportHtml } = loadSummaryReport();
   const html = buildSummaryReportHtml(reportData(), "t");

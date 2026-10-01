@@ -165,7 +165,7 @@ function productionSection(
       missing.share,
     ];
   };
-  return `<section><h2>Resultado</h2>${table(
+  return `<section class="block s-result"><h2>Resultado</h2>${table(
     ["Indicador", "Comercial / Serviços", "VCG", "Total", "Meta", "Falta", "Falta (%)"],
     [
       row("Vendas", production.sales, production.goals.sales),
@@ -194,7 +194,7 @@ function niceStep(value: number) {
 // tracejada de meta diária por frente, na cor da frente.
 function dailyChartSvg(chart: SummaryDailyChart) {
   const width = 730;
-  const height = 190;
+  const height = 168;
   const left = 34;
   const right = 8;
   const top = 20;
@@ -288,13 +288,13 @@ function dailyChartFigure(title: string, chart: SummaryDailyChart) {
 }
 
 function dailySection(daily: SummaryReportData["daily"]) {
-  return `<section class="daily-section"><h2>Evolução diária e meta</h2>${dailyChartFigure(
+  return `<section class="block s-daily daily-section"><h2>Evolução diária e meta</h2><p class="note lead">Linhas tracejadas: meta diária de cada frente = meta do mês ÷ dias úteis do mês (segunda a sexta).</p>${dailyChartFigure(
     "Vendas por dia",
     daily.sales,
   )}${dailyChartFigure("Implantações por dia", daily.implantation)}${dailyChartFigure(
     "Termos aplicados por dia",
     daily.terms,
-  )}<p class="note">Linhas tracejadas: meta diária de cada frente = meta do mês ÷ dias úteis do mês (segunda a sexta).</p></section>`;
+  )}</section>`;
 }
 
 function billingSection(
@@ -322,7 +322,7 @@ function billingSection(
         withoutRegistration: sum("withoutRegistration"),
       }),
     );
-  return `<section><h2>Faturamento</h2><div class="kpis">${kpi(
+  return `<section class="block s-billing"><h2>Faturamento</h2><div class="kpis">${kpi(
     "Implantações · valor total faturado",
     currency(billing.implantationValue),
     plural(billing.implantationLaunches, "lançamento", "lançamentos"),
@@ -343,7 +343,7 @@ function vcgSection(vcg: SummaryReportData["vcg"]) {
     number(team.results),
     percent(team.effectiveness),
   ]);
-  return `<section><h2>Cadastro e Venda VCG</h2><div class="kpis">${kpi(
+  return `<section class="block s-vcg"><h2>Cadastro e Venda VCG</h2><div class="kpis">${kpi(
     "O.S. percorridas",
     number(vcg.visited),
   )}${kpi("Resultado", number(vcg.results))}${kpi(
@@ -380,7 +380,7 @@ function insightsSection(insights: SummaryReportData["insights"]) {
   const cities = insights.citiesBelowAverage
     .map((city) => `${escapeHtml(city.name)}: ${escapeHtml(number(city.value))}`)
     .join(" · ");
-  return `<section><h2>Oportunidades e plano de ação</h2><div class="kpis">${kpi(
+  return `<section class="block s-insights"><h2>Oportunidades e plano de ação</h2><div class="kpis">${kpi(
     "Receita destravável estimada",
     currency(insights.recoverableRevenue),
     `${number(insights.recoverableCases)} casos (backlog + sem cadastro) × ticket médio`,
@@ -409,6 +409,14 @@ header { border-bottom: 2px solid #0b3b66; padding-bottom: 10px; margin-bottom: 
 h1 { margin: 2px 0 4px; font-size: 20px; color: #0b3b66; }
 header p { margin: 0; color: #475569; }
 section { margin-top: 16px; break-inside: avoid; page-break-inside: avoid; }
+/* Cada assunto (aba do painel) num quadro próprio, com faixa de título e cor
+   de destaque, para as seções não se misturarem na leitura. */
+section.block { --accent: #0b3b66; --band: #eef4f9; border: 1px solid #cbd5e1; border-left: 5px solid var(--accent); border-radius: 8px; padding: 0 12px 12px; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+section.block > h2 { margin: 0 -12px 10px; padding: 7px 12px; border-bottom: 1px solid #dbe3ec; border-radius: 0 7px 0 0; background: var(--band); color: var(--accent); }
+section.s-daily { --accent: #146b88; --band: #ecf6f9; }
+section.s-billing { --accent: #047857; --band: #ecfdf5; }
+section.s-vcg { --accent: #0f766e; --band: #effcfa; }
+section.s-insights { --accent: #b45309; --band: #fffbeb; }
 section.daily-section { break-inside: auto; page-break-inside: auto; }
 figure.daily { margin: 0 0 8px; break-inside: avoid; page-break-inside: avoid; }
 figure.daily h3 { margin-top: 6px; }
@@ -438,6 +446,7 @@ td.v { font-weight: 700; color: #0b3b66; }
 .p-média { background: #fef3c7; color: #92400e; }
 .cities, .note { margin: 8px 0 0; }
 .note { color: #475569; }
+.note.lead { margin: 0 0 4px; }
 @media print {
   body { background: #fff; }
   .toolbar { display: none; }
