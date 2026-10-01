@@ -24,6 +24,7 @@ function loadSummaryReport() {
 function reportData(overrides = {}) {
   return {
     generatedAt: new Date(2026, 8, 9, 17, 46),
+    periodNoun: "mês",
     filters: ["Período: set/26", "Cidade: Todas as 12 cidades", "Frente: Todas as frentes"],
     businessDaysRemaining: 15,
     goals: [
@@ -37,15 +38,16 @@ function reportData(overrides = {}) {
         { name: "Serviços", billed: 15, social: 15, backlog: 3, withoutRegistration: 0, value: 21876.48 },
         { name: "VCG", billed: 2, social: 1, backlog: 1, withoutRegistration: 33, value: 2545.92 },
       ],
-      billedLaunches: 21,
-      billedValue: 28669.38,
-      otherMonthsCount: 6,
-      otherMonthsValue: 6792.9,
+      billedLaunches: 147,
+      billedValue: 204061.9,
+      otherMonths: [
+        { name: "Serviços", connections: 4, installments: 0, value: 6400.5 },
+        { name: "VCG", connections: 6, installments: 3, value: 4238.74 },
+      ],
     },
     terms: {
       appliedBilled: 0, appliedBilledValue: 0, billedInPeriod: 4, billedInPeriodValue: 18494.34,
       waitingOnTime: 1, waitingExpired: 0, noStatus: 48, cancelled: 0, exempt: 25, billable: 48,
-      forecast: 157937.01,
     },
     vcg: {
       visited: 319, results: 36, effectiveness: 0.113, faturable: 51,
@@ -94,9 +96,13 @@ test("says how far each front is from its goal", () => {
 
 test("does not repeat what the goals table already shows", () => {
   const { buildSummaryReportHtml } = loadSummaryReport();
-  const text = textOf(buildSummaryReportHtml(reportData(), "t"));
-  // O realizado de vendas, implantações e termos já está na tabela de metas.
-  assert.doesNotMatch(text, /Total de vendas|Implantações finalizadas|Termos aplicados/);
+  const html = buildSummaryReportHtml(reportData(), "t");
+  const text = textOf(html);
+  // O realizado de vendas, implantações e termos já está na tabela de metas:
+  // nenhum card repete esses totais.
+  const cards = [...html.matchAll(/<div class="kpi"><span>([^<]+)<\/span>/g)].map((match) => match[1]);
+  assert.ok(cards.length > 0);
+  assert.ok(!cards.some((card) => /Total de vendas|Implantações|Termos aplicados/.test(card)), cards.join(" | "));
   // E o número de casos destraváveis aparece uma vez, junto do potencial.
   assert.equal(text.match(/37 casos/g)?.length, 1);
 });
@@ -104,10 +110,34 @@ test("does not repeat what the goals table already shows", () => {
 test("adds the implantation fronts up and keeps the VCG faturável split", () => {
   const { buildSummaryReportHtml } = loadSummaryReport();
   const text = textOf(buildSummaryReportHtml(reportData(), "t"));
-  assert.match(text, /Total 17 16 4 33 R\$\s24\.422,40/);
+  assert.match(text, /Total R\$\s24\.422,40 17 16 4 33/);
   assert.match(text, /51 matrículas únicas/);
   assert.match(text, /8 10 12 21 0/);
   assert.match(text, /RIOVCGVENIN 001 65 12 18,5%/);
+});
+
+test("puts the money first: values highlighted, counts underneath", () => {
+  const { buildSummaryReportHtml } = loadSummaryReport();
+  const html = buildSummaryReportHtml(reportData(), "t");
+  const text = textOf(html);
+  // O total faturado no mês aparece nas duas seções que faturam.
+  assert.match(text, /Implantação e faturamento Total faturado no mês R\$\s204\.061,90 147 lançamentos/);
+  assert.match(text, /Termos Total faturado no mês R\$\s18\.494,34 4 termos faturados/);
+  assert.match(text, /Aplicados no mês e já faturados R\$\s0,00 0 termos/);
+  // O faturado de outros meses vem separado por frente, com o valor no topo.
+  assert.match(text, /Faturado de outros meses · Serviços R\$\s6\.400,50 4 matrículas/);
+  assert.match(text, /Faturado de outros meses · VCG R\$\s4\.238,74 6 matrículas · 3 parcelas/);
+  // Na tabela de implantações, o valor é a primeira coluna depois da frente.
+  assert.match(html, /<td class="n v">R\$\s21\.876,48<\/td>/);
+  // A previsão de faturamento saiu.
+  assert.doesNotMatch(text, /Previsão/);
+});
+
+test("says período instead of mês when all months are selected", () => {
+  const { buildSummaryReportHtml } = loadSummaryReport();
+  const text = textOf(buildSummaryReportHtml(reportData({ periodNoun: "período" }), "t"));
+  assert.match(text, /Total faturado no período/);
+  assert.doesNotMatch(text, /faturado no mês|finalizadas no mês|Aplicados no mês/);
 });
 
 test("escapes everything that comes from the spreadsheets", () => {
@@ -129,6 +159,9 @@ test("opens the summary from the dashboard numbers, without mounting the tabs", 
   assert.doesNotMatch(dashboard, /forceMount=\{exportingPdf/);
   assert.doesNotMatch(dashboard, /pdf-export-preparing|print-report-heading|createPrintReport/);
   assert.match(dashboard, /openPrintPreview\(\s*buildSummaryReportHtml\(summaryReportData\(\), title\)/);
+  // O faturado de outros meses vem dos mesmos campos que a aba de Implantação mostra.
+  assert.match(dashboard, /\.\.\.model\.billingFromOtherMonthsServices \}/);
+  assert.match(dashboard, /\.\.\.model\.billingFromOtherMonthsVcg \}/);
   assert.match(printing, /frame\.srcdoc = html/);
   assert.match(printing, /\[data-action="print"\]/);
   assert.match(printing, /\[data-action="close"\]/);

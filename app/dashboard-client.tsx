@@ -7121,8 +7121,11 @@ export default function DashboardClient() {
   // sem gráficos e sem as listas de casos (essas ficam no Excel).
   function summaryReportData(): SummaryReportData {
     const goalOrder = ["venda", "implantacao", "termos"];
+    const includesFront = (name: "Serviços" | "VCG") =>
+      front === "all" || (name === "VCG") === front.includes("VCG");
     return {
       generatedAt: new Date(),
+      periodNoun: month === "all" ? "período" : "mês",
       filters: [
         `Período: ${month === "all" ? "Todos os meses" : monthLabel(month)}`,
         `Cidade: ${city === "all" ? "Todas as 12 cidades" : city}`,
@@ -7143,14 +7146,10 @@ export default function DashboardClient() {
       otherChannelSales: model.otherSales,
       implantation: {
         fronts: [
-          { name: "Serviços", ...model.realizedBillingServices },
-          { name: "VCG", ...model.realizedBillingVcg },
+          { name: "Serviços" as const, ...model.realizedBillingServices },
+          { name: "VCG" as const, ...model.realizedBillingVcg },
         ]
-          .filter(
-            (item) =>
-              front === "all" ||
-              (item.name === "VCG") === front.includes("VCG"),
-          )
+          .filter((item) => includesFront(item.name))
           .map(({ name, billed, social, backlog, withoutRegistration, value }) => ({
             name,
             billed,
@@ -7161,8 +7160,17 @@ export default function DashboardClient() {
           })),
         billedLaunches: model.billed,
         billedValue: model.billedValue,
-        otherMonthsCount: model.billedFromOtherMonths,
-        otherMonthsValue: model.billedFromOtherMonthsValue,
+        otherMonths: [
+          { name: "Serviços" as const, ...model.billingFromOtherMonthsServices },
+          { name: "VCG" as const, ...model.billingFromOtherMonthsVcg },
+        ]
+          .filter((item) => includesFront(item.name))
+          .map(({ name, connections, installments, value }) => ({
+            name,
+            connections,
+            installments,
+            value,
+          })),
       },
       terms: {
         appliedBilled: model.termDashboardNegotiated,
@@ -7175,7 +7183,6 @@ export default function DashboardClient() {
         cancelled: model.termDashboardCancelled,
         exempt: model.termDashboardNonBillable,
         billable: model.termDashboardBillableQueue,
-        forecast: model.termDashboardBillableQueueForecast,
       },
       vcg: {
         visited: model.visited,

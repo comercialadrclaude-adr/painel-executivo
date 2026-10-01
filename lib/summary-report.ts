@@ -13,8 +13,17 @@ export type SummaryImplantationFront = {
   value: number;
 };
 
+export type SummaryOtherMonthsFront = {
+  name: string;
+  connections: number;
+  installments: number;
+  value: number;
+};
+
 export type SummaryReportData = {
   generatedAt: Date;
+  // "mês" com um mês selecionado; "período" em Todos os meses.
+  periodNoun: "mês" | "período";
   filters: string[];
   businessDaysRemaining: number;
   goals: SummaryGoal[];
@@ -23,8 +32,7 @@ export type SummaryReportData = {
     fronts: SummaryImplantationFront[];
     billedLaunches: number;
     billedValue: number;
-    otherMonthsCount: number;
-    otherMonthsValue: number;
+    otherMonths: SummaryOtherMonthsFront[];
   };
   terms: {
     appliedBilled: number;
@@ -37,7 +45,6 @@ export type SummaryReportData = {
     cancelled: number;
     exempt: number;
     billable: number;
-    forecast: number;
   };
   vcg: {
     visited: number;
@@ -85,17 +92,32 @@ const kpi = (label: string, value: string, note = "") =>
     note ? `<small>${escapeHtml(note)}</small>` : ""
   }</div>`;
 
-const table = (headers: string[], rows: string[][], numericFrom = 1) =>
-  `<table><thead><tr>${headers
-    .map((header, index) => `<th${index >= numericFrom ? ' class="n"' : ""}>${escapeHtml(header)}</th>`)
+const table = (
+  headers: string[],
+  rows: string[][],
+  numericFrom = 1,
+  emphasized = -1,
+) => {
+  const cellClass = (index: number) =>
+    [index >= numericFrom ? "n" : "", index === emphasized ? "v" : ""]
+      .filter(Boolean)
+      .join(" ");
+  const attribute = (index: number) =>
+    cellClass(index) ? ` class="${cellClass(index)}"` : "";
+  return `<table><thead><tr>${headers
+    .map((header, index) => `<th${attribute(index)}>${escapeHtml(header)}</th>`)
     .join("")}</tr></thead><tbody>${rows
     .map(
       (row, rowIndex) =>
         `<tr${rowIndex === rows.length - 1 && row[0] === "Total" ? ' class="total"' : ""}>${row
-          .map((cell, index) => `<td${index >= numericFrom ? ' class="n"' : ""}>${escapeHtml(cell)}</td>`)
+          .map((cell, index) => `<td${attribute(index)}>${escapeHtml(cell)}</td>`)
           .join("")}</tr>`,
     )
     .join("")}</tbody></table>`;
+};
+
+const plural = (count: number, singular: string, pluralForm: string) =>
+  `${number(count)} ${count === 1 ? singular : pluralForm}`;
 
 function goalsSection(goals: SummaryGoal[], otherChannelSales: number) {
   const rows = goals.map(({ label, goal, actual }) => [
@@ -118,16 +140,20 @@ function goalsSection(goals: SummaryGoal[], otherChannelSales: number) {
   )} · ficam fora do total de vendas.</p></section>`;
 }
 
-function implantationSection(data: SummaryReportData["implantation"]) {
+function implantationSection(
+  data: SummaryReportData["implantation"],
+  periodNoun: SummaryReportData["periodNoun"],
+) {
   const sum = (key: keyof Omit<SummaryImplantationFront, "name">) =>
     data.fronts.reduce((total, front) => total + front[key], 0);
+  // O valor vem logo depois da frente e em destaque; as quantidades ao lado.
   const row = (name: string, front: Omit<SummaryImplantationFront, "name">) => [
     name,
+    currency(front.value),
     number(front.billed),
     number(front.social),
     number(front.backlog),
     number(front.withoutRegistration),
-    currency(front.value),
   ];
   const rows = data.fronts.map((front) => row(front.name, front));
   if (data.fronts.length > 1)
@@ -140,33 +166,44 @@ function implantationSection(data: SummaryReportData["implantation"]) {
         value: sum("value"),
       }),
     );
+  const otherMonths = data.otherMonths
+    .map((front) =>
+      kpi(
+        `Faturado de outros meses · ${front.name}`,
+        currency(front.value),
+        [
+          plural(front.connections, "matrícula", "matrículas"),
+          ...(front.installments
+            ? [plural(front.installments, "parcela", "parcelas")]
+            : []),
+        ].join(" · "),
+      ),
+    )
+    .join("");
   return `<section><h2>Implantação e faturamento</h2><div class="kpis">${kpi(
-    "Total faturado no mês",
+    `Total faturado no ${periodNoun}`,
     currency(data.billedValue),
-    `${number(data.billedLaunches)} lançamento${data.billedLaunches === 1 ? "" : "s"}`,
-  )}${kpi(
-    "Faturadas de outros meses",
-    number(data.otherMonthsCount),
-    currency(data.otherMonthsValue),
-  )}</div><h3>Situação das implantações finalizadas no período</h3>${table(
-    ["Frente", "Faturadas", "Social", "Backlog", "Sem cadastro", "Valor faturado"],
+    plural(data.billedLaunches, "lançamento", "lançamentos"),
+  )}${otherMonths}</div><h3>Implantações finalizadas no ${periodNoun}</h3>${table(
+    ["Frente", "Valor faturado", "Faturadas", "Social", "Backlog", "Sem cadastro"],
     rows,
+    1,
+    1,
   )}</section>`;
 }
 
-function termsSection(terms: SummaryReportData["terms"]) {
+function termsSection(
+  terms: SummaryReportData["terms"],
+  periodNoun: SummaryReportData["periodNoun"],
+) {
   return `<section><h2>Termos</h2><div class="kpis">${kpi(
-    "Aplicados no período e já faturados",
-    number(terms.appliedBilled),
-    currency(terms.appliedBilledValue),
-  )}${kpi(
-    "Faturados no período",
-    number(terms.billedInPeriod),
+    `Total faturado no ${periodNoun}`,
     currency(terms.billedInPeriodValue),
+    plural(terms.billedInPeriod, "termo faturado", "termos faturados"),
   )}${kpi(
-    "Previsão de faturamento",
-    currency(terms.forecast),
-    `${number(terms.billable)} faturáve${terms.billable === 1 ? "l" : "is"} na fila`,
+    `Aplicados no ${periodNoun} e já faturados`,
+    currency(terms.appliedBilledValue),
+    plural(terms.appliedBilled, "termo", "termos"),
   )}</div><h3>Situação dos termos</h3>${table(
     ["Aguardando no prazo", "Aguardando vencidos", "Sem status", "Cancelados", "Isentos", "Faturáveis"],
     [
@@ -267,6 +304,7 @@ th, td { padding: 4px 6px; border-bottom: 1px solid #e2e8f0; text-align: left; }
 th { font-size: 9.5px; text-transform: uppercase; letter-spacing: .03em; color: #64748b; background: #f8fafc; }
 .n { text-align: right; }
 tr.total td { font-weight: 700; border-top: 1px solid #94a3b8; }
+td.v { font-weight: 700; color: #0b3b66; }
 .actions { margin: 10px 0 0; padding-left: 18px; }
 .actions li { margin-bottom: 4px; }
 .priority { display: inline-block; min-width: 62px; padding: 0 6px; border-radius: 4px; font-size: 9.5px; text-align: center; background: #e2e8f0; color: #334155; }
@@ -293,7 +331,8 @@ export function buildSummaryReportHtml(data: SummaryReportData, title: string) {
     data.otherChannelSales,
   )}${implantationSection(
     data.implantation,
-  )}${termsSection(data.terms)}${vcgSection(data.vcg)}${insightsSection(
+    data.periodNoun,
+  )}${termsSection(data.terms, data.periodNoun)}${vcgSection(data.vcg)}${insightsSection(
     data.insights,
   )}</main></body></html>`;
 }
