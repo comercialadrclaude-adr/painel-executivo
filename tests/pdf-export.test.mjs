@@ -8,76 +8,131 @@ const dashboard = await readFile(new URL("../app/dashboard-client.tsx", import.m
 const printing = await readFile(new URL("../lib/print-dashboard.ts", import.meta.url), "utf8");
 const css = await readFile(new URL("../app/globals.css", import.meta.url), "utf8");
 
-test("mounts five sections and builds an independent static report", () => {
-  assert.equal(dashboard.match(/forceMount=\{exportingPdf \? true : undefined\}/g)?.length, 5);
-  assert.match(dashboard, /await createPrintReport\(root, heading, title/);
-  assert.match(printing, /target\.body\.append\(target\.importNode\(report, true\)\)/);
-  assert.doesNotMatch(dashboard, /window\.setTimeout\(finishExport, 250\)/);
-});
+const summaryModule = await readFile(new URL("../lib/summary-report.ts", import.meta.url), "utf8");
 
-test("captures the plot and removes its zero-size measurement wrapper", () => {
-  assert.match(printing, /\.recharts-wrapper > svg\.recharts-surface/);
-  assert.match(printing, /container\.replaceChildren\(wrapper\)/);
-  assert.match(printing, /canvas\.toDataURL\("image\/png"\)/);
-  assert.match(printing, /if \(!width \|\| !height\) throw new Error/);
-  assert.match(css, /\.dashboard-print-report \[data-slot="card"\]:has\(table\)/);
-  assert.match(css, /display: table !important/);
-});
-
-test("only un-clips scrollable table wrappers in print, never overflow-hidden", () => {
-  // [class*="overflow-"] used to match ANY element whose class list contains
-  // "overflow-" — including overflow-hidden. Radix's Progress renders its
-  // fill as a full-width bar shifted left with translateX, relying on the
-  // track's overflow-hidden to clip the hidden portion; forcing that
-  // overflow to "visible" in print made every Progress bar (e.g. "Melhorias
-  // e faturáveis consolidados" in the VCG tab) bleed out to the left of its
-  // track, over whatever card sat to its left.
-  const ruleStart = css.indexOf('.dashboard-print-report :is([class*="overflow');
-  assert.ok(ruleStart > 0, "expected the narrowed overflow selector rule to exist");
-  const selector = css.slice(ruleStart, css.indexOf("{", ruleStart));
-
-  const substrings = [...selector.matchAll(/\[class\*="([^"]+)"\]/g)].map(
-    (match) => match[1],
+function loadSummaryReport() {
+  const context = vm.createContext({ exports: {} });
+  vm.runInContext(
+    ts.transpileModule(summaryModule, {
+      compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+    }).outputText,
+    context,
   );
-  assert.ok(substrings.length > 0, "expected at least one [class*=\"...\"] token in the selector");
-
-  // None of the matched substrings may match a plain overflow-hidden class.
-  const fakeHiddenClass = "relative h-2 w-full overflow-hidden rounded-full bg-primary/20";
-  const fakeScrollClass = "overflow-x-auto";
-  for (const substring of substrings) {
-    assert.ok(
-      !fakeHiddenClass.includes(substring),
-      `selector [class*="${substring}"] still matches overflow-hidden`,
-    );
-  }
-  assert.ok(
-    substrings.some((substring) => fakeScrollClass.includes(substring)),
-    "expected the rule to still un-clip overflow-x-auto table wrappers",
-  );
-});
-
-function waitHarness(missing = false) {
-  let frame = 0;
-  const context = vm.createContext({ exports: {}, document: { fonts: { ready: Promise.resolve() } },
-    requestAnimationFrame: (callback) => { frame++; queueMicrotask(callback); },
-    performance: { now: () => frame * 100 },
-  });
-  vm.runInContext(ts.transpileModule(printing, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText, context);
-  const root = { querySelectorAll: (selector) => selector.includes("responsive-container") ? [{}] : missing ? [] : [{
-    innerHTML: frame < 5 ? `layout-${frame}` : "complete plot",
-    getBoundingClientRect: () => ({ width: frame < 3 ? 0 : 600, height: 260 }),
-  }] };
-  return { wait: () => context.exports.waitForPrintCharts(root), frames: () => frame };
+  return context.exports;
 }
 
-test("waits for dimensions and stable contents after a resize", async () => {
-  const harness = waitHarness();
-  await harness.wait();
-  assert.ok(harness.frames() >= 8);
+function reportData(overrides = {}) {
+  return {
+    generatedAt: new Date(2026, 8, 9, 17, 46),
+    filters: ["Período: set/26", "Cidade: Todas as 12 cidades", "Frente: Todas as frentes"],
+    businessDaysRemaining: 15,
+    goals: [
+      { label: "Vendas · Comercial", goal: 253, actual: 61 },
+      { label: "Vendas · VCG", goal: 0, actual: 12 },
+      { label: "Termos · VCG", goal: null, actual: 7 },
+    ],
+    otherChannelSales: 3,
+    implantation: {
+      fronts: [
+        { name: "Serviços", billed: 15, social: 15, backlog: 3, withoutRegistration: 0, value: 21876.48 },
+        { name: "VCG", billed: 2, social: 1, backlog: 1, withoutRegistration: 33, value: 2545.92 },
+      ],
+      billedLaunches: 21,
+      billedValue: 28669.38,
+      otherMonthsCount: 6,
+      otherMonthsValue: 6792.9,
+    },
+    terms: {
+      appliedBilled: 0, appliedBilledValue: 0, billedInPeriod: 4, billedInPeriodValue: 18494.34,
+      waitingOnTime: 1, waitingExpired: 0, noStatus: 48, cancelled: 0, exempt: 25, billable: 48,
+      forecast: 157937.01,
+    },
+    vcg: {
+      visited: 319, results: 36, effectiveness: 0.113, faturable: 51,
+      billed: 8, confirmed: 10, social: 12, provisional: 21, noLookup: 0,
+      teams: [{ name: "RIOVCGVENIN 001", visited: 65, results: 12, effectiveness: 0.185 }],
+    },
+    insights: {
+      recoverableCases: 37,
+      recoverableRevenue: 53961.98,
+      conversionOpportunity: 22,
+      actions: [{ priority: "Alta", title: "Converter backlog em faturamento", impact: "R$ 5.833,73 estimados." }],
+      citiesBelowAverage: [{ name: "Aperibé", value: 5 }],
+    },
+    ...overrides,
+  };
+}
+
+const textOf = (html) => html.replace(/<style>[\s\S]*?<\/style>/, "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+
+test("builds the PDF as a numbers-only summary, one section per tab", () => {
+  const { buildSummaryReportHtml } = loadSummaryReport();
+  const html = buildSummaryReportHtml(reportData(), "Resumo_Executivo_2026-09");
+  // Sem gráficos: nada de imagem, SVG ou canvas no relatório.
+  assert.doesNotMatch(html, /<(svg|img|canvas)\b/i);
+  const headings = [...html.matchAll(/<h2>([^<]+)<\/h2>/g)].map((match) => match[1]);
+  assert.deepEqual(headings, [
+    "Metas e realizado",
+    "Implantação e faturamento",
+    "Termos",
+    "Cadastro e Venda VCG",
+    "Oportunidades e plano de ação",
+  ]);
+  assert.match(html, /<title>Resumo_Executivo_2026-09<\/title>/);
+  assert.match(html, /@page \{ size: A4 portrait/);
 });
 
-test("rejects missing charts instead of printing an empty PDF", async () => {
-  await assert.rejects(waitHarness(true).wait(), /gráficos não terminaram de carregar/);
+test("says how far each front is from its goal", () => {
+  const { buildSummaryReportHtml } = loadSummaryReport();
+  const text = textOf(buildSummaryReportHtml(reportData(), "t"));
+  assert.match(text, /Vendas · Comercial 253 61 24,11% Faltam 192/);
+  // Meta zero não vira divisão por zero; meta ausente é dita como ausente.
+  assert.match(text, /Vendas · VCG 0 12 — Superou em 12/);
+  assert.match(text, /Termos · VCG — 7 — Sem meta no Metas\.xlsx/);
+  assert.match(text, /Vendas de outros canais: 3/);
+});
+
+test("does not repeat what the goals table already shows", () => {
+  const { buildSummaryReportHtml } = loadSummaryReport();
+  const text = textOf(buildSummaryReportHtml(reportData(), "t"));
+  // O realizado de vendas, implantações e termos já está na tabela de metas.
+  assert.doesNotMatch(text, /Total de vendas|Implantações finalizadas|Termos aplicados/);
+  // E o número de casos destraváveis aparece uma vez, junto do potencial.
+  assert.equal(text.match(/37 casos/g)?.length, 1);
+});
+
+test("adds the implantation fronts up and keeps the VCG faturável split", () => {
+  const { buildSummaryReportHtml } = loadSummaryReport();
+  const text = textOf(buildSummaryReportHtml(reportData(), "t"));
+  assert.match(text, /Total 17 16 4 33 R\$\s24\.422,40/);
+  assert.match(text, /51 matrículas únicas/);
+  assert.match(text, /8 10 12 21 0/);
+  assert.match(text, /RIOVCGVENIN 001 65 12 18,5%/);
+});
+
+test("escapes everything that comes from the spreadsheets", () => {
+  const { buildSummaryReportHtml } = loadSummaryReport();
+  const html = buildSummaryReportHtml(
+    reportData({
+      insights: {
+        ...reportData().insights,
+        citiesBelowAverage: [{ name: '<img src=x onerror="alert(1)">', value: 1 }],
+      },
+    }),
+    "t",
+  );
+  assert.doesNotMatch(html, /<img src=x/);
+  assert.match(html, /&lt;img src=x onerror=&quot;alert\(1\)&quot;&gt;/);
+});
+
+test("opens the summary from the dashboard numbers, without mounting the tabs", () => {
+  assert.doesNotMatch(dashboard, /forceMount=\{exportingPdf/);
+  assert.doesNotMatch(dashboard, /pdf-export-preparing|print-report-heading|createPrintReport/);
+  assert.match(dashboard, /openPrintPreview\(\s*buildSummaryReportHtml\(summaryReportData\(\), title\)/);
+  assert.match(printing, /frame\.srcdoc = html/);
+  assert.match(printing, /\[data-action="print"\]/);
+  assert.match(printing, /\[data-action="close"\]/);
+  assert.doesNotMatch(css, /dashboard-print-report|pdf-export-preparing/);
 });
 
 test("keeps audit outside the main navigation", () => {

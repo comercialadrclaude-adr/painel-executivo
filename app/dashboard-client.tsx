@@ -69,7 +69,11 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { createPrintReport } from "@/lib/print-dashboard";
+import { openPrintPreview } from "@/lib/print-dashboard";
+import {
+  buildSummaryReportHtml,
+  type SummaryReportData,
+} from "@/lib/summary-report";
 
 declare global {
   interface Window {
@@ -7113,35 +7117,115 @@ export default function DashboardClient() {
     URL.revokeObjectURL(url);
   }
 
+  // O PDF é um resumo de números: os mesmos campos da tela, uma vez cada,
+  // sem gráficos e sem as listas de casos (essas ficam no Excel).
+  function summaryReportData(): SummaryReportData {
+    const goalOrder = ["venda", "implantacao", "termos"];
+    return {
+      generatedAt: new Date(),
+      filters: [
+        `Período: ${month === "all" ? "Todos os meses" : monthLabel(month)}`,
+        `Cidade: ${city === "all" ? "Todas as 12 cidades" : city}`,
+        `Frente: ${front === "all" ? "Todas as frentes" : front}`,
+        ...(day !== "all" ? [`Dia: ${dateLabel(parseDate(day))}`] : []),
+        ...(vcgDay !== "all"
+          ? [`Data VCG: ${dateLabel(parseDate(vcgDay))}`]
+          : []),
+      ],
+      businessDaysRemaining: daysRemaining,
+      goals: [...model.goalCards]
+        .sort(
+          (a, b) =>
+            goalOrder.indexOf(a.indicator) - goalOrder.indexOf(b.indicator) ||
+            Number(a.front === "Total") - Number(b.front === "Total"),
+        )
+        .map(({ label, goal, actual }) => ({ label, goal, actual })),
+      otherChannelSales: model.otherSales,
+      implantation: {
+        fronts: [
+          { name: "Serviços", ...model.realizedBillingServices },
+          { name: "VCG", ...model.realizedBillingVcg },
+        ]
+          .filter(
+            (item) =>
+              front === "all" ||
+              (item.name === "VCG") === front.includes("VCG"),
+          )
+          .map(({ name, billed, social, backlog, withoutRegistration, value }) => ({
+            name,
+            billed,
+            social,
+            backlog,
+            withoutRegistration,
+            value,
+          })),
+        billedLaunches: model.billed,
+        billedValue: model.billedValue,
+        otherMonthsCount: model.billedFromOtherMonths,
+        otherMonthsValue: model.billedFromOtherMonthsValue,
+      },
+      terms: {
+        appliedBilled: model.termDashboardNegotiated,
+        appliedBilledValue: model.termDashboardAppliedBilledValue,
+        billedInPeriod: model.termDashboardBilledInPeriod,
+        billedInPeriodValue: model.termDashboardNegotiatedValue,
+        waitingOnTime: model.termDashboardWaitingOnTime,
+        waitingExpired: model.termDashboardWaitingExpired,
+        noStatus: model.termDashboardNoStatus,
+        cancelled: model.termDashboardCancelled,
+        exempt: model.termDashboardNonBillable,
+        billable: model.termDashboardBillableQueue,
+        forecast: model.termDashboardBillableQueueForecast,
+      },
+      vcg: {
+        visited: model.visited,
+        results: model.results,
+        effectiveness: model.effectiveness,
+        faturable: model.vcgFaturable,
+        billed: model.vcgFaturableBilled,
+        confirmed: model.vcgFaturableConfirmed,
+        social: model.vcgFaturableSocial,
+        provisional: model.vcgFaturableProvisional,
+        noLookup: model.vcgFaturableNoLookup,
+        teams: model.teams.map((team) => ({
+          name: team.team,
+          visited: team.visited,
+          results: team.results,
+          effectiveness: team.effectiveness,
+        })),
+      },
+      insights: {
+        recoverableCases: revenueInsights.recoverableCases,
+        recoverableRevenue: revenueInsights.recoverableRevenue,
+        conversionOpportunity: revenueInsights.conversionOpportunity,
+        actions: revenueInsights.actions.map((action) => ({
+          priority: action.priority,
+          title: action.title,
+          impact: action.impact,
+        })),
+        citiesBelowAverage: revenueInsights.citiesBelowAverage,
+      },
+    };
+  }
+
   async function exportPdf() {
     if (exportingPdf) return;
     setExportingPdf(true);
     setMessage(null);
     const previousTitle = document.title;
     const period = month === "all" ? "todos_periodos" : month;
-    const title = `Painel_Executivo_Completo_${period}`;
+    const title = `Resumo_Executivo_${period}`;
     document.querySelectorAll(".dashboard-print-frame").forEach((frame) => frame.remove());
     try {
-      // Let React mount all five tabs before measuring their chart surfaces.
-      await new Promise<void>((resolve) =>
-        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+      const frame = await openPrintPreview(
+        buildSummaryReportHtml(summaryReportData(), title),
+        () => {
+          document.title = previousTitle;
+        },
       );
-      const root = document.querySelector<HTMLElement>(".pdf-export-preparing");
-      const heading = document.querySelector<HTMLElement>(".print-report-heading");
-      if (!root || !heading) throw new Error("O relatório ainda não está disponível.");
-      const frame = await createPrintReport(root, heading, title, () => {
-        document.title = previousTitle;
-      });
-      const printWindow = frame.contentWindow;
-      if (!printWindow) {
-        frame.remove();
-        throw new Error("Não foi possível abrir a impressão.");
-      }
+      // O Chrome dá ao PDF o nome do título da página principal.
       document.title = title;
-      // The report now owns its images and layout. Restoring the interactive
-      // dashboard cannot change or unmount anything being printed.
-      setExportingPdf(false);
-      printWindow.focus();
+      frame.contentWindow?.focus();
     } catch (error) {
       document.title = previousTitle;
       setMessage(error instanceof Error ? error.message : "Não foi possível gerar o PDF. Tente novamente.");
@@ -8670,22 +8754,6 @@ export default function DashboardClient() {
           </Alert>
         </div>
       ) : null}
-      {hasData ? (
-        <div className="print-report-heading">
-          <p className="print-report-brand">Interior Lagos · Painel Executivo</p>
-          <h1>Relatório completo · Resumo, Vendas, Implantação, Termos, Cadastro - VCG e Insights</h1>
-          <p>
-            Período: {month === "all" ? "Todos" : monthLabel(month)} · Cidade:{" "}
-            {city === "all" ? "Todas as 12 cidades" : city} · Frente:{" "}
-            {front === "all" ? "Todas as frentes" : front}
-            {day !== "all" ? ` · Dia: ${dateLabel(parseDate(day))}` : ""}
-            {activeTab === "vcg" && vcgDay !== "all"
-              ? ` · Data VCG: ${dateLabel(parseDate(vcgDay))}`
-              : ""}
-          </p>
-          <p>Gerado em {new Date().toLocaleString("pt-BR")}</p>
-        </div>
-      ) : null}
       <section
         className="relative z-30 border-b border-slate-200 bg-white/95 backdrop-blur sm:sticky sm:top-0"
         data-no-print
@@ -8883,7 +8951,7 @@ export default function DashboardClient() {
           <Tabs
             value={activeTab}
             onValueChange={setActiveTab}
-            className={`gap-5 ${exportingPdf ? "pdf-export-preparing" : ""}`}
+            className="gap-5"
           >
             <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:gap-3">
               <TabsList
@@ -8936,7 +9004,6 @@ export default function DashboardClient() {
               </span>
             </div>
             <TabsContent
-              forceMount={exportingPdf ? true : undefined}
               value="resumo"
               className="space-y-5"
               data-print-section
@@ -9443,7 +9510,6 @@ export default function DashboardClient() {
               </div>
             </TabsContent>
             <TabsContent
-              forceMount={exportingPdf ? true : undefined}
               value="insights"
               className="space-y-5"
               data-print-section
@@ -9556,7 +9622,6 @@ export default function DashboardClient() {
               </Panel>
             </TabsContent>
             <TabsContent
-              forceMount={exportingPdf ? true : undefined}
               value="vendas"
               className="space-y-5"
               data-print-section
@@ -10841,7 +10906,6 @@ export default function DashboardClient() {
               </aside>
             </TabsContent>
             <TabsContent
-              forceMount={exportingPdf ? true : undefined}
               value="termos"
               className="space-y-5"
               data-print-section
@@ -11985,7 +12049,6 @@ export default function DashboardClient() {
               </div>
             </TabsContent>
             <TabsContent
-              forceMount={exportingPdf ? true : undefined}
               value="vcg"
               className="space-y-5"
               data-print-section
