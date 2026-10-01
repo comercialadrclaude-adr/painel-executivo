@@ -77,6 +77,7 @@ function reportData(overrides = {}) {
       recoverableCases: 99,
       recoverableRevenue: 141033.02,
       conversionOpportunity: 85,
+      conversionBestTeam: { name: "RIOVCGVENIN 002", effectiveness: 0.24 },
       actions: [{ priority: "Alta", title: "Converter backlog em faturamento", impact: "R$ 24.217,79 estimados." }],
       citiesBelowAverage: [{ name: "Cordeiro", value: 24 }],
     },
@@ -136,16 +137,16 @@ test("draws the daily evolution with one daily goal line per front", () => {
   assert.match(textOf(termos), /Total · meta 16,1\/dia Sem produção no período/);
 });
 
-test("shows the result and how much is missing to the goal, in %", () => {
+test("shows the result, the goal and how much is missing, in numbers and in %", () => {
   const { buildSummaryReportHtml } = loadSummaryReport();
   const text = textOf(buildSummaryReportHtml(reportData(), "t"));
-  assert.match(text, /Indicador Comercial \/ Serviços VCG Total Falta para a meta/);
-  // Vendas 277 de 253: meta atingida.
-  assert.match(text, /Vendas 215 62 277 Meta atingida/);
+  assert.match(text, /Indicador Comercial \/ Serviços VCG Total Meta Falta Falta \(%\)/);
+  // Vendas 277 de 253: meta atingida, falta 0.
+  assert.match(text, /Vendas 215 62 277 253 0 Meta atingida/);
   // Implantações 355 de 543: faltam 188, 34,6% da meta.
-  assert.match(text, /Implantações 214 141 355 34,6%/);
+  assert.match(text, /Implantações 214 141 355 543 188 34,6%/);
   // Termos 384 de 354: meta atingida.
-  assert.match(text, /Termos aplicados 334 50 384 Meta atingida/);
+  assert.match(text, /Termos aplicados 334 50 384 354 0 Meta atingida/);
   assert.match(text, /Vendas de outros canais: 17/);
   // Sem meta no Metas.xlsx, o PDF diz isso em vez de inventar um número.
   const semMeta = textOf(
@@ -156,9 +157,36 @@ test("shows the result and how much is missing to the goal, in %", () => {
       "t",
     ),
   );
-  assert.match(semMeta, /Vendas 215 62 277 Sem meta/);
-  assert.match(semMeta, /Implantações 214 141 355 Sem meta/);
-  assert.match(semMeta, /Termos aplicados 334 50 384 4,0%/);
+  assert.match(semMeta, /Vendas 215 62 277 Sem meta — —/);
+  assert.match(semMeta, /Implantações 214 141 355 Sem meta — —/);
+  assert.match(semMeta, /Termos aplicados 334 50 384 400 16 4,0%/);
+});
+
+test("draws the daily goal labels without bold, and explains the VCG conversion card", () => {
+  const { buildSummaryReportHtml } = loadSummaryReport();
+  const html = buildSummaryReportHtml(reportData(), "t");
+  assert.match(html, /svg \.goal \{[^}]*font-weight: 400/);
+  const text = textOf(html);
+  assert.match(
+    text,
+    /Resultados VCG a mais possíveis \+85 Resultados a mais que o VCG teria, com as mesmas O\.S\. percorridas, se todas as equipes chegassem à efetividade da melhor \(RIOVCGVENIN 002 · 24,0%\)/,
+  );
+  assert.doesNotMatch(text, /Ganho possível na conversão VCG/);
+  const semEquipe = textOf(
+    buildSummaryReportHtml(
+      reportData({ insights: { ...reportData().insights, conversionBestTeam: null } }),
+      "t",
+    ),
+  );
+  assert.match(semEquipe, /Sem equipes com O\.S\. percorridas no período/);
+  // No painel, a linha de meta também perdeu o negrito e o card cita a
+  // equipe que serve de régua.
+  const linhas = dashboard.slice(
+    dashboard.indexOf("function dailyGoalLines"),
+    dashboard.indexOf("function DailyGoalFooter"),
+  );
+  assert.match(linhas, /fontWeight: 400/);
+  assert.match(dashboard, /conversionBestTeam: revenueInsights\.conversionBestTeam,/);
 });
 
 test("brings the total billed value, never the this-month slice", () => {

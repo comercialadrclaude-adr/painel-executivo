@@ -3549,7 +3549,7 @@ function dailyGoalLines(
               position,
               fill: stroke,
               fontSize: 11,
-              fontWeight: 700,
+              fontWeight: 400,
             }}
           />,
         ]
@@ -7332,6 +7332,9 @@ export default function DashboardClient() {
       recoverableCases,
       recoverableRevenue,
       conversionOpportunity,
+      conversionBestTeam: bestTeam
+        ? { name: bestTeam.team, effectiveness: bestTeam.effectiveness }
+        : null,
       citiesBelowAverage,
       actions: [
         {
@@ -7583,6 +7586,7 @@ export default function DashboardClient() {
         recoverableCases: revenueInsights.recoverableCases,
         recoverableRevenue: revenueInsights.recoverableRevenue,
         conversionOpportunity: revenueInsights.conversionOpportunity,
+        conversionBestTeam: revenueInsights.conversionBestTeam,
         actions: revenueInsights.actions.map((action) => ({
           priority: action.priority,
           title: action.title,
@@ -9921,7 +9925,11 @@ export default function DashboardClient() {
                 <KpiCard
                   label="Resultados adicionais estimados — VCG"
                   value={`+${brNumber(revenueInsights.conversionOpportunity)}`}
-                  note="Potencial se todas as equipes atingirem a efetividade da equipe líder"
+                  note={
+                    revenueInsights.conversionBestTeam
+                      ? `Com as mesmas O.S. percorridas, se todas as equipes chegarem à efetividade da melhor (${revenueInsights.conversionBestTeam.name} · ${brPercent(revenueInsights.conversionBestTeam.effectiveness)})`
+                      : "Potencial se todas as equipes atingirem a efetividade da equipe líder"
+                  }
                   icon={Target}
                 />
               </div>

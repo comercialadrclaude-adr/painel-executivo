@@ -74,6 +74,8 @@ export type SummaryReportData = {
     recoverableCases: number;
     recoverableRevenue: number;
     conversionOpportunity: number;
+    // A equipe de maior efetividade, que serve de régua para o ganho acima.
+    conversionBestTeam: { name: string; effectiveness: number } | null;
     actions: { priority: string; title: string; impact: string }[];
     citiesBelowAverage: { name: string; value: number }[];
   };
@@ -136,26 +138,35 @@ const table = (
 const plural = (count: number, singular: string, pluralForm: string) =>
   `${number(count)} ${count === 1 ? singular : pluralForm}`;
 
-// Quanto falta, em % da meta, para o total chegar lá.
+// Quanto falta para o total chegar à meta: em quantidade e em % da meta.
 const missingToGoal = (total: number, goal: number | null) =>
   goal === null || goal <= 0
-    ? "Sem meta"
+    ? { goal: "Sem meta", missing: "—", share: "—" }
     : total >= goal
-      ? "Meta atingida"
-      : percent((goal - total) / goal);
+      ? { goal: number(goal), missing: "0", share: "Meta atingida" }
+      : {
+          goal: number(goal),
+          missing: number(goal - total),
+          share: percent((goal - total) / goal),
+        };
 
 function productionSection(
   production: SummaryReportData["production"],
 ) {
-  const row = (label: string, split: SummaryFrontSplit, goal: number | null) => [
-    label,
-    number(split.services),
-    number(split.vcg),
-    number(split.total),
-    missingToGoal(split.total, goal),
-  ];
+  const row = (label: string, split: SummaryFrontSplit, goal: number | null) => {
+    const missing = missingToGoal(split.total, goal);
+    return [
+      label,
+      number(split.services),
+      number(split.vcg),
+      number(split.total),
+      missing.goal,
+      missing.missing,
+      missing.share,
+    ];
+  };
   return `<section><h2>Resultado</h2>${table(
-    ["Indicador", "Comercial / Serviços", "VCG", "Total", "Falta para a meta"],
+    ["Indicador", "Comercial / Serviços", "VCG", "Total", "Meta", "Falta", "Falta (%)"],
     [
       row("Vendas", production.sales, production.goals.sales),
       row("Implantações", production.implantation, production.goals.implantation),
@@ -374,9 +385,11 @@ function insightsSection(insights: SummaryReportData["insights"]) {
     currency(insights.recoverableRevenue),
     `${number(insights.recoverableCases)} casos (backlog + sem cadastro) × ticket médio`,
   )}${kpi(
-    "Ganho possível na conversão VCG",
-    number(insights.conversionOpportunity),
-    "Resultados a mais na melhor taxa",
+    "Resultados VCG a mais possíveis",
+    `+${number(insights.conversionOpportunity)}`,
+    insights.conversionBestTeam
+      ? `Resultados a mais que o VCG teria, com as mesmas O.S. percorridas, se todas as equipes chegassem à efetividade da melhor (${insights.conversionBestTeam.name} · ${percent(insights.conversionBestTeam.effectiveness)}).`
+      : "Sem equipes com O.S. percorridas no período.",
   )}</div>${actions ? `<ul class="actions">${actions}</ul>` : ""}${
     cities ? `<p class="cities"><strong>Cidades abaixo da média de vendas:</strong> ${cities}</p>` : ""
   }</section>`;
@@ -402,7 +415,7 @@ figure.daily h3 { margin-top: 6px; }
 figure.daily svg { display: block; }
 svg .axis { font-size: 8px; fill: #64748b; }
 svg .value { font-size: 7.5px; font-weight: 700; }
-svg .goal { font-size: 8.5px; font-weight: 700; stroke: #fff; stroke-width: 3px; paint-order: stroke; stroke-linejoin: round; }
+svg .goal { font-size: 8.5px; font-weight: 400; stroke: #fff; stroke-width: 2.5px; paint-order: stroke; stroke-linejoin: round; }
 .legend { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; margin: 0 0 2px; color: #334155; font-size: 9.5px; }
 .legend i { display: inline-block; width: 9px; height: 9px; margin-right: 4px; border-radius: 2px; vertical-align: -1px; }
 h2 { margin: 0 0 8px; padding-bottom: 4px; border-bottom: 1px solid #cbd5e1; font-size: 14px; color: #0b3b66; }
