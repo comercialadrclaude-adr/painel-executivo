@@ -24,7 +24,6 @@ function loadSummaryReport() {
 function reportData(overrides = {}) {
   return {
     generatedAt: new Date(2026, 9, 1, 9, 38),
-    periodNoun: "mês",
     filters: ["Período: set/26", "Cidade: Todas as 12 cidades", "Frente: Todas as frentes"],
     businessDaysRemaining: 22,
     production: {
@@ -32,6 +31,7 @@ function reportData(overrides = {}) {
       implantation: { services: 214, vcg: 141, total: 355 },
       terms: { services: 334, vcg: 50, total: 384 },
       otherChannelSales: 17,
+      goals: { sales: 253, implantation: 543, terms: 354 },
     },
     billing: {
       implantationValue: 204061.9,
@@ -40,8 +40,8 @@ function reportData(overrides = {}) {
       termsCount: 180,
     },
     implantationFronts: [
-      { name: "Serviços", billed: 115, social: 78, withoutRegistration: 0 },
-      { name: "VCG", billed: 20, social: 15, withoutRegistration: 82 },
+      { name: "Serviços", implanted: 204, billed: 115, social: 78, withoutRegistration: 0 },
+      { name: "VCG", implanted: 123, billed: 20, social: 15, withoutRegistration: 82 },
     ],
     vcg: {
       visited: 1069, results: 171, effectiveness: 0.16, faturable: 62,
@@ -68,7 +68,7 @@ test("builds the PDF as a numbers-only summary, one section per subject", () => 
   assert.doesNotMatch(html, /<(svg|img|canvas)\b/i);
   const headings = [...html.matchAll(/<h2>([^<]+)<\/h2>/g)].map((match) => match[1]);
   assert.deepEqual(headings, [
-    "Produção do mês",
+    "Resultado",
     "Faturamento",
     "Cadastro e Venda VCG",
     "Oportunidades e plano de ação",
@@ -77,14 +77,29 @@ test("builds the PDF as a numbers-only summary, one section per subject", () => 
   assert.match(html, /@page \{ size: A4 portrait/);
 });
 
-test("shows only what was done, without goals, attainment or status", () => {
+test("shows the result and how much is missing to the goal, in %", () => {
   const { buildSummaryReportHtml } = loadSummaryReport();
   const text = textOf(buildSummaryReportHtml(reportData(), "t"));
-  assert.match(text, /Vendas 215 62 277/);
-  assert.match(text, /Implantações 214 141 355/);
-  assert.match(text, /Termos aplicados 334 50 384/);
+  assert.match(text, /Indicador Comercial \/ Serviços VCG Total Falta para a meta/);
+  // Vendas 277 de 253: meta atingida.
+  assert.match(text, /Vendas 215 62 277 Meta atingida/);
+  // Implantações 355 de 543: faltam 188, 34,6% da meta.
+  assert.match(text, /Implantações 214 141 355 34,6%/);
+  // Termos 384 de 354: meta atingida.
+  assert.match(text, /Termos aplicados 334 50 384 Meta atingida/);
   assert.match(text, /Vendas de outros canais: 17/);
-  assert.doesNotMatch(text, /Meta|Atingimento|Faltam|Superou/);
+  // Sem meta no Metas.xlsx, o PDF diz isso em vez de inventar um número.
+  const semMeta = textOf(
+    buildSummaryReportHtml(
+      reportData({
+        production: { ...reportData().production, goals: { sales: null, implantation: 0, terms: 400 } },
+      }),
+      "t",
+    ),
+  );
+  assert.match(semMeta, /Vendas 215 62 277 Sem meta/);
+  assert.match(semMeta, /Implantações 214 141 355 Sem meta/);
+  assert.match(semMeta, /Termos aplicados 334 50 384 4,0%/);
 });
 
 test("brings the total billed value, never the this-month slice", () => {
@@ -99,22 +114,29 @@ test("brings the total billed value, never the this-month slice", () => {
   assert.doesNotMatch(text, /outros meses|Já incluído/i);
 });
 
-test("keeps the implantation situation per front, adding up, without backlog", () => {
+test("keeps the implantation situation per front, with Social as a share of what was implanted", () => {
   const { buildSummaryReportHtml } = loadSummaryReport();
   const html = buildSummaryReportHtml(reportData(), "t");
   const text = textOf(html);
-  assert.match(text, /Faturadas Social Sem cadastro Serviços 115 78 0 VCG 20 15 82 Total 135 93 82/);
-  // A coluna Backlog saiu da tabela (o plano de ação ainda cita o backlog).
-  assert.doesNotMatch(html, /<th[^>]*>Backlog<\/th>/);
-  assert.match(text, /62 matrículas únicas/);
-  assert.match(text, /14 11 32 5 0/);
+  // 78 de 204 = 38,2%; 15 de 123 = 12,2%; 93 de 327 = 28,4%.
+  assert.match(
+    text,
+    /Implantadas Faturadas Social % Social Sem cadastro Serviços 204 115 78 38,2% 0 VCG 123 20 15 12,2% 82 Total 327 135 93 28,4% 82/,
+  );
+  // A coluna Backlog saiu da tabela de implantações (ela existe só na venda
+  // faturável VCG, a pedido).
+  const implantacoes = html.slice(
+    html.indexOf("Situação das implantações finalizadas"),
+    html.indexOf("Cadastro e Venda VCG"),
+  );
+  assert.ok(implantacoes.length > 0);
+  assert.doesNotMatch(implantacoes, /<th[^>]*>Backlog<\/th>/);
+  // Venda faturável VCG: quantidade, Social e o backlog (faturável +
+  // provisória + sem base de consulta).
+  assert.match(text, /Venda faturável VCG Quantidade de venda Social Backlog 62 32 16/);
+  assert.match(text, /Resultado 171/);
+  assert.doesNotMatch(text, /Resultados do Forms/);
   assert.match(text, /RIOVCGVENIN 001 226 44 19,5%/);
-});
-
-test("says período instead of mês when all months are selected", () => {
-  const { buildSummaryReportHtml } = loadSummaryReport();
-  const text = textOf(buildSummaryReportHtml(reportData({ periodNoun: "período" }), "t"));
-  assert.match(text, /Produção do período/);
 });
 
 test("escapes everything that comes from the spreadsheets", () => {
@@ -145,6 +167,11 @@ test("feeds the PDF from the same fields as the dashboard cards", () => {
     ["services", "model.termServices"], ["vcg", "model.termVcg"], ["total", "model.termsProduced"],
     ["implantationValue", "model.billedValue"],
     ["termsValue", "model.termDashboardNegotiatedValue"],
+    ["sales", "model.goalReferenceTotals.venda"],
+    ["implantation", "model.goalReferenceTotals.implantacao"],
+    ["terms", "model.goalReferenceTotals.termos"],
+    ["implanted", "model.implServices"],
+    ["implanted", "model.implVcg"],
   ])
     assert.match(body, new RegExp(`${field}: ${source.replace(".", "\\.")},`));
 });

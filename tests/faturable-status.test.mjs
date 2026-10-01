@@ -338,7 +338,7 @@ test("classifies each record with the billed flag, so a paid matrícula leaves t
   );
   assert.match(
     source,
-    /faturableStatusCounts\(\s*faturableKeys,\s*consultaClienteByConnection,\s*billedFaturableConnections,\s*\)/,
+    /faturableStatusCounts\(\s*faturableKeys,\s*consultaClienteByConnection,\s*billedFaturableConnections,\s*socialFaturableConnections,\s*\)/,
   );
 });
 
@@ -372,9 +372,81 @@ test("counts as billed what the Implantações tab counts as billed: Serviço Av
       ["103283678", { subCategory: "RESIDENCIAL NORMAL", connectionStatus: "ATIVA" }],
     ]),
     faturadas,
+    new Set(),
   );
   assert.equal(contagem.Faturada, 3);
   assert.equal(contagem["Faturável"], 1);
+});
+
+// Revisão do backlog: uma matrícula que a O.S. ou o Cadastro já marcam
+// como Social não é faturável, mesmo que o Consulta Cliente não diga isso.
+// A aba de Implantações já usava essa regra; os faturáveis não, e ela ficava
+// no backlog.
+test("sends to Social whatever another base already marks as Social", () => {
+  assert.equal(
+    faturableStatus("103123149", consulta("RESIDENCIAL NORMAL"), false, true),
+    "Social",
+  );
+  // Vale também sem Consulta Cliente e para a provisória de venda.
+  assert.equal(faturableStatus("103999999", undefined, false, true), "Social");
+  assert.equal(faturableStatus("92602642990", undefined, false, true), "Social");
+  // Já faturada continua acima de tudo.
+  assert.equal(
+    faturableStatus("103123149", consulta("RESIDENCIAL NORMAL"), true, true),
+    "Faturada",
+  );
+
+  const contagem = faturableStatusCounts(
+    ["2026-09|MAT|103123149", "2026-09|MAT|103123150"],
+    new Map([
+      ["103123149", consulta("RESIDENCIAL NORMAL")],
+      ["103123150", consulta("RESIDENCIAL NORMAL")],
+    ]),
+    new Set(),
+    new Set(["103123149"]),
+  );
+  assert.equal(contagem.Social, 1);
+  assert.equal(contagem["Faturável"], 1);
+});
+
+test("finds Social in the O.S. category and in the Cadastro", () => {
+  const trecho = source.slice(
+    source.indexOf("function socialConnectionSet"),
+    source.indexOf("function isGenericTermRequester"),
+  );
+  const ctx = vm.createContext({
+    Set,
+    norm: (value) =>
+      String(value ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().trim(),
+    text: (row, ...keys) => String(keys.map((key) => row[key]).find((value) => value) ?? ""),
+    activityFaturableConnection: (row) => String(row["Matrícula"] ?? "").replace(/\D/g, ""),
+  });
+  vm.runInContext(
+    ts.transpileModule(trecho, {
+      compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.None },
+    }).outputText + "\nglobalThis.__social = socialConnectionSet;",
+    ctx,
+  );
+  const social = ctx.__social(
+    [
+      { "Matrícula": "103140818", Categoria: "Social" },
+      { "Matrícula": "103140819", Categoria: "Residencial" },
+      { "Matrícula": "", Categoria: "Social" },
+    ],
+    new Map([
+      ["103283678", "SOCIAL"],
+      ["103283679", "RESIDENCIAL"],
+    ]),
+  );
+  assert.deepEqual([...social].sort(), ["103140818", "103283678"]);
+
+  // Os dois cards e o Excel partem do MESMO conjunto, montado de todas as
+  // O.S. do interior e do Cadastro.
+  assert.match(
+    source,
+    /const socialFaturableConnections = socialConnectionSet\(\s*scopedActivities,\s*cadastroCategoryByConnection,\s*\);/,
+  );
+  assert.match(source, /socialFaturableConnections\.has\(connection\),/);
 });
 
 test("reads the matrícula out of the key, and admits when there is none", () => {

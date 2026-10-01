@@ -7,6 +7,8 @@ export type SummaryFrontSplit = { services: number; vcg: number; total: number }
 
 export type SummaryImplantationFront = {
   name: string;
+  // O total implantado da frente, o mesmo do quadro Resultado.
+  implanted: number;
   billed: number;
   social: number;
   withoutRegistration: number;
@@ -14,8 +16,6 @@ export type SummaryImplantationFront = {
 
 export type SummaryReportData = {
   generatedAt: Date;
-  // "mês" com um mês selecionado; "período" em Todos os meses.
-  periodNoun: "mês" | "período";
   filters: string[];
   businessDaysRemaining: number;
   // Os três cards do topo da aba Resumo: Total de vendas, Implantações e
@@ -25,6 +25,8 @@ export type SummaryReportData = {
     implantation: SummaryFrontSplit;
     terms: SummaryFrontSplit;
     otherChannelSales: number;
+    // A meta total do mês de cada indicador (Metas.xlsx); null sem meta.
+    goals: { sales: number | null; implantation: number | null; terms: number | null };
   };
   billing: {
     implantationValue: number;
@@ -106,22 +108,30 @@ const table = (
 const plural = (count: number, singular: string, pluralForm: string) =>
   `${number(count)} ${count === 1 ? singular : pluralForm}`;
 
+// Quanto falta, em % da meta, para o total chegar lá.
+const missingToGoal = (total: number, goal: number | null) =>
+  goal === null || goal <= 0
+    ? "Sem meta"
+    : total >= goal
+      ? "Meta atingida"
+      : percent((goal - total) / goal);
+
 function productionSection(
   production: SummaryReportData["production"],
-  periodNoun: SummaryReportData["periodNoun"],
 ) {
-  const row = (label: string, split: SummaryFrontSplit) => [
+  const row = (label: string, split: SummaryFrontSplit, goal: number | null) => [
     label,
     number(split.services),
     number(split.vcg),
     number(split.total),
+    missingToGoal(split.total, goal),
   ];
-  return `<section><h2>Produção do ${periodNoun}</h2>${table(
-    ["Indicador", "Comercial / Serviços", "VCG", "Total"],
+  return `<section><h2>Resultado</h2>${table(
+    ["Indicador", "Comercial / Serviços", "VCG", "Total", "Falta para a meta"],
     [
-      row("Vendas", production.sales),
-      row("Implantações", production.implantation),
-      row("Termos aplicados", production.terms),
+      row("Vendas", production.sales, production.goals.sales),
+      row("Implantações", production.implantation, production.goals.implantation),
+      row("Termos aplicados", production.terms, production.goals.terms),
     ],
     1,
     3,
@@ -136,16 +146,20 @@ function billingSection(
 ) {
   const sum = (key: keyof Omit<SummaryImplantationFront, "name">) =>
     fronts.reduce((total, front) => total + front[key], 0);
+  // O Social em % do total implantado da frente.
   const row = (name: string, front: Omit<SummaryImplantationFront, "name">) => [
     name,
+    number(front.implanted),
     number(front.billed),
     number(front.social),
+    front.implanted ? percent(front.social / front.implanted) : "—",
     number(front.withoutRegistration),
   ];
   const rows = fronts.map((front) => row(front.name, front));
   if (fronts.length > 1)
     rows.push(
       row("Total", {
+        implanted: sum("implanted"),
         billed: sum("billed"),
         social: sum("social"),
         withoutRegistration: sum("withoutRegistration"),
@@ -160,7 +174,7 @@ function billingSection(
     currency(billing.termsValue),
     plural(billing.termsCount, "termo faturado", "termos faturados"),
   )}</div><h3>Situação das implantações finalizadas</h3>${table(
-    ["Frente", "Faturadas", "Social", "Sem cadastro"],
+    ["Frente", "Implantadas", "Faturadas", "Social", "% Social", "Sem cadastro"],
     rows,
   )}</section>`;
 }
@@ -175,25 +189,25 @@ function vcgSection(vcg: SummaryReportData["vcg"]) {
   return `<section><h2>Cadastro e Venda VCG</h2><div class="kpis">${kpi(
     "O.S. percorridas",
     number(vcg.visited),
-  )}${kpi("Resultados do Forms", number(vcg.results))}${kpi(
+  )}${kpi("Resultado", number(vcg.results))}${kpi(
     "Efetividade",
     percent(vcg.effectiveness),
-    "Resultados ÷ O.S. percorridas",
-  )}</div><h3>Venda faturável VCG · ${escapeHtml(number(vcg.faturable))} matrículas únicas</h3>${table(
-    ["Faturadas", "Faturável", "Social", "Provisória", "Sem base de consulta"],
+    "Resultado ÷ O.S. percorridas",
+  )}</div><h3>Venda faturável VCG</h3>${table(
+    ["Quantidade de venda", "Social", "Backlog"],
     [
       [
-        number(vcg.billed),
-        number(vcg.confirmed),
+        number(vcg.faturable),
         number(vcg.social),
-        number(vcg.provisional),
-        number(vcg.noLookup),
+        // Backlog: ainda não faturadas e sem impedimento de Social — as
+        // faturáveis, as provisórias e as que ainda não têm base de consulta.
+        number(vcg.confirmed + vcg.provisional + vcg.noLookup),
       ],
     ],
     0,
   )}${
     teams.length
-      ? `<h3>Equipes</h3>${table(["Equipe", "O.S. percorridas", "Resultados", "Efetividade"], teams)}`
+      ? `<h3>Equipes</h3>${table(["Equipe", "O.S. percorridas", "Resultado", "Efetividade"], teams)}`
       : ""
   }</section>`;
 }
@@ -271,10 +285,7 @@ export function buildSummaryReportHtml(data: SummaryReportData, title: string) {
     .map(escapeHtml)
     .join(" · ")}</p><p>Gerado em ${escapeHtml(
     data.generatedAt.toLocaleString("pt-BR"),
-  )} · ${escapeHtml(number(data.businessDaysRemaining))} dias úteis restantes no mês</p></header>${productionSection(
-    data.production,
-    data.periodNoun,
-  )}${billingSection(data.billing, data.implantationFronts)}${vcgSection(data.vcg)}${insightsSection(
+  )} · ${escapeHtml(number(data.businessDaysRemaining))} dias úteis restantes no mês</p></header>${productionSection(data.production)}${billingSection(data.billing, data.implantationFronts)}${vcgSection(data.vcg)}${insightsSection(
     data.insights,
   )}</main></body></html>`;
 }

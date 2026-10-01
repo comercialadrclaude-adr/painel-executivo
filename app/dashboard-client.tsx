@@ -1963,21 +1963,25 @@ type FaturableStatus =
 // A situação real de uma matrícula faturável, na ordem em que as regras
 // valem. Cada matrícula cai em exatamente uma:
 //
-//   Faturada > Provisória de venda > Sem base > Social > Ligação provisória
-//   > Faturável
+//   Faturada > Social por outra base > Provisória de venda > Sem base
+//   > Social pelo Consulta Cliente > Ligação provisória > Faturável
 //
 // Faturada vem antes de tudo: se já tem parcela lançada no Serviço Avulso, a
 // cobrança é fato consumado, e nenhuma outra regra tem o que dizer sobre uma
 // matrícula que encontramos faturada sem sinalização nenhuma — Social,
-// provisória ou não. Social vem antes de "ligação provisória" porque a
-// isenção não depende de tratativa: uma ligação Social não passa a faturar
-// por ser tratada.
+// provisória ou não. Uma matrícula que a O.S. ou o Cadastro já marcam como
+// Social não fatura, tenha ou não Consulta Cliente: é o mesmo critério da
+// aba de Implantações, e sem ele ela ficava no backlog. Social vem antes de
+// "ligação provisória" porque a isenção não depende de tratativa: uma
+// ligação Social não passa a faturar por ser tratada.
 function faturableStatus(
   connection: string,
   consulta: ConsultaClienteRecord | undefined,
   billed = false,
+  socialElsewhere = false,
 ): FaturableStatus {
   if (billed) return "Faturada";
+  if (socialElsewhere) return "Social";
   if (isProvisionalConnectionNumber(connection)) return "Provisória";
   if (!consulta) return "Sem base de consulta";
   if (NON_BILLING_SUB_CATEGORIES.has(consulta.subCategory)) return "Social";
@@ -1996,6 +2000,7 @@ function faturableStatusCounts(
   keys: Iterable<string>,
   lookup: Map<string, ConsultaClienteRecord>,
   billedConnections: Set<string>,
+  socialConnections: Set<string>,
 ) {
   const counts: Record<FaturableStatus, number> = {
     Faturada: 0,
@@ -2011,6 +2016,7 @@ function faturableStatusCounts(
         connection,
         lookup.get(connection),
         billedConnections.has(connection),
+        socialConnections.has(connection),
       )
     ] += 1;
   }
@@ -2034,6 +2040,32 @@ function billedConnectionSet(
     if (connection && match.status === "Faturada") billed.add(connection);
   });
   return billed;
+}
+// As matrículas que alguma base, além do Consulta Cliente, já marca como
+// Social: a categoria de qualquer O.S. dela (venda ou implantação) ou a do
+// Cadastro. É a evidência que a aba de Implantações usa para "Não faturada —
+// Social". Basta uma base dizer Social para a matrícula não ser faturável.
+function socialConnectionSet(
+  activityRows: Row[],
+  cadastroCategoryByConnection: Map<string, string>,
+) {
+  const social = new Set<string>();
+  cadastroCategoryByConnection.forEach((category, connection) => {
+    if (connection && norm(category).includes("SOCIAL")) social.add(connection);
+  });
+  activityRows.forEach((row) => {
+    const connection = activityFaturableConnection(row);
+    const category = text(
+      row,
+      "Categoria",
+      "CATEGORIA",
+      "Categoria Atual",
+      "Categoria da Ligação",
+      "Categoria Ligação",
+    );
+    if (connection && norm(category).includes("SOCIAL")) social.add(connection);
+  });
+  return social;
 }
 function isGenericTermRequester(value: unknown) {
   const requester = norm(value);
@@ -4607,10 +4639,15 @@ export default function DashboardClient() {
       serviceAvulsoByConnection,
       billingByFrontConnection,
     );
+    const socialFaturableConnections = socialConnectionSet(
+      scopedActivities,
+      cadastroCategoryByConnection,
+    );
     const vcgSalesStatus = faturableStatusCounts(
       faturableKeys,
       consultaClienteByConnection,
       billedFaturableConnections,
+      socialFaturableConnections,
     );
     const vcgFaturableOsKeys = new Set(
       vcgDaySaleRows.map(activityFaturableKey).filter(Boolean),
@@ -4680,6 +4717,7 @@ export default function DashboardClient() {
             connection,
             consulta,
             billedFaturableConnections.has(connection),
+            socialFaturableConnections.has(connection),
           ),
           consultaSubCategory: consulta?.subCategory ?? "",
           consultaConnectionStatus: consulta?.connectionStatus ?? "",
@@ -7124,7 +7162,6 @@ export default function DashboardClient() {
       front === "all" || (name === "VCG") === front.includes("VCG");
     return {
       generatedAt: new Date(),
-      periodNoun: month === "all" ? "período" : "mês",
       filters: [
         `Período: ${month === "all" ? "Todos os meses" : monthLabel(month)}`,
         `Cidade: ${city === "all" ? "Todas as 12 cidades" : city}`,
@@ -7154,6 +7191,11 @@ export default function DashboardClient() {
           total: model.termsProduced,
         },
         otherChannelSales: model.otherSales,
+        goals: {
+          sales: model.goalReferenceTotals.venda,
+          implantation: model.goalReferenceTotals.implantacao,
+          terms: model.goalReferenceTotals.termos,
+        },
       },
       billing: {
         implantationValue: model.billedValue,
@@ -7162,12 +7204,21 @@ export default function DashboardClient() {
         termsCount: model.termDashboardBilledInPeriod,
       },
       implantationFronts: [
-        { name: "Serviços" as const, ...model.realizedBillingServices },
-        { name: "VCG" as const, ...model.realizedBillingVcg },
+        {
+          name: "Serviços" as const,
+          implanted: model.implServices,
+          ...model.realizedBillingServices,
+        },
+        {
+          name: "VCG" as const,
+          implanted: model.implVcg,
+          ...model.realizedBillingVcg,
+        },
       ]
         .filter((item) => includesFront(item.name))
-        .map(({ name, billed, social, withoutRegistration }) => ({
+        .map(({ name, implanted, billed, social, withoutRegistration }) => ({
           name,
+          implanted,
           billed,
           social,
           withoutRegistration,
@@ -7988,7 +8039,7 @@ export default function DashboardClient() {
           {
             Indicador: "Critério da situação",
             Valor:
-              "Já faturada (parcela no Serviço Avulso ou lançamento no Faturamento Implantação — a mesma regra da aba de Implantações) > Provisória de venda (matrícula que não é 9 dígitos começando em 1) > Sem base de consulta > Social (sub-categoria SOCIAL, CAD UNICO, PROJETOS ou BAIXA RENDA) > Ligação provisória > Faturável. As cinco situações são exclusivas e somam as apuradas — uma matrícula já faturada sai das outras quatro e entra só nesta.",
+              "Já faturada (parcela no Serviço Avulso ou lançamento no Faturamento Implantação — a mesma regra da aba de Implantações) > Social pela categoria da O.S. ou do Cadastro > Provisória de venda (matrícula que não é 9 dígitos começando em 1) > Sem base de consulta > Social (sub-categoria SOCIAL, CAD UNICO, PROJETOS ou BAIXA RENDA) > Ligação provisória > Faturável. As cinco situações são exclusivas e somam as apuradas — uma matrícula já faturada sai das outras quatro e entra só nesta.",
           },
           { Indicador: "Só no Forms", Valor: model.vcgFaturableFormsOnly },
           { Indicador: "Só no Field", Valor: model.vcgFaturableFieldOnly },
