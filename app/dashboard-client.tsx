@@ -451,6 +451,29 @@ function dailyGoalValue(goal: number | null, monthKeyValue: string) {
   const days = businessDaysInMonth(monthKeyValue);
   return goal !== null && goal > 0 && days ? goal / days : null;
 }
+type FrontDailyGoals = {
+  services: number | null;
+  vcg: number | null;
+  total: number | null;
+};
+// Uma linha de meta diária por frente (Comercial/Serviços e VCG). A frente sem
+// meta no Metas.xlsx fica sem linha. Só quando a planilha traz apenas a meta
+// total do indicador, sem abrir por frente, é que entra a linha única do total.
+function frontDailyGoals(
+  goals: { services: number | null; vcg: number | null; total: number | null },
+  monthKeyValue: string,
+): FrontDailyGoals {
+  const services = dailyGoalValue(goals.services, monthKeyValue);
+  const vcg = dailyGoalValue(goals.vcg, monthKeyValue);
+  return {
+    services,
+    vcg,
+    total:
+      services === null && vcg === null
+        ? dailyGoalValue(goals.total, monthKeyValue)
+        : null,
+  };
+}
 // Agrupa por dia (AAAA-MM-DD) quantos itens de cada frente caíram nele. A
 // soma das colunas é, por construção, o número do card que conta os mesmos
 // itens.
@@ -3480,38 +3503,119 @@ function FrontSplit({
     </div>
   );
 }
-// A linha tracejada da meta diária, comum aos três gráficos de produção.
-function dailyGoalLine(dailyGoal: number | null) {
-  return dailyGoal !== null ? (
-    <ReferenceLine
-      y={dailyGoal}
-      stroke="#DC2626"
-      strokeDasharray="6 4"
-      strokeWidth={2}
-      ifOverflow="extendDomain"
-      label={{
-        value: `Meta diária: ${brDecimal(dailyGoal)}`,
-        position: "insideTopRight",
-        fill: "#B91C1C",
-        fontSize: 11,
-        fontWeight: 700,
-      }}
-    />
-  ) : null;
+// As linhas tracejadas da meta diária, comuns aos três gráficos de produção:
+// uma por frente, na cor da coluna da frente, para cada coluna ser comparada
+// com a sua própria meta.
+function dailyGoalLines(
+  goals: FrontDailyGoals,
+  servicesLabel: string,
+  vcgLabel: string,
+) {
+  const lines = [
+    {
+      key: "services",
+      goal: goals.services,
+      label: servicesLabel,
+      stroke: "#0B3B66",
+      position: "insideTopLeft",
+    },
+    {
+      key: "vcg",
+      goal: goals.vcg,
+      label: vcgLabel,
+      stroke: "#047857",
+      position: "insideTopRight",
+    },
+    {
+      key: "total",
+      goal: goals.total,
+      label: "Total",
+      stroke: "#DC2626",
+      position: "insideTopRight",
+    },
+  ] as const;
+  return lines.flatMap(({ key, goal, label, stroke, position }) =>
+    goal !== null
+      ? [
+          <ReferenceLine
+            key={key}
+            y={goal}
+            stroke={stroke}
+            strokeDasharray="6 4"
+            strokeWidth={2}
+            ifOverflow="extendDomain"
+            label={{
+              value: `Meta diária ${label}: ${brDecimal(goal)}`,
+              position,
+              fill: stroke,
+              fontSize: 11,
+              fontWeight: 700,
+            }}
+          />,
+        ]
+      : [],
+  );
 }
-// Realizado por dia, com as duas frentes empilhadas — a altura da coluna é o
-// total do dia, que é o que se compara com a meta diária.
+function DailyGoalFooter({
+  servicesLabel,
+  vcgLabel,
+  goals,
+  totals,
+}: {
+  servicesLabel: string;
+  vcgLabel: string;
+  goals: FrontDailyGoals;
+  totals: { services: number; vcg: number; total: number };
+}) {
+  const goalText = (goal: number | null) =>
+    goal !== null ? `${brDecimal(goal)}/dia` : "sem meta";
+  return (
+    <div className="mt-3 grid grid-cols-3 gap-2 border-t border-slate-200 pt-3 text-center">
+      <div>
+        <p className="text-xs text-slate-500">{servicesLabel}</p>
+        <p className="text-lg font-bold text-[#146B88]">
+          {brNumber(totals.services)}
+        </p>
+        <p className="text-[11px] font-semibold text-[#0B3B66]">
+          Meta {goalText(goals.services)}
+        </p>
+      </div>
+      <div>
+        <p className="text-xs text-slate-500">{vcgLabel}</p>
+        <p className="text-lg font-bold text-emerald-600">
+          {brNumber(totals.vcg)}
+        </p>
+        <p className="text-[11px] font-semibold text-emerald-700">
+          Meta {goalText(goals.vcg)}
+        </p>
+      </div>
+      <div>
+        <p className="text-xs text-slate-500">Total</p>
+        <p className="text-lg font-bold text-[#0B3B66]">
+          {brNumber(totals.total)}
+        </p>
+        {goals.total !== null ? (
+          <p className="text-[11px] font-semibold text-red-700">
+            Meta {goalText(goals.total)}
+          </p>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+// Realizado por dia, uma coluna para cada frente lado a lado — cada coluna se
+// compara com a linha de meta diária da sua frente.
 function DailyGoalChart({
   data,
   servicesLabel,
   vcgLabel,
-  dailyGoal,
+  dailyGoals,
   totals,
 }: {
   data: { day: string; services: number; vcg: number; total: number }[];
   servicesLabel: string;
   vcgLabel: string;
-  dailyGoal: number | null;
+  dailyGoals: FrontDailyGoals;
   totals: { services: number; vcg: number; total: number };
 }) {
   return (
@@ -3521,6 +3625,7 @@ function DailyGoalChart({
           <BarChart
             data={data}
             margin={{ top: 16, right: 8, left: -18, bottom: 0 }}
+            barGap={4}
             barCategoryGap="22%"
           >
             <CartesianGrid strokeDasharray="3 3" vertical={false} />
@@ -3545,58 +3650,46 @@ function DailyGoalChart({
               isAnimationActive={false}
               dataKey="services"
               name={servicesLabel}
-              stackId="dia"
               fill="#146B88"
+              radius={[5, 5, 0, 0]}
               maxBarSize={44}
-            />
+            >
+              <LabelList
+                dataKey="services"
+                position="top"
+                formatter={(value) =>
+                  Number(value) > 0 ? brNumber(Number(value)) : ""
+                }
+                className="fill-[#146B88] text-[10px] font-bold"
+              />
+            </Bar>
             <Bar
               isAnimationActive={false}
               dataKey="vcg"
               name={vcgLabel}
-              stackId="dia"
               fill="#10B981"
               radius={[5, 5, 0, 0]}
               maxBarSize={44}
             >
               <LabelList
-                dataKey="total"
+                dataKey="vcg"
                 position="top"
                 formatter={(value) =>
                   Number(value) > 0 ? brNumber(Number(value)) : ""
                 }
-                className="fill-[#0B3B66] text-[10px] font-bold"
+                className="fill-emerald-700 text-[10px] font-bold"
               />
             </Bar>
-            {dailyGoalLine(dailyGoal)}
+            {dailyGoalLines(dailyGoals, servicesLabel, vcgLabel)}
           </BarChart>
         </ResponsiveContainer>
       </div>
-      <div className="mt-3 grid grid-cols-2 gap-2 border-t border-slate-200 pt-3 text-center sm:grid-cols-4">
-        <div>
-          <p className="text-xs text-slate-500">{servicesLabel}</p>
-          <p className="text-lg font-bold text-[#146B88]">
-            {brNumber(totals.services)}
-          </p>
-        </div>
-        <div>
-          <p className="text-xs text-slate-500">{vcgLabel}</p>
-          <p className="text-lg font-bold text-emerald-600">
-            {brNumber(totals.vcg)}
-          </p>
-        </div>
-        <div>
-          <p className="text-xs text-slate-500">Total</p>
-          <p className="text-lg font-bold text-[#0B3B66]">
-            {brNumber(totals.total)}
-          </p>
-        </div>
-        <div>
-          <p className="text-xs text-slate-500">Meta diária</p>
-          <p className="text-lg font-bold text-red-700">
-            {dailyGoal !== null ? brDecimal(dailyGoal) : "—"}
-          </p>
-        </div>
-      </div>
+      <DailyGoalFooter
+        servicesLabel={servicesLabel}
+        vcgLabel={vcgLabel}
+        goals={dailyGoals}
+        totals={totals}
+      />
     </>
   );
 }
@@ -6917,14 +7010,26 @@ export default function DashboardClient() {
       implantacao: goalTotalValue(goalEntries, goalReferenceMonth, "implantacao"),
       termos: goalTotalValue(goalEntries, goalReferenceMonth, "termos"),
     };
-    // Meta diária = meta do mês ÷ dias úteis do mês (segunda a sexta).
-    const dailyGoals = {
-      venda: dailyGoalValue(goalReferenceTotals.venda, goalReferenceMonth),
-      implantacao: dailyGoalValue(
-        goalReferenceTotals.implantacao,
+    // Meta diária = meta do mês ÷ dias úteis do mês (segunda a sexta), uma
+    // para cada frente.
+    const frontGoals = (indicator: GoalIndicator, servicesFront: GoalFront) =>
+      frontDailyGoals(
+        {
+          services: goalValue(
+            goalEntries,
+            goalReferenceMonth,
+            indicator,
+            servicesFront,
+          ),
+          vcg: goalValue(goalEntries, goalReferenceMonth, indicator, "VCG"),
+          total: goalReferenceTotals[indicator],
+        },
         goalReferenceMonth,
-      ),
-      termos: dailyGoalValue(goalReferenceTotals.termos, goalReferenceMonth),
+      );
+    const dailyGoals = {
+      venda: frontGoals("venda", "Comercial"),
+      implantacao: frontGoals("implantacao", "Serviços"),
+      termos: frontGoals("termos", "Serviços"),
     };
     const selectedGoalFront =
       front === "all"
@@ -7410,6 +7515,27 @@ export default function DashboardClient() {
           sales: model.goalReferenceTotals.venda,
           implantation: model.goalReferenceTotals.implantacao,
           terms: model.goalReferenceTotals.termos,
+        },
+      },
+      // As mesmas séries e metas diárias dos gráficos "por dia" das abas.
+      daily: {
+        sales: {
+          servicesLabel: "Comercial",
+          vcgLabel: "Faturável",
+          days: model.salesDailyProduction,
+          goals: model.dailyGoals.venda,
+        },
+        implantation: {
+          servicesLabel: "Serviços",
+          vcgLabel: "VCG",
+          days: model.implantationDailyProduction,
+          goals: model.dailyGoals.implantacao,
+        },
+        terms: {
+          servicesLabel: "Serviços",
+          vcgLabel: "VCG",
+          days: model.termDailyProduction,
+          goals: model.dailyGoals.termos,
         },
       },
       billing: {
@@ -9972,13 +10098,13 @@ export default function DashboardClient() {
               </div>
               <Panel
                 title="Vendas por dia"
-                subtitle="Venda Comercial + Faturável realizada em cada dia · linha tracejada: meta diária (meta do mês ÷ dias úteis)"
+                subtitle="Venda Comercial + Faturável realizada em cada dia · linhas tracejadas: meta diária de cada frente (meta do mês ÷ dias úteis)"
               >
                 <DailyGoalChart
                   data={model.salesDailyProduction}
                   servicesLabel="Comercial"
                   vcgLabel="Faturável"
-                  dailyGoal={model.dailyGoals.venda}
+                  dailyGoals={model.dailyGoals.venda}
                   totals={{
                     services: model.commercial,
                     vcg: model.vcgSales,
@@ -10254,13 +10380,13 @@ export default function DashboardClient() {
               </div>
               <Panel
                 title="Implantações por dia"
-                subtitle="Matrícula distinta implantada em cada dia, Serviços + VCG · linha tracejada: meta diária (meta do mês ÷ dias úteis)"
+                subtitle="Matrícula distinta implantada em cada dia, Serviços + VCG · linhas tracejadas: meta diária de cada frente (meta do mês ÷ dias úteis)"
               >
                 <DailyGoalChart
                   data={model.implantationDailyProduction}
                   servicesLabel="Serviços"
                   vcgLabel="VCG"
-                  dailyGoal={model.dailyGoals.implantacao}
+                  dailyGoals={model.dailyGoals.implantacao}
                   totals={{
                     services: model.implServices,
                     vcg: model.implVcg,
@@ -11232,7 +11358,7 @@ export default function DashboardClient() {
                 </div>
                 <Panel
                   title="Produção diária por frente"
-                  subtitle="Evolução dos termos aplicados no período · passe o cursor para ver os valores"
+                  subtitle="Evolução dos termos aplicados no período · linhas tracejadas: meta diária de cada frente (meta do mês ÷ dias úteis)"
                 >
                   <div className="h-[280px] w-full sm:h-[320px]">
                     <ResponsiveContainer width="100%" height="100%">
@@ -11310,7 +11436,7 @@ export default function DashboardClient() {
                             className="fill-emerald-700 text-[10px] font-bold"
                           />
                         </Bar>
-                        {dailyGoalLine(model.dailyGoals.termos)}
+                        {dailyGoalLines(model.dailyGoals.termos, "Serviços", "VCG")}
                       </BarChart>
                     </ResponsiveContainer>
                   </div>
@@ -11320,11 +11446,23 @@ export default function DashboardClient() {
                       <p className="text-lg font-bold text-[#146B88]">
                         {brNumber(model.termServices)}
                       </p>
+                      <p className="text-[11px] font-semibold text-[#0B3B66]">
+                        Meta{" "}
+                        {model.dailyGoals.termos.services !== null
+                          ? `${brDecimal(model.dailyGoals.termos.services)}/dia`
+                          : "sem meta"}
+                      </p>
                     </div>
                     <div>
                       <p className="text-xs text-slate-500">VCG</p>
                       <p className="text-lg font-bold text-emerald-600">
                         {brNumber(model.termVcg)}
+                      </p>
+                      <p className="text-[11px] font-semibold text-emerald-700">
+                        Meta{" "}
+                        {model.dailyGoals.termos.vcg !== null
+                          ? `${brDecimal(model.dailyGoals.termos.vcg)}/dia`
+                          : "sem meta"}
                       </p>
                     </div>
                     <div>

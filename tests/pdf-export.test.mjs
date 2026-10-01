@@ -33,6 +33,31 @@ function reportData(overrides = {}) {
       otherChannelSales: 17,
       goals: { sales: 253, implantation: 543, terms: 354 },
     },
+    daily: {
+      sales: {
+        servicesLabel: "Comercial",
+        vcgLabel: "Faturável",
+        days: [
+          { day: "2026-09-01", services: 12, vcg: 3, total: 15 },
+          { day: "2026-09-02", services: 9, vcg: 0, total: 9 },
+        ],
+        // Meta de venda VCG zero no Metas.xlsx: só a linha do Comercial.
+        goals: { services: 253 / 22, vcg: null, total: null },
+      },
+      implantation: {
+        servicesLabel: "Serviços",
+        vcgLabel: "VCG",
+        days: [{ day: "2026-09-01", services: 10, vcg: 7, total: 17 }],
+        goals: { services: 300 / 22, vcg: 243 / 22, total: null },
+      },
+      terms: {
+        servicesLabel: "Serviços",
+        vcgLabel: "VCG",
+        days: [],
+        // Planilha só com a meta total do indicador: uma linha só.
+        goals: { services: null, vcg: null, total: 354 / 22 },
+      },
+    },
     billing: {
       implantationValue: 204061.9,
       implantationLaunches: 147,
@@ -61,20 +86,54 @@ function reportData(overrides = {}) {
 
 const textOf = (html) => html.replace(/<style>[\s\S]*?<\/style>/, "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
 
-test("builds the PDF as a numbers-only summary, one section per subject", () => {
+test("builds the PDF as a numbers summary, one section per subject", () => {
   const { buildSummaryReportHtml } = loadSummaryReport();
   const html = buildSummaryReportHtml(reportData(), "Resumo_Executivo_2026-09");
-  // Sem gráficos: nada de imagem, SVG ou canvas no relatório.
-  assert.doesNotMatch(html, /<(svg|img|canvas)\b/i);
+  // O único gráfico é a evolução diária, em SVG desenhado no próprio HTML:
+  // nada de imagem, canvas ou script.
+  assert.doesNotMatch(html, /<(img|canvas|script)\b/i);
   const headings = [...html.matchAll(/<h2>([^<]+)<\/h2>/g)].map((match) => match[1]);
   assert.deepEqual(headings, [
     "Resultado",
+    "Evolução diária e meta",
     "Faturamento",
     "Cadastro e Venda VCG",
     "Oportunidades e plano de ação",
   ]);
   assert.match(html, /<title>Resumo_Executivo_2026-09<\/title>/);
   assert.match(html, /@page \{ size: A4 portrait/);
+});
+
+test("draws the daily evolution with one daily goal line per front", () => {
+  const { buildSummaryReportHtml } = loadSummaryReport();
+  const html = buildSummaryReportHtml(reportData(), "t");
+  const section = html.slice(
+    html.indexOf("Evolução diária e meta"),
+    html.indexOf("<h2>Faturamento</h2>"),
+  );
+  const figures = section.split('<figure class="daily">').slice(1);
+  assert.equal(figures.length, 3);
+  const [vendas, implantacoes, termos] = figures;
+  assert.match(vendas, /<h3>Vendas por dia<\/h3>/);
+  assert.match(implantacoes, /<h3>Implantações por dia<\/h3>/);
+  assert.match(termos, /<h3>Termos aplicados por dia<\/h3>/);
+
+  // Uma coluna por frente e por dia com produção (o 0 do VCG não desenha).
+  assert.equal((vendas.match(/<rect /g) ?? []).length, 3);
+  assert.match(textOf(vendas), /01\/09 .*02\/09/);
+  // Vendas: meta VCG zero, então só a linha do Comercial (253 ÷ 22 = 11,5).
+  const goalLines = (figure) => figure.match(/stroke-dasharray="6 4"/g) ?? [];
+  assert.equal(goalLines(vendas).length, 1);
+  assert.match(textOf(vendas), /Meta diária Comercial: 11,5/);
+  assert.match(textOf(vendas), /Comercial · meta 11,5\/dia Faturável · sem meta/);
+  assert.doesNotMatch(textOf(vendas), /Meta diária Faturável/);
+  // Implantações: uma linha para Serviços (300 ÷ 22) e outra para VCG (243 ÷ 22).
+  assert.equal(goalLines(implantacoes).length, 2);
+  assert.match(textOf(implantacoes), /Meta diária Serviços: 13,6/);
+  assert.match(textOf(implantacoes), /Meta diária VCG: 11,0/);
+  // Termos sem produção no período: diz isso, e a legenda traz a meta total.
+  assert.doesNotMatch(termos, /<svg/);
+  assert.match(textOf(termos), /Total · meta 16,1\/dia Sem produção no período/);
 });
 
 test("shows the result and how much is missing to the goal, in %", () => {
@@ -173,6 +232,12 @@ test("feeds the PDF from the same fields as the dashboard cards", () => {
     ["implanted", "model.implServices"],
     ["implanted", "model.implVcg"],
     ["backlog", "model.vcgFaturableBacklog"],
+    ["days", "model.salesDailyProduction"],
+    ["goals", "model.dailyGoals.venda"],
+    ["days", "model.implantationDailyProduction"],
+    ["goals", "model.dailyGoals.implantacao"],
+    ["days", "model.termDailyProduction"],
+    ["goals", "model.dailyGoals.termos"],
   ])
     assert.match(body, new RegExp(`${field}: ${source.replace(".", "\\.")},`));
 });
