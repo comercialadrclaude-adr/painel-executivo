@@ -9,17 +9,39 @@ const printing = await readFile(new URL("../lib/print-dashboard.ts", import.meta
 const css = await readFile(new URL("../app/globals.css", import.meta.url), "utf8");
 
 const summaryModule = await readFile(new URL("../lib/summary-report.ts", import.meta.url), "utf8");
+const matrixModule = await readFile(new URL("../lib/daily-matrix.ts", import.meta.url), "utf8");
 
-function loadSummaryReport() {
-  const context = vm.createContext({ exports: {} });
+function runModule(source, require = () => ({})) {
+  const context = vm.createContext({ exports: {}, require });
   vm.runInContext(
-    ts.transpileModule(summaryModule, {
+    ts.transpileModule(source, {
       compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
     }).outputText,
     context,
   );
   return context.exports;
 }
+
+// O PDF importa o modelo da matriz diária (lib/daily-matrix.ts), o mesmo do painel.
+function loadSummaryReport() {
+  const matrix = runModule(matrixModule);
+  return runModule(summaryModule, (name) => {
+    assert.equal(name, "./daily-matrix");
+    return matrix;
+  });
+}
+
+// A produção por dia de um serviço, com a meta do mês e os dias úteis dele.
+const chart = (servicesLabel, vcgLabel, days, goals, monthGoal) => ({
+  servicesLabel,
+  vcgLabel,
+  days,
+  goals,
+  goalMonth: "2026-09",
+  goalMonthLabel: "set/26",
+  businessDays: 22,
+  monthGoal,
+});
 
 function reportData(overrides = {}) {
   return {
@@ -34,29 +56,34 @@ function reportData(overrides = {}) {
       goals: { sales: 253, implantation: 543, terms: 354 },
     },
     daily: {
-      sales: {
-        servicesLabel: "Comercial",
-        vcgLabel: "Faturável",
-        days: [
+      // set/26: 01/09 é terça, 05/09 sábado, 06/09 domingo, 07/09 segunda.
+      // Meta de venda VCG zero no Metas.xlsx: só a meta do Comercial.
+      sales: chart(
+        "Comercial",
+        "Faturável",
+        [
           { day: "2026-09-01", services: 12, vcg: 3, total: 15 },
           { day: "2026-09-02", services: 9, vcg: 0, total: 9 },
         ],
-        // Meta de venda VCG zero no Metas.xlsx: só a linha do Comercial.
-        goals: { services: 253 / 22, vcg: null, total: null },
-      },
-      implantation: {
-        servicesLabel: "Serviços",
-        vcgLabel: "VCG",
-        days: [{ day: "2026-09-01", services: 10, vcg: 7, total: 17 }],
-        goals: { services: 300 / 22, vcg: 243 / 22, total: null },
-      },
-      terms: {
-        servicesLabel: "Serviços",
-        vcgLabel: "VCG",
-        days: [],
-        // Planilha só com a meta total do indicador: uma linha só.
-        goals: { services: null, vcg: null, total: 354 / 22 },
-      },
+        { services: 253 / 22, vcg: null, total: null },
+        253,
+      ),
+      // Sábado 05/09 com serviço executado entra, em vermelho e sem meta;
+      // domingo 06/09 sem serviço nem aparece.
+      implantation: chart(
+        "Serviços",
+        "VCG",
+        [
+          { day: "2026-09-01", services: 10, vcg: 7, total: 17 },
+          { day: "2026-09-05", services: 2, vcg: 0, total: 2 },
+          { day: "2026-09-06", services: 0, vcg: 0, total: 0 },
+          { day: "2026-09-07", services: 5, vcg: 4, total: 9 },
+        ],
+        { services: 300 / 22, vcg: 243 / 22, total: null },
+        543,
+      ),
+      // Planilha só com a meta total do indicador, e nenhum termo no período.
+      terms: chart("Serviços", "VCG", [], { services: null, vcg: null, total: 354 / 22 }, 354),
     },
     billing: {
       implantationValue: 204061.9,
@@ -165,65 +192,114 @@ test("frames each subject in its own bordered block, with a colored title band",
   assert.match(html, /section\.block \{ break-inside: avoid/);
 });
 
-test("lists the daily production in tables, with each front's daily goal", () => {
+// Uma parte do bloco vai do seu título até o próximo título ou o fim do quadro.
+function partOf(html, title) {
+  const from = html.indexOf(`<h3>${title}</h3>`);
+  const ends = [html.indexOf("<h3>", from + 4), html.indexOf("</section>", from)].filter((index) => index > 0);
+  return html.slice(from, Math.min(...ends));
+}
+
+test("draws the daily production as a matrix: days in columns, one row per front", () => {
   const { buildSummaryReportHtml } = loadSummaryReport();
   const html = buildSummaryReportHtml(reportData(), "t");
-  // Uma parte do bloco vai do seu título até o próximo título ou o fim do quadro.
-  const part = (title) => {
-    const from = html.indexOf(`<h3>${title}</h3>`);
-    const ends = [html.indexOf("<h3>", from + 4), html.indexOf("</section>", from)].filter(
-      (index) => index > 0,
-    );
-    return html.slice(from, Math.min(...ends));
-  };
-  const vendas = part("Vendas por dia");
-  const implantacoes = part("Implantações por dia");
-  const termos = part("Termos aplicados por dia");
-  // Uma linha por dia com produção, na ordem, com uma coluna por frente e o
-  // total do dia.
-  assert.match(textOf(vendas), /Data Comercial Faturável Total 01\/09 12 3 15 02\/09 9 0 9/);
-  assert.match(textOf(implantacoes), /Data Serviços VCG Total 01\/09 10 7 17/);
-  // Vendas: meta VCG zero no Metas.xlsx, então só a meta do Comercial
-  // (253 ÷ 22 = 11,5).
-  assert.match(textOf(vendas), /Meta diária \(meta do mês ÷ dias úteis\): Comercial 11,5\/dia · Faturável sem meta/);
-  // Implantações: uma meta para Serviços (300 ÷ 22) e outra para VCG (243 ÷ 22).
-  assert.match(textOf(implantacoes), /Serviços 13,6\/dia · VCG 11,0\/dia/);
-  // O dia que atinge a meta da frente fica marcado: 12 >= 11,5 (Comercial) e
-  // 10 < 11,5 não; o 0 do VCG fica esmaecido e nunca conta como meta batida.
-  assert.match(vendas, /<td class="n hit">12<\/td><td class="n">3<\/td>/);
-  assert.match(vendas, /<td class="n">9<\/td><td class="n zero">0<\/td>/);
-  assert.doesNotMatch(vendas, /class="n hit">3</);
-  // Sem produção no período: diz isso, e a legenda traz a meta total.
-  assert.doesNotMatch(termos, /<table/);
-  assert.match(textOf(termos), /Total 16,1\/dia Sem produção no período/);
+  const vendas = partOf(html, "Vendas por dia");
+  const implantacoes = partOf(html, "Implantações por dia");
+  // Os dias nas colunas (dia + inicial do dia da semana) e as frentes nas
+  // linhas, no mesmo quadro, com o Total de cada linha à direita.
+  assert.match(textOf(vendas), /set\/26 01 T 02 Q Total Comercial 12 9 21 Faturável 3 3 Total do dia 15 9 24/);
+  assert.match(textOf(implantacoes), /set\/26 01 T 05 S 07 S Total Serviços 10 2 5 17 VCG 7 4 11 Total do dia 17 2 9 28/);
+  // Uma matriz por serviço, não uma tabela de linhas por dia.
+  assert.equal((vendas.match(/<table class="mx">/g) ?? []).length, 1);
+  assert.doesNotMatch(vendas, /daily-table|daily-grid/);
+  // Cor da célula = intensidade da produção, na escala da própria linha: o
+  // maior valor da linha (12 do Comercial; 10 de Serviços) é o passo mais escuro.
+  assert.match(vendas, /<td class="c has" style="background:#0d366b;color:#ffffff">12<\/td>/);
+  assert.match(implantacoes, /<td class="c has" style="background:#0d366b;color:#ffffff">10<\/td>/);
+  assert.match(implantacoes, /<td class="c has" style="background:#064e3b;color:#ffffff">7<\/td>/);
 });
 
-test("splits a long month into up to three side-by-side tables", () => {
+test("shows only dates with service, and marks the non-business days in red, without goal", () => {
   const { buildSummaryReportHtml } = loadSummaryReport();
-  const days = (count) =>
+  const html = buildSummaryReportHtml(reportData(), "t");
+  const implantacoes = partOf(html, "Implantações por dia");
+  // 06/09 (domingo) não teve serviço: não vira coluna. 05/09 (sábado) teve:
+  // aparece, com o cabeçalho em vermelho.
+  assert.doesNotMatch(implantacoes, /<b>06<\/b>/);
+  assert.match(implantacoes, /<th class="d"><b>01<\/b><i>T<\/i><\/th><th class="d off"><b>05<\/b><i>S<\/i><\/th><th class="d"><b>07<\/b><i>S<\/i><\/th>/);
+  assert.match(html, /\.mx th\.d\.off \{ background: #dc2626; color: #fff; \}/);
+  // A célula com produção do sábado ganha contorno vermelho; a vazia, fundo vermelho claro.
+  assert.match(implantacoes, /<td class="c off has" style="background:#[0-9a-f]{6};color:#[0-9a-f]{6}">2<\/td>/);
+  assert.match(implantacoes, /<td class="c off"><\/td>/);
+  assert.match(html, /\.mx td\.c\.off \{ background: #fee2e2; \}/);
+  assert.match(html, /\.mx td\.c\.has\.off \{ outline: 1\.2px solid #dc2626/);
+  // A meta diária só existe nos dias úteis: 300 ÷ 22 = 13,6 e 243 ÷ 22 = 11,0; o
+  // sábado fica em branco.
+  assert.match(textOf(implantacoes), /Meta Serviços 13,6 13,6 Meta VCG 11,0 11,0/);
+  assert.match(
+    implantacoes,
+    /<th class="lab"><span>Meta Serviços<\/span><\/th><td class="c">13,6<\/td><td class="c off"><\/td><td class="c">13,6<\/td>/,
+  );
+  // A legenda explica o vermelho.
+  assert.match(textOf(implantacoes), /vermelho\s?: dia não útil, sem meta/);
+});
+
+test("says at the top how much each business day must deliver to reach the monthly goal", () => {
+  const { buildSummaryReportHtml } = loadSummaryReport();
+  const html = buildSummaryReportHtml(reportData(), "t");
+  // Venda: 253 ÷ 22 dias úteis = 11,5 por dia útil; só o Comercial tem meta.
+  assert.match(
+    textOf(partOf(html, "Vendas por dia")),
+    /11,5 por dia útil Meta de set\/26: 253 ÷ 22 dias úteis Comercial 11,5 Faturável sem meta/,
+  );
+  // Implantação: 543 ÷ 22 = 24,7 por dia útil, e a meta de cada frente.
+  assert.match(
+    textOf(partOf(html, "Implantações por dia")),
+    /24,7 por dia útil Meta de set\/26: 543 ÷ 22 dias úteis Serviços 13,6 VCG 11,0/,
+  );
+  // A faixa fica ao lado do título da parte, no topo.
+  assert.match(partOf(html, "Vendas por dia"), /^<h3>Vendas por dia<\/h3><div class="goal-banner">/);
+  // Termos: sem dia com serviço no período, a matriz dá lugar ao aviso — e a
+  // meta por dia útil continua lá (354 ÷ 22 = 16,1).
+  const termos = textOf(partOf(html, "Termos aplicados por dia"));
+  assert.match(termos, /16,1 por dia útil Meta de set\/26: 354 ÷ 22 dias úteis/);
+  assert.match(termos, /Sem produção no período\./);
+  assert.doesNotMatch(partOf(html, "Termos aplicados por dia"), /<table/);
+  // Sem meta no Metas.xlsx, a faixa diz isso em vez de inventar um número.
+  const semMeta = reportData();
+  semMeta.daily.sales = { ...semMeta.daily.sales, monthGoal: null };
+  assert.match(
+    textOf(partOf(buildSummaryReportHtml(semMeta, "t"), "Vendas por dia")),
+    /Sem meta no Metas\.xlsx para set\/26\./,
+  );
+});
+
+test("keeps a whole month in one matrix and splits several months into one band each", () => {
+  const { buildSummaryReportHtml } = loadSummaryReport();
+  const days = (prefix, count) =>
     Array.from({ length: count }, (_, index) => ({
-      day: `2026-09-${String(index + 1).padStart(2, "0")}`,
+      day: `${prefix}-${String(index + 1).padStart(2, "0")}`,
       services: index + 1,
       vcg: 0,
       total: index + 1,
     }));
-  const tables = (count) => {
+  const render = (list) => {
     const data = reportData();
-    data.daily.sales = { ...data.daily.sales, days: days(count) };
-    const html = buildSummaryReportHtml(data, "t");
-    const from = html.indexOf("<h3>Vendas por dia</h3>");
-    const section = html.slice(from, html.indexOf("</section>", from));
+    data.daily.sales = { ...data.daily.sales, days: list };
+    const part = partOf(buildSummaryReportHtml(data, "t"), "Vendas por dia");
     return {
-      count: (section.match(/<table class="daily-table">/g) ?? []).length,
-      rows: (section.match(/<tr><td>\d\d\/\d\d<\/td>/g) ?? []).length,
+      tables: (part.match(/<table class="mx">/g) ?? []).length,
+      columns: (part.match(/<th class="d/g) ?? []).length,
+      months: [...part.matchAll(/<th class="lab month">([^<]+)</g)].map((match) => match[1]),
     };
   };
-  assert.deepEqual(tables(8), { count: 1, rows: 8 });
-  assert.deepEqual(tables(10), { count: 1, rows: 10 });
-  assert.deepEqual(tables(11), { count: 2, rows: 11 });
-  assert.deepEqual(tables(22), { count: 3, rows: 22 });
-  // Nenhum dia some na divisão, mesmo num mês de 31 dias.
-  assert.deepEqual(tables(31), { count: 3, rows: 31 });
+  // Um mês inteiro, com os 30 dias, cabe numa matriz só.
+  assert.deepEqual(render(days("2026-09", 30)), { tables: 1, columns: 30, months: ["set/26"] });
+  // "Todos os meses": uma faixa por mês, cada uma com o próprio nome.
+  assert.deepEqual(render([...days("2026-08", 31), ...days("2026-09", 30)]), {
+    tables: 2,
+    columns: 61,
+    months: ["ago/26", "set/26"],
+  });
 });
 
 test("opens the terms by service front, and they add up to the Termos card", () => {
@@ -372,12 +448,9 @@ test("feeds the PDF from the same fields as the dashboard cards", () => {
     ["implanted", "model.implServices"],
     ["implanted", "model.implVcg"],
     ["backlog", "model.vcgFaturableBacklog"],
-    ["days", "model.salesDailyProduction"],
-    ["goals", "model.dailyGoals.venda"],
-    ["days", "model.implantationDailyProduction"],
-    ["goals", "model.dailyGoals.implantacao"],
-    ["days", "model.termDailyProduction"],
-    ["goals", "model.dailyGoals.termos"],
+    ["sales", "model.dailyCharts.sales"],
+    ["implantation", "model.dailyCharts.implantation"],
+    ["terms", "model.dailyCharts.terms"],
     ["termsByFront", "model.termsByServiceFront"],
     ["termsUnmappedTeams", "model.termsUnmappedTeams"],
   ])

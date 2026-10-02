@@ -70,6 +70,14 @@ import {
 } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { openPrintPreview } from "@/lib/print-dashboard";
+import {
+  buildDailyMatrix,
+  goalPerBusinessDay,
+  goalRows,
+  heatColor,
+  NON_BUSINESS_COLORS,
+  type DailyMatrixInput,
+} from "@/lib/daily-matrix";
 import { groupTermsByServiceFront } from "@/lib/service-fronts";
 import {
   buildSummaryReportHtml,
@@ -3532,124 +3540,213 @@ function FrontSplit({
     </div>
   );
 }
-// Realizado por dia em tabela: uma coluna para cada frente, o total do dia, os
-// totais do card e a meta diária de cada frente (meta do mês ÷ dias úteis).
-// O dia que atinge a meta da sua frente fica em verde — o que antes era a
-// coluna passando da linha tracejada.
-function DailyGoalTable({
-  data,
-  servicesLabel,
-  vcgLabel,
-  dailyGoals,
-  totals,
-}: {
-  data: { day: string; services: number; vcg: number; total: number }[];
-  servicesLabel: string;
-  vcgLabel: string;
-  dailyGoals: FrontDailyGoals;
-  totals: { services: number; vcg: number; total: number };
-}) {
-  const goalText = (goal: number | null) =>
-    goal !== null ? brDecimal(goal) : "Sem meta";
-  const valueCell = (value: number, goal: number | null) => {
-    const reached = goal !== null && value >= goal;
-    return (
-      <td
-        className={`px-2 py-1.5 sm:px-3 text-right tabular-nums ${
-          reached
-            ? "bg-emerald-50 font-bold text-emerald-700"
-            : value === 0
-              ? "text-slate-400"
-              : "text-slate-800"
-        }`}
-        title={reached ? "Atingiu a meta diária" : undefined}
-      >
-        {brNumber(value)}
-      </td>
-    );
-  };
-  const headClass =
-    "sticky top-0 z-10 bg-slate-50 px-2 py-2 text-xs font-semibold sm:px-3";
+// Realizado por dia em matriz: os dias nas colunas e uma linha para cada
+// frente, no mesmo quadro. A cor da célula é a intensidade da produção do dia
+// (escala própria de cada linha). Só entram datas com serviço executado;
+// sábado e domingo ficam em vermelho e não têm meta — a meta diária (meta do
+// mês ÷ dias úteis) só aparece nos dias úteis. O modelo é o mesmo do PDF.
+function DailyGoalMatrix({ chart }: { chart: DailyMatrixInput }) {
+  const bands = buildDailyMatrix(chart);
+  const summary = goalPerBusinessDay(chart);
+  const goalLines = goalRows(chart);
+  const goalOf = (
+    goal: { services: number | null; vcg: number | null; total: number | null },
+    key: "services" | "vcg" | "total",
+  ) => goal[key];
+  const red = NON_BUSINESS_COLORS;
+  const frontCell =
+    "h-6 min-w-[28px] rounded text-center text-[11px] font-semibold tabular-nums";
+  const labelCell =
+    "sticky left-0 z-10 bg-white py-0.5 pr-2 text-left text-xs font-semibold whitespace-nowrap text-slate-800";
   return (
-    <>
-      <div className="max-h-[440px] overflow-auto rounded-lg border border-slate-200">
-        <table className="w-full min-w-[300px] border-collapse text-sm">
-          <thead>
-            <tr>
-              <th className={`${headClass} text-left text-slate-600`}>Data</th>
-              <th className={`${headClass} text-right text-[#146B88]`}>
-                {servicesLabel}
-              </th>
-              <th className={`${headClass} text-right text-emerald-700`}>
-                {vcgLabel}
-              </th>
-              <th className={`${headClass} text-right text-[#0B3B66]`}>
-                Total
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr className="border-t border-slate-200 bg-slate-50/70 font-bold">
-              <td className="px-2 py-1.5 sm:px-3 text-left text-slate-700">
-                Total do período
-              </td>
-              <td className="px-2 py-1.5 sm:px-3 text-right text-[#146B88] tabular-nums">
-                {brNumber(totals.services)}
-              </td>
-              <td className="px-2 py-1.5 sm:px-3 text-right text-emerald-700 tabular-nums">
-                {brNumber(totals.vcg)}
-              </td>
-              <td className="px-2 py-1.5 sm:px-3 text-right text-[#0B3B66] tabular-nums">
-                {brNumber(totals.total)}
-              </td>
-            </tr>
-            <tr className="border-t border-slate-200 bg-slate-50/70 text-xs font-semibold">
-              <td className="px-2 py-1.5 sm:px-3 text-left text-slate-600">
-                Meta diária
-              </td>
-              <td className="px-2 py-1.5 sm:px-3 text-right text-[#0B3B66] tabular-nums">
-                {goalText(dailyGoals.services)}
-              </td>
-              <td className="px-2 py-1.5 sm:px-3 text-right text-emerald-700 tabular-nums">
-                {goalText(dailyGoals.vcg)}
-              </td>
-              <td className="px-2 py-1.5 sm:px-3 text-right text-red-700 tabular-nums">
-                {dailyGoals.total !== null ? brDecimal(dailyGoals.total) : "—"}
-              </td>
-            </tr>
-            {data.map((row) => {
-              const date = parseDate(row.day);
-              return (
-                <tr key={row.day} className="border-t border-slate-100">
-                  <td className="px-2 py-1.5 sm:px-3 text-left text-slate-700">
-                    {dateLabel(date)}
-                    <span className="ml-2 hidden text-[11px] text-slate-400 sm:inline">
-                      {date?.toLocaleDateString("pt-BR", { weekday: "short" })}
-                    </span>
-                  </td>
-                  {valueCell(row.services, dailyGoals.services)}
-                  {valueCell(row.vcg, dailyGoals.vcg)}
-                  {valueCell(row.total, dailyGoals.total)}
-                </tr>
-              );
-            })}
-            {data.length ? null : (
-              <tr className="border-t border-slate-100">
-                <td
-                  colSpan={4}
-                  className="px-2 py-4 text-center sm:px-3 text-sm text-slate-500"
-                >
-                  Sem produção no período.
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
+    <div className="space-y-3">
+      <div className="rounded-lg border border-sky-200 bg-sky-50/60 px-3 py-2 text-xs leading-relaxed text-slate-700">
+        {summary ? (
+          <>
+            <p>
+              Meta de {chart.goalMonthLabel}:{" "}
+              <b className="text-[#0B3B66]">{brNumber(summary.monthGoal)}</b> ÷{" "}
+              <b className="text-[#0B3B66]">
+                {brNumber(summary.businessDays)} dias úteis
+              </b>{" "}
+              = cada dia útil precisa render{" "}
+              <b className="text-sm text-[#0B3B66]">
+                {brDecimal(summary.total)}
+              </b>
+              .
+            </p>
+            <p className="mt-0.5">
+              Por frente:{" "}
+              <b className="text-[#146B88]">
+                {chart.servicesLabel}{" "}
+                {summary.services !== null
+                  ? brDecimal(summary.services)
+                  : "sem meta"}
+              </b>{" "}
+              ·{" "}
+              <b className="text-emerald-700">
+                {chart.vcgLabel}{" "}
+                {summary.vcg !== null ? brDecimal(summary.vcg) : "sem meta"}
+              </b>
+              {" "}por dia útil.
+            </p>
+          </>
+        ) : (
+          <p>
+            Sem meta cadastrada no Metas.xlsx para {chart.goalMonthLabel}.
+          </p>
+        )}
       </div>
-      <p className="mt-2 text-[11px] text-slate-500">
-        Em verde: dia em que a frente atingiu a meta diária.
+      {bands.length ? (
+        bands.map((band) => (
+          <div
+            key={band.month}
+            className="overflow-x-auto rounded-lg border border-slate-200 p-1.5"
+          >
+            <table className="w-full border-separate border-spacing-px">
+              <thead>
+                <tr>
+                  <th className={`${labelCell} text-[11px] text-slate-500`}>
+                    {band.label}
+                  </th>
+                  {band.columns.map((column) => (
+                    <th
+                      key={column.day}
+                      className="min-w-[28px] rounded px-0 py-0.5 text-center leading-none font-normal"
+                      style={
+                        column.businessDay
+                          ? { color: "#0f172a" }
+                          : {
+                              background: red.headBackground,
+                              color: red.headColor,
+                            }
+                      }
+                      title={
+                        column.businessDay
+                          ? undefined
+                          : "Dia não útil · sem meta"
+                      }
+                    >
+                      <b className="block text-[11px]">{column.dd}</b>
+                      <span className="block text-[9px] opacity-80">
+                        {column.weekday}
+                      </span>
+                    </th>
+                  ))}
+                  <th className="w-14 px-1 text-center text-[11px] font-semibold text-slate-600">
+                    Total
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {(
+                  [
+                    ["services", chart.servicesLabel, "#146B88"],
+                    ["vcg", chart.vcgLabel, "#10B981"],
+                  ] as const
+                ).map(([key, label, color]) => (
+                  <tr key={key}>
+                    <th className={labelCell}>
+                      <i
+                        className="mr-1.5 inline-block size-2 rounded-sm"
+                        style={{ background: color }}
+                      />
+                      {label}
+                    </th>
+                    {band.columns.map((column) => {
+                      const heat = heatColor(
+                        key,
+                        column[key],
+                        band.max[key],
+                      );
+                      return (
+                        <td
+                          key={column.day}
+                          className={frontCell}
+                          style={{
+                            background:
+                              heat?.background ??
+                              (column.businessDay
+                                ? "#f4f6f9"
+                                : red.cellBackground),
+                            color: heat?.color,
+                            boxShadow:
+                              heat && !column.businessDay
+                                ? `inset 0 0 0 1.5px ${red.ring}`
+                                : undefined,
+                          }}
+                          title={`${column.dd}/${band.month.slice(5)} · ${label}: ${column[key]}`}
+                        >
+                          {column[key] || ""}
+                        </td>
+                      );
+                    })}
+                    <td className="rounded bg-slate-100 text-center text-xs font-bold text-[#0B3B66] tabular-nums">
+                      {brNumber(band.totals[key])}
+                    </td>
+                  </tr>
+                ))}
+                <tr>
+                  <th className={`${labelCell} font-medium text-slate-500`}>
+                    <span className="pl-3.5">Total do dia</span>
+                  </th>
+                  {band.columns.map((column) => (
+                    <td
+                      key={column.day}
+                      className="h-5 rounded text-center text-[11px] text-slate-600 tabular-nums"
+                      style={
+                        column.businessDay
+                          ? undefined
+                          : { background: red.cellBackground }
+                      }
+                    >
+                      {column.total}
+                    </td>
+                  ))}
+                  <td className="rounded bg-slate-100 text-center text-xs font-bold text-[#0B3B66] tabular-nums">
+                    {brNumber(band.totals.total)}
+                  </td>
+                </tr>
+                {goalLines.map(({ key, label }) => (
+                  <tr key={`meta-${key}`}>
+                    <th className={`${labelCell} font-medium text-slate-500`}>
+                      <span className="pl-3.5">Meta {label}</span>
+                    </th>
+                    {band.columns.map((column) => {
+                      const goal = goalOf(column.goal, key);
+                      return (
+                        <td
+                          key={column.day}
+                          className="h-5 rounded text-center text-[10px] text-slate-500 tabular-nums"
+                          style={
+                            column.businessDay
+                              ? undefined
+                              : { background: red.cellBackground }
+                          }
+                        >
+                          {goal !== null ? brDecimal(goal) : ""}
+                        </td>
+                      );
+                    })}
+                    <td />
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ))
+      ) : (
+        <p className="rounded-lg border border-slate-200 px-3 py-4 text-center text-sm text-slate-500">
+          Sem produção no período.
+        </p>
+      )}
+      <p className="text-[11px] leading-relaxed text-slate-500">
+        Quanto mais escura a célula, maior a produção do dia (escala de cada
+        linha).{" "}
+        <b className="text-red-600">Vermelho</b>: dia não útil (sábado ou
+        domingo) — sem meta; só aparece quando houve serviço executado.
       </p>
-    </>
+    </div>
   );
 }
 function Panel({
@@ -6998,6 +7095,48 @@ export default function DashboardClient() {
       implantacao: frontGoals("implantacao", "Serviços"),
       termos: frontGoals("termos", "Serviços"),
     };
+    // O que a matriz "por dia" de cada aba (e o PDF) lê: a produção dos dias
+    // com serviço, a meta diária de cada frente e a meta do mês com os dias
+    // úteis dele, para mostrar quanto é preciso entregar por dia útil.
+    const dailyChart = (
+      servicesLabel: string,
+      vcgLabel: string,
+      days: DailyMatrixInput["days"],
+      goals: FrontDailyGoals,
+      monthGoal: number | null,
+    ): DailyMatrixInput => ({
+      servicesLabel,
+      vcgLabel,
+      days,
+      goals,
+      goalMonth: goalReferenceMonth,
+      goalMonthLabel: monthLabel(goalReferenceMonth),
+      businessDays: businessDaysInMonth(goalReferenceMonth),
+      monthGoal,
+    });
+    const dailyCharts = {
+      sales: dailyChart(
+        "Comercial",
+        "Faturável",
+        salesDailyProduction,
+        dailyGoals.venda,
+        goalReferenceTotals.venda,
+      ),
+      implantation: dailyChart(
+        "Serviços",
+        "VCG",
+        implantationDailyProduction,
+        dailyGoals.implantacao,
+        goalReferenceTotals.implantacao,
+      ),
+      terms: dailyChart(
+        "Serviços",
+        "VCG",
+        termDailyProduction,
+        dailyGoals.termos,
+        goalReferenceTotals.termos,
+      ),
+    };
     const selectedGoalFront =
       front === "all"
         ? null
@@ -7099,6 +7238,7 @@ export default function DashboardClient() {
       salesDailyProduction,
       implantationDailyProduction,
       dailyGoals,
+      dailyCharts,
       adjustedAppliedEnabled,
       billed,
       notBilled,
@@ -7490,26 +7630,12 @@ export default function DashboardClient() {
           terms: model.goalReferenceTotals.termos,
         },
       },
-      // As mesmas séries e metas diárias dos gráficos "por dia" das abas.
+      // As mesmas matrizes "por dia" das abas: a produção dos dias com
+      // serviço, a meta diária e a meta do mês com os dias úteis dele.
       daily: {
-        sales: {
-          servicesLabel: "Comercial",
-          vcgLabel: "Faturável",
-          days: model.salesDailyProduction,
-          goals: model.dailyGoals.venda,
-        },
-        implantation: {
-          servicesLabel: "Serviços",
-          vcgLabel: "VCG",
-          days: model.implantationDailyProduction,
-          goals: model.dailyGoals.implantacao,
-        },
-        terms: {
-          servicesLabel: "Serviços",
-          vcgLabel: "VCG",
-          days: model.termDailyProduction,
-          goals: model.dailyGoals.termos,
-        },
+        sales: model.dailyCharts.sales,
+        implantation: model.dailyCharts.implantation,
+        terms: model.dailyCharts.terms,
       },
       billing: {
         implantationValue: model.billedValue,
@@ -10086,17 +10212,7 @@ export default function DashboardClient() {
                 title="Vendas por dia"
                 subtitle="Venda Comercial + Faturável realizada em cada dia · meta diária de cada frente (meta do mês ÷ dias úteis)"
               >
-                <DailyGoalTable
-                  data={model.salesDailyProduction}
-                  servicesLabel="Comercial"
-                  vcgLabel="Faturável"
-                  dailyGoals={model.dailyGoals.venda}
-                  totals={{
-                    services: model.commercial,
-                    vcg: model.vcgSales,
-                    total: model.salesTotal,
-                  }}
-                />
+                <DailyGoalMatrix chart={model.dailyCharts.sales} />
               </Panel>
 
               <div className="grid gap-5">
@@ -10368,17 +10484,7 @@ export default function DashboardClient() {
                 title="Implantações por dia"
                 subtitle="Matrícula distinta implantada em cada dia, Serviços + VCG · meta diária de cada frente (meta do mês ÷ dias úteis)"
               >
-                <DailyGoalTable
-                  data={model.implantationDailyProduction}
-                  servicesLabel="Serviços"
-                  vcgLabel="VCG"
-                  dailyGoals={model.dailyGoals.implantacao}
-                  totals={{
-                    services: model.implServices,
-                    vcg: model.implVcg,
-                    total: model.implantationTotal,
-                  }}
-                />
+                <DailyGoalMatrix chart={model.dailyCharts.implantation} />
               </Panel>
               <div className="grid gap-5">
                 <Panel
@@ -11346,17 +11452,7 @@ export default function DashboardClient() {
                   title="Produção diária por frente"
                   subtitle="Termos aplicados em cada dia do período · meta diária de cada frente (meta do mês ÷ dias úteis)"
                 >
-                  <DailyGoalTable
-                    data={model.termDailyProduction}
-                    servicesLabel="Serviços"
-                    vcgLabel="VCG"
-                    dailyGoals={model.dailyGoals.termos}
-                    totals={{
-                      services: model.termServices,
-                      vcg: model.termVcg,
-                      total: model.termsProduced,
-                    }}
-                  />
+                  <DailyGoalMatrix chart={model.dailyCharts.terms} />
                 </Panel>
                 <Panel
                   title="Termos aplicados por frente de serviço"

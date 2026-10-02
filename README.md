@@ -450,10 +450,23 @@ faz o faturável passar a ter duas cidades — e a dedução automática de cida
   status Aguardando comparecimento ou Sem Status, e sem motivo de isenção —
   é a mesma regra do rótulo "Faturável" exibido na fila de ação, mas contando
   a fila inteira em vez de só as primeiras 15 linhas mostradas na tabela.
-- **Produção diária por frente**: tabela com uma linha por dia (Serviços, VCG
-  e Total), os totais do card e a meta diária de cada frente (meta do mês ÷
-  dias úteis). O dia que atinge a meta da frente aparece em verde. Vendas e
-  Implantação usam a mesma tabela — antes eram gráficos de colunas.
+- **Produção diária por frente**: matriz com os **dias nas colunas** e uma linha
+  para cada frente (Serviços e VCG; Comercial e Faturável em Vendas), no mesmo
+  quadro, com o Total de cada linha e o **Total do dia**. A cor da célula é a
+  intensidade da produção do dia, na escala da própria linha (azul para
+  Comercial/Serviços, verde para VCG/Faturável). Vendas e Implantação usam a
+  mesma matriz — antes eram gráficos de colunas. O modelo é um só
+  (`lib/daily-matrix.ts`), usado pelo painel e pelo PDF.
+  - **Só entram datas com serviço executado.** Dia sem produção não vira coluna.
+  - **Dia não útil** (sábado e domingo) aparece **em vermelho** — cabeçalho e
+    contorno das células — e **não tem meta**. Só aparece se houve serviço.
+  - **Meta**: a meta diária de cada frente (meta do mês ÷ dias úteis, segunda a
+    sexta) fica numa linha "Meta" sob a produção, só nos dias úteis do mês da
+    meta. No topo, a faixa diz quanto cada dia útil precisa render: meta do mês ÷
+    dias úteis do mês (ex.: 354 ÷ 22 = 16,1 por dia útil; Serviços 13,5 · VCG 2,5).
+    Feriados não são considerados dias não úteis (a regra é segunda a sexta).
+  - Com "Todos os meses", há uma faixa por mês; a meta só aparece no mês de
+    referência da meta.
 - **Termos aplicados por frente de serviço**: abre os termos do card "Termos
   aplicados" pela frente da equipe que os aplicou (Fiscalização, Corte -
   Religa, Pós Corte, Recuperação de Cortados, Serviços - Comerciais, Cobrança,
@@ -501,7 +514,7 @@ faz o faturável passar a ter duas cidades — e a dedução automática de cida
    estimado, ganho possível na conversão VCG, plano de ação priorizado e
    cidades abaixo da média de vendas.
 3. **Venda & implantação**: canais, cidades, faturamento e SLA.
-4. **Termos**: produção diária em tabela, termos por frente de serviço,
+4. **Termos**: produção diária em matriz, termos por frente de serviço,
    situação, prazo e fila de ação.
 5. **VCG**: produtividade, resultados e efetividade por equipe.
 6. **Auditoria**: arquivos, linhas, duplicidades e registros inválidos —

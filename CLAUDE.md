@@ -23,13 +23,14 @@ sai da máquina. O site fica hospedado na Cloudflare Workers.
 - **PDF**: é um HTML montado em `lib/summary-report.ts`
   (`buildSummaryReportHtml`), mostrado numa prévia por
   `lib/print-dashboard.ts`, em A4 retrato. Todo texto vindo das planilhas
-  passa por `escapeHtml`. O PDF não tem gráficos: a produção por dia é
-  tabela, igual à do painel (`DailyGoalTable`).
+  passa por `escapeHtml`. O PDF não tem gráficos: a produção por dia é uma
+  matriz (dias nas colunas, uma linha por frente), igual à do painel
+  (`DailyGoalMatrix`). As duas leem o mesmo modelo, `lib/daily-matrix.ts`.
 - **Frente de serviço dos termos**: `lib/service-fronts.ts`, a mesma tabela
   Nomenclatura → Frente do repositório `analistafjp-design/pos-corte`
   (prefixo do `Recurso`, o mais longo vence). Equipe sem prefixo fica em
   "Não mapeada".
-- **Gráficos do painel**: Recharts (os "por dia" viraram tabela).
+- **Gráficos do painel**: Recharts (os "por dia" viraram matriz).
 - **SheetJS**: vendorizado em `public/vendor/xlsx.full.min.js`.
 
 ## Regras permanentes do usuário
@@ -118,6 +119,10 @@ sai da máquina. O site fica hospedado na Cloudflare Workers.
 - **Meta diária** = meta do mês da frente ÷ dias úteis do mês (segunda a
   sexta). Há uma linha por frente (Comercial/Serviços e VCG). A frente sem
   meta fica sem linha.
+- **Produção por dia** (painel e PDF): matriz com os dias nas colunas. Só
+  entram datas com serviço executado. **Sábado e domingo ficam em vermelho e
+  não têm meta**; a meta só existe nos dias úteis. No topo vai a meta do mês ÷
+  dias úteis = quanto cada dia útil precisa render.
 - **PDF**, um bloco por serviço, nesta ordem:
   1. **Vendas**: Resultado (realizado por frente, Meta, A Realizar e A Realizar
      %) + Vendas por dia (tabela)
@@ -129,5 +134,9 @@ sai da máquina. O site fica hospedado na Cloudflare Workers.
   5. **Oportunidades e plano de ação**
 
   No PDF a palavra é **A Realizar**, nunca "Falta". Cada bloco fica num quadro
-  com borda e cor própria e nunca é cortado entre duas páginas; num mês cheio o
-  PDF fecha em 2 páginas A4.
+  com borda e cor própria e nunca é cortado entre duas páginas. Com os dados
+  reais de setembro/26 (22 dias úteis, 30 dias com serviço) o PDF fecha em 2
+  páginas A4, com ~16 mm de folga na página 2; qualquer acréscimo de altura
+  pode empurrar "Oportunidades" para uma 3ª página. **Meça com dados reais**, não
+  só com um exemplo curto (foi assim que uma versão anterior prometeu 2 páginas
+  e saiu com 3).

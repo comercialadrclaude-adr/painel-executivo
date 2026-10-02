@@ -6,9 +6,10 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import ts from "typescript";
 
-// Vendas, Implantação e Termos mostram o realizado por dia em tabela, com a
-// meta diária de cada frente. A meta diária é a meta do mês dividida pelos dias
-// úteis do mês (segunda a sexta), uma para Comercial/Serviços e outra para VCG.
+// Vendas, Implantação e Termos mostram o realizado por dia numa matriz (dias
+// nas colunas, uma linha por frente). A meta diária é a meta do mês dividida
+// pelos dias úteis do mês (segunda a sexta), uma para Comercial/Serviços e
+// outra para VCG; sábado e domingo não têm meta.
 
 const source = await readFile(
   new URL("../app/dashboard-client.tsx", import.meta.url),
@@ -106,35 +107,52 @@ test("feeds the sales and implantation charts from the same rows as the cards", 
   );
 });
 
-test("lists the production of the three tabs in tables, not charts", () => {
-  const tabelas = [...source.matchAll(/<DailyGoalTable[\s\S]*?\/>/g)].map((match) => match[0]);
-  assert.equal(tabelas.length, 3);
-  assert.match(tabelas[0], /data=\{model\.salesDailyProduction\}/);
-  assert.match(tabelas[0], /dailyGoals=\{model\.dailyGoals\.venda\}/);
-  assert.match(tabelas[0], /total: model\.salesTotal/);
-  assert.match(tabelas[1], /data=\{model\.implantationDailyProduction\}/);
-  assert.match(tabelas[1], /dailyGoals=\{model\.dailyGoals\.implantacao\}/);
-  assert.match(tabelas[1], /total: model\.implantationTotal/);
-  // Termos: as mesmas séries do gráfico de antes, com os totais dos cards.
-  assert.match(tabelas[2], /data=\{model\.termDailyProduction\}/);
-  assert.match(tabelas[2], /dailyGoals=\{model\.dailyGoals\.termos\}/);
-  assert.match(tabelas[2], /services: model\.termServices/);
-  assert.match(tabelas[2], /vcg: model\.termVcg/);
-  assert.match(tabelas[2], /total: model\.termsProduced/);
+test("lists the production of the three tabs in a daily matrix, fed by the model", () => {
+  const matrizes = [...source.matchAll(/<DailyGoalMatrix[\s\S]*?\/>/g)].map((match) => match[0]);
+  assert.equal(matrizes.length, 3);
+  assert.match(matrizes[0], /chart=\{model\.dailyCharts\.sales\}/);
+  assert.match(matrizes[1], /chart=\{model\.dailyCharts\.implantation\}/);
+  assert.match(matrizes[2], /chart=\{model\.dailyCharts\.terms\}/);
 
-  // Os gráficos de colunas e as linhas tracejadas de meta saíram.
-  assert.doesNotMatch(source, /function DailyGoalChart|function dailyGoalLines|function DailyGoalFooter/);
-  assert.doesNotMatch(source, /linhas tracejadas/);
+  // O modelo monta as três matrizes com as mesmas séries dos cards, a meta
+  // diária de cada frente e a meta do mês (Metas.xlsx) com os dias úteis dele.
+  const modelo = source.slice(
+    source.indexOf("const dailyChart = ("),
+    source.indexOf("const selectedGoalFront ="),
+  );
+  assert.match(modelo, /goalMonth: goalReferenceMonth,/);
+  assert.match(modelo, /businessDays: businessDaysInMonth\(goalReferenceMonth\),/);
+  assert.match(modelo, /salesDailyProduction,\s+dailyGoals\.venda,\s+goalReferenceTotals\.venda,/);
+  assert.match(modelo, /implantationDailyProduction,\s+dailyGoals\.implantacao,\s+goalReferenceTotals\.implantacao,/);
+  assert.match(modelo, /termDailyProduction,\s+dailyGoals\.termos,\s+goalReferenceTotals\.termos,/);
+  // A meta de cada frente vem do Metas.xlsx, pela frente certa.
+  assert.match(source, /venda: frontGoals\("venda", "Comercial"\)/);
+  assert.match(source, /implantacao: frontGoals\("implantacao", "Serviços"\)/);
+  assert.match(source, /termos: frontGoals\("termos", "Serviços"\)/);
+
+  // Os gráficos de colunas, as tabelas de linhas por dia e as linhas
+  // tracejadas de meta saíram.
+  assert.doesNotMatch(
+    source,
+    /function DailyGoalChart|function DailyGoalTable|function dailyGoalLines|function DailyGoalFooter/,
+  );
   const componente = source.slice(
-    source.indexOf("function DailyGoalTable"),
+    source.indexOf("function DailyGoalMatrix"),
     source.indexOf("function Panel("),
   );
   assert.doesNotMatch(componente, /BarChart|ResponsiveContainer|ReferenceLine/);
 });
 
-test("renders the daily table with the card totals, the daily goals and the days that hit them", async () => {
+test("renders the daily matrix: red non-business days without goal, goal per business day on top", async () => {
+  const biblioteca = ts.transpileModule(
+    await readFile(new URL("../lib/daily-matrix.ts", import.meta.url), "utf8"),
+    { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS } },
+  ).outputText;
+  const matrix = { exports: {} };
+  vm.runInContext(biblioteca, vm.createContext(matrix));
+
   const componente = source.slice(
-    source.indexOf("function DailyGoalTable"),
+    source.indexOf("function DailyGoalMatrix"),
     source.indexOf("function Panel("),
   );
   const { createElement, Fragment } = React;
@@ -147,57 +165,50 @@ test("renders the daily table with the card totals, the daily goals and the days
   }).outputText;
   const contexto = vm.createContext({
     React: { createElement, Fragment },
+    ...matrix.exports,
     brNumber: (value) => Math.round(value).toLocaleString("pt-BR"),
     brDecimal: (value) =>
       value.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 }),
-    dateLabel: (date) => (date ? date.toLocaleDateString("pt-BR") : "—"),
-    parseDate: (value) => new Date(`${value}T12:00:00`),
   });
-  vm.runInContext(`${codigo}\nglobalThis.__out = DailyGoalTable;`, contexto);
-  const render = (props) => renderToStaticMarkup(createElement(contexto.__out, props));
+  vm.runInContext(`${codigo}\nglobalThis.__out = DailyGoalMatrix;`, contexto);
+  const render = (chart) => renderToStaticMarkup(createElement(contexto.__out, { chart }));
   const texto = (html) => html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
 
-  const html = render({
-    data: [
-      { day: "2026-09-01", services: 18, vcg: 5, total: 23 },
-      { day: "2026-09-02", services: 8, vcg: 0, total: 8 },
+  const chart = {
+    servicesLabel: "Serviços",
+    vcgLabel: "VCG",
+    // 04/09 sexta, 05/09 sábado (com serviço), 06/09 domingo (sem serviço), 07/09 segunda.
+    days: [
+      { day: "2026-09-04", services: 10, vcg: 3, total: 13 },
+      { day: "2026-09-05", services: 2, vcg: 0, total: 2 },
+      { day: "2026-09-06", services: 0, vcg: 0, total: 0 },
+      { day: "2026-09-07", services: 5, vcg: 1, total: 6 },
     ],
-    servicesLabel: "Comercial",
-    vcgLabel: "Faturável",
-    dailyGoals: { services: 11.5, vcg: null, total: null },
-    totals: { services: 203, vcg: 62, total: 265 },
-  });
+    goals: { services: 13.5, vcg: 2.5, total: null },
+    goalMonth: "2026-09",
+    goalMonthLabel: "set/26",
+    businessDays: 22,
+    monthGoal: 354,
+  };
+  const html = render(chart);
   const t = texto(html);
-  // Cabeçalho, totais do card e meta diária de cada frente — sem meta, diz isso.
-  assert.match(t, /Data Comercial Faturável Total/);
-  assert.match(t, /Total do período 203 62 265/);
-  assert.match(t, /Meta diária 11,5 Sem meta —/);
-  assert.match(t, /01\/09\/2026 .* 18 5 23/);
-  assert.match(t, /02\/09\/2026 .* 8 0 8/);
-  // 18 passa da meta de 11,5 (verde); 8 não. Sem meta na frente, nada fica verde.
-  assert.equal((html.match(/title="Atingiu a meta diária"/g) ?? []).length, 1);
-  assert.match(html, /bg-emerald-50 font-bold text-emerald-700[^>]*title="Atingiu a meta diária">18</);
-  assert.match(t, /Em verde: dia em que a frente atingiu a meta diária\./);
+  // No topo: a meta do mês ÷ dias úteis = o que cada dia útil precisa render.
+  assert.match(t, /Meta de set\/26: 354 ÷ 22 dias úteis = cada dia útil precisa render 16,1\s?\./);
+  assert.match(t, /Por frente: Serviços 13,5 · VCG 2,5 por dia útil\./);
+  // Só as datas com serviço; o domingo sem serviço não aparece.
+  assert.match(t, /set\/26 04 S 05 S 07 S Total/);
+  assert.doesNotMatch(t, / 06 D /);
+  assert.match(t, /Serviços 10 2 5 17 VCG 3 1 4 Total do dia 13 2 6 21/);
+  // O sábado com serviço fica em vermelho (cabeçalho e contorno) e sem meta; os
+  // dias úteis levam a meta diária de cada frente.
+  assert.equal((html.match(/title="Dia não útil · sem meta"/g) ?? []).length, 1);
+  assert.match(html, /background:#dc2626;color:#ffffff/);
+  assert.match(html, /box-shadow:inset 0 0 0 1\.5px #dc2626/);
+  assert.match(t, /Meta Serviços 13,5 13,5 Meta VCG 2,5 2,5/);
+  assert.match(t, /Vermelho\s?: dia não útil \(sábado ou domingo\) — sem meta; só aparece quando houve serviço executado\./);
 
-  // Só a meta total do indicador: a coluna Total é que se compara a ela.
-  const soTotal = render({
-    data: [{ day: "2026-09-01", services: 5, vcg: 5, total: 10 }],
-    servicesLabel: "Serviços",
-    vcgLabel: "VCG",
-    dailyGoals: { services: null, vcg: null, total: 9 },
-    totals: { services: 5, vcg: 5, total: 10 },
-  });
-  assert.match(texto(soTotal), /Meta diária Sem meta Sem meta 9,0/);
-  assert.equal((soTotal.match(/title="Atingiu a meta diária"/g) ?? []).length, 1);
-  assert.match(soTotal, /title="Atingiu a meta diária">10</);
-
-  // Sem produção no período.
-  const vazio = render({
-    data: [],
-    servicesLabel: "Serviços",
-    vcgLabel: "VCG",
-    dailyGoals: { services: null, vcg: null, total: null },
-    totals: { services: 0, vcg: 0, total: 0 },
-  });
-  assert.match(texto(vazio), /Sem produção no período\./);
+  // Sem meta no Metas.xlsx.
+  assert.match(texto(render({ ...chart, monthGoal: null })), /Sem meta cadastrada no Metas\.xlsx para set\/26\./);
+  // Sem nenhum dia com serviço.
+  assert.match(texto(render({ ...chart, days: [] })), /Sem produção no período\./);
 });

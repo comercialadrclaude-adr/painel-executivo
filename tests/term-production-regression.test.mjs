@@ -39,7 +39,7 @@ test("código do termo é um serviço adicional completo, nunca a atividade prin
   assert.doesNotMatch(functionSource("buildTermCases"), /2026-09-07|07\/09\/2026/);
 });
 
-test("produção diária usa os mesmos casos dos cartões, em tabela", () => {
+test("produção diária usa os mesmos casos dos cartões, em matriz", () => {
   const start = dashboard.indexOf("const termDailyProductionMap = new Map<");
   const daily = dashboard.slice(start, dashboard.indexOf("const termCasesFromReference", start));
   assert.match(daily, /termCases\.forEach/);
@@ -47,14 +47,11 @@ test("produção diária usa os mesmos casos dos cartões, em tabela", () => {
   assert.match(daily, /total: row\.services \+ row\.vcg/);
   const panelStart = dashboard.indexOf('title="Produção diária por frente"');
   const panel = dashboard.slice(panelStart, dashboard.indexOf("</Panel>", panelStart));
-  assert.match(panel, /<DailyGoalTable/);
-  assert.match(panel, /data=\{model\.termDailyProduction\}/);
-  // A tabela mostra Serviços e VCG em colunas separadas; o total do período é
-  // a soma dos dois, vinda do card.
-  assert.match(panel, /services: model\.termServices/);
-  assert.match(panel, /vcg: model\.termVcg/);
-  assert.match(panel, /total: model\.termsProduced/);
+  // A matriz mostra Serviços e VCG em linhas separadas, no mesmo quadro.
+  assert.match(panel, /<DailyGoalMatrix chart=\{model\.dailyCharts\.terms\} \/>/);
   assert.doesNotMatch(panel, /<BarChart|ResponsiveContainer/);
+  // E a série dela é a mesma que o modelo calcula dos termCases do card.
+  assert.match(dashboard, /termDailyProduction,\s+dailyGoals\.termos,\s+goalReferenceTotals\.termos,/);
 });
 
 test("termos por frente de serviço somam os mesmos casos do card Termos aplicados", () => {

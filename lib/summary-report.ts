@@ -6,6 +6,15 @@
 // meta, a produção dia a dia em tabela e o que é próprio do serviço — o
 // faturamento, a situação das implantações, os termos por frente de serviço.
 
+import {
+  buildDailyMatrix,
+  goalPerBusinessDay,
+  goalRows,
+  heatColor,
+  type DailyMatrixGoals,
+  type DailyMatrixInput,
+} from "./daily-matrix";
+
 export type SummaryFrontSplit = { services: number; vcg: number; total: number };
 
 export type SummaryImplantationFront = {
@@ -19,18 +28,11 @@ export type SummaryImplantationFront = {
 
 // Meta diária de cada frente (meta do mês ÷ dias úteis); `total` só vem
 // quando o Metas.xlsx não abre a meta por frente.
-export type SummaryDailyGoals = {
-  services: number | null;
-  vcg: number | null;
-  total: number | null;
-};
+export type SummaryDailyGoals = DailyMatrixGoals;
 
-export type SummaryDailyChart = {
-  servicesLabel: string;
-  vcgLabel: string;
-  days: { day: string; services: number; vcg: number; total: number }[];
-  goals: SummaryDailyGoals;
-};
+// A produção por dia de um serviço, com a meta do mês e os dias úteis dele: o
+// mesmo modelo da matriz que o painel mostra.
+export type SummaryDailyChart = DailyMatrixInput;
 
 export type SummaryReportData = {
   generatedAt: Date;
@@ -184,52 +186,92 @@ function resultTable(
   );
 }
 
-const MONTH_DAY = (day: string) => `${day.slice(8, 10)}/${day.slice(5, 7)}`;
+// A meta do mês em quanto cada equipe precisa entregar por dia útil.
+function goalBanner(chart: SummaryDailyChart) {
+  const goal = goalPerBusinessDay(chart);
+  if (!goal)
+    return `<p class="goal-none">Sem meta no Metas.xlsx para ${escapeHtml(chart.goalMonthLabel)}.</p>`;
+  const front = (label: string, value: number | null, color: string) =>
+    `<span><i style="background:${color}"></i>${escapeHtml(label)} <b>${
+      value === null ? "sem meta" : escapeHtml(decimal(value))
+    }</b></span>`;
+  return `<div class="goal-banner"><strong>${escapeHtml(decimal(goal.total))}</strong><span class="what">por dia útil<small>Meta de ${escapeHtml(
+    chart.goalMonthLabel,
+  )}: ${escapeHtml(number(goal.monthGoal))} ÷ ${escapeHtml(number(goal.businessDays))} dias úteis</small></span><span class="fronts">${front(
+    chart.servicesLabel,
+    goal.services,
+    SERVICES_INK,
+  )}${front(chart.vcgLabel, goal.vcg, VCG_INK)}</span></div>`;
+}
 
-// A produção por dia em tabela: uma coluna por frente e o total do dia. Com
-// muitos dias a lista se divide em até três tabelas lado a lado, para o bloco
-// caber na página. O dia que atinge a meta diária da frente fica em verde.
-function dailyTable(title: string, chart: SummaryDailyChart) {
-  const goalText = (goal: number | null) =>
-    goal === null ? "sem meta" : `${decimal(goal)}/dia`;
-  const goals = [
-    `${chart.servicesLabel} ${goalText(chart.goals.services)}`,
-    `${chart.vcgLabel} ${goalText(chart.goals.vcg)}`,
-    ...(chart.goals.total !== null ? [`Total ${goalText(chart.goals.total)}`] : []),
-  ].join(" · ");
-  const legend = `<p class="note lead">Meta diária (meta do mês ÷ dias úteis): ${escapeHtml(
-    goals,
-  )}${chart.days.length ? " · em verde, o dia que atingiu a meta" : ""}</p>`;
-  if (!chart.days.length)
-    return `<div class="part"><h3>${escapeHtml(title)}</h3>${legend}<p class="note">Sem produção no período.</p></div>`;
-  const cell = (value: number, goal: number | null) => {
-    const hit = goal !== null && value >= goal;
-    const className = ["n", hit ? "hit" : value === 0 ? "zero" : ""]
-      .filter(Boolean)
-      .join(" ");
-    return `<td class="${className}">${escapeHtml(number(value))}</td>`;
-  };
-  const half = (days: SummaryDailyChart["days"]) =>
-    `<table class="daily-table"><thead><tr><th>Data</th><th class="n">${escapeHtml(
-      chart.servicesLabel,
-    )}</th><th class="n">${escapeHtml(chart.vcgLabel)}</th><th class="n">Total</th></tr></thead><tbody>${days
+const SERVICES_INK = "#146B88";
+const VCG_INK = "#10B981";
+
+// A produção por dia em matriz: os dias nas colunas e uma linha para cada
+// frente, no mesmo quadro. Só entram datas com serviço executado; sábado e
+// domingo ficam em vermelho e não têm meta (a meta diária só existe nos dias
+// úteis). A cor da célula é a intensidade da produção, na escala da linha.
+function dailyMatrix(title: string, chart: SummaryDailyChart) {
+  const bands = buildDailyMatrix(chart);
+  const goals = goalRows(chart);
+  const head = `<div class="part-head"><h3>${escapeHtml(title)}</h3>${goalBanner(chart)}</div>`;
+  if (!bands.length)
+    return `<div class="part">${head}<p class="note">Sem produção no período.</p></div>`;
+  const legend = `<p class="note lead">Cor mais escura = mais produção (escala de cada linha) · <b class="red">vermelho</b>: dia não útil, sem meta.</p>`;
+  const table = (band: ReturnType<typeof buildDailyMatrix>[number]) => {
+    const columns = band.columns;
+    const days = columns
       .map(
-        (day) =>
-          `<tr><td>${escapeHtml(MONTH_DAY(day.day))}</td>${cell(
-            day.services,
-            chart.goals.services,
-          )}${cell(day.vcg, chart.goals.vcg)}${cell(day.total, chart.goals.total)}</tr>`,
+        (column) =>
+          `<th class="d${column.businessDay ? "" : " off"}"><b>${escapeHtml(column.dd)}</b><i>${escapeHtml(
+            column.weekday,
+          )}</i></th>`,
       )
-      .join("")}</tbody></table>`;
-  // Até 10 dias numa coluna só; depois, em até 3 colunas lado a lado.
-  const columns = Math.min(3, Math.ceil(chart.days.length / 10));
-  const perColumn = Math.ceil(chart.days.length / columns);
-  const groups = Array.from({ length: columns }, (_, index) =>
-    chart.days.slice(index * perColumn, (index + 1) * perColumn),
-  ).filter((days) => days.length);
-  return `<div class="part"><h3>${escapeHtml(title)}</h3>${legend}<div class="daily-grid">${groups
-    .map(half)
-    .join("")}</div></div>`;
+      .join("");
+    const frontRow = (key: "services" | "vcg", label: string, ink: string) =>
+      `<tr><th class="lab"><i style="background:${ink}"></i>${escapeHtml(label)}</th>${columns
+        .map((column) => {
+          const heat = heatColor(key, column[key], band.max[key]);
+          const style = heat
+            ? ` style="background:${heat.background};color:${heat.color}"`
+            : "";
+          const off = column.businessDay ? "" : " off";
+          return `<td class="c${off}${heat ? " has" : ""}"${style}>${column[key] || ""}</td>`;
+        })
+        .join("")}<td class="sum">${escapeHtml(number(band.totals[key]))}</td></tr>`;
+    const plainRow = (label: string, cell: (column: (typeof columns)[number]) => string, total: string, cls: string) =>
+      `<tr class="${cls}"><th class="lab"><span>${escapeHtml(label)}</span></th>${columns
+        .map(
+          (column) =>
+            `<td class="c${column.businessDay ? "" : " off"}">${cell(column)}</td>`,
+        )
+        .join("")}<td class="sum">${total}</td></tr>`;
+    const rows = [
+      frontRow("services", chart.servicesLabel, SERVICES_INK),
+      frontRow("vcg", chart.vcgLabel, VCG_INK),
+      plainRow(
+        "Total do dia",
+        (column) => String(column.total),
+        escapeHtml(number(band.totals.total)),
+        "tot",
+      ),
+      ...goals.map(({ key, label }) =>
+        plainRow(
+          `Meta ${label}`,
+          (column) =>
+            column.goal[key] === null ? "" : escapeHtml(decimal(column.goal[key] as number)),
+          "",
+          "goal",
+        ),
+      ),
+    ];
+    return `<table class="mx"><colgroup><col class="lab">${columns
+      .map(() => "<col>")
+      .join("")}<col class="sum"></colgroup><thead><tr><th class="lab month">${escapeHtml(
+      band.label,
+    )}</th>${days}<th class="sum">Total</th></tr></thead><tbody>${rows.join("")}</tbody></table>`;
+  };
+  return `<div class="part">${head}${bands.map(table).join("")}${legend}</div>`;
 }
 
 function resultPart(
@@ -250,7 +292,7 @@ function salesSection(data: SummaryReportData) {
     production.sales,
     production.goals.sales,
     `Vendas de outros canais: ${number(production.otherChannelSales)} · ficam fora do total de vendas.`,
-  )}${dailyTable("Vendas por dia", daily.sales)}</section>`;
+  )}${dailyMatrix("Vendas por dia", daily.sales)}</section>`;
 }
 
 function implantationSection(data: SummaryReportData) {
@@ -280,7 +322,7 @@ function implantationSection(data: SummaryReportData) {
     ["Serviços", "VCG"],
     production.implantation,
     production.goals.implantation,
-  )}${dailyTable("Implantações por dia", daily.implantation)}<div class="part"><h3>Faturamento</h3>${billingStrip(
+  )}${dailyMatrix("Implantações por dia", daily.implantation)}<div class="part"><h3>Faturamento</h3>${billingStrip(
     "Implantações · valor total faturado",
     currency(billing.implantationValue),
     plural(billing.implantationLaunches, "lançamento", "lançamentos"),
@@ -326,7 +368,7 @@ function termsSection(data: SummaryReportData) {
     ["Serviços", "VCG"],
     production.terms,
     production.goals.terms,
-  )}${dailyTable("Termos aplicados por dia", daily.terms)}${termsByFrontTable(
+  )}${dailyMatrix("Termos aplicados por dia", daily.terms)}${termsByFrontTable(
     data.termsByFront,
     data.termsUnmappedTeams,
   )}<div class="part"><h3>Faturamento</h3>${billingStrip(
@@ -398,13 +440,13 @@ header { border-bottom: 2px solid #0b3b66; padding-bottom: 10px; margin-bottom: 
 .brand { margin: 0; font-size: 10px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: #0f766e; }
 h1 { margin: 2px 0 4px; font-size: 20px; color: #0b3b66; }
 header p { margin: 0; color: #475569; }
-section { margin-top: 10px; }
+section { margin-top: 8px; }
 /* Cada serviço (aba do painel) num quadro próprio, com faixa de título e cor
    de destaque, para as seções não se misturarem na leitura. Um quadro nunca é
    cortado entre duas páginas: se não cabe no que sobrou, vai inteiro para a
    próxima. */
 section.block { --accent: #0b3b66; --band: #eef4f9; border: 1px solid #cbd5e1; border-left: 5px solid var(--accent); border-radius: 8px; padding: 0 12px 8px; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
-section.block > h2 { margin: 0 -12px 8px; padding: 6px 12px; border-bottom: 1px solid #dbe3ec; border-radius: 0 7px 0 0; background: var(--band); color: var(--accent); break-after: avoid; page-break-after: avoid; }
+section.block > h2 { margin: 0 -12px 6px; padding: 4px 12px; border-bottom: 1px solid #dbe3ec; border-radius: 0 7px 0 0; background: var(--band); color: var(--accent); break-after: avoid; page-break-after: avoid; }
 section.s-sales { --accent: #0b3b66; --band: #eef4f9; }
 section.s-impl { --accent: #047857; --band: #ecfdf5; }
 section.s-terms { --accent: #5b21b6; --band: #f5f3ff; }
@@ -429,15 +471,43 @@ th { font-size: 9.5px; text-transform: uppercase; letter-spacing: .03em; color: 
 .n { text-align: right; }
 tr.total td { font-weight: 700; border-top: 1px solid #94a3b8; }
 td.v { font-weight: 700; color: #0b3b66; }
-.daily-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 12px; align-items: start; }
-.daily-table th { padding: 2px 4px; font-size: 8.5px; letter-spacing: 0; }
-.daily-table td { padding: 2px 4px; font-size: 10px; }
-.daily-table td.zero { color: #94a3b8; }
-.daily-table td.hit { background: #ecfdf5; color: #047857; font-weight: 700; }
+.part-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; }
+.goal-banner { display: flex; align-items: center; gap: 8px; margin: 6px 0 3px; padding: 2px 8px; border: 1px solid #bfdbfe; border-radius: 6px; background: #eff6ff; color: #334155; font-size: 9px; line-height: 1.25; }
+.goal-banner > strong { font-size: 15px; color: #0b3b66; font-variant-numeric: tabular-nums; }
+.goal-banner .what { display: block; }
+.goal-banner small { display: block; font-size: 8.5px; color: #64748b; }
+.goal-banner .fronts { display: flex; flex-direction: column; border-left: 1px solid #bfdbfe; padding-left: 8px; }
+.goal-banner .fronts b { color: #0b3b66; font-variant-numeric: tabular-nums; }
+.goal-banner i, .mx th.lab i { display: inline-block; width: 7px; height: 7px; margin-right: 4px; border-radius: 2px; }
+.goal-none { margin: 6px 0 3px; color: #64748b; font-size: 9px; }
+.mx { table-layout: fixed; border-collapse: separate; border-spacing: 1px; margin-bottom: 3px; }
+.mx th, .mx td { padding: 0; border: 0; background: transparent; text-align: center; }
+.mx col.lab { width: 84px; }
+.mx col.sum { width: 34px; }
+.mx th.lab { text-align: left; font-size: 9px; font-weight: 600; text-transform: none; letter-spacing: 0; color: #0f172a; white-space: nowrap; }
+.mx th.lab.month { color: #64748b; font-weight: 600; }
+.mx th.d { font-size: 8px; line-height: 1.05; padding: 1px 0; border-radius: 3px; text-transform: none; letter-spacing: 0; color: #0f172a; }
+.mx th.d b { display: block; font-size: 8.5px; }
+.mx th.d i { display: block; font-style: normal; font-size: 6.5px; color: #94a3b8; }
+.mx th.d.off { background: #dc2626; color: #fff; }
+.mx th.d.off i { color: #fecaca; }
+.mx th.sum { font-size: 8px; color: #64748b; text-transform: none; letter-spacing: 0; background: transparent; }
+.mx td.c { height: 15px; border-radius: 3px; font-size: 8.5px; font-weight: 600; background: #f4f6f9; }
+.mx td.c.off { background: #fee2e2; }
+.mx td.c.has.off { outline: 1.2px solid #dc2626; outline-offset: -1.2px; }
+.mx td.sum { border-radius: 3px; background: #f1f5f9; color: #0b3b66; font-size: 9px; font-weight: 700; }
+.mx tr.tot td.c, .mx tr.goal td.c { height: 11px; background: transparent; font-weight: 500; color: #475569; font-size: 8px; }
+.mx tr.tot td.c.off, .mx tr.goal td.c.off { background: #fee2e2; }
+.mx tr.goal td.c { font-size: 7.5px; color: #64748b; }
+.mx tr.tot th.lab, .mx tr.goal th.lab { color: #475569; font-weight: 500; }
+.mx tr.tot th.lab, .mx tr.goal th.lab { font-size: 8px; }
+.mx tr.tot th.lab span, .mx tr.goal th.lab span { padding-left: 11px; }
+.note b.red { color: #dc2626; }
+.by-front td { padding-top: 1px; padding-bottom: 1px; }
 .by-front td.bar { width: 38%; }
 .by-front td.bar i { display: block; height: 7px; border-radius: 4px; background: #5b21b6; }
 .actions { margin: 10px 0 0; padding-left: 18px; }
-.actions li { margin-bottom: 4px; }
+.actions li { margin-bottom: 2px; }
 .priority { display: inline-block; min-width: 62px; padding: 0 6px; border-radius: 4px; font-size: 9.5px; text-align: center; background: #e2e8f0; color: #334155; }
 .p-alta { background: #fee2e2; color: #991b1b; }
 .p-média { background: #fef3c7; color: #92400e; }
