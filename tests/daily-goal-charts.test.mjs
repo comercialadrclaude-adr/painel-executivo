@@ -199,13 +199,15 @@ test("renders the daily matrix: red non-business days without goal, goal per bus
   assert.match(t, /set\/26 04 S 05 S 07 S Total/);
   assert.doesNotMatch(t, / 06 D /);
   assert.match(t, /Serviços 10 2 5 17 VCG 3 1 4 Total do dia 13 2 6 21/);
-  // O sábado com serviço fica em vermelho (cabeçalho e contorno) e sem meta; os
-  // dias úteis levam a meta diária de cada frente.
+  // O sábado com serviço fica em vermelho (cabeçalho) e sem meta. A meta do dia
+  // é uma linha só — o valor no rótulo e um ponto em cada dia útil.
   assert.equal((html.match(/title="Dia não útil · sem meta"/g) ?? []).length, 1);
   assert.match(html, /background:#dc2626;color:#ffffff/);
-  assert.match(html, /box-shadow:inset 0 0 0 1\.5px #dc2626/);
-  assert.match(t, /Meta Serviços 13,5 13,5 Meta VCG 2,5 2,5/);
-  assert.match(t, /Vermelho\s?: dia não útil \(sábado ou domingo\) — sem meta; só aparece quando houve serviço executado\./);
+  assert.doesNotMatch(html, /box-shadow/);
+  assert.match(t, /Meta 16,1\/dia • •/);
+  assert.equal((t.match(/Meta \d+,\d\/dia/g) ?? []).length, 1);
+  // A frase da legenda saiu do painel.
+  assert.doesNotMatch(t, /Quanto mais escura|escala de cada linha|dia não útil \(sábado ou domingo\)/);
 
   // Sem meta no Metas.xlsx.
   assert.match(texto(render({ ...chart, monthGoal: null })), /Sem meta cadastrada no Metas\.xlsx para set\/26\./);

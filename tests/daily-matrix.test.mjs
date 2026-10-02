@@ -7,7 +7,8 @@ import ts from "typescript";
 // A produção por dia é uma matriz (dias nas colunas, uma linha por frente), a
 // mesma no painel e no PDF. Só entram datas com serviço executado; sábado e
 // domingo são dias não úteis — vermelhos e sem meta; a meta diária (meta do
-// mês ÷ dias úteis) só existe nos dias úteis do mês a que a meta se refere.
+// mês ÷ dias úteis) é uma linha só e só existe nos dias úteis do mês a que a
+// meta se refere.
 
 const source = await readFile(new URL("../lib/daily-matrix.ts", import.meta.url), "utf8");
 const context = vm.createContext({ exports: {} });
@@ -17,7 +18,7 @@ vm.runInContext(
   }).outputText,
   context,
 );
-const { buildDailyMatrix, goalPerBusinessDay, goalRows, heatColor, isBusinessDay, monthShortLabel } =
+const { buildDailyMatrix, goalPerBusinessDay, heatColor, isBusinessDay, monthShortLabel } =
   context.exports;
 const plain = (value) => JSON.parse(JSON.stringify(value));
 
@@ -84,7 +85,7 @@ test("only dates with some service executed show up, weekends included", () => {
   assert.deepEqual(plain(band.max), { services: 11, vcg: 4 });
 });
 
-test("gives the daily goal only to business days of the goal month", () => {
+test("gives the day goal only to business days of the goal month, one value for the day", () => {
   const bands = buildDailyMatrix(
     input({
       days: [
@@ -96,10 +97,13 @@ test("gives the daily goal only to business days of the goal month", () => {
     }),
   );
   assert.deepEqual(plain(bands.map((band) => band.month)), ["2026-08", "2026-09"]);
-  const sem = { services: null, vcg: null, total: null };
-  const com = { services: 13.5, vcg: 2.5, total: null };
-  assert.deepEqual(plain(bands[0].columns[0].goal), sem);
-  assert.deepEqual(plain(bands[1].columns.map((column) => column.goal)), [com, sem, sem]);
+  // A meta do dia é a do total: 354 ÷ 22 dias úteis. A de cada frente fica na
+  // faixa do topo (goalPerBusinessDay), não nas células.
+  assert.equal(bands[0].columns[0].goal, null);
+  assert.deepEqual(plain(bands[1].columns.map((column) => column.goal)), [354 / 22, null, null]);
+  // Sem meta no mês, nenhum dia tem meta.
+  const [semMeta] = buildDailyMatrix(input({ days: [day("2026-09-04", 1, 0)], monthGoal: null }));
+  assert.equal(semMeta.columns[0].goal, null);
 });
 
 test("splits several months into one band each, with its own totals", () => {
@@ -130,28 +134,6 @@ test("says how much each business day must deliver to reach the monthly goal", (
   assert.equal(goalPerBusinessDay(input({ monthGoal: null })), null);
   assert.equal(goalPerBusinessDay(input({ monthGoal: 0 })), null);
   assert.equal(goalPerBusinessDay(input({ businessDays: 0 })), null);
-});
-
-test("draws one goal row per front that has a goal, or only the total", () => {
-  assert.deepEqual(plain(goalRows(input())), [
-    { key: "services", label: "Serviços" },
-    { key: "vcg", label: "VCG" },
-  ]);
-  // Venda: meta só do Comercial.
-  assert.deepEqual(
-    plain(
-      goalRows(
-        input({ servicesLabel: "Comercial", vcgLabel: "Faturável", goals: { services: 11.5, vcg: null, total: null } }),
-      ),
-    ),
-    [{ key: "services", label: "Comercial" }],
-  );
-  // Metas.xlsx só com o total do indicador.
-  assert.deepEqual(
-    plain(goalRows(input({ goals: { services: null, vcg: null, total: 16.1 } }))),
-    [{ key: "total", label: "Total" }],
-  );
-  assert.deepEqual(plain(goalRows(input({ goals: { services: null, vcg: null, total: null } }))), []);
 });
 
 test("shades each cell by its production, in the scale of its own row", () => {

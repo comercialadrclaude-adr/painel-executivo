@@ -121,8 +121,9 @@ sai da máquina. O site fica hospedado na Cloudflare Workers.
   meta fica sem linha.
 - **Produção por dia** (painel e PDF): matriz com os dias nas colunas. Só
   entram datas com serviço executado. **Sábado e domingo ficam em vermelho e
-  não têm meta**; a meta só existe nos dias úteis. No topo vai a meta do mês ÷
-  dias úteis = quanto cada dia útil precisa render.
+  não têm meta**; a meta só existe nos dias úteis (uma linha "Meta X/dia", com um
+  ponto por dia útil). No topo vai a meta do mês ÷ dias úteis = quanto cada dia
+  útil precisa render. **Sem legenda de cores** (o usuário pediu para tirar).
 - **PDF**, um bloco por serviço, nesta ordem:
   1. **Vendas**: Resultado (realizado por frente, Meta, A Realizar e A Realizar
      %) + Vendas por dia (tabela)
@@ -133,10 +134,12 @@ sai da máquina. O site fica hospedado na Cloudflare Workers.
   4. **Cadastro e Venda VCG** (sem a tabela de Equipes)
   5. **Oportunidades e plano de ação**
 
-  No PDF a palavra é **A Realizar**, nunca "Falta". Cada bloco fica num quadro
-  com borda e cor própria e nunca é cortado entre duas páginas. Com os dados
-  reais de setembro/26 (22 dias úteis, 30 dias com serviço) o PDF fecha em 2
-  páginas A4, com ~16 mm de folga na página 2; qualquer acréscimo de altura
-  pode empurrar "Oportunidades" para uma 3ª página. **Meça com dados reais**, não
+  No PDF a palavra é **A Realizar**, nunca "Falta". O **faturamento** de
+  Implantações e de Termos é um cartão em destaque (valor grande, na cor do
+  bloco). Cada bloco fica num quadro com borda e cor própria e nunca é cortado
+  entre duas páginas. Com os dados reais de setembro/26 (22 dias úteis, 30 dias
+  com serviço) o PDF fecha em 2 páginas A4, com ~12 mm de folga na página 2;
+  qualquer acréscimo de altura pode empurrar "Oportunidades" para uma 3ª página.
+  **Meça com dados reais**, não
   só com um exemplo curto (foi assim que uma versão anterior prometeu 2 páginas
   e saiu com 3).

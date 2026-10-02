@@ -458,13 +458,16 @@ faz o faturável passar a ter duas cidades — e a dedução automática de cida
   mesma matriz — antes eram gráficos de colunas. O modelo é um só
   (`lib/daily-matrix.ts`), usado pelo painel e pelo PDF.
   - **Só entram datas com serviço executado.** Dia sem produção não vira coluna.
-  - **Dia não útil** (sábado e domingo) aparece **em vermelho** — cabeçalho e
-    contorno das células — e **não tem meta**. Só aparece se houve serviço.
-  - **Meta**: a meta diária de cada frente (meta do mês ÷ dias úteis, segunda a
-    sexta) fica numa linha "Meta" sob a produção, só nos dias úteis do mês da
-    meta. No topo, a faixa diz quanto cada dia útil precisa render: meta do mês ÷
-    dias úteis do mês (ex.: 354 ÷ 22 = 16,1 por dia útil; Serviços 13,5 · VCG 2,5).
-    Feriados não são considerados dias não úteis (a regra é segunda a sexta).
+  - **Dia não útil** (sábado e domingo) aparece **em vermelho** — o cabeçalho da
+    data e o fundo das células sem produção da coluna — e **não tem meta**. Só
+    aparece se houve serviço. Não há legenda explicando as cores no painel nem no
+    PDF (a pedido): o vermelho e a inicial do dia da semana bastam.
+  - **Meta**: uma linha só, "Meta X/dia" (a meta do mês ÷ dias úteis do mês, a do
+    total — a mesma comparada no quadro Resultado), com um ponto em cada dia útil
+    do mês da meta; o fim de semana fica em branco. No topo, a faixa diz quanto
+    cada dia útil precisa render, por frente e no total (ex.: 354 ÷ 22 = 16,1 por
+    dia útil; Serviços 13,5 · VCG 2,5). Feriados não são considerados dias não
+    úteis (a regra é segunda a sexta).
   - Com "Todos os meses", há uma faixa por mês; a meta só aparece no mês de
     referência da meta.
 - **Termos aplicados por frente de serviço**: abre os termos do card "Termos

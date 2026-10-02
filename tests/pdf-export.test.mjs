@@ -152,18 +152,28 @@ test("puts the result, the daily table and what is specific to each service in o
   // A ordem de leitura de cada serviço: o resultado contra a meta, o dia a dia
   // e, por fim, o que é próprio dele.
   assert.deepEqual(parts("Vendas"), ["Resultado", "Vendas por dia"]);
+  // O faturamento é um cartão em destaque, sem título próprio: o rótulo dele já
+  // diz o que é. Ele entra depois do dia a dia (em Implantações, antes da
+  // situação das implantações; em Termos, depois dos termos por frente).
   assert.deepEqual(parts("Implantações"), [
     "Resultado",
     "Implantações por dia",
-    "Faturamento",
     "Situação das implantações finalizadas",
   ]);
   assert.deepEqual(parts("Termos"), [
     "Resultado",
     "Termos aplicados por dia",
     "Termos aplicados por frente de serviço",
-    "Faturamento",
   ]);
+  const impl = block("Implantações");
+  assert.ok(
+    impl.indexOf("Implantações por dia") < impl.indexOf('class="bill"') &&
+      impl.indexOf('class="bill"') < impl.indexOf("Situação das implantações finalizadas"),
+  );
+  const termos = block("Termos");
+  assert.ok(termos.indexOf("Termos aplicados por frente de serviço") < termos.indexOf('class="bill"'));
+  assert.equal((impl.match(/class="bill"/g) ?? []).length, 1);
+  assert.equal((termos.match(/class="bill"/g) ?? []).length, 1);
   // O valor faturado de cada serviço fica no bloco dele, não num quadro à parte.
   assert.match(textOf(block("Implantações")), /valor total faturado R\$\s204\.061,90/);
   assert.doesNotMatch(textOf(block("Implantações")), /Termos · valor total faturado/);
@@ -213,9 +223,9 @@ test("draws the daily production as a matrix: days in columns, one row per front
   assert.doesNotMatch(vendas, /daily-table|daily-grid/);
   // Cor da célula = intensidade da produção, na escala da própria linha: o
   // maior valor da linha (12 do Comercial; 10 de Serviços) é o passo mais escuro.
-  assert.match(vendas, /<td class="c has" style="background:#0d366b;color:#ffffff">12<\/td>/);
-  assert.match(implantacoes, /<td class="c has" style="background:#0d366b;color:#ffffff">10<\/td>/);
-  assert.match(implantacoes, /<td class="c has" style="background:#064e3b;color:#ffffff">7<\/td>/);
+  assert.match(vendas, /<td class="c" style="background:#0d366b;color:#ffffff">12<\/td>/);
+  assert.match(implantacoes, /<td class="c" style="background:#0d366b;color:#ffffff">10<\/td>/);
+  assert.match(implantacoes, /<td class="c" style="background:#064e3b;color:#ffffff">7<\/td>/);
 });
 
 test("shows only dates with service, and marks the non-business days in red, without goal", () => {
@@ -227,20 +237,21 @@ test("shows only dates with service, and marks the non-business days in red, wit
   assert.doesNotMatch(implantacoes, /<b>06<\/b>/);
   assert.match(implantacoes, /<th class="d"><b>01<\/b><i>T<\/i><\/th><th class="d off"><b>05<\/b><i>S<\/i><\/th><th class="d"><b>07<\/b><i>S<\/i><\/th>/);
   assert.match(html, /\.mx th\.d\.off \{ background: #dc2626; color: #fff; \}/);
-  // A célula com produção do sábado ganha contorno vermelho; a vazia, fundo vermelho claro.
-  assert.match(implantacoes, /<td class="c off has" style="background:#[0-9a-f]{6};color:#[0-9a-f]{6}">2<\/td>/);
+  // A coluna do sábado é identificada pelo cabeçalho vermelho; a célula sem
+  // produção fica com fundo vermelho claro. Sem contorno nas células (menos ruído).
+  assert.match(implantacoes, /<td class="c off" style="background:#[0-9a-f]{6};color:#[0-9a-f]{6}">2<\/td>/);
   assert.match(implantacoes, /<td class="c off"><\/td>/);
   assert.match(html, /\.mx td\.c\.off \{ background: #fee2e2; \}/);
-  assert.match(html, /\.mx td\.c\.has\.off \{ outline: 1\.2px solid #dc2626/);
-  // A meta diária só existe nos dias úteis: 300 ÷ 22 = 13,6 e 243 ÷ 22 = 11,0; o
-  // sábado fica em branco.
-  assert.match(textOf(implantacoes), /Meta Serviços 13,6 13,6 Meta VCG 11,0 11,0/);
+  assert.doesNotMatch(html, /outline: 1\.2px/);
+  // A meta do dia é uma linha só: o valor no rótulo (543 ÷ 22 = 24,7) e um
+  // ponto em cada dia útil; o sábado fica em branco, sem meta.
+  assert.equal((implantacoes.match(/class="lab"><span>Meta /g) ?? []).length, 1);
   assert.match(
     implantacoes,
-    /<th class="lab"><span>Meta Serviços<\/span><\/th><td class="c">13,6<\/td><td class="c off"><\/td><td class="c">13,6<\/td>/,
+    /<th class="lab"><span>Meta 24,7\/dia<\/span><\/th><td class="c">•<\/td><td class="c off"><\/td><td class="c">•<\/td>/,
   );
-  // A legenda explica o vermelho.
-  assert.match(textOf(implantacoes), /vermelho\s?: dia não útil, sem meta/);
+  // A frase da legenda saiu de todos os visuais.
+  assert.doesNotMatch(textOf(html), /Cor mais escura|escala de cada linha|dia não útil/);
 });
 
 test("says at the top how much each business day must deliver to reach the monthly goal", () => {
@@ -384,6 +395,32 @@ test("brings the total billed value, never the this-month slice", () => {
   assert.doesNotMatch(text, /já faturados|Situação dos termos|Aguardando|Previsão/);
   // O detalhe de outros meses saiu: o total já os inclui.
   assert.doesNotMatch(text, /outros meses|Já incluído/i);
+});
+
+test("highlights the billed value of each service in a card of the block's color", () => {
+  const { buildSummaryReportHtml } = loadSummaryReport();
+  const html = buildSummaryReportHtml(reportData(), "t");
+  // O valor grande, na cor do bloco (verde em Implantações, roxo em Termos), com
+  // a quantidade de lançamentos / termos faturados à direita.
+  assert.match(
+    html,
+    /<div class="bill"><div class="bill-main"><span>Implantações · valor total faturado<\/span><strong>R\$\s204\.061,90<\/strong><\/div><div class="bill-count"><b>147<\/b><small>lançamentos<\/small><\/div><\/div>/,
+  );
+  assert.match(
+    html,
+    /<div class="bill"><div class="bill-main"><span>Termos · valor total faturado<\/span><strong>R\$\s533\.997,84<\/strong><\/div><div class="bill-count"><b>180<\/b><small>termos faturados<\/small><\/div><\/div>/,
+  );
+  assert.match(html, /\.bill \{[^}]*border: 1px solid var\(--accent\)[^}]*border-left-width: 5px[^}]*background: var\(--band\)/);
+  assert.match(html, /\.bill-main strong \{[^}]*font-size: 25px[^}]*color: var\(--accent\)/);
+  assert.match(html, /section\.s-impl \{ --accent: #047857;/);
+  assert.match(html, /section\.s-terms \{ --accent: #5b21b6;/);
+  // No singular: "1 lançamento" e "1 termo faturado".
+  const um = buildSummaryReportHtml(
+    reportData({ billing: { implantationValue: 10, implantationLaunches: 1, termsValue: 20, termsCount: 1 } }),
+    "t",
+  );
+  assert.match(textOf(um), /valor total faturado R\$\s10,00 1 lançamento /);
+  assert.match(textOf(um), /valor total faturado R\$\s20,00 1 termo faturado /);
 });
 
 test("keeps the implantation situation per front, with Social as a share of what was implanted", () => {

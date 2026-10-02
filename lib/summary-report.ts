@@ -9,7 +9,6 @@
 import {
   buildDailyMatrix,
   goalPerBusinessDay,
-  goalRows,
   heatColor,
   type DailyMatrixGoals,
   type DailyMatrixInput,
@@ -118,9 +117,12 @@ const kpi = (label: string, value: string, note = "") =>
     note ? `<small>${escapeHtml(note)}</small>` : ""
   }</div>`;
 
-// O valor total faturado de um serviço, numa faixa de uma linha só.
-const billingStrip = (label: string, value: string, note: string) =>
-  `<div class="bill"><span>${escapeHtml(label)}</span><strong>${escapeHtml(value)}</strong><small>${escapeHtml(note)}</small></div>`;
+// O valor total faturado de um serviço, em destaque: o valor grande, na cor do
+// bloco, e a quantidade de lançamentos (ou termos) à direita.
+const billingCard = (label: string, value: string, count: number, unit: string) =>
+  `<div class="bill"><div class="bill-main"><span>${escapeHtml(label)}</span><strong>${escapeHtml(value)}</strong></div><div class="bill-count"><b>${escapeHtml(
+    number(count),
+  )}</b><small>${escapeHtml(unit)}</small></div></div>`;
 
 const table = (
   headers: string[],
@@ -145,9 +147,6 @@ const table = (
     )
     .join("")}</tbody></table>`;
 };
-
-const plural = (count: number, singular: string, pluralForm: string) =>
-  `${number(count)} ${count === 1 ? singular : pluralForm}`;
 
 // Quanto falta para o total chegar à meta: em quantidade e em % da meta.
 const missingToGoal = (total: number, goal: number | null) =>
@@ -213,11 +212,10 @@ const VCG_INK = "#10B981";
 // úteis). A cor da célula é a intensidade da produção, na escala da linha.
 function dailyMatrix(title: string, chart: SummaryDailyChart) {
   const bands = buildDailyMatrix(chart);
-  const goals = goalRows(chart);
+  const dayGoal = goalPerBusinessDay(chart)?.total ?? null;
   const head = `<div class="part-head"><h3>${escapeHtml(title)}</h3>${goalBanner(chart)}</div>`;
   if (!bands.length)
     return `<div class="part">${head}<p class="note">Sem produção no período.</p></div>`;
-  const legend = `<p class="note lead">Cor mais escura = mais produção (escala de cada linha) · <b class="red">vermelho</b>: dia não útil, sem meta.</p>`;
   const table = (band: ReturnType<typeof buildDailyMatrix>[number]) => {
     const columns = band.columns;
     const days = columns
@@ -236,7 +234,7 @@ function dailyMatrix(title: string, chart: SummaryDailyChart) {
             ? ` style="background:${heat.background};color:${heat.color}"`
             : "";
           const off = column.businessDay ? "" : " off";
-          return `<td class="c${off}${heat ? " has" : ""}"${style}>${column[key] || ""}</td>`;
+          return `<td class="c${off}"${style}>${column[key] || ""}</td>`;
         })
         .join("")}<td class="sum">${escapeHtml(number(band.totals[key]))}</td></tr>`;
     const plainRow = (label: string, cell: (column: (typeof columns)[number]) => string, total: string, cls: string) =>
@@ -246,24 +244,30 @@ function dailyMatrix(title: string, chart: SummaryDailyChart) {
             `<td class="c${column.businessDay ? "" : " off"}">${cell(column)}</td>`,
         )
         .join("")}<td class="sum">${total}</td></tr>`;
+    // Entre a produção e o que a compara (o total do dia e a meta) vai um
+    // respiro, para as duas partes não se misturarem.
     const rows = [
       frontRow("services", chart.servicesLabel, SERVICES_INK),
       frontRow("vcg", chart.vcgLabel, VCG_INK),
+      `<tr class="gap"><td colspan="${columns.length + 2}"></td></tr>`,
       plainRow(
         "Total do dia",
         (column) => String(column.total),
         escapeHtml(number(band.totals.total)),
         "tot",
       ),
-      ...goals.map(({ key, label }) =>
-        plainRow(
-          `Meta ${label}`,
-          (column) =>
-            column.goal[key] === null ? "" : escapeHtml(decimal(column.goal[key] as number)),
-          "",
-          "goal",
-        ),
-      ),
+      // O valor da meta vai no rótulo; cada dia útil leva só um ponto, e o fim
+      // de semana fica em branco (sem meta).
+      ...(dayGoal !== null
+        ? [
+            plainRow(
+              `Meta ${decimal(dayGoal)}/dia`,
+              (column) => (column.goal === null ? "" : "•"),
+              "",
+              "goal",
+            ),
+          ]
+        : []),
     ];
     return `<table class="mx"><colgroup><col class="lab">${columns
       .map(() => "<col>")
@@ -271,7 +275,7 @@ function dailyMatrix(title: string, chart: SummaryDailyChart) {
       band.label,
     )}</th>${days}<th class="sum">Total</th></tr></thead><tbody>${rows.join("")}</tbody></table>`;
   };
-  return `<div class="part">${head}${bands.map(table).join("")}${legend}</div>`;
+  return `<div class="part">${head}${bands.map(table).join("")}</div>`;
 }
 
 function resultPart(
@@ -322,10 +326,11 @@ function implantationSection(data: SummaryReportData) {
     ["Serviços", "VCG"],
     production.implantation,
     production.goals.implantation,
-  )}${dailyMatrix("Implantações por dia", daily.implantation)}<div class="part"><h3>Faturamento</h3>${billingStrip(
+  )}${dailyMatrix("Implantações por dia", daily.implantation)}<div class="part">${billingCard(
     "Implantações · valor total faturado",
     currency(billing.implantationValue),
-    plural(billing.implantationLaunches, "lançamento", "lançamentos"),
+    billing.implantationLaunches,
+    billing.implantationLaunches === 1 ? "lançamento" : "lançamentos",
   )}</div><div class="part"><h3>Situação das implantações finalizadas</h3>${table(
     ["Frente", "Implantadas", "Faturadas", "Social", "% Social", "Sem cadastro"],
     rows,
@@ -371,10 +376,11 @@ function termsSection(data: SummaryReportData) {
   )}${dailyMatrix("Termos aplicados por dia", daily.terms)}${termsByFrontTable(
     data.termsByFront,
     data.termsUnmappedTeams,
-  )}<div class="part"><h3>Faturamento</h3>${billingStrip(
+  )}<div class="part">${billingCard(
     "Termos · valor total faturado",
     currency(billing.termsValue),
-    plural(billing.termsCount, "termo faturado", "termos faturados"),
+    billing.termsCount,
+    billing.termsCount === 1 ? "termo faturado" : "termos faturados",
   )}</div></section>`;
 }
 
@@ -457,10 +463,12 @@ section.block { break-inside: avoid; page-break-inside: avoid; }
 h2 { margin: 0 0 8px; padding-bottom: 4px; border-bottom: 1px solid #cbd5e1; font-size: 14px; color: #0b3b66; }
 h3 { margin: 6px 0 3px; font-size: 11px; color: #334155; break-after: avoid; page-break-after: avoid; }
 .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
-.bill { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; border: 1px solid #e2e8f0; border-radius: 8px; padding: 5px 10px; }
-.bill span { font-size: 9.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .03em; color: #64748b; }
-.bill strong { font-size: 15px; color: #0b3b66; font-variant-numeric: tabular-nums; }
-.bill small { color: #64748b; }
+.bill { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 10px; padding: 9px 16px; border: 1px solid var(--accent); border-left-width: 5px; border-radius: 8px; background: var(--band); }
+.bill-main span { display: block; font-size: 9.5px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--accent); }
+.bill-main strong { display: block; margin-top: 1px; font-size: 25px; line-height: 1.1; color: var(--accent); font-variant-numeric: tabular-nums; }
+.bill-count { text-align: right; }
+.bill-count b { display: block; font-size: 17px; line-height: 1.1; color: var(--accent); font-variant-numeric: tabular-nums; }
+.bill-count small { color: #475569; font-size: 9.5px; }
 .kpi { border: 1px solid #e2e8f0; border-radius: 8px; padding: 5px 10px; }
 .kpi span { display: block; font-size: 9.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .03em; color: #64748b; }
 .kpi strong { display: block; margin-top: 1px; font-size: 16px; color: #0b3b66; font-variant-numeric: tabular-nums; }
@@ -471,6 +479,7 @@ th { font-size: 9.5px; text-transform: uppercase; letter-spacing: .03em; color: 
 .n { text-align: right; }
 tr.total td { font-weight: 700; border-top: 1px solid #94a3b8; }
 td.v { font-weight: 700; color: #0b3b66; }
+.part + .part { margin-top: 6px; }
 .part-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; }
 .goal-banner { display: flex; align-items: center; gap: 8px; margin: 6px 0 3px; padding: 2px 8px; border: 1px solid #bfdbfe; border-radius: 6px; background: #eff6ff; color: #334155; font-size: 9px; line-height: 1.25; }
 .goal-banner > strong { font-size: 15px; color: #0b3b66; font-variant-numeric: tabular-nums; }
@@ -480,7 +489,7 @@ td.v { font-weight: 700; color: #0b3b66; }
 .goal-banner .fronts b { color: #0b3b66; font-variant-numeric: tabular-nums; }
 .goal-banner i, .mx th.lab i { display: inline-block; width: 7px; height: 7px; margin-right: 4px; border-radius: 2px; }
 .goal-none { margin: 6px 0 3px; color: #64748b; font-size: 9px; }
-.mx { table-layout: fixed; border-collapse: separate; border-spacing: 1px; margin-bottom: 3px; }
+.mx { table-layout: fixed; border-collapse: separate; border-spacing: 2px; margin: 2px 0 4px; }
 .mx th, .mx td { padding: 0; border: 0; background: transparent; text-align: center; }
 .mx col.lab { width: 84px; }
 .mx col.sum { width: 34px; }
@@ -492,17 +501,15 @@ td.v { font-weight: 700; color: #0b3b66; }
 .mx th.d.off { background: #dc2626; color: #fff; }
 .mx th.d.off i { color: #fecaca; }
 .mx th.sum { font-size: 8px; color: #64748b; text-transform: none; letter-spacing: 0; background: transparent; }
-.mx td.c { height: 15px; border-radius: 3px; font-size: 8.5px; font-weight: 600; background: #f4f6f9; }
+.mx td.c { height: 17px; border-radius: 3px; font-size: 8.5px; font-weight: 600; background: #f4f6f9; }
 .mx td.c.off { background: #fee2e2; }
-.mx td.c.has.off { outline: 1.2px solid #dc2626; outline-offset: -1.2px; }
 .mx td.sum { border-radius: 3px; background: #f1f5f9; color: #0b3b66; font-size: 9px; font-weight: 700; }
-.mx tr.tot td.c, .mx tr.goal td.c { height: 11px; background: transparent; font-weight: 500; color: #475569; font-size: 8px; }
+.mx tr.gap td { height: 4px; }
+.mx tr.tot td.c, .mx tr.goal td.c { height: 13px; background: transparent; font-weight: 500; color: #475569; font-size: 8px; }
 .mx tr.tot td.c.off, .mx tr.goal td.c.off { background: #fee2e2; }
-.mx tr.goal td.c { font-size: 7.5px; color: #64748b; }
-.mx tr.tot th.lab, .mx tr.goal th.lab { color: #475569; font-weight: 500; }
-.mx tr.tot th.lab, .mx tr.goal th.lab { font-size: 8px; }
+.mx tr.goal td.c { font-size: 9px; line-height: 1; color: #94a3b8; }
+.mx tr.tot th.lab, .mx tr.goal th.lab { color: #64748b; font-weight: 500; font-size: 8px; }
 .mx tr.tot th.lab span, .mx tr.goal th.lab span { padding-left: 11px; }
-.note b.red { color: #dc2626; }
 .by-front td { padding-top: 1px; padding-bottom: 1px; }
 .by-front td.bar { width: 38%; }
 .by-front td.bar i { display: block; height: 7px; border-radius: 4px; background: #5b21b6; }

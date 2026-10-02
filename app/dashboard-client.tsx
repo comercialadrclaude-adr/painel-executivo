@@ -73,7 +73,6 @@ import { openPrintPreview } from "@/lib/print-dashboard";
 import {
   buildDailyMatrix,
   goalPerBusinessDay,
-  goalRows,
   heatColor,
   NON_BUSINESS_COLORS,
   type DailyMatrixInput,
@@ -3548,14 +3547,9 @@ function FrontSplit({
 function DailyGoalMatrix({ chart }: { chart: DailyMatrixInput }) {
   const bands = buildDailyMatrix(chart);
   const summary = goalPerBusinessDay(chart);
-  const goalLines = goalRows(chart);
-  const goalOf = (
-    goal: { services: number | null; vcg: number | null; total: number | null },
-    key: "services" | "vcg" | "total",
-  ) => goal[key];
   const red = NON_BUSINESS_COLORS;
   const frontCell =
-    "h-6 min-w-[28px] rounded text-center text-[11px] font-semibold tabular-nums";
+    "h-7 min-w-[30px] rounded text-center text-[11px] font-semibold tabular-nums";
   const labelCell =
     "sticky left-0 z-10 bg-white py-0.5 pr-2 text-left text-xs font-semibold whitespace-nowrap text-slate-800";
   return (
@@ -3603,7 +3597,7 @@ function DailyGoalMatrix({ chart }: { chart: DailyMatrixInput }) {
             key={band.month}
             className="overflow-x-auto rounded-lg border border-slate-200 p-1.5"
           >
-            <table className="w-full border-separate border-spacing-px">
+            <table className="w-full border-separate border-spacing-0.5">
               <thead>
                 <tr>
                   <th className={`${labelCell} text-[11px] text-slate-500`}>
@@ -3670,10 +3664,6 @@ function DailyGoalMatrix({ chart }: { chart: DailyMatrixInput }) {
                                 ? "#f4f6f9"
                                 : red.cellBackground),
                             color: heat?.color,
-                            boxShadow:
-                              heat && !column.businessDay
-                                ? `inset 0 0 0 1.5px ${red.ring}`
-                                : undefined,
                           }}
                           title={`${column.dd}/${band.month.slice(5)} · ${label}: ${column[key]}`}
                         >
@@ -3686,6 +3676,9 @@ function DailyGoalMatrix({ chart }: { chart: DailyMatrixInput }) {
                     </td>
                   </tr>
                 ))}
+                <tr aria-hidden="true">
+                  <td colSpan={band.columns.length + 2} className="h-1.5" />
+                </tr>
                 <tr>
                   <th className={`${labelCell} font-medium text-slate-500`}>
                     <span className="pl-3.5">Total do dia</span>
@@ -3707,30 +3700,29 @@ function DailyGoalMatrix({ chart }: { chart: DailyMatrixInput }) {
                     {brNumber(band.totals.total)}
                   </td>
                 </tr>
-                {goalLines.map(({ key, label }) => (
-                  <tr key={`meta-${key}`}>
-                    <th className={`${labelCell} font-medium text-slate-500`}>
-                      <span className="pl-3.5">Meta {label}</span>
+                {summary ? (
+                  <tr>
+                    <th className={`${labelCell} font-medium text-slate-400`}>
+                      <span className="pl-3.5">
+                        Meta {brDecimal(summary.total)}/dia
+                      </span>
                     </th>
-                    {band.columns.map((column) => {
-                      const goal = goalOf(column.goal, key);
-                      return (
-                        <td
-                          key={column.day}
-                          className="h-5 rounded text-center text-[10px] text-slate-500 tabular-nums"
-                          style={
-                            column.businessDay
-                              ? undefined
-                              : { background: red.cellBackground }
-                          }
-                        >
-                          {goal !== null ? brDecimal(goal) : ""}
-                        </td>
-                      );
-                    })}
+                    {band.columns.map((column) => (
+                      <td
+                        key={column.day}
+                        className="h-5 rounded text-center text-xs leading-none text-slate-400"
+                        style={
+                          column.businessDay
+                            ? undefined
+                            : { background: red.cellBackground }
+                        }
+                      >
+                        {column.goal !== null ? "•" : ""}
+                      </td>
+                    ))}
                     <td />
                   </tr>
-                ))}
+                ) : null}
               </tbody>
             </table>
           </div>
@@ -3740,12 +3732,6 @@ function DailyGoalMatrix({ chart }: { chart: DailyMatrixInput }) {
           Sem produção no período.
         </p>
       )}
-      <p className="text-[11px] leading-relaxed text-slate-500">
-        Quanto mais escura a célula, maior a produção do dia (escala de cada
-        linha).{" "}
-        <b className="text-red-600">Vermelho</b>: dia não útil (sábado ou
-        domingo) — sem meta; só aparece quando houve serviço executado.
-      </p>
     </div>
   );
 }
