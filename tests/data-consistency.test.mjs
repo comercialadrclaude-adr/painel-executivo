@@ -215,7 +215,7 @@ test("freezes closed implantation cohorts while allowing backlog to fall", async
     /saved === "Backlog" && current && current !== "Backlog"/,
   );
   assert.match(dashboard, /closedImplantationSnapshot\?\.records\.filter/);
-  assert.match(dashboard, /Registros acrescentados depois/);
+  assert.match(dashboard, /casos que só aparecem depois/);
   assert.match(dashboard, /monthlyClosureApplied/);
 });
 

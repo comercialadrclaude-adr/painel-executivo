@@ -122,8 +122,14 @@ sai da máquina. O site fica hospedado na Cloudflare Workers.
   - Com qualquer serviço adicional preenchido (vistoria pós-varredura,
     substituição de HD…), a implantação fica fora do Backlog. Essa marca
     (`__SERVICO_ADICIONAL`) é gravada em `normalizedRow`.
-- **Mês fechado**: o Backlog de um mês encerrado só diminui, nunca cresce
-  (`closedImplantationStatus`).
+- **Mês fechado**: o Backlog dos casos já na coorte de um mês encerrado só
+  diminui, nunca cresce (`closedImplantationStatus`). Casos que chegam depois do
+  fechamento (arquivo completo que substituiu um parcial) entram na coorte
+  (`mergeClosedImplantationSnapshot`).
+- **Quem implanta pelo VCG**: só a equipe `RIOVCGEXTIN` (`isImplantationTeam`).
+  Outras equipes com nome de VCG não implantam e não contam em nenhuma frente.
+- **Arquivo duplicado**: a mesma atividade em dois arquivos vale pelo modificado
+  por último (`deduplicateActivities`).
 - **Meta diária** = meta do mês da frente ÷ dias úteis do mês (segunda a
   sexta). Há uma linha por frente (Comercial/Serviços e VCG). A frente sem
   meta fica sem linha.

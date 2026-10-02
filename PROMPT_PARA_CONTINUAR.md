@@ -52,9 +52,13 @@ Antes de alterar qualquer cálculo:
   resposta" vazia e ainda sem faturamento. Com serviço adicional preenchido
   a implantação vai para "Com serviço adicional", fora do Backlog.
 - Clientes sem cadastro: finalizadas sem faturamento e sem nome válido.
-- Em mês encerrado, o grupo de implantações deve permanecer fechado: o backlog
-  pode diminuir quando houver faturamento, mas não pode receber implantações
-  acrescentadas posteriormente.
+- Em mês encerrado, um caso já na coorte só pode sair do Backlog (quando houver
+  faturamento), nunca voltar a aumentá-lo. Casos que só aparecem depois — o
+  arquivo de um dia foi exportado pela metade e o completo chegou depois do
+  fechamento — entram na coorte: a contagem do mês tem que ficar completa.
+- Pelo VCG, quem implanta é só a equipe RIOVCGEXTIN. Outras equipes com nome de
+  VCG não implantam e suas Ligações de Água não contam em nenhuma frente.
+- A mesma atividade em mais de um arquivo vale pelo arquivo modificado por último.
 - Mostrar quantidade e valor faturados no mês, incluindo separação das
   implantações realizadas em meses anteriores.
 

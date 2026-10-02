@@ -1264,6 +1264,15 @@ function closedImplantationStatus(
   if (saved === "Backlog" && current && current !== "Backlog") return current;
   return saved;
 }
+// Mantém a coorte de um mês encerrado e a completa com o que o dado atual tem
+// a mais:
+// - um caso já na coorte só sai do Backlog ou vira Faturada (closedImplantationStatus);
+// - entram os casos que a coorte ainda não tinha. É o que acontece quando o
+//   arquivo de um dia foi exportado pela metade, o mês fechou, e o arquivo
+//   completo só chegou depois: sem isso, a coorte congelada ficava sem esses
+//   casos para sempre;
+// - saem os casos de equipes que não implantam (ver isImplantationTeam), para
+//   a coorte já gravada acompanhar a regra atual.
 function mergeClosedImplantationSnapshot(
   snapshot: ClosedImplantationSnapshot,
   currentRecords: ClosedImplantationRecord[],
@@ -1271,8 +1280,11 @@ function mergeClosedImplantationSnapshot(
   const currentByKey = new Map(
     currentRecords.map((record) => [record.key, record]),
   );
-  let changed = false;
-  const records = snapshot.records.map((saved) => {
+  const eligible = snapshot.records.filter((saved) =>
+    isImplantationTeam(saved.team),
+  );
+  let changed = eligible.length !== snapshot.records.length;
+  const kept = eligible.map((saved) => {
     const current = currentByKey.get(saved.key),
       status = closedImplantationStatus(saved.status, current?.status),
       value =
@@ -1285,8 +1297,15 @@ function mergeClosedImplantationSnapshot(
     changed = true;
     return { ...saved, status, value };
   });
+  const known = new Set(kept.map((record) => record.key));
+  const added = currentRecords.filter((record) => !known.has(record.key));
+  if (added.length) changed = true;
   return changed
-    ? { ...snapshot, updatedAt: new Date().toISOString(), records }
+    ? {
+        ...snapshot,
+        updatedAt: new Date().toISOString(),
+        records: [...kept, ...added],
+      }
     : snapshot;
 }
 function rowFromClosedImplantation(record: ClosedImplantationRecord): Row {
@@ -2784,9 +2803,22 @@ function activityDedupKey(row: Row) {
     ),
   ].join("|");
 }
+// A mesma atividade pode estar em mais de um arquivo — o exportado no meio do
+// dia e o completo que o substituiu depois, por exemplo. Vale a linha do
+// arquivo modificado por último, que é a fotografia mais recente da atividade;
+// no empate, a que veio por último. Antes valia a ordem em que o sistema de
+// arquivos listava a pasta, e uma cópia antiga podia vencer a completa.
 function deduplicateActivities(rows: Row[]) {
   const unique = new Map<string, Row>();
-  rows.forEach((row) => unique.set(activityDedupKey(row), row));
+  rows.forEach((row) => {
+    const key = activityDedupKey(row);
+    const current = unique.get(key);
+    if (
+      !current ||
+      numeric(row.__FILE_MODIFIED) >= numeric(current.__FILE_MODIFIED)
+    )
+      unique.set(key, row);
+  });
   return [...unique.values()];
 }
 function uniqueCount<T>(rows: T[], key: (row: T) => string) {
@@ -2821,10 +2853,20 @@ function isVcgSale(row: Row) {
     activityStatus(row) === "FINALIZADA"
   );
 }
+// Pelo VCG, quem implanta é só a equipe RIOVCGEXTIN (Rio Bonito). As outras
+// equipes com nome de VCG (RIOVCGPOPIN, RIOVCGVENIN, RIOVCGVARTIN…) não
+// implantam: uma Ligação de Água delas não é implantação, nem de VCG nem de
+// Serviços. As demais equipes seguem como antes.
+function isImplantationTeam(team: unknown) {
+  const name = norm(team);
+  const vcgNamed = name.startsWith("RIOVCG") || name.startsWith("VCG");
+  return !vcgNamed || name.startsWith("RIOVCGEXTIN");
+}
 function isImplantation(row: Row) {
   return (
     activityType(row) === "LIGACAO DE AGUA" &&
     activityStatus(row) === "FINALIZADA" &&
+    isImplantationTeam(activityTeam(row)) &&
     Boolean(connectionKey(implantationMatricula(row)))
   );
 }
@@ -5693,9 +5735,11 @@ export default function DashboardClient() {
     const billingFromOtherMonthsServices = otherMonthsFrontMetrics("Serviços");
     const billingFromOtherMonthsVcg = otherMonthsFrontMetrics("VCG");
 
-    // A coorte de um mês encerrado fica fixa. Registros acrescentados depois
-    // do fechamento não entram; um caso já fechado só pode sair do Backlog ou
-    // se tornar Faturada, nunca voltar a aumentar o Backlog daquele mês.
+    // A coorte de um mês encerrado fica guardada. Um caso já fechado só pode
+    // sair do Backlog ou se tornar Faturada, nunca voltar a aumentar o Backlog
+    // daquele mês; casos que só aparecem depois (arquivo completo que chegou
+    // depois do fechamento) são acrescentados à coorte, ver
+    // mergeClosedImplantationSnapshot.
     const currentRealizedBillingRecords = buildRealizedImplantationRecords(
         currentImplRows,
         billingByFrontConnection,
@@ -10280,7 +10324,7 @@ export default function DashboardClient() {
                   value={brNumber(model.realizedBacklog)}
                   note={
                     model.monthlyClosureApplied
-                      ? "Mês fechado · só diminui quando houver faturamento"
+                      ? "Mês fechado · diminui com o faturamento · arquivos novos completam o mês"
                       : "Finalizadas · cliente válido · não Social · sem serviço adicional"
                   }
                   icon={AlertTriangle}

@@ -182,10 +182,22 @@ explícita contendo somente outros serviços.
 
 ### Meses encerrados e a coorte congelada
 
-Um mês já encerrado mantém a coorte de implantações como ela estava no
-fechamento: registros acrescentados depois não entram, e um caso fechado só
-pode sair do Backlog ou virar Faturada, nunca voltar a aumentar o Backlog
-daquele mês. Essa coorte congelada **substitui** o dado ao vivo na tela.
+Um mês já encerrado guarda a coorte de implantações no navegador: um caso
+fechado só pode sair do Backlog ou virar Faturada, nunca voltar a aumentar o
+Backlog daquele mês. Essa coorte guardada **substitui** o dado ao vivo na tela.
+
+**Casos que chegam depois do fechamento entram na coorte.** Quando o arquivo de
+um dia foi exportado pela metade, o mês fechou e o arquivo completo só chegou
+depois, a coorte guardada ficava sem esses casos para sempre (setembro/26 ficou
+com 1 implantação em 30/09 contra 12 do arquivo completo). Agora, a cada carga,
+`mergeClosedImplantationSnapshot` acrescenta à coorte os casos do dado atual que
+ela ainda não tinha, e tira os de equipes que não implantam (ver abaixo). Os
+casos que já estavam continuam só saindo do Backlog.
+
+**A mesma atividade em dois arquivos vale pelo arquivo modificado por último**
+(`deduplicateActivities`, como já era com formulários e Status Termos). Antes
+valia a ordem em que o sistema de arquivos listava a pasta, e a cópia parcial de
+um dia podia vencer a completa que a substituiu.
 
 Por isso, uma captura vazia nunca é gravada nem considerada válida. Um
 snapshot sem nenhum registro não congela coorte alguma — só esconderia o mês
@@ -372,6 +384,10 @@ faz o faturável passar a ter duas cidades — e a dedução automática de cida
 - Status `Finalizada`.
 - Matrícula preenchida.
 - Serviços e VCG são separados pela mesma regra de frente já usada no painel.
+  **Pelo VCG, quem implanta é só a equipe `RIOVCGEXTIN`** (Rio Bonito). As outras
+  equipes com nome de VCG (`RIOVCGPOPIN`, `RIOVCGVENIN`, `RIOVCGVARTIN`…) não
+  implantam: uma Ligação de Água delas não conta como implantação, nem de VCG
+  nem de Serviços (`isImplantationTeam`).
 - Contagem distinta de Matrícula em cada mês e frente.
 - Quando mais de um mês estiver selecionado, divide o realizado pela quantidade distinta de `AnoMes`.
 - Média diária Serviços = implantação de Serviços dividida pelos dias distintos com atividade finalizada em Serviços.
