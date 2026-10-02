@@ -184,10 +184,9 @@ export function heatColor(
   };
 }
 
-// O vermelho dos dias não úteis: o cabeçalho da data e o fundo das células
-// sem produção da coluna.
+// O vermelho dos dias não úteis: só os números e as letras da data (o dia e a
+// inicial do dia da semana), sem fundo.
 export const NON_BUSINESS_COLORS = {
-  headBackground: "#dc2626",
-  headColor: "#ffffff",
-  cellBackground: "#fee2e2",
+  ink: "#dc2626",
+  weekdayInk: "#ef4444",
 };

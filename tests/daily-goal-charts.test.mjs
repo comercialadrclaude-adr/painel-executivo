@@ -143,7 +143,7 @@ test("lists the production of the three tabs in a daily matrix, fed by the model
   assert.doesNotMatch(componente, /BarChart|ResponsiveContainer|ReferenceLine/);
 });
 
-test("renders the daily matrix: red non-business days without goal, goal per business day on top", async () => {
+test("renders the daily matrix: red non-business dates (only the numbers and letters), no goal on them", async () => {
   const biblioteca = ts.transpileModule(
     await readFile(new URL("../lib/daily-matrix.ts", import.meta.url), "utf8"),
     { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS } },
@@ -202,8 +202,13 @@ test("renders the daily matrix: red non-business days without goal, goal per bus
   // O sábado com serviço fica em vermelho (cabeçalho) e sem meta. A meta do dia
   // é uma linha só — o valor no rótulo e um ponto em cada dia útil.
   assert.equal((html.match(/title="Dia não útil · sem meta"/g) ?? []).length, 1);
-  assert.match(html, /background:#dc2626;color:#ffffff/);
+  // O vermelho é só dos números e das letras da data, sem fundo.
+  assert.equal((html.match(/style="color:#dc2626"/g) ?? []).length, 1);
+  assert.equal((html.match(/style="color:#ef4444"/g) ?? []).length, 1);
+  assert.doesNotMatch(html, /background:#dc2626|background:#fee2e2|fee2e2/i);
   assert.doesNotMatch(html, /box-shadow/);
+  // O total do dia, numa célula cinza-claro, com o número em negrito.
+  assert.match(html, /h-6 rounded bg-slate-100 text-center text-xs font-bold text-slate-700 tabular-nums/);
   assert.match(t, /Meta 16,1\/dia • •/);
   assert.equal((t.match(/Meta \d+,\d\/dia/g) ?? []).length, 1);
   // A frase da legenda saiu do painel.

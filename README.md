@@ -373,6 +373,9 @@ faz o faturável passar a ter duas cidades — e a dedução automática de cida
 
 ### Outros canais
 
+- **Não soma com as demais vendas.** No PDF, o quadro Resultado de Vendas traz a
+  quantidade numa coluna à parte, separada por um traço ("Outros canais · fora do
+  total"); o Total e a Meta continuam sendo só Comercial + Faturável.
 - Conta linhas da base Atendimento com ocorrência `0-Executado` e número de ligação preenchido.
 - Considera somente os cinco serviços informados, as 12 cidades e exclui Elba Silva Gregorio, Beatriz Tavares Magalhaes e Yandra da Silva Flor.
 - A base Atendimento tem prioridade na identificação dos arquivos para não ser confundida com a base de Faturamento.
@@ -458,10 +461,12 @@ faz o faturável passar a ter duas cidades — e a dedução automática de cida
   mesma matriz — antes eram gráficos de colunas. O modelo é um só
   (`lib/daily-matrix.ts`), usado pelo painel e pelo PDF.
   - **Só entram datas com serviço executado.** Dia sem produção não vira coluna.
-  - **Dia não útil** (sábado e domingo) aparece **em vermelho** — o cabeçalho da
-    data e o fundo das células sem produção da coluna — e **não tem meta**. Só
-    aparece se houve serviço. Não há legenda explicando as cores no painel nem no
-    PDF (a pedido): o vermelho e a inicial do dia da semana bastam.
+  - **Dia não útil** (sábado e domingo) aparece **em vermelho** — só os números e
+    as letras da data (o dia e a inicial do dia da semana), sem fundo — e **não
+    tem meta**. Só aparece se houve serviço. Não há legenda explicando as cores no
+    painel nem no PDF (a pedido).
+  - **Total do dia**: uma linha de células cinza-claro, com o número em negrito
+    e escuro (sem cor forte), logo abaixo das frentes.
   - **Meta**: uma linha só, "Meta X/dia" (a meta do mês ÷ dias úteis do mês, a do
     total — a mesma comparada no quadro Resultado), com um ponto em cada dia útil
     do mês da meta; o fim de semana fica em branco. No topo, a faixa diz quanto

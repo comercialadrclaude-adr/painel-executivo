@@ -120,13 +120,15 @@ sai da máquina. O site fica hospedado na Cloudflare Workers.
   sexta). Há uma linha por frente (Comercial/Serviços e VCG). A frente sem
   meta fica sem linha.
 - **Produção por dia** (painel e PDF): matriz com os dias nas colunas. Só
-  entram datas com serviço executado. **Sábado e domingo ficam em vermelho e
-  não têm meta**; a meta só existe nos dias úteis (uma linha "Meta X/dia", com um
-  ponto por dia útil). No topo vai a meta do mês ÷ dias úteis = quanto cada dia
+  entram datas com serviço executado. **Sábado e domingo ficam em vermelho —
+  só os números e as letras da data, sem fundo — e não têm meta**; a meta só
+  existe nos dias úteis (uma linha "Meta X/dia", com um ponto por dia útil). O
+  "Total do dia" é uma linha de células cinza-claro, sem cor forte. No topo vai a meta do mês ÷ dias úteis = quanto cada dia
   útil precisa render. **Sem legenda de cores** (o usuário pediu para tirar).
 - **PDF**, um bloco por serviço, nesta ordem:
   1. **Vendas**: Resultado (realizado por frente, Meta, A Realizar e A Realizar
-     %) + Vendas por dia (tabela)
+     %, mais a coluna **Outros canais**, à parte e **fora do total**) + Vendas
+     por dia (matriz)
   2. **Implantações**: Resultado + Implantações por dia + Faturamento (valor
      TOTAL faturado, não só o do mês) + Situação das implantações
   3. **Termos**: Resultado + Termos aplicados por dia + Termos aplicados por

@@ -236,13 +236,18 @@ test("shows only dates with service, and marks the non-business days in red, wit
   // aparece, com o cabeçalho em vermelho.
   assert.doesNotMatch(implantacoes, /<b>06<\/b>/);
   assert.match(implantacoes, /<th class="d"><b>01<\/b><i>T<\/i><\/th><th class="d off"><b>05<\/b><i>S<\/i><\/th><th class="d"><b>07<\/b><i>S<\/i><\/th>/);
-  assert.match(html, /\.mx th\.d\.off \{ background: #dc2626; color: #fff; \}/);
-  // A coluna do sábado é identificada pelo cabeçalho vermelho; a célula sem
-  // produção fica com fundo vermelho claro. Sem contorno nas células (menos ruído).
+  // O vermelho é só dos números e das letras da data (o dia e a inicial do dia
+  // da semana): nada de fundo vermelho no cabeçalho nem nas células da coluna.
+  assert.match(html, /\.mx th\.d\.off, \.mx th\.d\.off b \{ color: #dc2626; \}/);
+  assert.match(html, /\.mx th\.d\.off i \{ color: #ef4444; \}/);
+  // (O fee2e2 que sobra no CSS é do selo "Alta" do plano de ação, não da matriz.)
+  assert.doesNotMatch(html, /\.mx[^{]*\{[^}]*fee2e2/i);
+  assert.doesNotMatch(html, /th\.d\.off[^{]*\{[^}]*background/);
+  assert.doesNotMatch(html, /td\.c\.off \{/);
+  assert.doesNotMatch(html, /outline: 1\.2px/);
+  // As células da coluna do sábado seguem a mesma cor das demais.
   assert.match(implantacoes, /<td class="c off" style="background:#[0-9a-f]{6};color:#[0-9a-f]{6}">2<\/td>/);
   assert.match(implantacoes, /<td class="c off"><\/td>/);
-  assert.match(html, /\.mx td\.c\.off \{ background: #fee2e2; \}/);
-  assert.doesNotMatch(html, /outline: 1\.2px/);
   // A meta do dia é uma linha só: o valor no rótulo (543 ÷ 22 = 24,7) e um
   // ponto em cada dia útil; o sábado fica em branco, sem meta.
   assert.equal((implantacoes.match(/class="lab"><span>Meta /g) ?? []).length, 1);
@@ -252,6 +257,21 @@ test("shows only dates with service, and marks the non-business days in red, wit
   );
   // A frase da legenda saiu de todos os visuais.
   assert.doesNotMatch(textOf(html), /Cor mais escura|escala de cada linha|dia não útil/);
+});
+
+test("makes the day total easy to read, in a soft neutral tone", () => {
+  const { buildSummaryReportHtml } = loadSummaryReport();
+  const html = buildSummaryReportHtml(reportData(), "t");
+  // Cada total do dia numa célula cinza-claro, com o número em negrito e escuro:
+  // legível, sem cor forte (nada de azul, verde ou vermelho nesta linha).
+  assert.match(html, /\.mx tr\.tot td\.c \{[^}]*background: #eef2f7[^}]*color: #334155[^}]*font-weight: 700/);
+  assert.match(html, /\.mx tr\.tot th\.lab \{[^}]*color: #334155[^}]*font-weight: 600/);
+  const implantacoes = partOf(html, "Implantações por dia");
+  const inicio = implantacoes.indexOf('<tr class="tot">');
+  const linha = implantacoes.slice(inicio, implantacoes.indexOf("</tr>", inicio));
+  assert.doesNotMatch(linha, /style=/);
+  // A linha traz o total de cada dia e o do período, e a meta vem logo abaixo.
+  assert.match(textOf(linha), /Total do dia 17 2 9 28/);
 });
 
 test("says at the top how much each business day must deliver to reach the monthly goal", () => {
@@ -342,7 +362,7 @@ test("shows the result, the goal and how much is missing, in numbers and in %", 
   // O quadro Resultado de cada serviço, com as colunas da frente certa.
   assert.match(
     text,
-    /Comercial Faturável \(VCG\) Total Meta A Realizar A Realizar \(%\) 215 62 277 253 0 Meta atingida/,
+    /Comercial Faturável \(VCG\) Total Meta A Realizar A Realizar \(%\) Outros canais fora do total 215 62 277 253 0 Meta atingida 17/,
   );
   assert.match(text, /Serviços VCG Total Meta A Realizar A Realizar \(%\) 214 141 355 543 188 34,6%/);
   assert.match(text, /Serviços VCG Total Meta A Realizar A Realizar \(%\) 334 50 384 354 0 Meta atingida/);
@@ -350,7 +370,6 @@ test("shows the result, the goal and how much is missing, in numbers and in %", 
   assert.doesNotMatch(text, /\bFalta\b/);
   // Vendas 277 de 253: meta atingida, a realizar 0. Implantações 355 de 543:
   // a realizar 188, 34,6% da meta. Termos 384 de 354: meta atingida.
-  assert.match(text, /Vendas de outros canais: 17/);
   // Sem meta no Metas.xlsx, o PDF diz isso em vez de inventar um número.
   const semMeta = textOf(
     buildSummaryReportHtml(
@@ -363,6 +382,33 @@ test("shows the result, the goal and how much is missing, in numbers and in %", 
   assert.match(semMeta, /215 62 277 Sem meta — —/);
   assert.match(semMeta, /214 141 355 Sem meta — —/);
   assert.match(semMeta, /334 50 384 400 16 4,0%/);
+});
+
+test("brings the other channels' sales into the sales result, apart from the total", () => {
+  const { buildSummaryReportHtml } = loadSummaryReport();
+  const html = buildSummaryReportHtml(reportData(), "t");
+  const resultado = partOf(html, "Resultado");
+  // Uma coluna à parte, separada por um traço, depois do que é do total.
+  assert.match(
+    resultado,
+    /<th class="n">A Realizar \(%\)<\/th><th class="n sep">Outros canais<small>fora do total<\/small><\/th><\/tr>/,
+  );
+  assert.match(resultado, /<td class="n sep">17<\/td><\/tr>/);
+  assert.match(html, /th\.sep, td\.sep \{ border-left: 1px dashed #cbd5e1; \}/);
+  // Não soma com as demais: o Total continua 215 + 62 = 277 (e não 294), e a
+  // meta é comparada com esse total.
+  assert.match(textOf(resultado), /215 62 277 253 0 Meta atingida 17/);
+  assert.doesNotMatch(textOf(html), /294/);
+  // O quadro não repete mais a frase solta embaixo.
+  assert.doesNotMatch(textOf(html), /Vendas de outros canais/);
+  // Só Vendas tem outros canais: Implantações e Termos não ganham a coluna.
+  assert.equal((html.match(/Outros canais/g) ?? []).length, 1);
+  // Sem vendas de outros canais, a coluna mostra 0.
+  const zero = buildSummaryReportHtml(
+    reportData({ production: { ...reportData().production, otherChannelSales: 0 } }),
+    "t",
+  );
+  assert.match(partOf(zero, "Resultado"), /<td class="n sep">0<\/td>/);
 });
 
 test("explains the VCG conversion card", () => {

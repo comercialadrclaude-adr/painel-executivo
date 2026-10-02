@@ -161,28 +161,36 @@ const missingToGoal = (total: number, goal: number | null) =>
         };
 
 // O quadro Resultado de cada serviço: realizado por frente, o total, a meta do
-// mês e o que ainda falta realizar, em quantidade e em % da meta.
+// mês e o que ainda falta realizar, em quantidade e em % da meta. `other` é uma
+// coluna à parte (separada por um traço), que mostra um número que NÃO entra no
+// total — hoje, as vendas de outros canais.
 function resultTable(
   labels: [string, string],
   split: SummaryFrontSplit,
   goal: number | null,
+  other?: { label: string; value: number },
 ) {
   const missing = missingToGoal(split.total, goal);
-  return table(
-    [labels[0], labels[1], "Total", "Meta", "A Realizar", "A Realizar (%)"],
-    [
-      [
-        number(split.services),
-        number(split.vcg),
-        number(split.total),
-        missing.goal,
-        missing.missing,
-        missing.share,
-      ],
-    ],
-    0,
-    2,
-  );
+  const headers = [labels[0], labels[1], "Total", "Meta", "A Realizar", "A Realizar (%)"];
+  const cells = [
+    number(split.services),
+    number(split.vcg),
+    number(split.total),
+    missing.goal,
+    missing.missing,
+    missing.share,
+  ];
+  return `<table><thead><tr>${headers
+    .map((header) => `<th class="n">${escapeHtml(header)}</th>`)
+    .join("")}${
+    other
+      ? `<th class="n sep">${escapeHtml(other.label)}<small>fora do total</small></th>`
+      : ""
+  }</tr></thead><tbody><tr>${cells
+    .map((cell, index) => `<td class="n${index === 2 ? " v" : ""}">${escapeHtml(cell)}</td>`)
+    .join("")}${
+    other ? `<td class="n sep">${escapeHtml(number(other.value))}</td>` : ""
+  }</tr></tbody></table>`;
 }
 
 // A meta do mês em quanto cada equipe precisa entregar por dia útil.
@@ -282,11 +290,9 @@ function resultPart(
   labels: [string, string],
   split: SummaryFrontSplit,
   goal: number | null,
-  note = "",
+  other?: { label: string; value: number },
 ) {
-  return `<div class="part"><h3>Resultado</h3>${resultTable(labels, split, goal)}${
-    note ? `<p class="note">${escapeHtml(note)}</p>` : ""
-  }</div>`;
+  return `<div class="part"><h3>Resultado</h3>${resultTable(labels, split, goal, other)}</div>`;
 }
 
 function salesSection(data: SummaryReportData) {
@@ -295,7 +301,8 @@ function salesSection(data: SummaryReportData) {
     ["Comercial", "Faturável (VCG)"],
     production.sales,
     production.goals.sales,
-    `Vendas de outros canais: ${number(production.otherChannelSales)} · ficam fora do total de vendas.`,
+    // As vendas de outros canais ficam numa coluna à parte: não somam no total.
+    { label: "Outros canais", value: production.otherChannelSales },
   )}${dailyMatrix("Vendas por dia", daily.sales)}</section>`;
 }
 
@@ -479,6 +486,9 @@ th { font-size: 9.5px; text-transform: uppercase; letter-spacing: .03em; color: 
 .n { text-align: right; }
 tr.total td { font-weight: 700; border-top: 1px solid #94a3b8; }
 td.v { font-weight: 700; color: #0b3b66; }
+th.sep, td.sep { border-left: 1px dashed #cbd5e1; }
+th.sep small { display: block; font-size: 8px; font-weight: 400; letter-spacing: 0; text-transform: none; color: #94a3b8; }
+td.sep { color: #475569; font-weight: 600; }
 .part + .part { margin-top: 6px; }
 .part-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; }
 .goal-banner { display: flex; align-items: center; gap: 8px; margin: 6px 0 3px; padding: 2px 8px; border: 1px solid #bfdbfe; border-radius: 6px; background: #eff6ff; color: #334155; font-size: 9px; line-height: 1.25; }
@@ -498,17 +508,17 @@ td.v { font-weight: 700; color: #0b3b66; }
 .mx th.d { font-size: 8px; line-height: 1.05; padding: 1px 0; border-radius: 3px; text-transform: none; letter-spacing: 0; color: #0f172a; }
 .mx th.d b { display: block; font-size: 8.5px; }
 .mx th.d i { display: block; font-style: normal; font-size: 6.5px; color: #94a3b8; }
-.mx th.d.off { background: #dc2626; color: #fff; }
-.mx th.d.off i { color: #fecaca; }
+.mx th.d.off, .mx th.d.off b { color: #dc2626; }
+.mx th.d.off i { color: #ef4444; }
 .mx th.sum { font-size: 8px; color: #64748b; text-transform: none; letter-spacing: 0; background: transparent; }
 .mx td.c { height: 17px; border-radius: 3px; font-size: 8.5px; font-weight: 600; background: #f4f6f9; }
-.mx td.c.off { background: #fee2e2; }
 .mx td.sum { border-radius: 3px; background: #f1f5f9; color: #0b3b66; font-size: 9px; font-weight: 700; }
 .mx tr.gap td { height: 4px; }
-.mx tr.tot td.c, .mx tr.goal td.c { height: 13px; background: transparent; font-weight: 500; color: #475569; font-size: 8px; }
-.mx tr.tot td.c.off, .mx tr.goal td.c.off { background: #fee2e2; }
+.mx tr.tot td.c { height: 16px; background: #eef2f7; color: #334155; font-size: 9px; font-weight: 700; }
+.mx tr.goal td.c { height: 13px; background: transparent; font-weight: 500; color: #475569; font-size: 8px; }
 .mx tr.goal td.c { font-size: 9px; line-height: 1; color: #94a3b8; }
-.mx tr.tot th.lab, .mx tr.goal th.lab { color: #64748b; font-weight: 500; font-size: 8px; }
+.mx tr.tot th.lab { color: #334155; font-weight: 600; font-size: 8.5px; }
+.mx tr.goal th.lab { color: #64748b; font-weight: 500; font-size: 8px; }
 .mx tr.tot th.lab span, .mx tr.goal th.lab span { padding-left: 11px; }
 .by-front td { padding-top: 1px; padding-bottom: 1px; }
 .by-front td.bar { width: 38%; }

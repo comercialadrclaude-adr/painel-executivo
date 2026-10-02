@@ -3607,14 +3607,9 @@ function DailyGoalMatrix({ chart }: { chart: DailyMatrixInput }) {
                     <th
                       key={column.day}
                       className="min-w-[28px] rounded px-0 py-0.5 text-center leading-none font-normal"
-                      style={
-                        column.businessDay
-                          ? { color: "#0f172a" }
-                          : {
-                              background: red.headBackground,
-                              color: red.headColor,
-                            }
-                      }
+                      style={{
+                        color: column.businessDay ? "#0f172a" : red.ink,
+                      }}
                       title={
                         column.businessDay
                           ? undefined
@@ -3622,7 +3617,12 @@ function DailyGoalMatrix({ chart }: { chart: DailyMatrixInput }) {
                       }
                     >
                       <b className="block text-[11px]">{column.dd}</b>
-                      <span className="block text-[9px] opacity-80">
+                      <span
+                        className="block text-[9px]"
+                        style={{
+                          color: column.businessDay ? "#94a3b8" : red.weekdayInk,
+                        }}
+                      >
                         {column.weekday}
                       </span>
                     </th>
@@ -3658,11 +3658,7 @@ function DailyGoalMatrix({ chart }: { chart: DailyMatrixInput }) {
                           key={column.day}
                           className={frontCell}
                           style={{
-                            background:
-                              heat?.background ??
-                              (column.businessDay
-                                ? "#f4f6f9"
-                                : red.cellBackground),
+                            background: heat?.background ?? "#f4f6f9",
                             color: heat?.color,
                           }}
                           title={`${column.dd}/${band.month.slice(5)} · ${label}: ${column[key]}`}
@@ -3680,18 +3676,13 @@ function DailyGoalMatrix({ chart }: { chart: DailyMatrixInput }) {
                   <td colSpan={band.columns.length + 2} className="h-1.5" />
                 </tr>
                 <tr>
-                  <th className={`${labelCell} font-medium text-slate-500`}>
+                  <th className={`${labelCell} text-slate-700`}>
                     <span className="pl-3.5">Total do dia</span>
                   </th>
                   {band.columns.map((column) => (
                     <td
                       key={column.day}
-                      className="h-5 rounded text-center text-[11px] text-slate-600 tabular-nums"
-                      style={
-                        column.businessDay
-                          ? undefined
-                          : { background: red.cellBackground }
-                      }
+                      className="h-6 rounded bg-slate-100 text-center text-xs font-bold text-slate-700 tabular-nums"
                     >
                       {column.total}
                     </td>
@@ -3711,11 +3702,6 @@ function DailyGoalMatrix({ chart }: { chart: DailyMatrixInput }) {
                       <td
                         key={column.day}
                         className="h-5 rounded text-center text-xs leading-none text-slate-400"
-                        style={
-                          column.businessDay
-                            ? undefined
-                            : { background: red.cellBackground }
-                        }
                       >
                         {column.goal !== null ? "•" : ""}
                       </td>
