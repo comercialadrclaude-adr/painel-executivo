@@ -349,11 +349,25 @@ test("keeps the implantation situation per front, with Social as a share of what
   const { buildSummaryReportHtml } = loadSummaryReport();
   const html = buildSummaryReportHtml(reportData(), "t");
   const text = textOf(html);
-  // 78 de 204 = 38,2%; 15 de 123 = 12,2%; 93 de 327 = 28,4%.
+  // Faturadas e Social em % do que foi implantado na frente:
+  // 115 de 204 = 56,4% e 78 de 204 = 38,2%; 20 de 123 = 16,3% e 15 de 123 = 12,2%;
+  // 135 de 327 = 41,3% e 93 de 327 = 28,4%.
   assert.match(
     text,
-    /Implantadas Faturadas Social % Social Sem cadastro Serviços 204 115 78 38,2% 0 VCG 123 20 15 12,2% 82 Total 327 135 93 28,4% 82/,
+    /Implantadas Faturadas % Faturadas Social % Social Sem cadastro Serviços 204 115 56,4% 78 38,2% 0 VCG 123 20 16,3% 15 12,2% 82 Total 327 135 41,3% 93 28,4% 82/,
   );
+  // Sem implantação na frente, a porcentagem não vira divisão por zero.
+  const vazio = textOf(
+    buildSummaryReportHtml(
+      reportData({
+        implantationFronts: [
+          { name: "Serviços", implanted: 0, billed: 0, social: 0, withoutRegistration: 0 },
+        ],
+      }),
+      "t",
+    ),
+  );
+  assert.match(vazio, /Serviços 0 0 — 0 — 0/);
   // A coluna Backlog saiu da tabela de implantações (ela existe só na venda
   // faturável VCG, a pedido).
   const implantacoes = html.slice(

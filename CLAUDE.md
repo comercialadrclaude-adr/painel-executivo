@@ -134,7 +134,9 @@ sai da máquina. O site fica hospedado na Cloudflare Workers.
      %, mais a coluna **Outros canais**, à parte e **fora do total**) + Vendas
      por dia (matriz)
   2. **Implantações**: Resultado + Implantações por dia + Faturamento (valor
-     TOTAL faturado, não só o do mês) + Situação das implantações
+     TOTAL faturado, não só o do mês) + Situação das implantações (Frente,
+     Implantadas, Faturadas, **% Faturadas**, Social, % Social, Sem cadastro; as
+     duas % são sobre o que foi implantado na frente)
   3. **Termos**: Resultado + Termos aplicados por dia + Termos aplicados por
      frente de serviço + Faturamento (valor total faturado)
   4. **Cadastro e Venda VCG** (sem a tabela de Equipes)

@@ -91,7 +91,9 @@ function implantationBlock(data: SummaryReportData) {
     name: string,
     front: { implanted: number; billed: number; social: number; withoutRegistration: number },
   ) =>
-    `${clean(name)}: ${number(front.implanted)} implantadas · ${number(front.billed)} faturadas · ${number(front.social)} Social${
+    `${clean(name)}: ${number(front.implanted)} implantadas · ${number(front.billed)} faturadas${
+      front.implanted ? ` (${percent(front.billed / front.implanted)})` : ""
+    } · ${number(front.social)} Social${
       front.implanted ? ` (${percent(front.social / front.implanted)})` : ""
     } · ${number(front.withoutRegistration)} sem cadastro`;
   return [

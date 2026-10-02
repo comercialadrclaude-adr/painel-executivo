@@ -276,11 +276,12 @@ function implantationSection(data: SummaryReportData) {
   const { production, daily, billing, implantationFronts: fronts } = data;
   const sum = (key: keyof Omit<SummaryImplantationFront, "name">) =>
     fronts.reduce((total, front) => total + front[key], 0);
-  // O Social em % do total implantado da frente.
+  // As Faturadas e o Social em % do total implantado da frente.
   const row = (name: string, front: Omit<SummaryImplantationFront, "name">) => [
     name,
     number(front.implanted),
     number(front.billed),
+    front.implanted ? percent(front.billed / front.implanted) : "—",
     number(front.social),
     front.implanted ? percent(front.social / front.implanted) : "—",
     number(front.withoutRegistration),
@@ -305,7 +306,7 @@ function implantationSection(data: SummaryReportData) {
     billing.implantationLaunches,
     billing.implantationLaunches === 1 ? "lançamento" : "lançamentos",
   )}</div><div class="part"><h3>Situação das implantações finalizadas</h3>${table(
-    ["Frente", "Implantadas", "Faturadas", "Social", "% Social", "Sem cadastro"],
+    ["Frente", "Implantadas", "Faturadas", "% Faturadas", "Social", "% Social", "Sem cadastro"],
     rows,
   )}</div></section>`;
 }
