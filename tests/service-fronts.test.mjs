@@ -17,7 +17,8 @@ vm.runInContext(
   }).outputText,
   context,
 );
-const { serviceFrontForTeam, groupTermsByServiceFront, NOT_MAPPED_FRONT } = context.exports;
+const { serviceFrontForTeam, groupTermsByServiceFront, termFrontForTeam, NOT_MAPPED_FRONT } =
+  context.exports;
 const plain = (value) => JSON.parse(JSON.stringify(value));
 
 test("maps each team prefix to the front of the Pós-Corte project", () => {
@@ -104,4 +105,37 @@ test("keeps the same 52 prefixes as the Pós-Corte table", () => {
     "Cobrança",
   ])
     assert.ok(frentes.has(frente), `${frente} precisa existir`);
+});
+
+test("the term front (Serviços or VCG) comes from the team nomenclature, never from a service code", () => {
+  // Só as equipes da frente "VCG Rio Bonito" são VCG; as demais, Serviços.
+  assert.equal(termFrontForTeam("RIOVCGEXTIN-001"), "VCG");
+  assert.equal(termFrontForTeam("RIOVCGVARTIN-002"), "VCG");
+  assert.equal(termFrontForTeam(" riovcgextin-003 "), "VCG");
+  // Uma equipe de Fiscalização que aplicou o serviço de VCG (310013) continua
+  // sendo da Fiscalização: a frente é a da equipe.
+  assert.equal(termFrontForTeam("RIOFSCIN-001"), "Serviços");
+  assert.equal(termFrontForTeam("RIOCERIN-002"), "Serviços");
+  // Sem prefixo cadastrado, ou sem equipe: Serviços (e "Não mapeada" na tabela).
+  assert.equal(termFrontForTeam("RIOGCLNT-001"), "Serviços");
+  assert.equal(termFrontForTeam(""), "Serviços");
+  assert.equal(termFrontForTeam(undefined), "Serviços");
+});
+
+test("the VCG card and the VCG Rio Bonito row of the table are always the same number", () => {
+  const equipes = [
+    ...Array(3).fill("RIOFSCIN-001"),
+    ...Array(2).fill("RIOVCGEXTIN-001"),
+    "RIOVCGVARTIN-004",
+    ...Array(2).fill("RIOCERIN-002"),
+    "RIOGCLNT-001",
+    "",
+  ];
+  const vcgNoCard = equipes.filter((equipe) => termFrontForTeam(equipe) === "VCG").length;
+  const linha = groupTermsByServiceFront(equipes).fronts.find((item) => item.name === "VCG Rio Bonito");
+  assert.equal(vcgNoCard, 3);
+  assert.equal(linha.count, vcgNoCard);
+  // E os dois cards somam todos os termos: nenhum fica de fora.
+  const servicos = equipes.filter((equipe) => termFrontForTeam(equipe) === "Serviços").length;
+  assert.equal(servicos + vcgNoCard, equipes.length);
 });

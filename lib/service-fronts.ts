@@ -76,6 +76,15 @@ export function serviceFrontForTeam(team: string) {
   return NOT_MAPPED_FRONT;
 }
 
+// A frente do termo em duas colunas — Serviços ou VCG — também é decidida pela
+// equipe que o aplicou, pela MESMA tabela acima (e não pelo código do serviço
+// aplicado). Assim o card VCG e a linha "VCG Rio Bonito" da tabela por frente
+// de serviço são sempre o mesmo número. Equipe sem prefixo cadastrado conta em
+// Serviços e aparece como "Não mapeada" na tabela.
+export function termFrontForTeam(team: string): "Serviços" | "VCG" {
+  return serviceFrontForTeam(team).startsWith("VCG") ? "VCG" : "Serviços";
+}
+
 export type TermsByServiceFront = {
   name: string;
   count: number;

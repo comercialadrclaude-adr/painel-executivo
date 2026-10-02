@@ -152,29 +152,10 @@ test("bumps PARSER_VERSION so a file already cached as Atividades gets reclassif
 test("accepts every reference row as a term, deciding only the front", async () => {
   const dashboard = await dashboardSource();
 
-  const referenceFrontStart = dashboard.indexOf(
-    "function referenceTermFront(row: Row): \"Serviços\" | \"VCG\" {",
-  );
-  assert.ok(referenceFrontStart > 0, "referenceTermFront not found");
-  const referenceFrontBlock = dashboard.slice(
-    referenceFrontStart,
-    dashboard.indexOf("\n}\n", referenceFrontStart),
-  );
-  // Ao contrário de appliedTermFront, 110013/210013 valem mesmo quando a
-  // equipe tem "VCG" no nome — é exatamente o caso que appliedTermFront
-  // descartava.
-  assert.doesNotMatch(referenceFrontBlock, /!activityTeam\(row\)\.includes\("VCG"\)/);
-  assert.match(referenceFrontBlock, /extra\.includes\("310013"\)/);
-  assert.match(
-    referenceFrontBlock,
-    /extra\.includes\("110013"\) \|\| extra\.includes\("210013"\)/,
-  );
-  // Sem nenhum código reconhecido (as duas linhas "Paralisada", cujo JSON de
-  // resposta não chegou a ser preenchido), cai para a equipe.
-  assert.match(
-    referenceFrontBlock,
-    /return activityTeam\(row\)\.includes\("VCG"\) \? "VCG" : "Serviços";/,
-  );
+  // A frente (Serviços ou VCG) não vem mais do código do serviço: vem da
+  // equipe, igual para as linhas ao vivo e as de referência. O código só
+  // decide se a linha é um termo.
+  assert.doesNotMatch(dashboard, /function referenceTermFront/);
 
   const gateStart = dashboard.indexOf("function isInteriorTermReferenceRow(row: Row) {");
   assert.ok(gateStart > 0, "isInteriorTermReferenceRow not found");
@@ -196,13 +177,8 @@ test("accepts every reference row as a term, deciding only the front", async () 
     /if \(fromReference\) \{\s*\n\s*if \(!isInteriorTermReferenceRow\(row\)\) return null;\s*\n\s*\} else if \(!appliedTermFront\(row\)\) return null;/,
   );
 
-  // A frente final também tem que consultar o resolvedor certo por origem —
-  // senão toda O.S. só-referência cairia em "Serviços" por padrão, porque
-  // appliedTermFront sempre devolve null para essas linhas.
-  assert.match(
-    dashboard,
-    /\(fromReference \? referenceTermFront\(row\) : appliedTermFront\(row\)\) ===\s*\n\s*"VCG"/,
-  );
+  // A frente final sai da equipe da O.S., para as duas origens.
+  assert.match(dashboard, /const front = termFrontForTeam\(team\);/);
 });
 
 test("flags each Termos export row with where it came from", async () => {

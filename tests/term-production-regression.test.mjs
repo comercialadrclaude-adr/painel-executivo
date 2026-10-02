@@ -28,7 +28,7 @@ test("código do termo é um serviço adicional completo, nunca a atividade prin
   // 218003 entrou na lista pela aba de esgoto; os três códigos de termo
   // seguem preservados, que é o que este teste protege.
   assert.ok(dashboard.includes(String.raw`/\b(?:110013|210013|310013|218003|RIOVCGEXTIN)\b/g`));
-  for (const name of ["appliedTermFront", "isTermService", "isTermVcg", "referenceTermFront"]) {
+  for (const name of ["appliedTermFront", "isTermService", "isTermVcg"]) {
     const source = functionSource(name);
     assert.match(source, /termServiceResponse\(row\)/);
     assert.doesNotMatch(source, /activityCode\(row\)/);
@@ -67,6 +67,24 @@ test("termos por frente de serviço somam os mesmos casos do card Termos aplicad
   assert.match(panel, /model\.termsByServiceFront\.map/);
   assert.match(panel, /brNumber\(model\.termsProduced\)/);
   assert.match(panel, /model\.termsUnmappedTeams/);
+});
+
+test("frente do termo (Serviços/VCG) vem da equipe, igual à tabela por frente de serviço", () => {
+  const source = functionSource("buildTermCases");
+  // A equipe é calculada uma vez e dela saem a frente do card e a linha da tabela.
+  assert.match(source, /const front = termFrontForTeam\(team\);/);
+  assert.match(source, /^\s+team,$/m);
+  assert.doesNotMatch(source, /appliedTermFront\(row\) ===/);
+  assert.doesNotMatch(dashboard, /function referenceTermFront/);
+  // O código do serviço só decide se a linha é um termo.
+  assert.match(functionSource("appliedTermFront"), /310013/);
+  // O card VCG conta os casos da frente VCG (a mesma da tabela), e Serviços é o resto.
+  assert.match(dashboard, /const appliedVcg = termCases\.filter\(\s*\(row\) => row\.front === "VCG",\s*\)\.length;/);
+  assert.match(dashboard, /termServices: appliedTotal - appliedVcg,/);
+  // Nenhuma nota de card diz que a frente vem do código.
+  assert.doesNotMatch(dashboard, /note="Código 310013"/);
+  assert.doesNotMatch(dashboard, /Serviços 110013\/210013 · VCG 310013/);
+  assert.match(dashboard, /note="Equipes VCG \(RIOVCGEXTIN, RIOVCGVARTIN\)"/);
 });
 
 test("resposta vazia em coluna ativa não libera fallback, preservando arquivos antigos", () => {

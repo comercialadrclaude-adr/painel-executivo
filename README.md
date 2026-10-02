@@ -277,13 +277,19 @@ Dentro da planilha de referência, toda linha é aceita como termo — o
 usuário já validou isso manualmente, então `buildTermCases` não reaplica a
 regra de status/código dos exports diários (`appliedTermFront`, que segue
 intocada, validada mês a mês contra dados reais) a essas linhas; só exige
-que a cidade seja do Interior. Falta apenas decidir a frente
-(`referenceTermFront`): o código, quando presente, manda (`310013` → VCG;
-`110013`/`210013` → Serviços, mesmo quando o nome da equipe contém "VCG" —
-ao contrário de `appliedTermFront`, que evita essa combinação para não
-classificar como Serviços um caso que já é VCG por outro motivo, mas que
-aqui descartava um `110013` genuinamente aplicado por uma equipe VCG); sem
-nenhum código reconhecido, cai para o prefixo da equipe.
+que a cidade seja do Interior.
+
+**A frente do termo (Serviços ou VCG) vem da equipe, não do código.** Vale para
+as duas origens (arquivos ao vivo e planilha de referência) e para todos os
+números: cards, produção por dia, metas, ranking, Excel, PDF e texto do
+resumo. A equipe é o prefixo do `Recurso`, pela mesma tabela dos termos por
+frente de serviço (`lib/service-fronts.ts`, função `termFrontForTeam`): as
+equipes da frente **VCG Rio Bonito** (`RIOVCGEXTIN`, `RIOVCGVARTIN`) são VCG e
+todas as outras — inclusive equipe sem prefixo cadastrado, que aparece como
+"Não mapeada" na tabela — são Serviços. Assim o card VCG e a linha "VCG Rio
+Bonito" da tabela são sempre o mesmo número. O código do serviço (`110013`,
+`210013`, `310013`) só decide **se a linha é um termo**: um `310013` aplicado
+por uma equipe de Fiscalização continua sendo um termo, mas é de Serviços.
 
 Cada linha exportada para Excel na aba "Termos" carrega uma coluna
 **Origem** (`Ao vivo` / `Referência`), então a mesma distinção que aparece
@@ -438,8 +444,11 @@ faz o faturável passar a ter duas cidades — e a dedução automática de cida
 
 ### Termos
 
-- Serviços: quantidade de linhas com 110013 ou 210013, executado e equipe não VCG.
-- VCG: quantidade de linhas com 310013, executado e RIOVCGEXTIN.
+- Termo: linha executada com o serviço 110013, 210013 ou 310013 (o código só
+  decide se é um termo).
+- Serviços e VCG: pela **equipe** que aplicou (prefixo do `Recurso`). VCG são as
+  equipes da frente "VCG Rio Bonito" (`RIOVCGEXTIN`, `RIOVCGVARTIN`); o resto é
+  Serviços.
 - Cada aplicação é preservada na contagem, inclusive quando a mesma O.S. aparece
   novamente; as duas fontes são cruzadas pelo número da O.S.
 - Datas e valores de faturamento vêm somente de **Faturamento Termos**.

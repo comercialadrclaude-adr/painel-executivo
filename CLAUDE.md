@@ -30,6 +30,10 @@ sai da máquina. O site fica hospedado na Cloudflare Workers.
   `lib/summary-text.ts`. Lê os mesmos dados do PDF (`summaryReportData()`), com os
   mesmos blocos na mesma ordem, e usa os mesmos formatadores e a mesma conta da
   meta (`lib/summary-format.ts`). Ao mudar um bloco do PDF, mude o do texto.
+- **Serviços × VCG dos termos**: pela **equipe** (prefixo do `Recurso`), nunca
+  pelo código do serviço (`termFrontForTeam`, em `lib/service-fronts.ts`). O
+  código 110013/210013/310013 só decide se a linha é um termo. Por isso o card
+  VCG e a linha "VCG Rio Bonito" da tabela por frente são o mesmo número.
 - **Frente de serviço dos termos**: `lib/service-fronts.ts`, a mesma tabela
   Nomenclatura → Frente do repositório `analistafjp-design/pos-corte`
   (prefixo do `Recurso`, o mais longo vence). Equipe sem prefixo fica em

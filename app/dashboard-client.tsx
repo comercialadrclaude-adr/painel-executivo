@@ -77,7 +77,7 @@ import {
   NON_BUSINESS_COLORS,
   type DailyMatrixInput,
 } from "@/lib/daily-matrix";
-import { groupTermsByServiceFront } from "@/lib/service-fronts";
+import { groupTermsByServiceFront, termFrontForTeam } from "@/lib/service-fronts";
 import {
   buildSummaryReportHtml,
   type SummaryReportData,
@@ -2007,14 +2007,6 @@ function isInteriorTermReferenceRow(row: Row) {
   // a decisão de negócio usando status ou campos auxiliares do export.
   return isInteriorCity(activityCity(row));
 }
-function referenceTermFront(row: Row): "Serviços" | "VCG" {
-  const extra = termServiceResponse(row);
-  if (extra.includes("310013")) return "VCG";
-  if (extra.includes("110013") || extra.includes("210013")) return "Serviços";
-  // Quando o arquivo consolidado não traz o código em uma das colunas
-  // conhecidas, a equipe ainda permite separar VCG de Serviços.
-  return activityTeam(row).includes("VCG") ? "VCG" : "Serviços";
-}
 // Uma linha do Consulta Cliente, reduzida ao que o painel usa.
 type ConsultaClienteRecord = {
   subCategory: string;
@@ -2539,7 +2531,7 @@ function buildTermCases(
     // executado + código reconhecido) — regra validada mês a mês contra
     // dados reais, não deve mudar. Planilha de referência: o usuário já
     // validou cada linha manualmente, então só falta confirmar a cidade;
-    // referenceTermFront só decide qual frente, nunca recusa a linha.
+    // a frente (Serviços ou VCG) de qualquer uma das duas vem da equipe.
     if (fromReference) {
       if (!isInteriorTermReferenceRow(row)) return null;
     } else if (!appliedTermFront(row)) return null;
@@ -2674,13 +2666,16 @@ function buildTermCases(
             ? "Aguardando no prazo"
             : "Aguardando vencido"
           : status;
-    const front: "Serviços" | "VCG" = appliedRows.some(
-      (row) =>
-        (fromReference ? referenceTermFront(row) : appliedTermFront(row)) ===
-        "VCG",
-    )
-      ? "VCG"
-      : "Serviços";
+    // A equipe que aplicou o termo: é ela que decide a frente (Serviços ou
+    // VCG) e a linha da tabela "por frente de serviço", então os dois sempre
+    // batem. O código do serviço só decide se a linha é um termo.
+    const team = text(
+      appliedRows.find((row) => text(row, "Recurso", "Equipe")) ??
+        appliedRows[0],
+      "Recurso",
+      "Equipe",
+    );
+    const front = termFrontForTeam(team);
     const requester = text(
       appliedRows.find((row) => text(row, "Nome do Solicitante")) ??
         appliedRows[0],
@@ -2725,12 +2720,7 @@ function buildTermCases(
       front,
       requester,
       category,
-      team: text(
-        appliedRows.find((row) => text(row, "Recurso", "Equipe")) ??
-          appliedRows[0],
-        "Recurso",
-        "Equipe",
-      ),
+      team,
       activityType: text(
         appliedRows.find((row) => activityType(row)) ?? appliedRows[0],
         "Tipo de Atividade",
@@ -11307,20 +11297,20 @@ export default function DashboardClient() {
                   <KpiCard
                     label="Termos aplicados"
                     value={brNumber(model.termsProduced)}
-                    note={model.adjustedAppliedEnabled ? "Histórico ajustado: Comercial por saldo; VCG conferido por O.S." : "Serviços 110013/210013 · VCG 310013"}
+                    note={model.adjustedAppliedEnabled ? "Histórico ajustado: Comercial por saldo; VCG conferido por O.S." : "Frente pela equipe (prefixo do Recurso)"}
                     icon={ClipboardCheck}
                   />
                   <KpiCard
                     label="Serviços"
                     value={brNumber(model.termServices)}
-                    note={model.adjustedAppliedEnabled ? "Total ajustado menos VCG confirmado" : "Códigos 110013 ou 210013"}
+                    note={model.adjustedAppliedEnabled ? "Total ajustado menos VCG confirmado" : "Equipes que não são da frente VCG"}
                     icon={Building2}
                     surface="services"
                   />
                   <KpiCard
                     label="VCG"
                     value={brNumber(model.termVcg)}
-                    note="Código 310013"
+                    note="Equipes VCG (RIOVCGEXTIN, RIOVCGVARTIN)"
                     icon={Users}
                     tone="green"
                     surface="vcg"
