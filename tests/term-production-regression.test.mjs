@@ -39,7 +39,7 @@ test("código do termo é um serviço adicional completo, nunca a atividade prin
   assert.doesNotMatch(functionSource("buildTermCases"), /2026-09-07|07\/09\/2026/);
 });
 
-test("produção diária usa os mesmos casos dos cartões e gráfico de altura limitada", () => {
+test("produção diária usa os mesmos casos dos cartões, em tabela", () => {
   const start = dashboard.indexOf("const termDailyProductionMap = new Map<");
   const daily = dashboard.slice(start, dashboard.indexOf("const termCasesFromReference", start));
   assert.match(daily, /termCases\.forEach/);
@@ -47,15 +47,29 @@ test("produção diária usa os mesmos casos dos cartões e gráfico de altura l
   assert.match(daily, /total: row\.services \+ row\.vcg/);
   const panelStart = dashboard.indexOf('title="Produção diária por frente"');
   const panel = dashboard.slice(panelStart, dashboard.indexOf("</Panel>", panelStart));
-  assert.match(panel, /h-\[280px\].*sm:h-\[320px\]/);
+  assert.match(panel, /<DailyGoalTable/);
   assert.match(panel, /data=\{model\.termDailyProduction\}/);
-  // O gráfico mostra Serviços e VCG como barras separadas; o total soma os
-  // dois num card de estatística abaixo, não numa terceira barra.
-  assert.match(panel, /dataKey="services"/);
-  assert.match(panel, /dataKey="vcg"/);
-  assert.match(panel, /\{brNumber\(model\.termsProduced\)\}/);
-  assert.doesNotMatch(panel, /formatter=\{\(value: number\)/);
-  assert.doesNotMatch(panel, /<table/);
+  // A tabela mostra Serviços e VCG em colunas separadas; o total do período é
+  // a soma dos dois, vinda do card.
+  assert.match(panel, /services: model\.termServices/);
+  assert.match(panel, /vcg: model\.termVcg/);
+  assert.match(panel, /total: model\.termsProduced/);
+  assert.doesNotMatch(panel, /<BarChart|ResponsiveContainer/);
+});
+
+test("termos por frente de serviço somam os mesmos casos do card Termos aplicados", () => {
+  // A tabela da aba e a do PDF saem do mesmo campo do modelo, calculado sobre
+  // os mesmos termCases do card.
+  const start = dashboard.indexOf("const termDailyProductionMap = new Map<");
+  const bloco = dashboard.slice(start, dashboard.indexOf("const termCasesFromReference", start));
+  assert.match(bloco, /groupTermsByServiceFront\(termCases\.map\(\(row\) => row\.team\)\)/);
+  assert.match(dashboard, /const appliedTotal = termCases\.length;/);
+  assert.match(dashboard, /termsByServiceFront,\n\s+termsUnmappedTeams,/);
+  const panelStart = dashboard.indexOf('title="Termos aplicados por frente de serviço"');
+  const panel = dashboard.slice(panelStart, dashboard.indexOf("</Panel>", panelStart));
+  assert.match(panel, /model\.termsByServiceFront\.map/);
+  assert.match(panel, /brNumber\(model\.termsProduced\)/);
+  assert.match(panel, /model\.termsUnmappedTeams/);
 });
 
 test("resposta vazia em coluna ativa não libera fallback, preservando arquivos antigos", () => {

@@ -450,6 +450,19 @@ faz o faturável passar a ter duas cidades — e a dedução automática de cida
   status Aguardando comparecimento ou Sem Status, e sem motivo de isenção —
   é a mesma regra do rótulo "Faturável" exibido na fila de ação, mas contando
   a fila inteira em vez de só as primeiras 15 linhas mostradas na tabela.
+- **Produção diária por frente**: tabela com uma linha por dia (Serviços, VCG
+  e Total), os totais do card e a meta diária de cada frente (meta do mês ÷
+  dias úteis). O dia que atinge a meta da frente aparece em verde. Vendas e
+  Implantação usam a mesma tabela — antes eram gráficos de colunas.
+- **Termos aplicados por frente de serviço**: abre os termos do card "Termos
+  aplicados" pela frente da equipe que os aplicou (Fiscalização, Corte -
+  Religa, Pós Corte, Recuperação de Cortados, Serviços - Comerciais, Cobrança,
+  VCG Rio Bonito…). A regra é a do projeto Pós-Corte (aba "Frente de
+  Serviço"): a Nomenclatura é o **prefixo do `Recurso`**, sem diferenciar caixa,
+  e o prefixo mais longo vence. A tabela está em `lib/service-fronts.ts`
+  (52 prefixos). Equipe sem prefixo cadastrado fica em **Não mapeada** — o
+  painel não inventa frente — e é listada abaixo da tabela, para quem for
+  acrescentar o prefixo. As linhas sempre somam os termos aplicados do período.
 - **Previsão de faturamento**: estimativa, não valor já faturado. Multiplica
   a quantidade de Faturáveis pelo valor médio faturado por termo no período
   (total faturado das aplicações ÷ quantidade de termos faturados). Termos
@@ -488,7 +501,8 @@ faz o faturável passar a ter duas cidades — e a dedução automática de cida
    estimado, ganho possível na conversão VCG, plano de ação priorizado e
    cidades abaixo da média de vendas.
 3. **Venda & implantação**: canais, cidades, faturamento e SLA.
-4. **Termos**: produção, situação, prazo e fila de ação.
+4. **Termos**: produção diária em tabela, termos por frente de serviço,
+   situação, prazo e fila de ação.
 5. **VCG**: produtividade, resultados e efetividade por equipe.
 6. **Auditoria**: arquivos, linhas, duplicidades e registros inválidos —
    acesso pelo botão discreto ao lado das exportações, fora da navegação

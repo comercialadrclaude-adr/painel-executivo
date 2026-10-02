@@ -1,0 +1,105 @@
+// Frente de serviço de cada equipe. A mesma tabela do projeto Pós-Corte
+// (aba "Frente de Serviço", planilha de amostra de 29/09/2026): a
+// Nomenclatura é o PREFIXO do campo Recurso da atividade e a Frente é o nome
+// exibido. A comparação ignora caixa e, havendo mais de um prefixo que casa,
+// vale o mais longo. Sem correspondência a equipe fica em "Não mapeada" — o
+// painel não inventa frente; para classificar uma equipe nova, acrescente o
+// prefixo aqui.
+
+export const NOT_MAPPED_FRONT = "Não mapeada";
+
+const SERVICE_FRONT_TABLE: [string, string][] = [
+  ["RIOCOBIN", "Cobrança"],
+  ["RIOCERIN", "Corte - Religa"],
+  ["RIOCERLG", "Corte - Religa"],
+  ["RIOCERB1", "Corte - Religa B1"],
+  ["RIOEGCIN", "Esgoto"],
+  ["RIOEGCTIN", "Esgoto"],
+  ["RIOEGCTL", "Esgoto"],
+  ["RIOEGCTLG", "Esgoto"],
+  ["RIOCSSIN", "Fiscalização"],
+  ["RIOFSCIN", "Fiscalização"],
+  ["RIOFSCLG", "Fiscalização"],
+  ["RIOFSCB1", "Fiscalização B1"],
+  ["RIOLTRIN", "Leitura"],
+  ["RIOLTRLG", "Leitura"],
+  ["RIOLTRLIN", "Leitura"],
+  ["RIOLTRLL", "Leitura"],
+  ["RIOLTRLLG", "Leitura"],
+  ["RIOLTRLLIN", "Leitura"],
+  ["RIOMLTIN", "Manutenção"],
+  ["RIOMLTLG", "Manutenção"],
+  ["RIOMLTTIN", "Manutenção"],
+  ["RIOMLTTL", "Manutenção"],
+  ["RIOMLTTLG", "Manutenção"],
+  ["RIOMNTIN", "Manutenção"],
+  ["RIOMNTLG", "Manutenção"],
+  ["RIOCPATL", "Operação"],
+  ["RIOOPEIN", "Operação"],
+  ["RIOOPELG", "Operação"],
+  ["RIOOVAIN", "Operação"],
+  ["RIOPAVIN", "Pavimentação"],
+  ["RIOPAVLG", "Pavimentação"],
+  ["RIOPAVTIN", "Pavimentação"],
+  ["RIOPAVTL", "Pavimentação"],
+  ["RIOPAVTLG", "Pavimentação"],
+  ["RIOPCRIN", "Pós Corte"],
+  ["RIOPCRTIN", "Pós Corte"],
+  ["RIORECIN", "Recadastro"],
+  ["RIORECLG", "Recadastro"],
+  ["RIOPCRNT", "Recuperação de Cortados"],
+  ["RIOCOMIN", "Serviços - Comerciais"],
+  ["RIOCPAIN", "Serviços"],
+  ["RIOCPATIN", "Serviços"],
+  ["RIOPROIN", "Serviços"],
+  ["RIOCSSLG", "Setorizada"],
+  ["RIOSETIN", "Setorizada"],
+  ["RIOSETLG", "Setorizada"],
+  ["RIOSETLT", "Setorizada"],
+  ["RIOSETNT", "Setorizada"],
+  ["RIOSETB2", "Setorizada B2"],
+  ["RIOVCGEXTIN", "VCG Rio Bonito"],
+  ["RIOVCGVARTIN", "VCG Rio Bonito"],
+  ["RIOVENIN", "Venda"],
+];
+
+// Do prefixo mais longo para o mais curto: o primeiro que casa vence.
+const SERVICE_FRONT_PREFIXES = [...SERVICE_FRONT_TABLE].sort(
+  (a, b) => b[0].length - a[0].length || (a[0] < b[0] ? -1 : 1),
+);
+
+export function serviceFrontForTeam(team: string) {
+  const resource = String(team ?? "").trim().toUpperCase();
+  if (resource)
+    for (const [prefix, front] of SERVICE_FRONT_PREFIXES)
+      if (resource.startsWith(prefix)) return front;
+  return NOT_MAPPED_FRONT;
+}
+
+export type TermsByServiceFront = {
+  name: string;
+  count: number;
+};
+
+// Conta uma equipe por termo aplicado. As linhas somam exatamente a
+// quantidade de termos recebida: nenhuma equipe sai da conta, as sem frente
+// ficam juntas em "Não mapeada" (sempre por último) e vêm listadas à parte
+// para quem precisar acrescentar o prefixo.
+export function groupTermsByServiceFront(teams: string[]) {
+  const counts = new Map<string, number>();
+  const unmappedTeams = new Set<string>();
+  teams.forEach((team) => {
+    const front = serviceFrontForTeam(team);
+    counts.set(front, (counts.get(front) ?? 0) + 1);
+    if (front === NOT_MAPPED_FRONT)
+      unmappedTeams.add(String(team ?? "").trim() || "sem equipe");
+  });
+  const fronts: TermsByServiceFront[] = [...counts]
+    .map(([name, count]) => ({ name, count }))
+    .sort((a, b) => {
+      if ((a.name === NOT_MAPPED_FRONT) !== (b.name === NOT_MAPPED_FRONT))
+        return a.name === NOT_MAPPED_FRONT ? 1 : -1;
+      return b.count - a.count || a.name.localeCompare(b.name, "pt-BR");
+    });
+  return { fronts, unmappedTeams: [...unmappedTeams].sort() };
+}

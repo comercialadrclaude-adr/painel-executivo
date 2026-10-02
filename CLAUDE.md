@@ -23,8 +23,13 @@ sai da máquina. O site fica hospedado na Cloudflare Workers.
 - **PDF**: é um HTML montado em `lib/summary-report.ts`
   (`buildSummaryReportHtml`), mostrado numa prévia por
   `lib/print-dashboard.ts`, em A4 retrato. Todo texto vindo das planilhas
-  passa por `escapeHtml`. Os gráficos do PDF são SVG desenhados ali mesmo.
-- **Gráficos do painel**: Recharts.
+  passa por `escapeHtml`. O PDF não tem gráficos: a produção por dia é
+  tabela, igual à do painel (`DailyGoalTable`).
+- **Frente de serviço dos termos**: `lib/service-fronts.ts`, a mesma tabela
+  Nomenclatura → Frente do repositório `analistafjp-design/pos-corte`
+  (prefixo do `Recurso`, o mais longo vence). Equipe sem prefixo fica em
+  "Não mapeada".
+- **Gráficos do painel**: Recharts (os "por dia" viraram tabela).
 - **SheetJS**: vendorizado em `public/vendor/xlsx.full.min.js`.
 
 ## Regras permanentes do usuário
@@ -113,11 +118,16 @@ sai da máquina. O site fica hospedado na Cloudflare Workers.
 - **Meta diária** = meta do mês da frente ÷ dias úteis do mês (segunda a
   sexta). Há uma linha por frente (Comercial/Serviços e VCG). A frente sem
   meta fica sem linha.
-- **PDF**, nesta ordem:
-  1. Resultado (realizado, Meta, Falta e Falta %)
-  2. Evolução diária e meta
-  3. Faturamento (valor TOTAL faturado, não só o do mês)
-  4. Cadastro e Venda VCG
-  5. Oportunidades e plano de ação
+- **PDF**, um bloco por serviço, nesta ordem:
+  1. **Vendas**: Resultado (realizado por frente, Meta, A Realizar e A Realizar
+     %) + Vendas por dia (tabela)
+  2. **Implantações**: Resultado + Implantações por dia + Faturamento (valor
+     TOTAL faturado, não só o do mês) + Situação das implantações
+  3. **Termos**: Resultado + Termos aplicados por dia + Termos aplicados por
+     frente de serviço + Faturamento (valor total faturado)
+  4. **Cadastro e Venda VCG** (sem a tabela de Equipes)
+  5. **Oportunidades e plano de ação**
 
-  Cada seção fica num quadro com borda e cor própria.
+  No PDF a palavra é **A Realizar**, nunca "Falta". Cada bloco fica num quadro
+  com borda e cor própria e nunca é cortado entre duas páginas; num mês cheio o
+  PDF fecha em 2 páginas A4.

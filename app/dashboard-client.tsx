@@ -43,7 +43,6 @@ import {
   LabelList,
   Legend,
   Line,
-  ReferenceLine,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -71,6 +70,7 @@ import {
 } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { openPrintPreview } from "@/lib/print-dashboard";
+import { groupTermsByServiceFront } from "@/lib/service-fronts";
 import {
   buildSummaryReportHtml,
   type SummaryReportData,
@@ -3532,109 +3532,11 @@ function FrontSplit({
     </div>
   );
 }
-// As linhas tracejadas da meta diária, comuns aos três gráficos de produção:
-// uma por frente, na cor da coluna da frente, para cada coluna ser comparada
-// com a sua própria meta.
-function dailyGoalLines(
-  goals: FrontDailyGoals,
-  servicesLabel: string,
-  vcgLabel: string,
-) {
-  const lines = [
-    {
-      key: "services",
-      goal: goals.services,
-      label: servicesLabel,
-      stroke: "#0B3B66",
-      position: "insideTopLeft",
-    },
-    {
-      key: "vcg",
-      goal: goals.vcg,
-      label: vcgLabel,
-      stroke: "#047857",
-      position: "insideTopRight",
-    },
-    {
-      key: "total",
-      goal: goals.total,
-      label: "Total",
-      stroke: "#DC2626",
-      position: "insideTopRight",
-    },
-  ] as const;
-  return lines.flatMap(({ key, goal, label, stroke, position }) =>
-    goal !== null
-      ? [
-          <ReferenceLine
-            key={key}
-            y={goal}
-            stroke={stroke}
-            strokeDasharray="6 4"
-            strokeWidth={2}
-            ifOverflow="extendDomain"
-            label={{
-              value: `Meta diária ${label}: ${brDecimal(goal)}`,
-              position,
-              fill: stroke,
-              fontSize: 11,
-              fontWeight: 400,
-            }}
-          />,
-        ]
-      : [],
-  );
-}
-function DailyGoalFooter({
-  servicesLabel,
-  vcgLabel,
-  goals,
-  totals,
-}: {
-  servicesLabel: string;
-  vcgLabel: string;
-  goals: FrontDailyGoals;
-  totals: { services: number; vcg: number; total: number };
-}) {
-  const goalText = (goal: number | null) =>
-    goal !== null ? `${brDecimal(goal)}/dia` : "sem meta";
-  return (
-    <div className="mt-3 grid grid-cols-3 gap-2 border-t border-slate-200 pt-3 text-center">
-      <div>
-        <p className="text-xs text-slate-500">{servicesLabel}</p>
-        <p className="text-lg font-bold text-[#146B88]">
-          {brNumber(totals.services)}
-        </p>
-        <p className="text-[11px] font-semibold text-[#0B3B66]">
-          Meta {goalText(goals.services)}
-        </p>
-      </div>
-      <div>
-        <p className="text-xs text-slate-500">{vcgLabel}</p>
-        <p className="text-lg font-bold text-emerald-600">
-          {brNumber(totals.vcg)}
-        </p>
-        <p className="text-[11px] font-semibold text-emerald-700">
-          Meta {goalText(goals.vcg)}
-        </p>
-      </div>
-      <div>
-        <p className="text-xs text-slate-500">Total</p>
-        <p className="text-lg font-bold text-[#0B3B66]">
-          {brNumber(totals.total)}
-        </p>
-        {goals.total !== null ? (
-          <p className="text-[11px] font-semibold text-red-700">
-            Meta {goalText(goals.total)}
-          </p>
-        ) : null}
-      </div>
-    </div>
-  );
-}
-// Realizado por dia, uma coluna para cada frente lado a lado — cada coluna se
-// compara com a linha de meta diária da sua frente.
-function DailyGoalChart({
+// Realizado por dia em tabela: uma coluna para cada frente, o total do dia, os
+// totais do card e a meta diária de cada frente (meta do mês ÷ dias úteis).
+// O dia que atinge a meta da sua frente fica em verde — o que antes era a
+// coluna passando da linha tracejada.
+function DailyGoalTable({
   data,
   servicesLabel,
   vcgLabel,
@@ -3647,78 +3549,106 @@ function DailyGoalChart({
   dailyGoals: FrontDailyGoals;
   totals: { services: number; vcg: number; total: number };
 }) {
+  const goalText = (goal: number | null) =>
+    goal !== null ? brDecimal(goal) : "Sem meta";
+  const valueCell = (value: number, goal: number | null) => {
+    const reached = goal !== null && value >= goal;
+    return (
+      <td
+        className={`px-2 py-1.5 sm:px-3 text-right tabular-nums ${
+          reached
+            ? "bg-emerald-50 font-bold text-emerald-700"
+            : value === 0
+              ? "text-slate-400"
+              : "text-slate-800"
+        }`}
+        title={reached ? "Atingiu a meta diária" : undefined}
+      >
+        {brNumber(value)}
+      </td>
+    );
+  };
+  const headClass =
+    "sticky top-0 z-10 bg-slate-50 px-2 py-2 text-xs font-semibold sm:px-3";
   return (
     <>
-      <div className="h-[280px] w-full sm:h-[320px]">
-        <ResponsiveContainer width="100%" height="100%">
-          <BarChart
-            data={data}
-            margin={{ top: 16, right: 8, left: -18, bottom: 0 }}
-            barGap={4}
-            barCategoryGap="22%"
-          >
-            <CartesianGrid strokeDasharray="3 3" vertical={false} />
-            <XAxis
-              dataKey="day"
-              tickFormatter={(value) => {
-                const day = String(value);
-                return `${day.slice(8, 10)}/${day.slice(5, 7)}`;
-              }}
-              minTickGap={18}
-              tickLine={false}
-              axisLine={false}
-            />
-            <YAxis allowDecimals={false} tickLine={false} axisLine={false} />
-            <Tooltip
-              labelFormatter={(value) => dateLabel(parseDate(String(value)))}
-              formatter={(value, name) => [brNumber(Number(value)), name]}
-              cursor={{ fill: "#E2E8F0", opacity: 0.45 }}
-            />
-            <Legend verticalAlign="top" align="right" iconType="circle" />
-            <Bar
-              isAnimationActive={false}
-              dataKey="services"
-              name={servicesLabel}
-              fill="#146B88"
-              radius={[5, 5, 0, 0]}
-              maxBarSize={44}
-            >
-              <LabelList
-                dataKey="services"
-                position="top"
-                formatter={(value) =>
-                  Number(value) > 0 ? brNumber(Number(value)) : ""
-                }
-                className="fill-[#146B88] text-[10px] font-bold"
-              />
-            </Bar>
-            <Bar
-              isAnimationActive={false}
-              dataKey="vcg"
-              name={vcgLabel}
-              fill="#10B981"
-              radius={[5, 5, 0, 0]}
-              maxBarSize={44}
-            >
-              <LabelList
-                dataKey="vcg"
-                position="top"
-                formatter={(value) =>
-                  Number(value) > 0 ? brNumber(Number(value)) : ""
-                }
-                className="fill-emerald-700 text-[10px] font-bold"
-              />
-            </Bar>
-            {dailyGoalLines(dailyGoals, servicesLabel, vcgLabel)}
-          </BarChart>
-        </ResponsiveContainer>
+      <div className="max-h-[440px] overflow-auto rounded-lg border border-slate-200">
+        <table className="w-full min-w-[300px] border-collapse text-sm">
+          <thead>
+            <tr>
+              <th className={`${headClass} text-left text-slate-600`}>Data</th>
+              <th className={`${headClass} text-right text-[#146B88]`}>
+                {servicesLabel}
+              </th>
+              <th className={`${headClass} text-right text-emerald-700`}>
+                {vcgLabel}
+              </th>
+              <th className={`${headClass} text-right text-[#0B3B66]`}>
+                Total
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr className="border-t border-slate-200 bg-slate-50/70 font-bold">
+              <td className="px-2 py-1.5 sm:px-3 text-left text-slate-700">
+                Total do período
+              </td>
+              <td className="px-2 py-1.5 sm:px-3 text-right text-[#146B88] tabular-nums">
+                {brNumber(totals.services)}
+              </td>
+              <td className="px-2 py-1.5 sm:px-3 text-right text-emerald-700 tabular-nums">
+                {brNumber(totals.vcg)}
+              </td>
+              <td className="px-2 py-1.5 sm:px-3 text-right text-[#0B3B66] tabular-nums">
+                {brNumber(totals.total)}
+              </td>
+            </tr>
+            <tr className="border-t border-slate-200 bg-slate-50/70 text-xs font-semibold">
+              <td className="px-2 py-1.5 sm:px-3 text-left text-slate-600">
+                Meta diária
+              </td>
+              <td className="px-2 py-1.5 sm:px-3 text-right text-[#0B3B66] tabular-nums">
+                {goalText(dailyGoals.services)}
+              </td>
+              <td className="px-2 py-1.5 sm:px-3 text-right text-emerald-700 tabular-nums">
+                {goalText(dailyGoals.vcg)}
+              </td>
+              <td className="px-2 py-1.5 sm:px-3 text-right text-red-700 tabular-nums">
+                {dailyGoals.total !== null ? brDecimal(dailyGoals.total) : "—"}
+              </td>
+            </tr>
+            {data.map((row) => {
+              const date = parseDate(row.day);
+              return (
+                <tr key={row.day} className="border-t border-slate-100">
+                  <td className="px-2 py-1.5 sm:px-3 text-left text-slate-700">
+                    {dateLabel(date)}
+                    <span className="ml-2 hidden text-[11px] text-slate-400 sm:inline">
+                      {date?.toLocaleDateString("pt-BR", { weekday: "short" })}
+                    </span>
+                  </td>
+                  {valueCell(row.services, dailyGoals.services)}
+                  {valueCell(row.vcg, dailyGoals.vcg)}
+                  {valueCell(row.total, dailyGoals.total)}
+                </tr>
+              );
+            })}
+            {data.length ? null : (
+              <tr className="border-t border-slate-100">
+                <td
+                  colSpan={4}
+                  className="px-2 py-4 text-center sm:px-3 text-sm text-slate-500"
+                >
+                  Sem produção no período.
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
       </div>
-      <DailyGoalFooter
-        servicesLabel={servicesLabel}
-        vcgLabel={vcgLabel}
-        goals={dailyGoals}
-        totals={totals}
-      />
+      <p className="mt-2 text-[11px] text-slate-500">
+        Em verde: dia em que a frente atingiu a meta diária.
+      </p>
     </>
   );
 }
@@ -6691,6 +6621,10 @@ export default function DashboardClient() {
     const termDailyProduction = [...termDailyProductionMap.values()]
       .sort((a, b) => a.day.localeCompare(b.day))
       .map((row) => ({ ...row, total: row.services + row.vcg }));
+    // Os termos do card, abertos pela frente de serviço da equipe que os
+    // aplicou: as linhas somam sempre o card "Termos aplicados".
+    const { fronts: termsByServiceFront, unmappedTeams: termsUnmappedTeams } =
+      groupTermsByServiceFront(termCases.map((row) => row.team));
     // Quantos casos vieram da fonte histórica oficial de jan/26 a ago/26.
     // Mostrado na Auditoria para deixar explícita a divisão de origem.
     const termCasesFromReference = termCasesAllPeriods.filter(
@@ -7160,6 +7094,8 @@ export default function DashboardClient() {
       termVcg: appliedVcg,
       termsProduced: appliedTotal,
       termDailyProduction,
+      termsByServiceFront,
+      termsUnmappedTeams,
       salesDailyProduction,
       implantationDailyProduction,
       dailyGoals,
@@ -7513,7 +7449,7 @@ export default function DashboardClient() {
   }
 
   // O PDF é um resumo de números: os mesmos campos da tela, uma vez cada,
-  // sem gráficos e sem as listas de casos (essas ficam no Excel).
+  // em tabelas, sem gráficos e sem as listas de casos (essas ficam no Excel).
   function summaryReportData(): SummaryReportData {
     const includesFront = (name: "Serviços" | "VCG") =>
       front === "all" || (name === "VCG") === front.includes("VCG");
@@ -7581,6 +7517,8 @@ export default function DashboardClient() {
         termsValue: model.termDashboardNegotiatedValue,
         termsCount: model.termDashboardBilledInPeriod,
       },
+      termsByFront: model.termsByServiceFront,
+      termsUnmappedTeams: model.termsUnmappedTeams,
       implantationFronts: [
         {
           name: "Serviços" as const,
@@ -7609,12 +7547,6 @@ export default function DashboardClient() {
         billed: model.vcgFaturableBilled,
         social: model.vcgFaturableSocial,
         backlog: model.vcgFaturableBacklog,
-        teams: model.teams.map((team) => ({
-          name: team.team,
-          visited: team.visited,
-          results: team.results,
-          effectiveness: team.effectiveness,
-        })),
       },
       insights: {
         recoverableCases: revenueInsights.recoverableCases,
@@ -10152,9 +10084,9 @@ export default function DashboardClient() {
               </div>
               <Panel
                 title="Vendas por dia"
-                subtitle="Venda Comercial + Faturável realizada em cada dia · linhas tracejadas: meta diária de cada frente (meta do mês ÷ dias úteis)"
+                subtitle="Venda Comercial + Faturável realizada em cada dia · meta diária de cada frente (meta do mês ÷ dias úteis)"
               >
-                <DailyGoalChart
+                <DailyGoalTable
                   data={model.salesDailyProduction}
                   servicesLabel="Comercial"
                   vcgLabel="Faturável"
@@ -10434,9 +10366,9 @@ export default function DashboardClient() {
               </div>
               <Panel
                 title="Implantações por dia"
-                subtitle="Matrícula distinta implantada em cada dia, Serviços + VCG · linhas tracejadas: meta diária de cada frente (meta do mês ÷ dias úteis)"
+                subtitle="Matrícula distinta implantada em cada dia, Serviços + VCG · meta diária de cada frente (meta do mês ÷ dias úteis)"
               >
-                <DailyGoalChart
+                <DailyGoalTable
                   data={model.implantationDailyProduction}
                   servicesLabel="Serviços"
                   vcgLabel="VCG"
@@ -11412,120 +11344,99 @@ export default function DashboardClient() {
                 </div>
                 <Panel
                   title="Produção diária por frente"
-                  subtitle="Evolução dos termos aplicados no período · linhas tracejadas: meta diária de cada frente (meta do mês ÷ dias úteis)"
+                  subtitle="Termos aplicados em cada dia do período · meta diária de cada frente (meta do mês ÷ dias úteis)"
                 >
-                  <div className="h-[280px] w-full sm:h-[320px]">
-                    <ResponsiveContainer width="100%" height="100%">
-                      <BarChart
-                        data={model.termDailyProduction}
-                        margin={{ top: 16, right: 8, left: -18, bottom: 0 }}
-                        barGap={4}
-                        barCategoryGap="22%"
-                      >
-                        <CartesianGrid strokeDasharray="3 3" vertical={false} />
-                        <XAxis
-                          dataKey="day"
-                          tickFormatter={(value) => {
-                            const day = String(value);
-                            return `${day.slice(8, 10)}/${day.slice(5, 7)}`;
-                          }}
-                          minTickGap={18}
-                          tickLine={false}
-                          axisLine={false}
-                          label={{
-                            value: "Data",
-                            position: "insideBottomRight",
-                            offset: -2,
-                          }}
-                        />
-                        <YAxis
-                          allowDecimals={false}
-                          tickLine={false}
-                          axisLine={false}
-                        />
-                        <Tooltip
-                          labelFormatter={(value) =>
-                            dateLabel(parseDate(String(value)))
-                          }
-                          formatter={(value, name) => [
-                            brNumber(Number(value)),
-                            name,
-                          ]}
-                          cursor={{ fill: "#E2E8F0", opacity: 0.45 }}
-                        />
-                        <Legend
-                          verticalAlign="top"
-                          align="right"
-                          iconType="circle"
-                        />
-                        <Bar
-                          dataKey="services"
-                          name="Serviços"
-                          fill="#146B88"
-                          radius={[5, 5, 0, 0]}
-                          maxBarSize={44}
-                        >
-                          <LabelList
-                            dataKey="services"
-                            position="top"
-                            formatter={(value) =>
-                              Number(value) > 0 ? brNumber(Number(value)) : ""
-                            }
-                            className="fill-[#146B88] text-[10px] font-bold"
+                  <DailyGoalTable
+                    data={model.termDailyProduction}
+                    servicesLabel="Serviços"
+                    vcgLabel="VCG"
+                    dailyGoals={model.dailyGoals.termos}
+                    totals={{
+                      services: model.termServices,
+                      vcg: model.termVcg,
+                      total: model.termsProduced,
+                    }}
+                  />
+                </Panel>
+                <Panel
+                  title="Termos aplicados por frente de serviço"
+                  subtitle="Frente da equipe que aplicou o termo (prefixo do Recurso) · as linhas somam os Termos aplicados do período"
+                >
+                  <div className="overflow-x-auto rounded-lg border border-slate-200">
+                    <table className="w-full min-w-[300px] border-collapse text-sm">
+                      <thead>
+                        <tr className="bg-slate-50 text-xs font-semibold text-slate-600">
+                          <th className="px-2 py-2 text-left sm:px-3">Frente</th>
+                          <th className="px-2 py-2 text-right sm:px-3">Termos</th>
+                          <th className="px-2 py-2 text-right sm:px-3">% do total</th>
+                          <th
+                            className="hidden w-[34%] px-3 py-2 sm:table-cell"
+                            aria-hidden="true"
                           />
-                        </Bar>
-                        <Bar
-                          dataKey="vcg"
-                          name="VCG"
-                          fill="#10B981"
-                          radius={[5, 5, 0, 0]}
-                          maxBarSize={44}
-                        >
-                          <LabelList
-                            dataKey="vcg"
-                            position="top"
-                            formatter={(value) =>
-                              Number(value) > 0 ? brNumber(Number(value)) : ""
-                            }
-                            className="fill-emerald-700 text-[10px] font-bold"
-                          />
-                        </Bar>
-                        {dailyGoalLines(model.dailyGoals.termos, "Serviços", "VCG")}
-                      </BarChart>
-                    </ResponsiveContainer>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {model.termsByServiceFront.map((item) => (
+                          <tr key={item.name} className="border-t border-slate-100">
+                            <td className="px-2 py-1.5 sm:px-3 text-left text-slate-800">
+                              {item.name}
+                            </td>
+                            <td className="px-2 py-1.5 sm:px-3 text-right font-semibold text-[#0B3B66] tabular-nums">
+                              {brNumber(item.count)}
+                            </td>
+                            <td className="px-2 py-1.5 sm:px-3 text-right text-slate-600 tabular-nums">
+                              {model.termsProduced
+                                ? `${brDecimal((item.count / model.termsProduced) * 100)}%`
+                                : "—"}
+                            </td>
+                            <td
+                              className="hidden px-3 py-1.5 sm:table-cell"
+                              aria-hidden="true"
+                            >
+                              <div className="h-2 rounded-full bg-slate-100">
+                                <div
+                                  className="h-2 rounded-full bg-[#1F4E79]"
+                                  style={{
+                                    width: `${
+                                      model.termsProduced
+                                        ? (item.count / model.termsProduced) * 100
+                                        : 0
+                                    }%`,
+                                  }}
+                                />
+                              </div>
+                            </td>
+                          </tr>
+                        ))}
+                        {model.termsByServiceFront.length ? null : (
+                          <tr className="border-t border-slate-100">
+                            <td
+                              colSpan={4}
+                              className="px-2 py-4 text-center text-sm text-slate-500 sm:px-3"
+                            >
+                              Sem termos aplicados no período.
+                            </td>
+                          </tr>
+                        )}
+                        <tr className="border-t-2 border-slate-300 bg-slate-50/70 font-bold">
+                          <td className="px-2 py-1.5 sm:px-3 text-left">Total</td>
+                          <td className="px-2 py-1.5 sm:px-3 text-right text-[#0B3B66] tabular-nums">
+                            {brNumber(model.termsProduced)}
+                          </td>
+                          <td className="px-2 py-1.5 sm:px-3 text-right tabular-nums">
+                            {model.termsProduced ? "100,0%" : "—"}
+                          </td>
+                          <td className="hidden sm:table-cell" />
+                        </tr>
+                      </tbody>
+                    </table>
                   </div>
-                  <div className="mt-3 grid grid-cols-3 gap-2 border-t border-slate-200 pt-3 text-center">
-                    <div>
-                      <p className="text-xs text-slate-500">Serviços</p>
-                      <p className="text-lg font-bold text-[#146B88]">
-                        {brNumber(model.termServices)}
-                      </p>
-                      <p className="text-[11px] font-semibold text-[#0B3B66]">
-                        Meta{" "}
-                        {model.dailyGoals.termos.services !== null
-                          ? `${brDecimal(model.dailyGoals.termos.services)}/dia`
-                          : "sem meta"}
-                      </p>
-                    </div>
-                    <div>
-                      <p className="text-xs text-slate-500">VCG</p>
-                      <p className="text-lg font-bold text-emerald-600">
-                        {brNumber(model.termVcg)}
-                      </p>
-                      <p className="text-[11px] font-semibold text-emerald-700">
-                        Meta{" "}
-                        {model.dailyGoals.termos.vcg !== null
-                          ? `${brDecimal(model.dailyGoals.termos.vcg)}/dia`
-                          : "sem meta"}
-                      </p>
-                    </div>
-                    <div>
-                      <p className="text-xs text-slate-500">Total</p>
-                      <p className="text-lg font-bold text-[#0B3B66]">
-                        {brNumber(model.termsProduced)}
-                      </p>
-                    </div>
-                  </div>
+                  {model.termsUnmappedTeams.length ? (
+                    <p className="mt-2 text-xs leading-relaxed text-slate-500">
+                      Equipes sem frente cadastrada (ficam em “Não mapeada”):{" "}
+                      {model.termsUnmappedTeams.join(", ")}.
+                    </p>
+                  ) : null}
                 </Panel>
               </section>
 
