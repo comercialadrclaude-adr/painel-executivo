@@ -82,6 +82,7 @@ import {
   buildSummaryReportHtml,
   type SummaryReportData,
 } from "@/lib/summary-report";
+import { buildSummaryText } from "@/lib/summary-text";
 
 declare global {
   interface Window {
@@ -3374,67 +3375,6 @@ const brGoalPercent = (value: number) =>
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   })}%`;
-
-type ExecutiveSummaryData = {
-  commercial: number;
-  vcgSales: number;
-  salesTotal: number;
-  otherSales: number;
-  implServices: number;
-  implVcg: number;
-  implantationTotal: number;
-  realizedBilled: number;
-  realizedBilledValue: number;
-  billedValue: number;
-  socialServices: number;
-  socialVcg: number;
-  realizedSocial: number;
-  termServices: number;
-  termVcg: number;
-  termsProduced: number;
-  termDashboardNegotiated: number;
-  termDashboardAppliedBilledValue: number;
-  termDashboardBilledInPeriod: number;
-  termDashboardNegotiatedValue: number;
-};
-// Texto no formato que a equipe já compartilha manualmente todo dia num grupo
-// (WhatsApp) junto com o PDF exportado — os *asteriscos* e _sublinhados_ são a
-// formatação de negrito/itálico do próprio WhatsApp, não Markdown genérico.
-// Cada indicador usa exatamente os mesmos campos de `model` já exibidos nos
-// cards da tela, então o texto sempre bate com o que está no painel no
-// momento em que é gerado (dias/mês/cidade/frente conforme os filtros ativos).
-function buildExecutiveSummaryText(
-  data: ExecutiveSummaryData,
-  periodLabel: string,
-) {
-  return [
-    "*ACOMPANHAMENTO EXECUTIVO*",
-    `_${new Date().toLocaleDateString("pt-BR")} · ${periodLabel}_`,
-    "",
-    `*Vendas Comercial:* ${brNumber(data.commercial)}`,
-    `*Vendas VCG:* ${brNumber(data.vcgSales)}`,
-    `*Total Vendas:* ${brNumber(data.salesTotal)}`,
-    `*Vendas Outros Canais:* ${brNumber(data.otherSales)}`,
-    "",
-    `*Implantações Serviços:* ${brNumber(data.implServices)}`,
-    `*Implantações VCG:* ${brNumber(data.implVcg)}`,
-    `*Total Implantações:* ${brNumber(data.implantationTotal)}`,
-    `*Implantações Faturadas:* ${brNumber(data.realizedBilled)}`,
-    `*Valor Faturado Neste Mês:* ${brCurrency(data.realizedBilledValue)}`,
-    `*Valor Total Faturado:* ${brCurrency(data.billedValue)}`,
-    `*Social Serviços:* ${brNumber(data.socialServices)}`,
-    `*Social VCG:* ${brNumber(data.socialVcg)}`,
-    `*Total Social:* ${brNumber(data.realizedSocial)}`,
-    "",
-    `*Termos Serviços:* ${brNumber(data.termServices)}`,
-    `*Termos VCG:* ${brNumber(data.termVcg)}`,
-    `*Total Termos:* ${brNumber(data.termsProduced)}`,
-    `*Termos Faturados Deste Mês:* ${brNumber(data.termDashboardNegotiated)}`,
-    `*Valor Faturado Deste Mês:* ${brCurrency(data.termDashboardAppliedBilledValue)}`,
-    `*Total Termos Faturados:* ${brNumber(data.termDashboardBilledInPeriod)}`,
-    `*Valor Total Faturado:* ${brCurrency(data.termDashboardNegotiatedValue)}`,
-  ].join("\n");
-}
 
 function KpiCard({
   label,
@@ -7506,32 +7446,10 @@ export default function DashboardClient() {
     setFilterResetVersion((version) => version + 1);
   };
 
+  // O texto do resumo sai dos mesmos dados do PDF (summaryReportData): os dois
+  // têm os mesmos blocos e os mesmos números.
   function executiveSummaryText() {
-    return buildExecutiveSummaryText(
-      {
-        commercial: model.commercial,
-        vcgSales: model.vcgSales,
-        salesTotal: model.salesTotal,
-        otherSales: model.otherSales,
-        implServices: model.implServices,
-        implVcg: model.implVcg,
-        implantationTotal: model.implantationTotal,
-        realizedBilled: model.realizedBilled,
-        realizedBilledValue: model.realizedBilledValue,
-        billedValue: model.billedValue,
-        socialServices: model.realizedBillingServices.social,
-        socialVcg: model.realizedBillingVcg.social,
-        realizedSocial: model.realizedSocial,
-        termServices: model.termServices,
-        termVcg: model.termVcg,
-        termsProduced: model.termsProduced,
-        termDashboardNegotiated: model.termDashboardNegotiated,
-        termDashboardAppliedBilledValue: model.termDashboardAppliedBilledValue,
-        termDashboardBilledInPeriod: model.termDashboardBilledInPeriod,
-        termDashboardNegotiatedValue: model.termDashboardNegotiatedValue,
-      },
-      periodLabel,
-    );
+    return buildSummaryText(summaryReportData());
   }
 
   async function copyExecutiveSummary() {
@@ -7645,18 +7563,6 @@ export default function DashboardClient() {
         billed: model.vcgFaturableBilled,
         social: model.vcgFaturableSocial,
         backlog: model.vcgFaturableBacklog,
-      },
-      insights: {
-        recoverableCases: revenueInsights.recoverableCases,
-        recoverableRevenue: revenueInsights.recoverableRevenue,
-        conversionOpportunity: revenueInsights.conversionOpportunity,
-        conversionBestTeam: revenueInsights.conversionBestTeam,
-        actions: revenueInsights.actions.map((action) => ({
-          priority: action.priority,
-          title: action.title,
-          impact: action.impact,
-        })),
-        citiesBelowAverage: revenueInsights.citiesBelowAverage,
       },
     };
   }

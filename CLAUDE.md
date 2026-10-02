@@ -26,6 +26,10 @@ sai da máquina. O site fica hospedado na Cloudflare Workers.
   passa por `escapeHtml`. O PDF não tem gráficos: a produção por dia é uma
   matriz (dias nas colunas, uma linha por frente), igual à do painel
   (`DailyGoalMatrix`). As duas leem o mesmo modelo, `lib/daily-matrix.ts`.
+- **Copiar/Baixar Resumo** (texto do WhatsApp): a versão em texto do PDF, em
+  `lib/summary-text.ts`. Lê os mesmos dados do PDF (`summaryReportData()`), com os
+  mesmos blocos na mesma ordem, e usa os mesmos formatadores e a mesma conta da
+  meta (`lib/summary-format.ts`). Ao mudar um bloco do PDF, mude o do texto.
 - **Frente de serviço dos termos**: `lib/service-fronts.ts`, a mesma tabela
   Nomenclatura → Frente do repositório `analistafjp-design/pos-corte`
   (prefixo do `Recurso`, o mais longo vence). Equipe sem prefixo fica em
@@ -134,14 +138,15 @@ sai da máquina. O site fica hospedado na Cloudflare Workers.
   3. **Termos**: Resultado + Termos aplicados por dia + Termos aplicados por
      frente de serviço + Faturamento (valor total faturado)
   4. **Cadastro e Venda VCG** (sem a tabela de Equipes)
-  5. **Oportunidades e plano de ação**
+
+  O bloco "Oportunidades e plano de ação" **saiu do PDF** (a pedido). Ele segue
+  na aba Insights do painel e no Excel.
 
   No PDF a palavra é **A Realizar**, nunca "Falta". O **faturamento** de
   Implantações e de Termos é um cartão em destaque (valor grande, na cor do
   bloco). Cada bloco fica num quadro com borda e cor própria e nunca é cortado
   entre duas páginas. Com os dados reais de setembro/26 (22 dias úteis, 30 dias
-  com serviço) o PDF fecha em 2 páginas A4, com ~12 mm de folga na página 2;
-  qualquer acréscimo de altura pode empurrar "Oportunidades" para uma 3ª página.
+  com serviço) o PDF fecha em 2 páginas A4, com ~64 mm de folga na página 2.
   **Meça com dados reais**, não
   só com um exemplo curto (foi assim que uma versão anterior prometeu 2 páginas
   e saiu com 3).

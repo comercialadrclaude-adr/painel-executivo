@@ -484,6 +484,19 @@ faz o faturável passar a ter duas cidades — e a dedução automática de cida
   (52 prefixos). Equipe sem prefixo cadastrado fica em **Não mapeada** — o
   painel não inventa frente — e é listada abaixo da tabela, para quem for
   acrescentar o prefixo. As linhas sempre somam os termos aplicados do período.
+- **Copiar Resumo / Baixar Resumo** (texto para o grupo do WhatsApp, `.txt`): é a
+  versão em texto do PDF. Sai dos **mesmos dados do PDF** (`summaryReportData()`),
+  montado por `lib/summary-text.ts`, com os mesmos blocos na mesma ordem —
+  Vendas, Implantações, Termos e Cadastro e Venda VCG — e os mesmos formatos de número e a mesma conta da meta
+  (`lib/summary-format.ts`). Cada serviço traz o Resultado (realizado por
+  frente, Total, Meta e **A Realizar**), a **meta por dia útil** e o que é
+  próprio dele: Vendas, os **Outros canais** (fora do total); Implantações, o
+  **valor total faturado** e a situação por frente; Termos, os termos por frente
+  de serviço e o **valor total faturado**. No topo vão os filtros ativos (período,
+  cidade, frente). A matriz de produção por dia só existe no PDF e na tela. O
+  bloco "Oportunidades e plano de ação" saiu do PDF e, por isso, do texto; ele
+  segue na aba Insights e no Excel. O texto antigo, com "Faturado neste mês" e "Total Social" soltos, foi substituído
+  por este.
 - **Previsão de faturamento**: estimativa, não valor já faturado. Multiplica
   a quantidade de Faturáveis pelo valor médio faturado por termo no período
   (total faturado das aplicações ÷ quantidade de termos faturados). Termos

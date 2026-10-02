@@ -13,6 +13,7 @@ import {
   type DailyMatrixGoals,
   type DailyMatrixInput,
 } from "./daily-matrix";
+import { currency, decimal, missingToGoal, number, percent } from "./summary-format";
 
 export type SummaryFrontSplit = { services: number; vcg: number; total: number };
 
@@ -76,30 +77,7 @@ export type SummaryReportData = {
     // impedimento de Social. Faturadas + Social + Backlog = faturable.
     backlog: number;
   };
-  insights: {
-    recoverableCases: number;
-    recoverableRevenue: number;
-    conversionOpportunity: number;
-    // A equipe de maior efetividade, que serve de régua para o ganho acima.
-    conversionBestTeam: { name: string; effectiveness: number } | null;
-    actions: { priority: string; title: string; impact: string }[];
-    citiesBelowAverage: { name: string; value: number }[];
-  };
 };
-
-const number = (value: number) => Math.round(value).toLocaleString("pt-BR");
-const currency = (value: number) =>
-  value.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
-const decimal = (value: number) =>
-  value.toLocaleString("pt-BR", {
-    minimumFractionDigits: 1,
-    maximumFractionDigits: 1,
-  });
-const percent = (value: number, digits = 1) =>
-  `${(value * 100).toLocaleString("pt-BR", {
-    minimumFractionDigits: digits,
-    maximumFractionDigits: digits,
-  })}%`;
 
 // Nomes de cidade, equipe e ação vêm das planilhas: tudo que vai para o HTML
 // passa por aqui.
@@ -147,18 +125,6 @@ const table = (
     )
     .join("")}</tbody></table>`;
 };
-
-// Quanto falta para o total chegar à meta: em quantidade e em % da meta.
-const missingToGoal = (total: number, goal: number | null) =>
-  goal === null || goal <= 0
-    ? { goal: "Sem meta", missing: "—", share: "—" }
-    : total >= goal
-      ? { goal: number(goal), missing: "0", share: "Meta atingida" }
-      : {
-          goal: number(goal),
-          missing: number(goal - total),
-          share: percent((goal - total) / goal),
-        };
 
 // O quadro Resultado de cada serviço: realizado por frente, o total, a meta do
 // mês e o que ainda falta realizar, em quantidade e em % da meta. `other` é uma
@@ -413,33 +379,6 @@ function vcgSection(vcg: SummaryReportData["vcg"]) {
   )}</div></section>`;
 }
 
-function insightsSection(insights: SummaryReportData["insights"]) {
-  const actions = insights.actions
-    .map(
-      (action) =>
-        `<li><b class="priority p-${escapeHtml(action.priority.toLowerCase())}">${escapeHtml(
-          action.priority,
-        )}</b> <strong>${escapeHtml(action.title)}</strong> — ${escapeHtml(action.impact)}</li>`,
-    )
-    .join("");
-  const cities = insights.citiesBelowAverage
-    .map((city) => `${escapeHtml(city.name)}: ${escapeHtml(number(city.value))}`)
-    .join(" · ");
-  return `<section class="block s-insights"><h2>Oportunidades e plano de ação</h2><div class="kpis">${kpi(
-    "Receita destravável estimada",
-    currency(insights.recoverableRevenue),
-    `${number(insights.recoverableCases)} casos (backlog + sem cadastro) × ticket médio`,
-  )}${kpi(
-    "Resultados VCG a mais possíveis",
-    `+${number(insights.conversionOpportunity)}`,
-    insights.conversionBestTeam
-      ? `Resultados a mais que o VCG teria, com as mesmas O.S. percorridas, se todas as equipes chegassem à efetividade da melhor (${insights.conversionBestTeam.name} · ${percent(insights.conversionBestTeam.effectiveness)}).`
-      : "Sem equipes com O.S. percorridas no período.",
-  )}</div>${actions ? `<ul class="actions">${actions}</ul>` : ""}${
-    cities ? `<p class="cities"><strong>Cidades abaixo da média de vendas:</strong> ${cities}</p>` : ""
-  }</section>`;
-}
-
 const STYLES = `
 @page { size: A4 portrait; margin: 12mm; }
 * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
@@ -464,7 +403,6 @@ section.s-sales { --accent: #0b3b66; --band: #eef4f9; }
 section.s-impl { --accent: #047857; --band: #ecfdf5; }
 section.s-terms { --accent: #5b21b6; --band: #f5f3ff; }
 section.s-vcg { --accent: #0f766e; --band: #effcfa; }
-section.s-insights { --accent: #b45309; --band: #fffbeb; }
 section.block { break-inside: avoid; page-break-inside: avoid; }
 .part { break-inside: avoid; page-break-inside: avoid; }
 h2 { margin: 0 0 8px; padding-bottom: 4px; border-bottom: 1px solid #cbd5e1; font-size: 14px; color: #0b3b66; }
@@ -523,12 +461,7 @@ td.sep { color: #475569; font-weight: 600; }
 .by-front td { padding-top: 1px; padding-bottom: 1px; }
 .by-front td.bar { width: 38%; }
 .by-front td.bar i { display: block; height: 7px; border-radius: 4px; background: #5b21b6; }
-.actions { margin: 10px 0 0; padding-left: 18px; }
-.actions li { margin-bottom: 2px; }
-.priority { display: inline-block; min-width: 62px; padding: 0 6px; border-radius: 4px; font-size: 9.5px; text-align: center; background: #e2e8f0; color: #334155; }
-.p-alta { background: #fee2e2; color: #991b1b; }
-.p-média { background: #fef3c7; color: #92400e; }
-.cities, .note { margin: 6px 0 0; }
+.note { margin: 6px 0 0; }
 .note { color: #475569; }
 .note.lead { margin: 0 0 4px; }
 @media print {
@@ -545,7 +478,5 @@ export function buildSummaryReportHtml(data: SummaryReportData, title: string) {
     .map(escapeHtml)
     .join(" · ")}</p><p>Gerado em ${escapeHtml(
     data.generatedAt.toLocaleString("pt-BR"),
-  )} · ${escapeHtml(number(data.businessDaysRemaining))} dias úteis restantes no mês</p></header>${salesSection(data)}${implantationSection(data)}${termsSection(data)}${vcgSection(data.vcg)}${insightsSection(
-    data.insights,
-  )}</main></body></html>`;
+  )} · ${escapeHtml(number(data.businessDaysRemaining))} dias úteis restantes no mês</p></header>${salesSection(data)}${implantationSection(data)}${termsSection(data)}${vcgSection(data.vcg)}</main></body></html>`;
 }

@@ -55,11 +55,11 @@ const MELHORIAS = [
     area: "Visual e navegação",
     nome: "Resumo executivo em texto para compartilhar no grupo",
     porque:
-      "a equipe redigitava à mão todo dia os mesmos números que o painel já tem; o texto sai no formato do WhatsApp e sempre bate com os filtros ativos",
+      "a equipe redigitava à mão todo dia os mesmos números que o painel já tem; o texto sai no formato do WhatsApp, na mesma estrutura e com os mesmos dados do PDF, e sempre bate com os filtros ativos",
     presente: () =>
       contem(
         dashboard,
-        "function buildExecutiveSummaryText(",
+        "buildSummaryText(summaryReportData())",
         "copyExecutiveSummary()",
         "downloadExecutiveSummary",
       ),

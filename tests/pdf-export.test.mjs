@@ -3,125 +3,11 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 import vm from "node:vm";
 import ts from "typescript";
+import { loadSummaryReport, reportData } from "./support/summary-report-fixture.mjs";
 
 const dashboard = await readFile(new URL("../app/dashboard-client.tsx", import.meta.url), "utf8");
 const printing = await readFile(new URL("../lib/print-dashboard.ts", import.meta.url), "utf8");
 const css = await readFile(new URL("../app/globals.css", import.meta.url), "utf8");
-
-const summaryModule = await readFile(new URL("../lib/summary-report.ts", import.meta.url), "utf8");
-const matrixModule = await readFile(new URL("../lib/daily-matrix.ts", import.meta.url), "utf8");
-
-function runModule(source, require = () => ({})) {
-  const context = vm.createContext({ exports: {}, require });
-  vm.runInContext(
-    ts.transpileModule(source, {
-      compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-    }).outputText,
-    context,
-  );
-  return context.exports;
-}
-
-// O PDF importa o modelo da matriz diária (lib/daily-matrix.ts), o mesmo do painel.
-function loadSummaryReport() {
-  const matrix = runModule(matrixModule);
-  return runModule(summaryModule, (name) => {
-    assert.equal(name, "./daily-matrix");
-    return matrix;
-  });
-}
-
-// A produção por dia de um serviço, com a meta do mês e os dias úteis dele.
-const chart = (servicesLabel, vcgLabel, days, goals, monthGoal) => ({
-  servicesLabel,
-  vcgLabel,
-  days,
-  goals,
-  goalMonth: "2026-09",
-  goalMonthLabel: "set/26",
-  businessDays: 22,
-  monthGoal,
-});
-
-function reportData(overrides = {}) {
-  return {
-    generatedAt: new Date(2026, 9, 1, 9, 38),
-    filters: ["Período: set/26", "Cidade: Todas as 12 cidades", "Frente: Todas as frentes"],
-    businessDaysRemaining: 22,
-    production: {
-      sales: { services: 215, vcg: 62, total: 277 },
-      implantation: { services: 214, vcg: 141, total: 355 },
-      terms: { services: 334, vcg: 50, total: 384 },
-      otherChannelSales: 17,
-      goals: { sales: 253, implantation: 543, terms: 354 },
-    },
-    daily: {
-      // set/26: 01/09 é terça, 05/09 sábado, 06/09 domingo, 07/09 segunda.
-      // Meta de venda VCG zero no Metas.xlsx: só a meta do Comercial.
-      sales: chart(
-        "Comercial",
-        "Faturável",
-        [
-          { day: "2026-09-01", services: 12, vcg: 3, total: 15 },
-          { day: "2026-09-02", services: 9, vcg: 0, total: 9 },
-        ],
-        { services: 253 / 22, vcg: null, total: null },
-        253,
-      ),
-      // Sábado 05/09 com serviço executado entra, em vermelho e sem meta;
-      // domingo 06/09 sem serviço nem aparece.
-      implantation: chart(
-        "Serviços",
-        "VCG",
-        [
-          { day: "2026-09-01", services: 10, vcg: 7, total: 17 },
-          { day: "2026-09-05", services: 2, vcg: 0, total: 2 },
-          { day: "2026-09-06", services: 0, vcg: 0, total: 0 },
-          { day: "2026-09-07", services: 5, vcg: 4, total: 9 },
-        ],
-        { services: 300 / 22, vcg: 243 / 22, total: null },
-        543,
-      ),
-      // Planilha só com a meta total do indicador, e nenhum termo no período.
-      terms: chart("Serviços", "VCG", [], { services: null, vcg: null, total: 354 / 22 }, 354),
-    },
-    billing: {
-      implantationValue: 204061.9,
-      implantationLaunches: 147,
-      termsValue: 533997.84,
-      termsCount: 180,
-    },
-    implantationFronts: [
-      { name: "Serviços", implanted: 204, billed: 115, social: 78, withoutRegistration: 0 },
-      { name: "VCG", implanted: 123, billed: 20, social: 15, withoutRegistration: 82 },
-    ],
-    // Os 384 termos do card, abertos pela frente de serviço da equipe.
-    termsByFront: [
-      { name: "Fiscalização", count: 196 },
-      { name: "Corte - Religa", count: 57 },
-      { name: "Pós Corte", count: 47 },
-      { name: "VCG Rio Bonito", count: 46 },
-      { name: "Recuperação de Cortados", count: 25 },
-      { name: "Serviços - Comerciais", count: 7 },
-      { name: "Cobrança", count: 2 },
-      { name: "Não mapeada", count: 4 },
-    ],
-    termsUnmappedTeams: ["RIOVCGVENIN-001"],
-    vcg: {
-      visited: 1069, results: 171, effectiveness: 0.16, faturable: 62,
-      billed: 14, social: 32, backlog: 16,
-    },
-    insights: {
-      recoverableCases: 99,
-      recoverableRevenue: 141033.02,
-      conversionOpportunity: 85,
-      conversionBestTeam: { name: "RIOVCGVENIN 002", effectiveness: 0.24 },
-      actions: [{ priority: "Alta", title: "Converter backlog em faturamento", impact: "R$ 24.217,79 estimados." }],
-      citiesBelowAverage: [{ name: "Cordeiro", value: 24 }],
-    },
-    ...overrides,
-  };
-}
 
 const textOf = (html) => html.replace(/<style>[\s\S]*?<\/style>/, "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
 
@@ -137,7 +23,6 @@ test("builds the PDF as a numbers summary, one block per service", () => {
     "Implantações",
     "Termos",
     "Cadastro e Venda VCG",
-    "Oportunidades e plano de ação",
   ]);
   assert.match(html, /<title>Resumo_Executivo_2026-09<\/title>/);
   assert.match(html, /@page \{ size: A4 portrait/);
@@ -192,7 +77,6 @@ test("frames each subject in its own bordered block, with a colored title band",
     ["s-impl", "Implantações"],
     ["s-terms", "Termos"],
     ["s-vcg", "Cadastro e Venda VCG"],
-    ["s-insights", "Oportunidades e plano de ação"],
   ]);
   assert.match(html, /section\.block \{[^}]*border: 1px solid[^}]*border-left: 5px solid var\(--accent\)/);
   assert.match(html, /section\.block > h2 \{[^}]*background: var\(--band\)/);
@@ -240,7 +124,6 @@ test("shows only dates with service, and marks the non-business days in red, wit
   // da semana): nada de fundo vermelho no cabeçalho nem nas células da coluna.
   assert.match(html, /\.mx th\.d\.off, \.mx th\.d\.off b \{ color: #dc2626; \}/);
   assert.match(html, /\.mx th\.d\.off i \{ color: #ef4444; \}/);
-  // (O fee2e2 que sobra no CSS é do selo "Alta" do plano de ação, não da matriz.)
   assert.doesNotMatch(html, /\.mx[^{]*\{[^}]*fee2e2/i);
   assert.doesNotMatch(html, /th\.d\.off[^{]*\{[^}]*background/);
   assert.doesNotMatch(html, /td\.c\.off \{/);
@@ -411,24 +294,17 @@ test("brings the other channels' sales into the sales result, apart from the tot
   assert.match(partOf(zero, "Resultado"), /<td class="n sep">0<\/td>/);
 });
 
-test("explains the VCG conversion card", () => {
+test("leaves the opportunities block out of the PDF", () => {
   const { buildSummaryReportHtml } = loadSummaryReport();
   const html = buildSummaryReportHtml(reportData(), "t");
-  const text = textOf(html);
-  assert.match(
-    text,
-    /Resultados VCG a mais possíveis \+85 Resultados a mais que o VCG teria, com as mesmas O\.S\. percorridas, se todas as equipes chegassem à efetividade da melhor \(RIOVCGVENIN 002 · 24,0%\)/,
+  assert.doesNotMatch(textOf(html), /Oportunidades|plano de ação|Receita destravável|Resultados VCG a mais/);
+  assert.doesNotMatch(html, /s-insights/);
+  // O PDF não lê mais nada de Insights; a aba Insights continua no painel.
+  assert.doesNotMatch(
+    dashboard.slice(dashboard.indexOf("  function summaryReportData()"), dashboard.indexOf("  async function exportPdf()")),
+    /revenueInsights/,
   );
-  assert.doesNotMatch(text, /Ganho possível na conversão VCG/);
-  const semEquipe = textOf(
-    buildSummaryReportHtml(
-      reportData({ insights: { ...reportData().insights, conversionBestTeam: null } }),
-      "t",
-    ),
-  );
-  assert.match(semEquipe, /Sem equipes com O\.S\. percorridas no período/);
-  // No painel, o card cita a equipe que serve de régua.
-  assert.match(dashboard, /conversionBestTeam: revenueInsights\.conversionBestTeam,/);
+  assert.match(dashboard, /value="insights"/);
 });
 
 test("brings the total billed value, never the this-month slice", () => {
@@ -501,10 +377,7 @@ test("escapes everything that comes from the spreadsheets", () => {
   const { buildSummaryReportHtml } = loadSummaryReport();
   const html = buildSummaryReportHtml(
     reportData({
-      insights: {
-        ...reportData().insights,
-        citiesBelowAverage: [{ name: '<img src=x onerror="alert(1)">', value: 1 }],
-      },
+      termsByFront: [{ name: '<img src=x onerror="alert(1)">', count: 1 }],
     }),
     "t",
   );
