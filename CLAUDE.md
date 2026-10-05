@@ -26,6 +26,10 @@ sai da máquina. O site fica hospedado na Cloudflare Workers.
   passa por `escapeHtml`. O PDF não tem gráficos: a produção por dia é uma
   matriz (dias nas colunas, uma linha por frente), igual à do painel
   (`DailyGoalMatrix`). As duas leem o mesmo modelo, `lib/daily-matrix.ts`.
+- **Aba "Árvore das implantações"**: LNA → Serviços/VCG → situações, com os
+  números reais do painel (`lib/implantation-tree.ts` monta, e
+  `components/implantation-tree.tsx` desenha). Ao mudar uma situação das
+  implantações, mude a árvore junto.
 - **Copiar/Baixar Resumo** (texto do WhatsApp): a versão em texto do PDF, em
   `lib/summary-text.ts`. Lê os mesmos dados do PDF (`summaryReportData()`), com os
   mesmos blocos na mesma ordem, e usa os mesmos formatadores e a mesma conta da
@@ -99,18 +103,21 @@ sai da máquina. O site fica hospedado na Cloudflare Workers.
 
 ## Regras de negócio que mais causam confusão
 
-- **Venda faturável**: cada chave é Faturada, Social, Provisória, Sem base de
-  consulta ou Faturável. A precedência é:
+- **Venda faturável**: cada chave é Faturada, Social, Social a tratar,
+  Provisória, Sem base de consulta ou Faturável. A precedência é:
   1. Faturada
-  2. Social por outra base (O.S./Cadastro)
-  3. Provisória de venda
-  4. Sem base
-  5. Social pela Consulta Cliente
+  2. Social confirmado pela Consulta Cliente (Social, Cad Único, Projetos,
+     Baixa Renda)
+  3. Social a tratar (Social só pela O.S./Cadastro)
+  4. Provisória de venda
+  5. Sem base
   6. Ligação provisória
   7. Faturável
 
-  O **Backlog da venda faturável** é Faturável + Provisória + Sem base de
-  consulta, e Faturadas + Social + Backlog = total.
+  O **Backlog da venda faturável** é Social a tratar + Faturável + Provisória +
+  Sem base de consulta, e Faturadas + Social + Backlog = total. O Social que só
+  vem do Cadastro/O.S. fica no Backlog **até ser tratado**; se depois da
+  implantação não faturar, vira Social nas Implantações.
 - **Social da venda faturável não soma com o Social das implantações**: são
   etapas diferentes e somar contaria duas vezes.
 - **Implantação**:
@@ -119,6 +126,9 @@ sai da máquina. O site fica hospedado na Cloudflare Workers.
     adicional e Clientes sem cadastro.
   - **Backlog** = finalizada, não Social, com nome válido, coluna "Serviço
     adicionais resposta" **vazia** e sem faturamento.
+  - **Social faturado**: matrícula Social (O.S./Cadastro ou Consulta Cliente)
+    que já tem cobrança. Continua Faturada e é contada à parte
+    (`socialBilled`, já incluída nas Faturadas).
   - Com qualquer serviço adicional preenchido (vistoria pós-varredura,
     substituição de HD…), a implantação fica fora do Backlog. Essa marca
     (`__SERVICO_ADICIONAL`) é gravada em `normalizedRow`.
@@ -145,8 +155,8 @@ sai da máquina. O site fica hospedado na Cloudflare Workers.
      por dia (matriz)
   2. **Implantações**: Resultado + Implantações por dia + Faturamento (valor
      TOTAL faturado, não só o do mês) + Situação das implantações (Frente,
-     Implantadas, Faturadas, **% Faturadas**, Social, % Social, Sem cadastro; as
-     duas % são sobre o que foi implantado na frente)
+     Implantadas, Faturadas, **% Faturadas**, **Social faturado**, Social, % Social,
+     Sem cadastro; as duas % são sobre o que foi implantado na frente)
   3. **Termos**: Resultado + Termos aplicados por dia + Termos aplicados por
      frente de serviço + Faturamento (valor total faturado)
   4. **Cadastro e Venda VCG** (sem a tabela de Equipes)

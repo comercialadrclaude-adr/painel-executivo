@@ -85,15 +85,23 @@ function salesBlock(data: SummaryReportData) {
 
 function implantationBlock(data: SummaryReportData) {
   const { production, daily, billing, implantationFronts: fronts } = data;
-  const sum = (key: "implanted" | "billed" | "social" | "withoutRegistration") =>
+  const sum = (
+    key: "implanted" | "billed" | "socialBilled" | "social" | "withoutRegistration",
+  ) =>
     fronts.reduce((total, front) => total + front[key], 0);
   const row = (
     name: string,
-    front: { implanted: number; billed: number; social: number; withoutRegistration: number },
+    front: {
+      implanted: number;
+      billed: number;
+      socialBilled: number;
+      social: number;
+      withoutRegistration: number;
+    },
   ) =>
     `${clean(name)}: ${number(front.implanted)} implantadas · ${number(front.billed)} faturadas${
       front.implanted ? ` (${percent(front.billed / front.implanted)})` : ""
-    } · ${number(front.social)} Social${
+    } · ${number(front.socialBilled)} Social faturado · ${number(front.social)} Social${
       front.implanted ? ` (${percent(front.social / front.implanted)})` : ""
     } · ${number(front.withoutRegistration)} sem cadastro`;
   return [
@@ -112,6 +120,7 @@ function implantationBlock(data: SummaryReportData) {
           row("Total", {
             implanted: sum("implanted"),
             billed: sum("billed"),
+            socialBilled: sum("socialBilled"),
             social: sum("social"),
             withoutRegistration: sum("withoutRegistration"),
           }),

@@ -253,13 +253,14 @@ test("both faturável cards split the total into Faturadas, Social and Backlog",
     assert.ok(faturadas > 0 && social > faturadas && backlog > social, `${icone}: ordem do detalhe`);
     assert.doesNotMatch(card, /Faturável · confirmado|Provisória · a tratar/);
   }
+  // O Social que só vem do Cadastro/O.S. ("Social a tratar") conta no Backlog.
   assert.match(
     source,
-    /const vcgFaturableBacklog =\s*vcgFaturableConfirmed \+ vcgFaturableProvisional \+ vcgFaturableNoLookup;/,
+    /const vcgFaturableBacklog =\s*vcgFaturableConfirmed \+\s*vcgFaturableProvisional \+\s*vcgFaturableNoLookup \+\s*vcgFaturableSocialPending;/,
   );
   assert.match(
     source,
-    /const vcgSalesBacklog =\s*vcgSalesStatus\["Faturável"\] \+\s*vcgSalesStatus\["Provisória"\] \+\s*vcgSalesStatus\["Sem base de consulta"\];/,
+    /const vcgSalesBacklog =\s*vcgSalesStatus\["Faturável"\] \+\s*vcgSalesStatus\["Provisória"\] \+\s*vcgSalesStatus\["Sem base de consulta"\] \+\s*vcgSalesSocialPending;/,
   );
 });
 
@@ -381,35 +382,58 @@ test("counts as billed what the Implantações tab counts as billed: Serviço Av
   assert.equal(contagem["Faturável"], 1);
 });
 
-// Revisão do backlog: uma matrícula que a O.S. ou o Cadastro já marcam
-// como Social não é faturável, mesmo que o Consulta Cliente não diga isso.
-// A aba de Implantações já usava essa regra; os faturáveis não, e ela ficava
-// no backlog.
-test("sends to Social whatever another base already marks as Social", () => {
+// O Social que só vem do Cadastro ou da categoria da O.S. ainda não foi
+// tratado: conta como Backlog ("Social a tratar") até ser tratado. Se depois da
+// implantação a matrícula não faturar, é a aba de Implantações que a leva para
+// Social. O Social que o Consulta Cliente confirma continua Social.
+test("keeps the Social that only comes from the Cadastro or the O.S. in the Backlog until it is treated", () => {
   assert.equal(
     faturableStatus("103123149", consulta("RESIDENCIAL NORMAL"), false, true),
-    "Social",
+    "Social a tratar",
   );
   // Vale também sem Consulta Cliente e para a provisória de venda.
-  assert.equal(faturableStatus("103999999", undefined, false, true), "Social");
-  assert.equal(faturableStatus("92602642990", undefined, false, true), "Social");
+  assert.equal(faturableStatus("103999999", undefined, false, true), "Social a tratar");
+  assert.equal(faturableStatus("92602642990", undefined, false, true), "Social a tratar");
   // Já faturada continua acima de tudo.
   assert.equal(
     faturableStatus("103123149", consulta("RESIDENCIAL NORMAL"), true, true),
     "Faturada",
   );
+  // Quando o Consulta Cliente confirma (Social, Projetos, Cad Único, Baixa
+  // Renda), ele foi tratado: é Social, não "a tratar".
+  for (const sub of ["SOCIAL", "CAD UNICO", "PROJETOS", "BAIXA RENDA"])
+    assert.equal(faturableStatus("103123149", consulta(sub), false, true), "Social", sub);
 
   const contagem = faturableStatusCounts(
-    ["2026-09|MAT|103123149", "2026-09|MAT|103123150"],
+    ["2026-09|MAT|103123149", "2026-09|MAT|103123150", "2026-09|MAT|103123151"],
     new Map([
       ["103123149", consulta("RESIDENCIAL NORMAL")],
       ["103123150", consulta("RESIDENCIAL NORMAL")],
+      ["103123151", consulta("SOCIAL")],
     ]),
     new Set(),
-    new Set(["103123149"]),
+    new Set(["103123149", "103123151"]),
   );
+  assert.equal(contagem["Social a tratar"], 1);
   assert.equal(contagem.Social, 1);
   assert.equal(contagem["Faturável"], 1);
+  // As situações continuam exclusivas e somam o apurado.
+  assert.equal(
+    Object.values(contagem).reduce((soma, n) => soma + n, 0),
+    3,
+  );
+});
+
+test("both faturável cards say how much of the Backlog is Social still to be treated", () => {
+  for (const icone of ["Users", "CircleDollarSign"]) {
+    const card = cardFaturavel(icone);
+    assert.match(card, /Social\s+do cadastro, a tratar|Social do cadastro, a tratar/, icone);
+  }
+  assert.match(cardFaturavel("Users"), /model\.vcgSalesSocialPending/);
+  assert.match(cardFaturavel("CircleDollarSign"), /model\.vcgFaturableSocialPending/);
+  // O Excel diz o mesmo e descreve a ordem das regras.
+  assert.match(source, /Social do cadastro — a tratar \(conta no Backlog\)/);
+  assert.match(source, /Social a tratar \(categoria Social só na O\.S\. ou no Cadastro/);
 });
 
 test("finds Social in the O.S. category and in the Cadastro", () => {

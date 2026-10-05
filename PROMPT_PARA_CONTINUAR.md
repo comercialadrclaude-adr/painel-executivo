@@ -56,6 +56,12 @@ Antes de alterar qualquer cálculo:
   faturamento), nunca voltar a aumentá-lo. Casos que só aparecem depois — o
   arquivo de um dia foi exportado pela metade e o completo chegou depois do
   fechamento — entram na coorte: a contagem do mês tem que ficar completa.
+- Social faturado: matrícula Social (O.S./Cadastro ou Consulta Cliente: Social,
+  Projetos, Cad Único, Baixa Renda) que já faturou. Continua Faturada e é contada
+  à parte, dentro das Faturadas.
+- Venda faturável do VCG: o Social que só vem do Cadastro/O.S. conta como Backlog
+  ("Social a tratar") até ser tratado; se depois da implantação não faturar, vira
+  Social nas Implantações. O Social confirmado pelo Consulta Cliente já é Social.
 - Pelo VCG, quem implanta é só a equipe RIOVCGEXTIN. Outras equipes com nome de
   VCG não implantam e suas Ligações de Água não contam em nenhuma frente.
 - A mesma atividade em mais de um arquivo vale pelo arquivo modificado por último.

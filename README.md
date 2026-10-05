@@ -32,24 +32,31 @@ O Consulta Cliente pode ficar em qualquer subpasta da pasta conectada — o
 reconhecimento é pelas colunas, não pelo caminho. O que ele precisa é estar
 **dentro** da pasta que você autorizou; um arquivo fora dela não é lido.
 
-Ele classifica as matrículas faturáveis do VCG em quatro situações, nesta
-ordem de precedência:
+Ele classifica as matrículas faturáveis do VCG em situações, nesta ordem de
+precedência (a primeira que vale é a da matrícula):
 
 ```text
-Provisória de venda  >  Sem base de consulta  >  Social  >  Ligação provisória  >  Faturável
+Faturada  >  Social  >  Social a tratar  >  Provisória de venda  >  Sem base de consulta  >  Ligação provisória  >  Faturável
 ```
+
+- **Social a tratar**: a matrícula é Social só pela categoria da O.S. ou do
+  Cadastro. Ainda não foi tratada, então **conta no Backlog** (e o card diz
+  quantas são). Se, depois da implantação, ela não faturar, é a aba de
+  Implantações que a leva para Social. Quando o Consulta Cliente confirma a
+  sub-categoria, ela passa a Social.
 
 - **Provisória de venda**: a matrícula ainda não é real (não tem 9 dígitos
   começando em 1). Vem da venda de ligação nova e só vira matrícula de verdade
   depois da tratativa.
 - **Sem base de consulta**: a cidade daquela matrícula não está no arquivo. O
   painel não classifica o que não pode consultar.
-- **Social**: sub-categoria SOCIAL, CAD UNICO, PROJETOS ou BAIXA RENDA. Não
-  fatura, e a isenção não depende de tratativa.
+- **Social**: sub-categoria SOCIAL, CAD UNICO, PROJETOS ou BAIXA RENDA no
+  Consulta Cliente. Não fatura, e a isenção não depende de tratativa.
 - **Ligação provisória**: matrícula real com a ligação ainda provisória — não
   dá para saber se vai faturar antes de tratar.
 
-As quatro são exclusivas e somam o total apurado no Forms + Field.
+As situações são exclusivas e somam o total apurado no Forms + Field.
+**Backlog** = Social a tratar + Provisória + Sem base de consulta + Faturável.
 
 ## Bases reconhecidas pelas colunas
 
@@ -179,6 +186,18 @@ arquivos do cache anterior são relidos. O código da atividade principal não
 substitui o código do serviço adicional. A referência histórica validada
 continua preenchendo respostas ausentes, mas não sobrepõe uma resposta
 explícita contendo somente outros serviços.
+
+### Aba "Árvore das implantações"
+
+Mostra, como a árvore que o time monta no papel, **LNA** (as ligações de água
+implantadas no período) → **Serviços** e **VCG** → a situação de cada matrícula:
+Faturado (com "dos quais Social faturado"), Social, Backlog (na VCG, "Base
+faturável — clientes com cadastro"), Com serviço adicional e Clientes sem
+cadastro. Os números são os mesmos da aba Vendas e Implantação, respondem aos
+mesmos filtros (mês, cidade, frente, dia) e a aba confere sozinha se as
+situações somam cada frente e as frentes somam o LNA (`lib/implantation-tree.ts`).
+Como a contagem é por **matrícula distinta**, uma matrícula executada duas vezes
+(por exemplo, 21/09 e 23/09 com o mesmo protocolo) conta uma vez só.
 
 ### Meses encerrados e a coorte congelada
 
@@ -383,6 +402,14 @@ faz o faturável passar a ter duas cidades — e a dedução automática de cida
 - Tipo de Atividade `Ligação de Água`.
 - Status `Finalizada`.
 - Matrícula preenchida.
+- **Social faturado**: a matrícula é Social (categoria da O.S./Cadastro ou
+  Consulta Cliente: Social, Projetos, Cad Único, Baixa Renda) e mesmo assim tem
+  cobrança lançada no Serviço Avulso (ou no Faturamento Implantação). Ela
+  continua **Faturada** — a cobrança é fato — e o painel conta quantas das
+  faturadas são Social ("Social faturado", já contado nas Faturadas): nos cards,
+  por frente, no Excel (coluna `Social` da aba `Situacao_Implantacoes`), no PDF e
+  no texto do resumo. Sem cobrança, a matrícula Social vai para "Não faturada —
+  Social".
 - Serviços e VCG são separados pela mesma regra de frente já usada no painel.
   **Pelo VCG, quem implanta é só a equipe `RIOVCGEXTIN`** (Rio Bonito). As outras
   equipes com nome de VCG (`RIOVCGPOPIN`, `RIOVCGVENIN`, `RIOVCGVARTIN`…) não
