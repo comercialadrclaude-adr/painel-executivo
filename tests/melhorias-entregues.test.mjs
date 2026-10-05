@@ -343,6 +343,22 @@ const MELHORIAS = [
   },
   {
     area: "Faturamento",
+    nome: "Cada matrícula do Backlog da venda faturável traz o motivo de ainda não ter faturado",
+    porque:
+      "o Backlog dizia 44 sem dizer se a matrícula já tinha implantação finalizada, estava paralisada ou nem tinha O.S. — sem o motivo não dá para saber o que tratar",
+    presente: () =>
+      contem(
+        dashboard,
+        "function backlogReason(",
+        "function implantationTrailByConnection(",
+        "function FaturableBacklogReasons(",
+        "Por que o Backlog ainda não faturou",
+        '"Motivo de ainda não ter faturado"',
+        "installedAt: parseDate(val(row, \"Instalado em\")),",
+      ),
+  },
+  {
+    area: "Faturamento",
     nome: "Social da venda faturável é só o que o Serviço Avulso já constatou",
     porque:
       "36 das 60 vendas eram classificadas como Social pelo Consulta Cliente sem nenhuma delas aparecer no Serviço Avulso — presumir Social sem prova escondia matrícula que ainda vai faturar",

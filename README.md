@@ -63,6 +63,27 @@ o detalhe tem três linhas, que somam o número grande: **Faturadas**, **Social*
 faturou: faturável confirmada, provisória e sem base). O Social do Consulta Cliente
 fica no Backlog. O PDF e o texto do resumo trazem as mesmas três caixinhas.
 
+**Por que o Backlog ainda não faturou.** Para cada matrícula do Backlog, o painel cruza
+com as O.S. de **Ligação de Água de todos os meses lidos** (a implantação de uma venda de
+setembro pode ser de outubro) e com o Consulta Cliente, e diz o motivo:
+
+- **Houve implantação finalizada**: a situação dela nas Implantações do mês — aguardando
+  faturamento, indicada como Social sem cobrança (o Serviço Avulso ainda não constatou
+  Social) ou cliente sem cadastro (falta tratar o cadastro). Fora do mês filtrado, a mesma
+  pergunta é respondida pelo Consulta Cliente (sub-categoria e nome do cliente).
+- **Não houve**: a última O.S. de implantação que não terminou (paralisada, encerrada com
+  ocorrência ou cancelada) e a coluna **Instalado em** do Consulta Cliente — ligação
+  instalada no mês da venda ou depois, sem O.S. finalizada nos arquivos lidos, ou instalada
+  **antes** do mês da venda (a implantação não é deste período). Sem nada disso, não há
+  O.S. de Ligação de Água para a matrícula nos arquivos lidos.
+
+Os dois cards "Venda Faturável" têm a lista recolhida "Por que o Backlog ainda não faturou"
+(contagem por motivo). No Excel das matrículas faturáveis, cada linha traz `Implantação
+finalizada`, `Data da implantação finalizada`, `Situação nas Implantações`, `Ligação
+instalada em (Consulta Cliente)`, `Motivo de ainda não ter faturado` e `Categoria do
+motivo`, e o Resumo conta os motivos. O PDF não leva os motivos. A leitura de "Instalado
+em" subiu o `PARSER_VERSION` para 20: a pasta em cache é relida uma vez.
+
 **Venda × tratativa cadastral.** Os dois cards "Venda Faturável" (aba Vendas e aba
 Cadastro VCG) e o Excel das matrículas faturáveis separam o número grande em duas
 partes que somam o total: **Venda** (a O.S. de venda VCG 313001 do Field ou a resposta

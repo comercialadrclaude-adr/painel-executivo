@@ -134,6 +134,18 @@ sai da máquina. O site fica hospedado na Cloudflare Workers.
   (Backlog = faturável + provisória + sem base), e Faturadas + Social + Backlog =
   total, nos cards, no PDF, no texto, no Excel e na aba Conferências. A regra de
   Social das Implantações é outra e não mudou.
+- **Motivo do Backlog da venda faturável** (`backlogReason`): para cada matrícula do
+  Backlog, o painel cruza com as O.S. de Ligação de Água de **todos os meses lidos** e
+  diz por que ela ainda não faturou — houve implantação finalizada? Se sim, a situação
+  dela nas Implantações (aguardando faturamento, indicada como Social sem cobrança ou
+  cliente sem cadastro). Se não, a última O.S. de implantação que não terminou
+  (paralisada, encerrada com ocorrência, cancelada) e a data de instalação do Consulta
+  Cliente ("Instalado em", coluna guardada por `PARSER_VERSION` 20): instalada no mês da
+  venda ou depois, ou antes dele. Os dois cards têm a lista recolhida "Por que o Backlog
+  ainda não faturou" (contagem por motivo); o Excel das faturáveis traz, por matrícula,
+  `Implantação finalizada`, `Situação nas Implantações`, `Ligação instalada em` e
+  `Motivo de ainda não ter faturado`. O PDF não leva os motivos. O "Social" que aparece no
+  motivo é o das Implantações e **não** classifica a venda faturável.
 - **Social da venda faturável não soma com o Social das implantações**: são
   etapas diferentes e somar contaria duas vezes.
 - **Venda × tratativa cadastral** (dentro das faturáveis, nos dois cards "Venda

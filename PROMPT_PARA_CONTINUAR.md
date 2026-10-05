@@ -82,6 +82,11 @@ Antes de alterar qualquer cálculo:
   Backlog (decisão do usuário, 05/10/2026). Os cards, o PDF e o texto mostram as três
   caixinhas, Faturadas + Social + Backlog = total. A regra de Social das Implantações é
   outra e não mudou.
+- Backlog da venda faturável: cada matrícula traz o motivo de ainda não ter faturado,
+  cruzando com as O.S. de Ligação de Água de todos os meses lidos (implantação
+  finalizada ou não, situação nas Implantações, última O.S. que não terminou) e com a
+  data de instalação do Consulta Cliente. Lista recolhida nos dois cards e coluna
+  `Motivo de ainda não ter faturado` no Excel; o PDF não leva.
 - Pelo VCG, quem implanta é só a equipe RIOVCGEXTIN. Outras equipes com nome de
   VCG não implantam e suas Ligações de Água não contam em nenhuma frente.
 - A mesma atividade em mais de um arquivo vale pelo arquivo modificado por último.

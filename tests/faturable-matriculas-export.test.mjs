@@ -64,6 +64,13 @@ async function rodar(records) {
         sale: caixinhas(records.filter((r) => r.kind === "Venda")),
         cadastral: caixinhas(records.filter((r) => r.kind === "Tratativa cadastral")),
       },
+      // Os motivos do Backlog, contados dos próprios registros.
+      vcgFaturableBacklogReasons: Object.entries(
+        records.reduce((conta, r) => {
+          if (r.reason) conta[r.reason.label] = (conta[r.reason.label] ?? 0) + 1;
+          return conta;
+        }, {}),
+      ).map(([label, count]) => ({ key: label, label, count })),
       exportData: { vcgFaturableRecords: records },
     },
     month: "2026-09",
@@ -105,6 +112,8 @@ const REGISTROS = [
     status: "Faturada", box: "billed", kind: "Venda", consultaSubCategory: "RESIDENCIAL NORMAL",
     consultaConnectionStatus: "ATIVA", billingReference: "09/2026", billingValue: 1272.96,
     billingSource: "Serviço Avulso", otherCharges: "",
+    implantationFinalizedAt: new Date(2026, 8, 2), implantationSituation: "Faturada",
+    consultaInstalledAt: new Date(2026, 8, 2), reason: null,
     date: new Date(2026, 8, 3), city: "", team: "EQUIPE A" },
   { key: "2026-09|MAT|102", connection: "102", source: "Só Field", month: "2026-09",
     status: "Social", box: "social", kind: "Tratativa cadastral", consultaSubCategory: "CAD UNICO",
@@ -115,6 +124,13 @@ const REGISTROS = [
     status: "Provisória", box: "backlog", kind: "Venda", consultaSubCategory: "", consultaConnectionStatus: "",
     billingReference: "", billingValue: 0, billingSource: "",
     otherCharges: "RELIGACAO NO REGISTRO DE DERIVACAO · 09/2026 · R$ 422,78",
+    implantationFinalizedAt: new Date(2026, 8, 21), implantationSituation: "Clientes sem cadastro",
+    consultaInstalledAt: new Date(2026, 8, 21),
+    reason: {
+      key: "implantedNoRegistration",
+      label: "Implantada, cliente sem cadastro",
+      detail: "Implantação finalizada em 21/09/2026; o cliente ainda está sem cadastro (nome genérico), então falta tratar o cadastro antes de faturar.",
+    },
     date: new Date(2026, 8, 5), city: "Cordeiro", team: "RIOVCGVENIN-002" },
 ];
 
@@ -331,4 +347,27 @@ test("shows the billing that sustains Faturada, and the other Serviço Avulso ch
     linhas[2]["Outra cobrança no Serviço Avulso (não é ligação de água)"],
     /RELIGACAO NO REGISTRO DE DERIVACAO/,
   );
+});
+
+test("brings the implantation and the reason why each Backlog matrícula has not billed yet", async () => {
+  const resultado = await rodar(REGISTROS);
+  const resumo = resultado.linhas(resultado.book, "Resumo");
+  const valor = (i) => resumo.find((l) => l.Indicador === i)?.Valor;
+  const linhas = resultado.linhas(resultado.book, "Matriculas_Faturaveis");
+
+  // A implantação finalizada e a situação dela nas Implantações viajam por matrícula.
+  assert.deepEqual(Array.from(linhas, (l) => l["Implantação finalizada"]), ["Sim", "Não", "Sim"]);
+  assert.equal(linhas[2]["Situação nas Implantações"], "Clientes sem cadastro");
+  assert.ok(linhas[2]["Data da implantação finalizada"]);
+  assert.ok(linhas[0]["Ligação instalada em (Consulta Cliente)"]);
+  // O Backlog traz o motivo por extenso e a categoria; as outras caixinhas dizem o porquê.
+  assert.match(linhas[2]["Motivo de ainda não ter faturado"], /Implantação finalizada em 21\/09\/2026/);
+  assert.equal(linhas[2]["Categoria do motivo"], "Implantada, cliente sem cadastro");
+  assert.match(linhas[0]["Motivo de ainda não ter faturado"], /Já faturada/);
+  assert.match(linhas[1]["Motivo de ainda não ter faturado"], /Social constatado no Serviço Avulso/);
+  // O Resumo conta os motivos do Backlog, e a soma é o Backlog.
+  assert.equal(valor("Backlog — Implantada, cliente sem cadastro"), 1);
+  const motivos = resumo.filter((l) => String(l.Indicador).startsWith("Backlog — "));
+  assert.equal(motivos.reduce((soma, l) => soma + l.Valor, 0), valor("Backlog"));
+  assert.match(valor("Critério do motivo do Backlog"), /implantação finalizada/);
 });

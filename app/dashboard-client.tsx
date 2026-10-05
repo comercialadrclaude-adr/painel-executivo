@@ -747,8 +747,10 @@ const NORMALIZED_ROW_KEEP_KEYS = new Set([
   // Do Consulta Cliente: a situação da ligação escrita com o artigo
   // ("Situação DA Ligação") e a sub-categoria, que é o campo que separa quem
   // fatura de quem é Social. Sem as duas nesta lista, normalizedRow as
-  // descarta na leitura e o cruzamento não encontra nada.
-  "SITUACAO DA LIGACAO", "SUB CATEGORIA",
+  // descarta na leitura e o cruzamento não encontra nada. "Instalado em" é a
+  // data em que a ligação foi instalada: prova de implantação para o motivo do
+  // Backlog da venda faturável.
+  "SITUACAO DA LIGACAO", "SUB CATEGORIA", "INSTALADO EM",
   "TIPO", "TIPO DE ATIVIDADE", "TIPO DE MUDANCA", "TIPO DE SOLICITACAO",
   "TIPO SITUACAO", "TOTAL", "USUARIO EMITIU O S", "VAL TOTAL", "VALOR",
   "VALOR DA META", "VALOR DO SERVICO", "VALOR META", "VALOR PARCELA",
@@ -1508,7 +1510,7 @@ function resolveTermSourceKind(rows: Row[], path: string): SourceKind {
 // códigos de termo, então sem essa marca uma "VISTORIA DE IRREGULARIDADE" e
 // uma célula vazia ficavam iguais — e a implantação com serviço adicional
 // caía no Backlog.
-const PARSER_VERSION = 19;
+const PARSER_VERSION = 20;
 
 function appendRows<T>(target: T[], rows: T[]) {
   rows.forEach((row) => target.push(row));
@@ -2069,6 +2071,9 @@ type ConsultaClienteRecord = {
   connectionStatus: string;
   city: string;
   customerName: string;
+  // Quando a ligação foi instalada (coluna "Instalado em"): é a prova de que
+  // houve implantação mesmo quando nenhuma O.S. finalizada traz a matrícula.
+  installedAt: Date | null;
 };
 
 // As sub-categorias que NÃO faturam. É uma lista, não uma palavra: procurar
@@ -3269,6 +3274,170 @@ function faturableKeyItems(
     ),
   }));
 }
+// O motivo de a matrícula do Backlog ainda não ter faturado: houve implantação
+// finalizada? O que as O.S. de Ligação de Água dizem dela — a última finalizada
+// (a implantação) e a última que não terminou (paralisada, encerrada com
+// ocorrência, cancelada) — mais a data de instalação do Consulta Cliente.
+type ImplantationTrail = {
+  finalizedAt: Date | null;
+  attempt: { date: Date | null; status: string } | null;
+};
+function implantationTrailByConnection(
+  rows: Row[],
+  connections: Set<string>,
+) {
+  const trails = new Map<string, ImplantationTrail>();
+  rows.forEach((row) => {
+    if (activityType(row) !== "LIGACAO DE AGUA") return;
+    const connection = implantationMatricula(row);
+    if (!connection || !connections.has(connection)) return;
+    const trail = trails.get(connection) ?? { finalizedAt: null, attempt: null };
+    const date = activityDate(row);
+    const later = (current: Date | null) =>
+      !current || Boolean(date && date.getTime() > current.getTime());
+    if (isImplantation(row)) {
+      if (later(trail.finalizedAt)) trail.finalizedAt = date;
+    } else if (activityStatus(row) !== "FINALIZADA") {
+      if (!trail.attempt || later(trail.attempt.date))
+        trail.attempt = { date, status: activityStatus(row) };
+    }
+    trails.set(connection, trail);
+  });
+  return trails;
+}
+type BacklogReasonKey =
+  | "implantedNoRegistration"
+  | "implantedSocial"
+  | "implantedAwaiting"
+  | "installedNoOrder"
+  | "attemptPaused"
+  | "attemptOccurrence"
+  | "attemptCancelled"
+  | "attemptOther"
+  | "installedBefore"
+  | "noImplantation";
+type BacklogReason = {
+  key: BacklogReasonKey;
+  label: string;
+  detail: string;
+};
+// Os motivos na ordem em que o card os lista: primeiro quem já teve implantação
+// finalizada (e o que falta para faturar), depois quem não teve.
+const BACKLOG_REASONS: { key: BacklogReasonKey; label: string }[] = [
+  { key: "implantedAwaiting", label: "Implantada, aguardando faturamento" },
+  { key: "implantedSocial", label: "Implantada, indicada como Social (sem cobrança)" },
+  { key: "implantedNoRegistration", label: "Implantada, cliente sem cadastro" },
+  { key: "installedNoOrder", label: "Ligação instalada, sem O.S. finalizada" },
+  { key: "attemptPaused", label: "Implantação paralisada" },
+  { key: "attemptOccurrence", label: "Implantação encerrada com ocorrência" },
+  { key: "attemptCancelled", label: "Implantação cancelada" },
+  { key: "attemptOther", label: "Implantação não finalizada" },
+  { key: "installedBefore", label: "Ligação instalada antes do período" },
+  { key: "noImplantation", label: "Sem implantação" },
+];
+const BACKLOG_REASON_LABEL = new Map(
+  BACKLOG_REASONS.map((reason) => [reason.key, reason.label] as const),
+);
+// `situation` é a situação da matrícula na aba de Implantações do mês (Faturada,
+// Não faturada — Social, Backlog, Com serviço adicional ou Clientes sem
+// cadastro), quando a implantação é desse mês; fora dele, a mesma pergunta é
+// respondida pelo Consulta Cliente (sub-categoria e nome do cliente).
+function backlogReason(input: {
+  saleMonth: string;
+  trail: ImplantationTrail | undefined;
+  situation: string | null;
+  consulta: ConsultaClienteRecord | undefined;
+}): BacklogReason {
+  const { saleMonth, trail, situation, consulta } = input;
+  const reason = (key: BacklogReasonKey, detail: string): BacklogReason => ({
+    key,
+    label: BACKLOG_REASON_LABEL.get(key) ?? key,
+    detail,
+  });
+  const finalizedAt = trail?.finalizedAt ?? null;
+  if (finalizedAt) {
+    const done = `Implantação finalizada em ${dateLabel(finalizedAt)}`;
+    const social =
+      situation === "Não faturada — Social" ||
+      (situation === null &&
+        Boolean(consulta && NON_BILLING_SUB_CATEGORIES.has(consulta.subCategory)));
+    const noRegistration =
+      situation === "Clientes sem cadastro" ||
+      (situation === null &&
+        Boolean(consulta) &&
+        !isValidImplantationCustomerName(consulta?.customerName));
+    if (noRegistration)
+      return reason(
+        "implantedNoRegistration",
+        `${done}; o cliente ainda está sem cadastro (nome genérico), então falta tratar o cadastro antes de faturar.`,
+      );
+    if (social)
+      return reason(
+        "implantedSocial",
+        `${done}; nas Implantações a matrícula aparece como Social (Consulta Cliente ou O.S.), mas o Serviço Avulso ainda não constatou Social nem mostra cobrança.`,
+      );
+    return reason(
+      "implantedAwaiting",
+      `${done}; ainda sem cobrança no Serviço Avulso.`,
+    );
+  }
+  const attempt = trail?.attempt ?? null;
+  const attemptText = attempt
+    ? `${
+        attempt.status === "PARALISADA"
+          ? "paralisada"
+          : attempt.status === "ENCERRADA COM OCORRENCIA"
+            ? "encerrada com ocorrência"
+            : attempt.status === "CANCELADA"
+              ? "cancelada"
+              : attempt.status.toLowerCase()
+      } em ${dateLabel(attempt.date)}`
+    : "";
+  const installedAt = consulta?.installedAt ?? null;
+  if (installedAt) {
+    const saleStart = new Date(`${saleMonth}-01T00:00:00`);
+    if (saleMonth && installedAt.getTime() < saleStart.getTime())
+      return reason(
+        "installedBefore",
+        `Ligação instalada em ${dateLabel(installedAt)} (Consulta Cliente), antes do mês da venda: a implantação não é deste período, e o Serviço Avulso lido não mostra cobrança de ligação de água para ela.`,
+      );
+    return reason(
+      "installedNoOrder",
+      `Ligação instalada em ${dateLabel(installedAt)} (Consulta Cliente), mas nenhuma O.S. de implantação finalizada nos arquivos lidos${
+        attemptText ? `; a última O.S. de implantação está ${attemptText}` : ""
+      }. Ainda sem cobrança.`,
+    );
+  }
+  if (attempt) {
+    const key: BacklogReasonKey =
+      attempt.status === "PARALISADA"
+        ? "attemptPaused"
+        : attempt.status === "ENCERRADA COM OCORRENCIA"
+          ? "attemptOccurrence"
+          : attempt.status === "CANCELADA"
+            ? "attemptCancelled"
+            : "attemptOther";
+    return reason(key, `Implantação ${attemptText}; ainda não foi finalizada.`);
+  }
+  return reason(
+    "noImplantation",
+    consulta?.connectionStatus === "PROVISORIA"
+      ? "Sem O.S. de implantação nos arquivos lidos; a ligação está provisória no Consulta Cliente."
+      : "Sem O.S. de Ligação de Água nos arquivos lidos para esta matrícula.",
+  );
+}
+// Quantas matrículas do Backlog caem em cada motivo, na ordem do card; só entram
+// os motivos que têm alguma.
+function backlogReasonCounts(reasons: Iterable<BacklogReason>) {
+  const counts = new Map<BacklogReasonKey, number>();
+  for (const reason of reasons)
+    counts.set(reason.key, (counts.get(reason.key) ?? 0) + 1);
+  return BACKLOG_REASONS.filter((item) => counts.has(item.key)).map((item) => ({
+    key: item.key,
+    label: item.label,
+    count: counts.get(item.key) ?? 0,
+  }));
+}
 function groupFaturableFormRows(rows: Row[]) {
   const grouped = new Map<string, Row[]>();
   rows.forEach((row) => {
@@ -3769,6 +3938,44 @@ function FaturableKinds({ kinds }: { kinds: FaturableKindBoxes }) {
         Forms, sem venda.
       </p>
     </div>
+  );
+}
+// Por que o Backlog da venda faturável ainda não faturou: a implantação (Ligação
+// de Água) finalizada ou não, e o que ficou faltando. Fica recolhido; cada
+// matrícula, com a data e o motivo por extenso, está no Excel das faturáveis.
+function FaturableBacklogReasons({
+  reasons,
+}: {
+  reasons: { key: string; label: string; count: number }[];
+}) {
+  if (!reasons.length) return null;
+  return (
+    <details
+      className="mt-2 border-t border-slate-100 pt-2"
+      data-backlog-reasons
+    >
+      <summary className="cursor-pointer text-xs font-medium text-slate-700">
+        Por que o Backlog ainda não faturou
+      </summary>
+      <ul className="mt-1.5 space-y-1">
+        {reasons.map((reason) => (
+          <li
+            key={reason.key}
+            className="flex items-baseline justify-between gap-3 text-[11px] text-slate-600"
+            data-backlog-reason={reason.key}
+          >
+            <span>{reason.label}</span>
+            <strong className="shrink-0 text-slate-800 tabular-nums">
+              {brNumber(reason.count)}
+            </strong>
+          </li>
+        ))}
+      </ul>
+      <p className="mt-1.5 text-[11px] leading-snug text-slate-500">
+        A lista por matrícula, com a data e o motivo, está no Excel das
+        matrículas faturáveis.
+      </p>
+    </details>
   );
 }
 function KpiCard({
@@ -4561,15 +4768,7 @@ export default function DashboardClient() {
     // O Consulta Cliente é a fotografia da base comercial. Indexado pela
     // matrícula, ele responde as duas perguntas que o Forms e o Field não
     // sabem responder: esta ligação fatura, e ela já foi tratada.
-    const consultaClienteByConnection = new Map<
-      string,
-      {
-        subCategory: string;
-        connectionStatus: string;
-        city: string;
-        customerName: string;
-      }
-    >();
+    const consultaClienteByConnection = new Map<string, ConsultaClienteRecord>();
     store.consultaCliente.forEach((row) => {
       const key = connectionKey(val(row, "N° da Ligação", "N da Ligacao"));
       if (!key || consultaClienteByConnection.has(key)) return;
@@ -4580,6 +4779,7 @@ export default function DashboardClient() {
         ),
         city: text(row, "Localidade"),
         customerName: text(row, "Nome do Cliente"),
+        installedAt: parseDate(val(row, "Instalado em")),
       });
     });
     // As localidades que a base cobre. Fora delas o painel NÃO pode
@@ -5362,16 +5562,15 @@ export default function DashboardClient() {
     );
     // Dentro das faturáveis, o que é venda e o que é tratativa cadastral, e em
     // qual caixinha (Faturadas, Social ou Backlog) cada tipo caiu.
-    const vcgSalesKindBoxes = faturableKindBoxes(
-      faturableKeyItems(
-        faturableKeys,
-        new Set(vcgSaleRows.map(activityFaturableKey)),
-        groupFaturableFormRows(generalFaturableForms),
-        consultaClienteByConnection,
-        billedFaturableConnections,
-        socialFaturableConnections,
-      ),
+    const vcgSalesItems = faturableKeyItems(
+      faturableKeys,
+      new Set(vcgSaleRows.map(activityFaturableKey)),
+      groupFaturableFormRows(generalFaturableForms),
+      consultaClienteByConnection,
+      billedFaturableConnections,
+      socialFaturableConnections,
     );
+    const vcgSalesKindBoxes = faturableKindBoxes(vcgSalesItems);
     const vcgFaturableOsKeys = new Set(
       vcgDaySaleRows.map(activityFaturableKey).filter(Boolean),
     );
@@ -5461,6 +5660,7 @@ export default function DashboardClient() {
           consultaSubCategory: consulta?.subCategory ?? "",
           consultaConnectionStatus: consulta?.connectionStatus ?? "",
           consultaCustomerName: consulta?.customerName ?? "",
+          consultaInstalledAt: consulta?.installedAt ?? null,
           // Os mesmos três rótulos do card e do Resumo desta planilha, para
           // que filtrar por Fonte devolva exatamente o número de lá. Antes a
           // coluna dizia "Forms" para a matrícula que só existe no Forms,
@@ -7491,6 +7691,65 @@ export default function DashboardClient() {
       })
       .filter((item) => item.value > 0)
       .sort((a, b) => b.value - a.value || a.name.localeCompare(b.name));
+    // Por que o Backlog da venda faturável ainda não faturou: houve implantação
+    // finalizada (Ligação de Água)? Em que situação ela ficou nas Implantações? Se
+    // não houve, o que aconteceu com a O.S. e o que o Consulta Cliente diz da
+    // ligação. As O.S. são as de todos os meses lidos, não só as do mês filtrado:
+    // a implantação de uma venda de setembro pode ser de outubro.
+    const connectionOfKey = (key: string) =>
+      key.includes("|MAT|") ? key.split("|MAT|")[1] : "";
+    const backlogReasonConnections = new Set<string>();
+    vcgSalesItems.forEach((item) => {
+      if (faturableBox(item.status) === "backlog")
+        backlogReasonConnections.add(connectionOfKey(item.key));
+    });
+    vcgFaturableRecords.forEach((record) => {
+      if (record.box === "backlog")
+        backlogReasonConnections.add(record.connection);
+    });
+    backlogReasonConnections.delete("");
+    const backlogTrails = implantationTrailByConnection(
+      scopedActivities,
+      backlogReasonConnections,
+    );
+    const implantationSituationByConnection = new Map<string, string>(
+      realizedBillingRecords.map((record) => [record.connection, record.status]),
+    );
+    const backlogReasonOf = (connection: string, saleMonth: string) =>
+      backlogReason({
+        saleMonth,
+        trail: backlogTrails.get(connection),
+        situation: implantationSituationByConnection.get(connection) ?? null,
+        consulta: consultaClienteByConnection.get(connection),
+      });
+    const vcgSalesBacklogReasons = backlogReasonCounts(
+      vcgSalesItems
+        .filter((item) => faturableBox(item.status) === "backlog")
+        .map((item) =>
+          backlogReasonOf(connectionOfKey(item.key), item.key.split("|")[0]),
+        ),
+    );
+    const vcgFaturableRecordsWithReason = vcgFaturableRecords.map((record) => {
+      const implantation = backlogTrails.get(record.connection);
+      return {
+        ...record,
+        // A implantação finalizada e a situação dela, para o Excel.
+        implantationFinalizedAt: implantation?.finalizedAt ?? null,
+        implantationSituation:
+          implantationSituationByConnection.get(record.connection) ?? "",
+        // O motivo só existe para o Backlog; as outras caixinhas dizem o porquê
+        // pela própria situação.
+        reason:
+          record.box === "backlog"
+            ? backlogReasonOf(record.connection, record.month)
+            : null,
+      };
+    });
+    const vcgFaturableBacklogReasons = backlogReasonCounts(
+      vcgFaturableRecordsWithReason.flatMap((record) =>
+        record.reason ? [record.reason] : [],
+      ),
+    );
     const consistencyChecks = [
       {
         indicator: "Total de vendas",
@@ -7789,6 +8048,8 @@ export default function DashboardClient() {
       vcgFaturableBilled,
       vcgFaturableKindBoxes,
       vcgSalesKindBoxes,
+      vcgFaturableBacklogReasons,
+      vcgSalesBacklogReasons,
       vcgFaturableBacklog,
       vcgSalesBacklog,
       vcgSalesSocial,
@@ -7958,7 +8219,7 @@ export default function DashboardClient() {
         billingReconciliation,
         activities,
         forms,
-        vcgFaturableRecords,
+        vcgFaturableRecords: vcgFaturableRecordsWithReason,
         billingRows: serviceAvulsoAvailableForPeriod
           ? serviceAvulsoBillingRows
           : billingImplantationRows,
@@ -9040,6 +9301,15 @@ export default function DashboardClient() {
             Indicador: "Sem base de consulta",
             Valor: model.vcgFaturableNoLookup,
           },
+          ...model.vcgFaturableBacklogReasons.map((reason) => ({
+            Indicador: `Backlog — ${reason.label}`,
+            Valor: reason.count,
+          })),
+          {
+            Indicador: "Critério do motivo do Backlog",
+            Valor:
+              "Para cada matrícula do Backlog: houve implantação finalizada (O.S. de Ligação de Água finalizada em qualquer dos meses lidos)? Se sim, a situação dela nas Implantações (aguardando faturamento, indicada como Social sem cobrança ou cliente sem cadastro). Se não, a última O.S. de implantação que não terminou (paralisada, encerrada com ocorrência ou cancelada) e a data de instalação do Consulta Cliente (instalada no mês da venda ou depois, ou antes dele). Sem nenhuma dessas, não há O.S. de Ligação de Água nos arquivos lidos. As colunas Implantação finalizada, Situação nas Implantações, Ligação instalada em e Motivo trazem isso por matrícula.",
+          },
           {
             Indicador: "Critério da situação",
             Valor:
@@ -9103,6 +9373,16 @@ export default function DashboardClient() {
             backlog: "Backlog",
           }[record.box],
           Situação: record.status,
+          "Implantação finalizada": record.implantationFinalizedAt ? "Sim" : "Não",
+          "Data da implantação finalizada": record.implantationFinalizedAt,
+          "Situação nas Implantações": record.implantationSituation,
+          "Ligação instalada em (Consulta Cliente)": record.consultaInstalledAt,
+          "Motivo de ainda não ter faturado": record.reason
+            ? record.reason.detail
+            : record.box === "billed"
+              ? `Já faturada (referência ${record.billingReference || "—"}).`
+              : "Social constatado no Serviço Avulso.",
+          "Categoria do motivo": record.reason ? record.reason.label : "",
           "Cobrança — referência": record.billingReference,
           "Cobrança — valor": record.billingValue || "",
           "Cobrança — origem": record.billingSource,
@@ -10813,6 +11093,9 @@ export default function DashboardClient() {
                         Social: o que o Serviço Avulso já constatou como Social.
                       </p>
                       <FaturableKinds kinds={model.vcgSalesKindBoxes} />
+                      <FaturableBacklogReasons
+                        reasons={model.vcgSalesBacklogReasons}
+                      />
                     </div>
                   }
                   icon={Users}
@@ -13326,6 +13609,9 @@ export default function DashboardClient() {
                         Social: o que o Serviço Avulso já constatou como Social.
                       </p>
                       <FaturableKinds kinds={model.vcgFaturableKindBoxes} />
+                      <FaturableBacklogReasons
+                        reasons={model.vcgFaturableBacklogReasons}
+                      />
                     </div>
                   }
                   action={
