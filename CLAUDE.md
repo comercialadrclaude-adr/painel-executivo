@@ -131,8 +131,18 @@ sai da máquina. O site fica hospedado na Cloudflare Workers.
   nas Implantações.
 - **Social da venda faturável não soma com o Social das implantações**: são
   etapas diferentes e somar contaria duas vezes.
+- **Venda × tratativa cadastral** (dentro das faturáveis, nos dois cards "Venda
+  Faturável" e no Excel das matrículas faturáveis): **Venda** = O.S. de venda VCG
+  (313001) do Field ou resposta "Venda factível" do Forms; **Tratativa cadastral** =
+  resposta "Lote não cadastrado — novo cliente" do Forms, sem venda em nenhuma das
+  duas fontes (`faturableKind`). As duas somam o número grande, que entra inteiro no
+  Total de vendas (o usuário só pediu para ver a separação, não para tirar nada).
 - **Implantação**:
-  - É uma Ligação de Água finalizada, contada por matrícula distinta.
+  - É uma Ligação de Água finalizada, contada por matrícula distinta. **A matrícula
+    duplicada com o mesmo serviço é desconsiderada** (a 103491697, executada em 21/09
+    e em 23/09, conta uma vez: 211 execuções, 210 matrículas em Serviços); a aba
+    Árvore diz isso e quantas repetidas houve no período (`duplicateImplantationsNote`).
+    O usuário chegou a pedir para contá-la duas vezes e cancelou: segue uma vez.
   - Status possíveis: Faturada, Não faturada — Social, Backlog, Com serviço
     adicional e Clientes sem cadastro.
   - **Backlog** = finalizada, não Social, com nome válido e sem faturamento.

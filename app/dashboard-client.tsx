@@ -3070,6 +3070,31 @@ function isImplantation(row: Row) {
 function implantationMatricula(row: Row) {
   return connectionKey(val(row, "Matrícula", "Matricula"));
 }
+// A nota da árvore: a matrícula duplicada com o mesmo serviço é desconsiderada.
+// A mesma matrícula executada mais de uma vez (a 103491697 em 21/09 e em 23/09,
+// por exemplo) conta uma vez por frente; `executions` são as execuções finalizadas
+// e `matriculas` as matrículas distintas, que é o que se conta.
+type ImplantationDuplicates = {
+  services: { executions: number; matriculas: number };
+  vcg: { executions: number; matriculas: number };
+};
+function duplicateImplantationsNote(duplicates: ImplantationDuplicates) {
+  const n = (value: number) => value.toLocaleString("pt-BR");
+  const base =
+    "Matrículas duplicadas com o mesmo serviço são desconsideradas: cada matrícula conta uma vez em cada frente.";
+  const repeated = (
+    [
+      ["Serviços", duplicates.services],
+      ["VCG", duplicates.vcg],
+    ] as const
+  )
+    .filter(([, item]) => item.executions > item.matriculas)
+    .map(([name, item]) => {
+      const extra = item.executions - item.matriculas;
+      return `${name} ${n(item.executions)} execuções → ${n(item.matriculas)} matrículas (${n(extra)} repetida${extra === 1 ? "" : "s"} desconsiderada${extra === 1 ? "" : "s"})`;
+    });
+  return repeated.length ? `${base} Neste período: ${repeated.join(" · ")}.` : base;
+}
 function implantationMeasure(rows: Row[]) {
   return distinctCount(rows, implantationMatricula);
 }
@@ -3160,6 +3185,62 @@ function formDate(row: Row) {
       "Data",
     ),
   );
+}
+// O que é venda e o que é tratativa cadastral dentro das faturáveis:
+// - Venda: a O.S. de venda VCG (313001) do Field, ou a resposta "Venda factível"
+//   do Forms;
+// - Tratativa cadastral: a resposta "Lote não cadastrado — novo cliente" do
+//   Forms (a equipe tratou o cadastro de um lote que não existia e ele virou
+//   cliente). Só entra aqui a matrícula que não tem venda em nenhuma das duas
+//   fontes.
+type FaturableKind = "Venda" | "Tratativa cadastral";
+function formFaturableKind(row: Row): FaturableKind {
+  const value = norm(
+    text(
+      row,
+      "Atualização realizada",
+      "Tipo de Mudança",
+      "Resultado",
+      "Melhoria realizada",
+      "Serviço realizado",
+    ),
+  );
+  const isSale =
+    value.includes("FATURAVEL") ||
+    (value.includes("VENDA") && value.includes("FACT"));
+  return !isSale && value.includes("LOTE") && value.includes("NOVO CLIENTE")
+    ? "Tratativa cadastral"
+    : "Venda";
+}
+function faturableKind(hasFieldSale: boolean, formRows: Row[]): FaturableKind {
+  if (hasFieldSale) return "Venda";
+  return formRows.some((row) => formFaturableKind(row) === "Venda") ||
+    !formRows.length
+    ? "Venda"
+    : "Tratativa cadastral";
+}
+// Quantas das chaves faturáveis são venda e quantas são tratativa cadastral:
+// as duas somam o total.
+function faturableKindCounts(
+  keys: Iterable<string>,
+  fieldSaleKeys: Set<string>,
+  formRowsByKey: Map<string, Row[]>,
+) {
+  const counts = { sale: 0, cadastral: 0 };
+  for (const key of keys) {
+    if (faturableKind(fieldSaleKeys.has(key), formRowsByKey.get(key) ?? []) === "Venda")
+      counts.sale += 1;
+    else counts.cadastral += 1;
+  }
+  return counts;
+}
+function groupFaturableFormRows(rows: Row[]) {
+  const grouped = new Map<string, Row[]>();
+  rows.forEach((row) => {
+    const key = formFaturableKey(row);
+    if (key) grouped.set(key, [...(grouped.get(key) ?? []), row]);
+  });
+  return grouped;
 }
 function formType(row: Row) {
   const raw = text(
@@ -3605,6 +3686,38 @@ const brGoalPercent = (value: number) =>
     maximumFractionDigits: 2,
   })}%`;
 
+// O que é venda e o que é tratativa cadastral dentro das faturáveis (as duas
+// somam o número grande do card).
+function FaturableKinds({
+  kinds,
+}: {
+  kinds: { sale: number; cadastral: number };
+}) {
+  return (
+    <div
+      className="mt-1 space-y-1.5 border-t border-slate-100 pt-2"
+      data-faturable-kinds
+    >
+      <div className="flex items-baseline justify-between gap-3">
+        <span className="text-slate-600">Venda</span>
+        <span className="shrink-0 font-bold text-[#0B3B66] tabular-nums">
+          {brNumber(kinds.sale)}
+        </span>
+      </div>
+      <div className="flex items-baseline justify-between gap-3">
+        <span className="text-slate-600">Tratativa cadastral</span>
+        <span className="shrink-0 font-bold text-[#0B3B66] tabular-nums">
+          {brNumber(kinds.cadastral)}
+        </span>
+      </div>
+      <p className="text-[11px] leading-snug text-slate-500">
+        Venda: O.S. de venda VCG (313001) ou &quot;Venda factível&quot; do Forms.
+        Tratativa cadastral: &quot;Lote não cadastrado — novo cliente&quot; do
+        Forms, sem venda.
+      </p>
+    </div>
+  );
+}
 function KpiCard({
   label,
   value,
@@ -5133,6 +5246,12 @@ export default function DashboardClient() {
       billedFaturableConnections,
       socialFaturableConnections,
     );
+    // Dentro das faturáveis, o que é venda e o que é tratativa cadastral.
+    const vcgSalesKinds = faturableKindCounts(
+      faturableKeys,
+      new Set(vcgSaleRows.map(activityFaturableKey)),
+      groupFaturableFormRows(generalFaturableForms),
+    );
     const vcgFaturableOsKeys = new Set(
       vcgDaySaleRows.map(activityFaturableKey).filter(Boolean),
     );
@@ -5178,6 +5297,7 @@ export default function DashboardClient() {
       if (key && !vcgFaturableFormRowByKey.has(key))
         vcgFaturableFormRowByKey.set(key, row);
     });
+    const vcgFaturableFormRowsByKey = groupFaturableFormRows(faturableForms);
     const vcgFaturableRecords = [
       ...new Set([...vcgFaturableOsKeys, ...vcgFaturableFormKeys]),
     ]
@@ -5218,6 +5338,12 @@ export default function DashboardClient() {
               : fieldRow
                 ? "Só Field"
                 : "Só Forms",
+          // Venda (O.S. 313001 ou "Venda factível" do Forms) ou tratativa
+          // cadastral ("Lote não cadastrado — novo cliente" do Forms).
+          kind: faturableKind(
+            Boolean(fieldRow),
+            vcgFaturableFormRowsByKey.get(key) ?? [],
+          ),
           month: monthKey(date),
           date,
           city: fieldRow ? activityCity(fieldRow) : "",
@@ -5397,6 +5523,15 @@ export default function DashboardClient() {
     const vcgFaturableBilled = vcgFaturableRecords.filter(
       (record) => record.status === "Faturada",
     ).length;
+    // Dentro das faturáveis do card, o que é venda e o que é tratativa cadastral:
+    // as duas somam o número grande.
+    const vcgFaturableKinds = {
+      sale: vcgFaturableRecords.filter((record) => record.kind === "Venda")
+        .length,
+      cadastral: vcgFaturableRecords.filter(
+        (record) => record.kind === "Tratativa cadastral",
+      ).length,
+    };
     // Backlog da venda faturável: tudo o que ainda não faturou — a faturável
     // confirmada, a provisória, a que ainda não tem base de consulta e TODO o
     // Social (o confirmado pelo Consulta Cliente e o que só vem do Cadastro).
@@ -5621,6 +5756,23 @@ export default function DashboardClient() {
     const implServices = implantationMeasure(implServicesRows),
       implVcg = implantationMeasure(implVcgRows),
       implantationTotal = implServices + implVcg;
+    // As execuções finalizadas do período, vindas do dado atual (a coorte guardada
+    // de um mês fechado já traz uma por matrícula), para a nota da árvore dizer
+    // quantas repetidas foram desconsideradas.
+    const implantationDuplicates: ImplantationDuplicates = {
+      services: (() => {
+        const rows = currentImplRows.filter(
+          (row) => activityFront(row) === "Serviços",
+        );
+        return { executions: rows.length, matriculas: implantationMeasure(rows) };
+      })(),
+      vcg: (() => {
+        const rows = currentImplRows.filter((row) =>
+          activityFront(row).includes("VCG"),
+        );
+        return { executions: rows.length, matriculas: implantationMeasure(rows) };
+      })(),
+    };
     const implServicesDays = distinctCount(
       implServicesRows,
       (row) => activityDate(row)?.toISOString().slice(0, 10) ?? "",
@@ -7468,6 +7620,8 @@ export default function DashboardClient() {
       vcgFaturableProvisional,
       vcgFaturableNoLookup,
       vcgFaturableBilled,
+      vcgFaturableKinds,
+      vcgSalesKinds,
       vcgFaturableBacklog,
       vcgFaturableSocialPending,
       vcgFaturableSocialInBacklog,
@@ -7518,6 +7672,7 @@ export default function DashboardClient() {
       serviceAvulsoIgnoredRows,
       serviceAvulsoSelectedRows: serviceAvulsoRows.length,
       implantationTree,
+      implantationDuplicates,
       billedInPeriodServices,
       billedInPeriodVcg,
       billedReconciliationServices,
@@ -8729,6 +8884,16 @@ export default function DashboardClient() {
             Valor:
               "Já faturada (parcela no Serviço Avulso ou lançamento no Faturamento Implantação — a mesma regra da aba de Implantações) > Social (Consulta Cliente: sub-categoria SOCIAL, CAD UNICO, PROJETOS ou BAIXA RENDA) > Social a tratar (categoria Social só na O.S. ou no Cadastro) > Provisória de venda (matrícula que não é 9 dígitos começando em 1) > Sem base de consulta > Ligação provisória > Faturável. As situações são exclusivas e somam as apuradas — uma matrícula já faturada sai das outras e entra só nesta. O Backlog é tudo o que ainda não faturou e inclui TODO o Social (Social + Social a tratar), até ele ser tratado; se não faturar depois da implantação, vira Social nas Implantações. Faturadas + Backlog = total.",
           },
+          { Indicador: "Venda", Valor: model.vcgFaturableKinds.sale },
+          {
+            Indicador: "Tratativa cadastral",
+            Valor: model.vcgFaturableKinds.cadastral,
+          },
+          {
+            Indicador: "Critério venda × tratativa cadastral",
+            Valor:
+              "Venda = O.S. de venda VCG (313001) do Field ou resposta \"Venda factível\" do Forms. Tratativa cadastral = resposta \"Lote não cadastrado — novo cliente\" do Forms, sem venda em nenhuma das duas fontes. As duas linhas somam o total e são as mesmas da coluna Tipo na aba de detalhe.",
+          },
           { Indicador: "Só no Forms", Valor: model.vcgFaturableFormsOnly },
           { Indicador: "Só no Field", Valor: model.vcgFaturableFieldOnly },
           { Indicador: "Nas duas fontes", Valor: model.vcgFaturableOverlap },
@@ -8748,6 +8913,7 @@ export default function DashboardClient() {
           "Sub-Categoria (Consulta Cliente)": record.consultaSubCategory,
           "Situação da Ligação (Consulta Cliente)":
             record.consultaConnectionStatus,
+          Tipo: record.kind,
           Fonte: record.source,
           Mês: record.month ? monthLabel(record.month) : "",
           Data: record.date,
@@ -10444,6 +10610,7 @@ export default function DashboardClient() {
                           Social, até serem tratadas
                         </p>
                       ) : null}
+                      <FaturableKinds kinds={model.vcgSalesKinds} />
                     </div>
                   }
                   icon={Users}
@@ -11733,6 +11900,12 @@ export default function DashboardClient() {
                     ? " · Mês fechado: diminui com o faturamento e recebe os arquivos que completam o mês."
                     : ""}
                 </p>
+                <p
+                  className="mt-1 text-xs text-slate-500"
+                  data-tree-duplicates
+                >
+                  {duplicateImplantationsNote(model.implantationDuplicates)}
+                </p>
               </Panel>
             </TabsContent>
             <TabsContent
@@ -12946,6 +13119,7 @@ export default function DashboardClient() {
                           Social, até serem tratadas
                         </p>
                       ) : null}
+                      <FaturableKinds kinds={model.vcgFaturableKinds} />
                     </div>
                   }
                   action={

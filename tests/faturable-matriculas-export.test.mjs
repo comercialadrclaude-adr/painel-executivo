@@ -56,6 +56,10 @@ async function rodar(records) {
       vcgFaturableFormsOnly: records.filter((r) => r.source === "Só Forms").length,
       vcgFaturableFieldOnly: records.filter((r) => r.source === "Só Field").length,
       vcgFaturableOverlap: records.filter((r) => r.source === "Nas duas fontes").length,
+      vcgFaturableKinds: {
+        sale: records.filter((r) => r.kind === "Venda").length,
+        cadastral: records.filter((r) => r.kind === "Tratativa cadastral").length,
+      },
       exportData: { vcgFaturableRecords: records },
     },
     month: "2026-09",
@@ -94,15 +98,15 @@ async function rodar(records) {
 
 const REGISTROS = [
   { key: "2026-09|MAT|101", connection: "101", source: "Só Forms", month: "2026-09",
-    status: "Faturada", consultaSubCategory: "RESIDENCIAL NORMAL",
+    status: "Faturada", kind: "Venda", consultaSubCategory: "RESIDENCIAL NORMAL",
     consultaConnectionStatus: "ATIVA",
     date: new Date(2026, 8, 3), city: "", team: "EQUIPE A" },
   { key: "2026-09|MAT|102", connection: "102", source: "Só Field", month: "2026-09",
-    status: "Social", consultaSubCategory: "CAD UNICO",
+    status: "Social", kind: "Tratativa cadastral", consultaSubCategory: "CAD UNICO",
     consultaConnectionStatus: "ATIVA",
     date: new Date(2026, 8, 4), city: "Miracema", team: "RIOVCGVENIN-001" },
   { key: "2026-09|MAT|103", connection: "103", source: "Nas duas fontes", month: "2026-09",
-    status: "Provisória", consultaSubCategory: "", consultaConnectionStatus: "",
+    status: "Provisória", kind: "Venda", consultaSubCategory: "", consultaConnectionStatus: "",
     date: new Date(2026, 8, 5), city: "Cordeiro", team: "RIOVCGVENIN-002" },
 ];
 
@@ -247,4 +251,25 @@ test("puts the button on the card, out of the printed report", () => {
   assert.match(source, /disabled=\{exportingExcel \|\| !model\.vcgFaturable\}/);
   // A ação do KpiCard já sai do PDF; um botão impresso é retângulo sem função.
   assert.match(source, /<div className="mt-3" data-no-print>/);
+});
+
+test("tells which matrículas are venda and which are tratativa cadastral, in the Resumo and in the detail", async () => {
+  const resultado = await rodar(REGISTROS);
+  const resumo = resultado.linhas(resultado.book, "Resumo");
+  const valor = (i) => resumo.find((l) => l.Indicador === i)?.Valor;
+  const linhas = resultado.linhas(resultado.book, "Matriculas_Faturaveis");
+
+  // Venda e tratativa cadastral somam o total e são exclusivas.
+  assert.equal(valor("Venda"), 2);
+  assert.equal(valor("Tratativa cadastral"), 1);
+  assert.equal(valor("Venda") + valor("Tratativa cadastral"), valor("Apuradas no Forms + Field"));
+  assert.match(valor("Critério venda × tratativa cadastral"), /313001/);
+  assert.match(valor("Critério venda × tratativa cadastral"), /Lote não cadastrado — novo cliente/);
+  // Filtrar a coluna Tipo da aba de detalhe devolve exatamente o número do Resumo.
+  assert.deepEqual(Array.from(linhas, (l) => l.Tipo), ["Venda", "Tratativa cadastral", "Venda"]);
+  for (const [indicador, tipo] of [
+    ["Venda", "Venda"],
+    ["Tratativa cadastral", "Tratativa cadastral"],
+  ])
+    assert.equal(linhas.filter((l) => l.Tipo === tipo).length, valor(indicador));
 });

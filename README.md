@@ -63,6 +63,14 @@ depois da implantação a matrícula não faturar, é a aba de Implantações qu
 para Social. O PDF e o texto do resumo trazem só Faturadas e Backlog: o "dos quais
 Social" saiu do PDF a pedido (o card da tela continua dizendo quantos são Social).
 
+**Venda × tratativa cadastral.** Os dois cards "Venda Faturável" (aba Vendas e aba
+Cadastro VCG) e o Excel das matrículas faturáveis separam o número grande em duas
+partes que somam o total: **Venda** (a O.S. de venda VCG 313001 do Field ou a resposta
+"Venda factível" do Forms) e **Tratativa cadastral** (a resposta "Lote não cadastrado
+— novo cliente" do Forms, sem venda em nenhuma das duas fontes). No Excel, a coluna
+`Tipo` da aba `Matriculas_Faturaveis` traz isso por matrícula. O Total de vendas
+continua somando o número grande inteiro.
+
 ## Bases reconhecidas pelas colunas
 
 - **Atividades**: Tipo de Atividade, Status da Atividade e Recurso.
@@ -215,7 +223,7 @@ faturável (clientes com cadastro)" e Clientes sem cadastro. Só nomes e número
 
 Os números respondem aos mesmos filtros (mês, cidade, frente, dia) e a aba confere
 sozinha se as situações somam cada frente, as frentes somam o LNA e as cidades
-somam cada número (`lib/implantation-tree.ts`). Como a contagem é por **matrícula distinta**, uma
+somam cada número (`lib/implantation-tree.ts`). Como a contagem é por **matrícula distinta**, a matrícula duplicada com o mesmo serviço é desconsiderada (a aba traz uma nota com as repetidas do período, por exemplo "Serviços 211 execuções → 210 matrículas") e uma
 matrícula executada duas vezes (por exemplo, 21/09 e 23/09 com o mesmo protocolo)
 conta uma vez só.
 
