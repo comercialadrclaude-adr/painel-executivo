@@ -79,7 +79,13 @@ import {
   type DailyMatrixInput,
 } from "@/lib/daily-matrix";
 import { ImplantationTreeView } from "@/components/implantation-tree";
+import { SalesTreeView } from "@/components/sales-tree";
 import { buildImplantationTree } from "@/lib/implantation-tree";
+import {
+  buildSalesTree,
+  salesInImplantation,
+  type SalesTreeSale,
+} from "@/lib/sales-tree";
 import { groupTermsByServiceFront, termFrontForTeam } from "@/lib/service-fronts";
 import {
   buildSummaryReportHtml,
@@ -2103,32 +2109,31 @@ type FaturableStatus =
 // A situação real de uma matrícula faturável, na ordem em que as regras
 // valem. Cada matrícula cai em exatamente uma:
 //
-//   Social (constatado no Serviço Avulso) > Faturada > Provisória de venda
-//   > Sem base > Ligação provisória > Faturável
+//   Social > Faturada > Provisória de venda > Sem base > Ligação provisória
+//   > Faturável
 //
-// "Social" é só o que o Serviço Avulso JÁ constatou: a cobrança da ligação de
-// água dela traz a categoria SOCIAL ou SOCIAL ESPECIAL (`socialInServiceAvulso`).
-// O Social que só vem do Consulta Cliente (Social, Cad Único, Projetos, Baixa
-// Renda), da categoria da O.S. ou do Cadastro NÃO classifica a matrícula aqui
-// (pedido do usuário, 05/10/2026: "não vamos classificar como social as 36.
-// Somente o que já foi constatado no serviço avulso"): ela segue a regra de
-// qualquer outra, e sem cobrança fica no Backlog. A aba de Implantações tem a
-// regra dela, que não mudou.
+// "Social" é a MESMA regra das Implantações (pedido do usuário, 05/10/2026, para a
+// árvore de vendas bater com a de implantação): a sub-categoria do Consulta
+// Cliente (SOCIAL, CAD UNICO, PROJETOS ou BAIXA RENDA — uma lista, não uma
+// palavra: procurar "SOCIAL" no texto acharia 3 das 8 que o negócio trata como
+// Social) ou a categoria Social da O.S. ou do Cadastro (`socialElsewhere`).
+// A isenção não depende de tratativa, então Social vem antes de tudo.
 //
 // Social vem antes de Faturada: a matrícula Social que já tem cobrança conta só
-// como Social, como nas Implantações.
-//
-// Depois do Social, Faturada vem antes do resto: se já tem parcela lançada no
-// Serviço Avulso, a cobrança é fato consumado, e nenhuma outra regra tem o que
-// dizer sobre uma matrícula que encontramos faturada sem sinalização nenhuma —
-// provisória ou não.
+// como Social, como nas Implantações. A venda faturada que não é Social é a
+// Faturada, e a que ainda não faturou nem é Social é o Backlog (faturável,
+// provisória ou sem base).
 function faturableStatus(
   connection: string,
   consulta: ConsultaClienteRecord | undefined,
   billed = false,
-  socialInServiceAvulso = false,
+  socialElsewhere = false,
 ): FaturableStatus {
-  if (socialInServiceAvulso) return "Social";
+  if (
+    socialElsewhere ||
+    (consulta && NON_BILLING_SUB_CATEGORIES.has(consulta.subCategory))
+  )
+    return "Social";
   if (billed) return "Faturada";
   if (isProvisionalConnectionNumber(connection)) return "Provisória";
   if (!consulta) return "Sem base de consulta";
@@ -2196,16 +2201,28 @@ function billedConnectionSet(
   });
   return billed;
 }
-// As matrículas que o Serviço Avulso já constatou como Social: a cobrança da
-// ligação de água dela traz a categoria SOCIAL ou SOCIAL ESPECIAL. É a única
-// evidência de Social da venda faturável; o Consulta Cliente, a categoria da
-// O.S. e o Cadastro não classificam mais a matrícula aqui.
-function serviceAvulsoSocialConnectionSet(rows: Row[]) {
+// As matrículas que alguma base, além do Consulta Cliente, já marca como Social:
+// a categoria de qualquer O.S. dela (venda ou implantação) ou a do Cadastro. É a
+// mesma evidência que a aba de Implantações usa para "Não faturada — Social".
+function socialConnectionSet(
+  activityRows: Row[],
+  cadastroCategoryByConnection: Map<string, string>,
+) {
   const social = new Set<string>();
-  rows.forEach((row) => {
-    const connection = serviceAvulsoConnection(row);
-    if (connection && norm(val(row, "Categoria")).includes("SOCIAL"))
-      social.add(connection);
+  cadastroCategoryByConnection.forEach((category, connection) => {
+    if (connection && norm(category).includes("SOCIAL")) social.add(connection);
+  });
+  activityRows.forEach((row) => {
+    const connection = activityFaturableConnection(row);
+    const category = text(
+      row,
+      "Categoria",
+      "CATEGORIA",
+      "Categoria Atual",
+      "Categoria da Ligação",
+      "Categoria Ligação",
+    );
+    if (connection && norm(category).includes("SOCIAL")) social.add(connection);
   });
   return social;
 }
@@ -2568,6 +2585,26 @@ function countImplantationSituations(
       (record) => record.status === "Com serviço adicional",
     ),
   };
+}
+// Em qual folha da árvore de implantação cai uma implantação: a mesma conta de
+// countImplantationSituations, uma implantação de cada vez. A árvore de vendas
+// termina nestas folhas, e a árvore de implantação diz quantas delas vêm de vendas.
+type ImplantationLeaf = "billed" | "social" | "backlog" | "withoutRegistration";
+function implantationLeaf(
+  record: Pick<RealizedImplantationRecord, "status" | "social" | "front">,
+): ImplantationLeaf {
+  if (
+    record.status === "Não faturada — Social" ||
+    (record.status === "Faturada" && record.social)
+  )
+    return "social";
+  if (record.status === "Faturada") return "billed";
+  if (
+    record.status === "Clientes sem cadastro" ||
+    (record.status === "Com serviço adicional" && record.front === "VCG")
+  )
+    return "withoutRegistration";
+  return "backlog";
 }
 // Como a tabela "Faturamento do período por mês de implantação" fecha com as
 // Faturadas de uma frente. A tabela traz as matrículas cobradas na referência do
@@ -3218,10 +3255,10 @@ function faturableKind(hasFieldSale: boolean, formRows: Row[]): FaturableKind {
     : "Tratativa cadastral";
 }
 // Em qual caixinha cai cada matrícula faturável, seja venda ou tratativa
-// cadastral: Faturadas (já tem cobrança), Social (só o que o Serviço Avulso já
-// constatou como Social) ou Backlog (o que falta faturar). Nenhum número fica
-// solto: cada uma cai em exatamente uma caixinha, e Faturadas + Social + Backlog
-// = o total do tipo.
+// cadastral: Faturadas (já tem cobrança e não é Social), Social (a mesma regra das
+// Implantações) ou Backlog (o que falta faturar). Nenhum número fica solto: cada
+// uma cai em exatamente uma caixinha, e Faturadas + Social + Backlog = o total do
+// tipo.
 type FaturableBox = "billed" | "social" | "backlog";
 type FaturableBoxCounts = { total: number } & Record<FaturableBox, number>;
 type FaturableKindBoxes = {
@@ -3307,7 +3344,6 @@ function implantationTrailByConnection(
 }
 type BacklogReasonKey =
   | "implantedNoRegistration"
-  | "implantedSocial"
   | "implantedAwaiting"
   | "installedNoOrder"
   | "attemptPaused"
@@ -3325,7 +3361,6 @@ type BacklogReason = {
 // finalizada (e o que falta para faturar), depois quem não teve.
 const BACKLOG_REASONS: { key: BacklogReasonKey; label: string }[] = [
   { key: "implantedAwaiting", label: "Implantada, aguardando faturamento" },
-  { key: "implantedSocial", label: "Implantada, indicada como Social (sem cobrança)" },
   { key: "implantedNoRegistration", label: "Implantada, cliente sem cadastro" },
   { key: "installedNoOrder", label: "Ligação instalada, sem O.S. finalizada" },
   { key: "attemptPaused", label: "Implantação paralisada" },
@@ -3341,7 +3376,8 @@ const BACKLOG_REASON_LABEL = new Map(
 // `situation` é a situação da matrícula na aba de Implantações do mês (Faturada,
 // Não faturada — Social, Backlog, Com serviço adicional ou Clientes sem
 // cadastro), quando a implantação é desse mês; fora dele, a mesma pergunta é
-// respondida pelo Consulta Cliente (sub-categoria e nome do cliente).
+// respondida pelo Consulta Cliente (nome do cliente). A matrícula Social não é
+// Backlog (é a caixinha Social), então não há motivo "Social" aqui.
 function backlogReason(input: {
   saleMonth: string;
   trail: ImplantationTrail | undefined;
@@ -3357,10 +3393,6 @@ function backlogReason(input: {
   const finalizedAt = trail?.finalizedAt ?? null;
   if (finalizedAt) {
     const done = `Implantação finalizada em ${dateLabel(finalizedAt)}`;
-    const social =
-      situation === "Não faturada — Social" ||
-      (situation === null &&
-        Boolean(consulta && NON_BILLING_SUB_CATEGORIES.has(consulta.subCategory)));
     const noRegistration =
       situation === "Clientes sem cadastro" ||
       (situation === null &&
@@ -3370,11 +3402,6 @@ function backlogReason(input: {
       return reason(
         "implantedNoRegistration",
         `${done}; o cliente ainda está sem cadastro (nome genérico), então falta tratar o cadastro antes de faturar.`,
-      );
-    if (social)
-      return reason(
-        "implantedSocial",
-        `${done}; nas Implantações a matrícula aparece como Social (Consulta Cliente ou O.S.), mas o Serviço Avulso ainda não constatou Social nem mostra cobrança.`,
       );
     return reason(
       "implantedAwaiting",
@@ -3437,6 +3464,66 @@ function backlogReasonCounts(reasons: Iterable<BacklogReason>) {
     label: item.label,
     count: counts.get(item.key) ?? 0,
   }));
+}
+// Onde cada venda está na árvore de implantação: na folha onde a matrícula foi
+// implantada no mês (Faturado, Social, Backlog ou Clientes sem cadastro; o rótulo
+// diz "Implantação · Frente · Folha") ou fora dela, com o motivo — implantada em
+// outro mês, O.S. paralisada, encerrada com
+// ocorrência ou cancelada, ligação instalada sem O.S. finalizada, instalada antes
+// do período ou sem implantação. O id é o que liga a árvore de vendas à de
+// implantação.
+const IMPLANTATION_LEAF_LABEL: Record<ImplantationLeaf, string> = {
+  billed: "Faturado",
+  social: "Social",
+  backlog: "Backlog",
+  withoutRegistration: "Clientes sem cadastro",
+};
+type SaleDestination = {
+  id: string;
+  label: string;
+  inImplantation: boolean;
+  front?: "Serviços" | "VCG";
+  leaf?: ImplantationLeaf;
+};
+function saleDestination(input: {
+  saleMonth: string;
+  box: FaturableBox;
+  implantation: { front: "Serviços" | "VCG"; leaf: ImplantationLeaf } | undefined;
+  trail: ImplantationTrail | undefined;
+  consulta: ConsultaClienteRecord | undefined;
+}): SaleDestination {
+  const { implantation } = input;
+  if (implantation) {
+    // A venda faturada em referência posterior ao mês ainda é Backlog (ou sem
+    // cadastro) nas Implantações do mês: a árvore diz isso em vez de esconder.
+    const later = input.box === "billed" && implantation.leaf !== "billed";
+    return {
+      id: `in:${implantation.front}:${implantation.leaf}${later ? ":later" : ""}`,
+      label: `Implantação · ${implantation.front} · ${
+        IMPLANTATION_LEAF_LABEL[implantation.leaf]
+      }${later ? " (cobrança em referência posterior)" : ""}`,
+      inImplantation: true,
+      front: implantation.front,
+      leaf: implantation.leaf,
+    };
+  }
+  if (input.trail?.finalizedAt)
+    return {
+      id: "out:implantedOtherMonth",
+      label: "Implantada em outro mês",
+      inImplantation: false,
+    };
+  const reason = backlogReason({
+    saleMonth: input.saleMonth,
+    trail: input.trail,
+    situation: null,
+    consulta: input.consulta,
+  });
+  return {
+    id: `out:${reason.key}`,
+    label: reason.label,
+    inImplantation: false,
+  };
 }
 function groupFaturableFormRows(rows: Row[]) {
   const grouped = new Map<string, Row[]>();
@@ -5516,11 +5603,12 @@ export default function DashboardClient() {
       serviceAvulsoByConnection,
       billingByFrontConnection,
     );
-    // Social só o que o Serviço Avulso já constatou (categoria SOCIAL ou SOCIAL
-    // ESPECIAL na cobrança da ligação de água). O Consulta Cliente, a O.S. e o
-    // Cadastro não classificam mais a venda faturável como Social.
-    const socialFaturableConnections =
-      serviceAvulsoSocialConnectionSet(serviceAvulsoRows);
+    // Social pela mesma regra das Implantações: o Consulta Cliente (o
+    // `faturableStatus` o lê) ou a categoria Social da O.S. ou do Cadastro.
+    const socialFaturableConnections = socialConnectionSet(
+      scopedActivities,
+      cadastroCategoryByConnection,
+    );
     // A prova da cobrança de cada matrícula: as parcelas de ligação de água do
     // Serviço Avulso (referência e valor) ou, na falta delas, o lançamento do
     // Faturamento Implantação. É o que o Excel das matrículas faturáveis mostra
@@ -5858,11 +5946,10 @@ export default function DashboardClient() {
     // Dentro das faturáveis do card, o que é venda e o que é tratativa cadastral,
     // cada uma na sua caixinha: as duas somam o número grande.
     const vcgFaturableKindBoxes = faturableKindBoxes(vcgFaturableRecords);
-    // As três caixinhas da venda faturável: Faturadas (já tem cobrança), Social
-    // (só o que o Serviço Avulso já constatou como Social) e Backlog (o que ainda
-    // não faturou: a faturável confirmada, a provisória e a que ainda não tem
-    // base de consulta). O Social do Consulta Cliente, da O.S. ou do Cadastro
-    // não é mais classificado aqui e fica no Backlog até faturar.
+    // As três caixinhas da venda faturável: Faturadas (já tem cobrança e não é
+    // Social), Social (a mesma regra das Implantações: Consulta Cliente, O.S. ou
+    // Cadastro) e Backlog (o que ainda não faturou: a faturável confirmada, a
+    // provisória e a que ainda não tem base de consulta).
     // Faturadas + Social + Backlog = total.
     const vcgFaturableBacklog =
       vcgFaturableConfirmed + vcgFaturableProvisional + vcgFaturableNoLookup;
@@ -6558,6 +6645,142 @@ export default function DashboardClient() {
             a.connection.localeCompare(b.connection),
         );
 
+    // Por que o Backlog da venda faturável ainda não faturou: houve implantação
+    // finalizada (Ligação de Água)? Em que situação ela ficou nas Implantações? Se
+    // não houve, o que aconteceu com a O.S. e o que o Consulta Cliente diz da
+    // ligação. As O.S. são as de todos os meses lidos, não só as do mês filtrado:
+    // a implantação de uma venda de setembro pode ser de outubro.
+    const connectionOfKey = (key: string) =>
+      key.includes("|MAT|") ? key.split("|MAT|")[1] : "";
+    const commercialConnections = commercialRows.map((row) =>
+      connectionKey(
+        val(row, "Matrícula", "Matricula", "NUM_LIGACAO", "Nº Ligação"),
+      ),
+    );
+    // As matrículas de todas as vendas (as do Backlog pedem o motivo; as da árvore
+    // de vendas pedem o destino).
+    const backlogReasonConnections = new Set<string>(commercialConnections);
+    vcgSalesItems.forEach((item) =>
+      backlogReasonConnections.add(connectionOfKey(item.key)),
+    );
+    vcgFaturableRecords.forEach((record) =>
+      backlogReasonConnections.add(record.connection),
+    );
+    backlogReasonConnections.delete("");
+    const backlogTrails = implantationTrailByConnection(
+      scopedActivities,
+      backlogReasonConnections,
+    );
+    const implantationSituationByConnection = new Map<string, string>(
+      realizedBillingRecords.map((record) => [record.connection, record.status]),
+    );
+    const backlogReasonOf = (connection: string, saleMonth: string) =>
+      backlogReason({
+        saleMonth,
+        trail: backlogTrails.get(connection),
+        situation: implantationSituationByConnection.get(connection) ?? null,
+        consulta: consultaClienteByConnection.get(connection),
+      });
+    const vcgSalesBacklogReasons = backlogReasonCounts(
+      vcgSalesItems
+        .filter((item) => faturableBox(item.status) === "backlog")
+        .map((item) =>
+          backlogReasonOf(connectionOfKey(item.key), item.key.split("|")[0]),
+        ),
+    );
+    const vcgFaturableRecordsWithReason = vcgFaturableRecords.map((record) => {
+      const implantation = backlogTrails.get(record.connection);
+      return {
+        ...record,
+        // A implantação finalizada e a situação dela, para o Excel.
+        implantationFinalizedAt: implantation?.finalizedAt ?? null,
+        implantationSituation:
+          implantationSituationByConnection.get(record.connection) ?? "",
+        // O motivo só existe para o Backlog; as outras caixinhas dizem o porquê
+        // pela própria situação.
+        reason:
+          record.box === "backlog"
+            ? backlogReasonOf(record.connection, record.month)
+            : null,
+      };
+    });
+    const vcgFaturableBacklogReasons = backlogReasonCounts(
+      vcgFaturableRecordsWithReason.flatMap((record) =>
+        record.reason ? [record.reason] : [],
+      ),
+    );
+    // A árvore das vendas (aba "Árvore"): o Total de vendas — o time comercial e a
+    // Faturável VCG, sem Outros canais — com a caixinha de cada matrícula
+    // (Faturadas, Social ou Backlog) e a folha da árvore de implantação onde ela
+    // está (ou o motivo de ainda estar fora). É a mesma classificação dos cards.
+    const implantationByConnection = new Map<
+      string,
+      { front: "Serviços" | "VCG"; leaf: ImplantationLeaf }
+    >();
+    realizedBillingRecords.forEach((record) => {
+      if (!implantationByConnection.has(record.connection))
+        implantationByConnection.set(record.connection, {
+          front: record.front,
+          leaf: implantationLeaf(record),
+        });
+    });
+    const treeSales: SalesTreeSale[] = [];
+    const treeSalesSeen = new Set<string>();
+    commercialSalesRecords.forEach((record, index) => {
+      const connection = commercialConnections[index];
+      const saleMonth = monthKey(activityDate(commercialRows[index])) || "";
+      // A mesma matrícula vendida duas vezes no mês conta uma vez na árvore.
+      const dedupe = connection ? `C|${saleMonth}|${connection}` : record.key;
+      if (treeSalesSeen.has(dedupe)) return;
+      treeSalesSeen.add(dedupe);
+      const consulta = consultaClienteByConnection.get(connection);
+      const box = faturableBox(
+        faturableStatus(
+          connection,
+          consulta,
+          billedFaturableConnections.has(connection),
+          socialFaturableConnections.has(connection),
+        ),
+      );
+      treeSales.push({
+        front: "comercial",
+        kind: "sale",
+        box,
+        city: record.city,
+        destination: saleDestination({
+          saleMonth,
+          box,
+          implantation: implantationByConnection.get(connection),
+          trail: backlogTrails.get(connection),
+          consulta,
+        }),
+      });
+    });
+    const vcgSalesItemByKey = new Map(
+      vcgSalesItems.map((item) => [item.key, item] as const),
+    );
+    resolvedFaturableSalesRecords.forEach((record) => {
+      const item = vcgSalesItemByKey.get(record.key.replace(/^FATURAVEL\|/, ""));
+      if (!item) return;
+      const connection = connectionOfKey(item.key);
+      const box = faturableBox(item.status);
+      treeSales.push({
+        front: "vcg",
+        kind: item.kind === "Venda" ? "sale" : "cadastral",
+        box,
+        city: record.city,
+        destination: saleDestination({
+          saleMonth: item.key.split("|")[0],
+          box,
+          implantation: implantationByConnection.get(connection),
+          trail: backlogTrails.get(connection),
+          consulta: consultaClienteByConnection.get(connection),
+        }),
+      });
+    });
+    const salesTree = buildSalesTree({ sales: treeSales });
+    const salesFromImplantation = salesInImplantation(treeSales);
+
     // A árvore das implantações (aba "Árvore"): LNA → Serviços e VCG → a
     // situação de cada matrícula. Só reúne os números acima.
     // Cada número da árvore abre por cidade: as mesmas implantações e a mesma
@@ -6578,6 +6801,7 @@ export default function DashboardClient() {
       services: { implanted: implServices, ...realizedBillingServices },
       vcg: { implanted: implVcg, ...realizedBillingVcg },
       byCity: implantationTreeCities,
+      fromSales: salesFromImplantation,
     });
 
     // O faturamento do período por frente: o total de cada coluna da tabela por
@@ -7691,71 +7915,19 @@ export default function DashboardClient() {
       })
       .filter((item) => item.value > 0)
       .sort((a, b) => b.value - a.value || a.name.localeCompare(b.name));
-    // Por que o Backlog da venda faturável ainda não faturou: houve implantação
-    // finalizada (Ligação de Água)? Em que situação ela ficou nas Implantações? Se
-    // não houve, o que aconteceu com a O.S. e o que o Consulta Cliente diz da
-    // ligação. As O.S. são as de todos os meses lidos, não só as do mês filtrado:
-    // a implantação de uma venda de setembro pode ser de outubro.
-    const connectionOfKey = (key: string) =>
-      key.includes("|MAT|") ? key.split("|MAT|")[1] : "";
-    const backlogReasonConnections = new Set<string>();
-    vcgSalesItems.forEach((item) => {
-      if (faturableBox(item.status) === "backlog")
-        backlogReasonConnections.add(connectionOfKey(item.key));
-    });
-    vcgFaturableRecords.forEach((record) => {
-      if (record.box === "backlog")
-        backlogReasonConnections.add(record.connection);
-    });
-    backlogReasonConnections.delete("");
-    const backlogTrails = implantationTrailByConnection(
-      scopedActivities,
-      backlogReasonConnections,
-    );
-    const implantationSituationByConnection = new Map<string, string>(
-      realizedBillingRecords.map((record) => [record.connection, record.status]),
-    );
-    const backlogReasonOf = (connection: string, saleMonth: string) =>
-      backlogReason({
-        saleMonth,
-        trail: backlogTrails.get(connection),
-        situation: implantationSituationByConnection.get(connection) ?? null,
-        consulta: consultaClienteByConnection.get(connection),
-      });
-    const vcgSalesBacklogReasons = backlogReasonCounts(
-      vcgSalesItems
-        .filter((item) => faturableBox(item.status) === "backlog")
-        .map((item) =>
-          backlogReasonOf(connectionOfKey(item.key), item.key.split("|")[0]),
-        ),
-    );
-    const vcgFaturableRecordsWithReason = vcgFaturableRecords.map((record) => {
-      const implantation = backlogTrails.get(record.connection);
-      return {
-        ...record,
-        // A implantação finalizada e a situação dela, para o Excel.
-        implantationFinalizedAt: implantation?.finalizedAt ?? null,
-        implantationSituation:
-          implantationSituationByConnection.get(record.connection) ?? "",
-        // O motivo só existe para o Backlog; as outras caixinhas dizem o porquê
-        // pela própria situação.
-        reason:
-          record.box === "backlog"
-            ? backlogReasonOf(record.connection, record.month)
-            : null,
-      };
-    });
-    const vcgFaturableBacklogReasons = backlogReasonCounts(
-      vcgFaturableRecordsWithReason.flatMap((record) =>
-        record.reason ? [record.reason] : [],
-      ),
-    );
     const consistencyChecks = [
       {
         indicator: "Total de vendas",
         displayed: salesTotal,
         recalculated: commercial + vcgSales,
         criterion: "Venda comercial + Faturável; Outros Canais fica fora",
+      },
+      {
+        indicator: "Árvore das vendas",
+        displayed: salesTotal,
+        recalculated: salesTree.total,
+        criterion:
+          "Comercial + Faturável VCG, uma matrícula por mês; cada nível da árvore soma o de cima",
       },
       {
         indicator: "Implantações",
@@ -8098,6 +8270,7 @@ export default function DashboardClient() {
       serviceAvulsoIgnoredRows,
       serviceAvulsoSelectedRows: serviceAvulsoRows.length,
       implantationTree,
+      salesTree,
       implantationDuplicates,
       billedInPeriodServices,
       billedInPeriodVcg,
@@ -9285,7 +9458,7 @@ export default function DashboardClient() {
             Valor: model.vcgFaturableBilled,
           },
           {
-            Indicador: "Social (constatado no Serviço Avulso)",
+            Indicador: "Social (Consulta Cliente, O.S. ou Cadastro)",
             Valor: model.vcgFaturableSocial,
           },
           {
@@ -9308,12 +9481,12 @@ export default function DashboardClient() {
           {
             Indicador: "Critério do motivo do Backlog",
             Valor:
-              "Para cada matrícula do Backlog: houve implantação finalizada (O.S. de Ligação de Água finalizada em qualquer dos meses lidos)? Se sim, a situação dela nas Implantações (aguardando faturamento, indicada como Social sem cobrança ou cliente sem cadastro). Se não, a última O.S. de implantação que não terminou (paralisada, encerrada com ocorrência ou cancelada) e a data de instalação do Consulta Cliente (instalada no mês da venda ou depois, ou antes dele). Sem nenhuma dessas, não há O.S. de Ligação de Água nos arquivos lidos. As colunas Implantação finalizada, Situação nas Implantações, Ligação instalada em e Motivo trazem isso por matrícula.",
+              "Para cada matrícula do Backlog: houve implantação finalizada (O.S. de Ligação de Água finalizada em qualquer dos meses lidos)? Se sim, a situação dela nas Implantações (aguardando faturamento ou cliente sem cadastro; a matrícula Social não é Backlog). Se não, a última O.S. de implantação que não terminou (paralisada, encerrada com ocorrência ou cancelada) e a data de instalação do Consulta Cliente (instalada no mês da venda ou depois, ou antes dele). Sem nenhuma dessas, não há O.S. de Ligação de Água nos arquivos lidos. As colunas Implantação finalizada, Situação nas Implantações, Ligação instalada em e Motivo trazem isso por matrícula.",
           },
           {
             Indicador: "Critério da situação",
             Valor:
-              "Social (a cobrança da ligação de água da matrícula no Serviço Avulso traz a categoria SOCIAL ou SOCIAL ESPECIAL) > Já faturada (parcela no Serviço Avulso ou lançamento no Faturamento Implantação — a mesma regra da aba de Implantações) > Provisória de venda (matrícula que não é 9 dígitos começando em 1) > Sem base de consulta > Ligação provisória > Faturável. O Social do Consulta Cliente, da O.S. e do Cadastro NÃO classifica a matrícula aqui: sem cobrança, ela fica no Backlog. As situações são exclusivas e somam as apuradas. O Backlog é Faturável confirmado + Provisória + Sem base de consulta. Faturadas + Social + Backlog = total.",
+              "Social (a mesma regra das Implantações: sub-categoria do Consulta Cliente SOCIAL, CAD UNICO, PROJETOS ou BAIXA RENDA, ou categoria Social da O.S. ou do Cadastro) > Já faturada (parcela no Serviço Avulso ou lançamento no Faturamento Implantação — a mesma regra da aba de Implantações) > Provisória de venda (matrícula que não é 9 dígitos começando em 1) > Sem base de consulta > Ligação provisória > Faturável. A matrícula Social que já tem cobrança conta só como Social. As situações são exclusivas e somam as apuradas. O Backlog é Faturável confirmado + Provisória + Sem base de consulta. Faturadas + Social + Backlog = total.",
           },
           {
             Indicador: "Venda",
@@ -9381,7 +9554,7 @@ export default function DashboardClient() {
             ? record.reason.detail
             : record.box === "billed"
               ? `Já faturada (referência ${record.billingReference || "—"}).`
-              : "Social constatado no Serviço Avulso.",
+              : "Social (Consulta Cliente, O.S. ou Cadastro): não entra em Faturadas.",
           "Categoria do motivo": record.reason ? record.reason.label : "",
           "Cobrança — referência": record.billingReference,
           "Cobrança — valor": record.billingValue || "",
@@ -11090,7 +11263,7 @@ export default function DashboardClient() {
                         </span>
                       </div>
                       <p className="text-[11px] leading-snug text-slate-500">
-                        Social: o que o Serviço Avulso já constatou como Social.
+                        Social: a mesma regra das Implantações (Consulta Cliente, O.S. ou Cadastro).
                       </p>
                       <FaturableKinds kinds={model.vcgSalesKindBoxes} />
                       <FaturableBacklogReasons
@@ -12367,6 +12540,28 @@ export default function DashboardClient() {
             </TabsContent>
             <TabsContent value="arvore" className="space-y-5">
               <Panel
+                title="Árvore das vendas"
+                subtitle={`Total de vendas em ${periodLabel} · Comercial + Faturável VCG · Outros canais fica fora`}
+              >
+                <SalesTreeView tree={model.salesTree} />
+                <p
+                  className={`mt-4 text-xs font-medium ${
+                    model.salesTree.consistent &&
+                    model.salesTree.total === model.salesTotal
+                      ? "text-emerald-700"
+                      : "text-red-700"
+                  }`}
+                >
+                  {model.salesTree.consistent &&
+                  model.salesTree.total === model.salesTotal
+                    ? "Cada nível soma o de cima, as cidades somam cada número e o total é o Total de vendas."
+                    : "Atenção: a árvore de vendas não fecha com o Total de vendas ou com os níveis. Avise quem mantém o painel."}
+                </p>
+                <p className="mt-1 text-xs text-slate-500" data-sales-tree-note>
+                  {`${brNumber(model.salesTree.inImplantation)} vendas já estão na árvore de implantação logo abaixo (cada uma na folha onde foi implantada no mês) e ${brNumber(model.salesTree.outsideImplantation)} ainda estão fora dela, com o motivo. Social é a regra das Implantações (Consulta Cliente, O.S. ou Cadastro).`}
+                </p>
+              </Panel>
+              <Panel
                 title="Árvore das implantações"
                 subtitle={`LNA em ${periodLabel} · matrícula distinta`}
               >
@@ -13606,7 +13801,7 @@ export default function DashboardClient() {
                         </span>
                       </div>
                       <p className="text-[11px] leading-snug text-slate-500">
-                        Social: o que o Serviço Avulso já constatou como Social.
+                        Social: a mesma regra das Implantações (Consulta Cliente, O.S. ou Cadastro).
                       </p>
                       <FaturableKinds kinds={model.vcgFaturableKindBoxes} />
                       <FaturableBacklogReasons

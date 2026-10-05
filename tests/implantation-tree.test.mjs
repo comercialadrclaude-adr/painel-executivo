@@ -314,7 +314,7 @@ test("the dashboard has the Árvore tab, fed by the numbers of the Implantação
   // O modelo da árvore sai dos mesmos totais por frente dos cards.
   assert.match(
     dashboard,
-    /const implantationTree = buildImplantationTree\(\{\s*services: \{ implanted: implServices, \.\.\.realizedBillingServices \},\s*vcg: \{ implanted: implVcg, \.\.\.realizedBillingVcg \},\s*byCity: implantationTreeCities,\s*\}\);/,
+    /const implantationTree = buildImplantationTree\(\{\s*services: \{ implanted: implServices, \.\.\.realizedBillingServices \},\s*vcg: \{ implanted: implVcg, \.\.\.realizedBillingVcg \},\s*byCity: implantationTreeCities,\s*fromSales: salesFromImplantation,\s*\}\);/,
   );
   // As cidades saem dos mesmos registros e da mesma contagem de situações.
   assert.match(

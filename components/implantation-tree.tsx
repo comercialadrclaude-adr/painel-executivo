@@ -16,8 +16,8 @@ import type {
 // Cada número tem um "+" que abre, no lugar, a contagem daquele nó por cidade
 // (e vira "−" para fechar). Os nós abertos ficam no estado do componente.
 
-const count = (value: number) => Math.round(value).toLocaleString("pt-BR");
-const TONES: Record<TreeTone, { dot: string; value: string }> = {
+export const count = (value: number) => Math.round(value).toLocaleString("pt-BR");
+export const TONES: Record<TreeTone, { dot: string; value: string }> = {
   green: { dot: "bg-emerald-500", value: "text-emerald-700" },
   amber: { dot: "bg-amber-500", value: "text-amber-700" },
   blue: { dot: "bg-[#2F75B5]", value: "text-[#0B3B66]" },
@@ -57,7 +57,7 @@ function Link({ className = "" }: { className?: string }) {
 }
 
 // O "+" ao lado de um número: abre (e fecha) a contagem daquele nó por cidade.
-function CityToggle({
+export function CityToggle({
   id,
   name,
   isOpen,
@@ -89,7 +89,7 @@ function CityToggle({
 }
 
 // A contagem de um nó em cada cidade, da maior para a menor.
-function CityList({
+export function CityList({
   id,
   cities,
   columns = false,
@@ -153,6 +153,14 @@ function Leaf({
           />
           <span className="min-w-0 text-sm font-medium text-slate-700">
             {leaf.label}
+            {leaf.fromSales !== undefined ? (
+              <span
+                className="ml-2 text-[11px] font-normal text-slate-500"
+                data-from-sales={leaf.fromSales}
+              >
+                {count(leaf.fromSales)} de vendas
+              </span>
+            ) : null}
           </span>
           <span
             aria-hidden="true"

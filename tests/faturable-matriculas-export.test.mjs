@@ -48,7 +48,7 @@ async function rodar(records) {
       vcgFaturable: records.length,
       vcgFaturableConfirmed: records.filter((r) => r.status === "Faturável").length,
       vcgFaturableSocial: records.filter((r) => r.status === "Social").length,
-      // O Backlog é o que ainda não faturou e não é Social do Serviço Avulso.
+      // O Backlog é o que ainda não faturou e não é Social.
       vcgFaturableBacklog: records.filter((r) => r.box === "backlog").length,
       vcgFaturableProvisional: records.filter((r) => r.status === "Provisória").length,
       vcgFaturableNoLookup:
@@ -218,16 +218,16 @@ test("carries the real situation of each matrícula into the sheet", async () =>
   // somam o apurado.
   assert.equal(
     valor("Já faturada") +
-      valor("Social (constatado no Serviço Avulso)") +
+      valor("Social (Consulta Cliente, O.S. ou Cadastro)") +
       valor("Faturável confirmado") +
       valor("Provisória — a tratar") +
       valor("Sem base de consulta"),
     valor("Apuradas no Forms + Field"),
   );
-  // O Backlog é o que ainda não faturou e o Serviço Avulso não constatou como Social.
+  // O Backlog é o que ainda não faturou e não é Social.
   assert.equal(
     valor("Backlog"),
-    valor("Apuradas no Forms + Field") - valor("Já faturada") - valor("Social (constatado no Serviço Avulso)"),
+    valor("Apuradas no Forms + Field") - valor("Já faturada") - valor("Social (Consulta Cliente, O.S. ou Cadastro)"),
   );
   assert.equal(
     valor("Backlog"),
@@ -240,8 +240,9 @@ test("carries the real situation of each matrícula into the sheet", async () =>
   // As duas colunas que sustentam a decisão viajam junto, para dar para
   // conferir sem abrir o Consulta Cliente.
   assert.equal(linhas[1]["Sub-Categoria (Consulta Cliente)"], "CAD UNICO");
-  assert.match(valor("Critério da situação"), /SOCIAL ESPECIAL/);
-  assert.match(valor("Critério da situação"), /NÃO classifica a matrícula aqui/);
+  assert.match(valor("Critério da situação"), /CAD UNICO/);
+  assert.match(valor("Critério da situação"), /a mesma regra das Implantações/);
+  assert.match(valor("Critério da situação"), /conta só como Social/);
   assert.match(valor("Critério da situação"), /Já faturada/);
   assert.match(valor("Critério da situação"), /Faturamento Implantação/);
   assert.match(valor("Critério da situação"), /exclusivas e somam as apuradas/);
@@ -364,7 +365,7 @@ test("brings the implantation and the reason why each Backlog matrícula has not
   assert.match(linhas[2]["Motivo de ainda não ter faturado"], /Implantação finalizada em 21\/09\/2026/);
   assert.equal(linhas[2]["Categoria do motivo"], "Implantada, cliente sem cadastro");
   assert.match(linhas[0]["Motivo de ainda não ter faturado"], /Já faturada/);
-  assert.match(linhas[1]["Motivo de ainda não ter faturado"], /Social constatado no Serviço Avulso/);
+  assert.match(linhas[1]["Motivo de ainda não ter faturado"], /Social \(Consulta Cliente, O\.S\. ou Cadastro\)/);
   // O Resumo conta os motivos do Backlog, e a soma é o Backlog.
   assert.equal(valor("Backlog — Implantada, cliente sem cadastro"), 1);
   const motivos = resumo.filter((l) => String(l.Indicador).startsWith("Backlog — "));

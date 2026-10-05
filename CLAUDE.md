@@ -26,6 +26,16 @@ sai da máquina. O site fica hospedado na Cloudflare Workers.
   passa por `escapeHtml`. O PDF não tem gráficos: a produção por dia é uma
   matriz (dias nas colunas, uma linha por frente), igual à do painel
   (`DailyGoalMatrix`). As duas leem o mesmo modelo, `lib/daily-matrix.ts`.
+- **Aba "Árvore"**: primeiro a **árvore das vendas** e, logo embaixo, a **das
+  implantações**. A de vendas (`lib/sales-tree.ts` monta, `components/sales-tree.tsx`
+  desenha, toda aberta): Vendas → Comercial e Faturável VCG → (Venda e Tratativa
+  cadastral, na VCG) → Faturadas, Social ou Backlog → **onde a matrícula está na árvore
+  de implantação** ("Implantação · Serviços · Backlog", etc.) ou o motivo de ainda estar
+  fora dela (`saleDestination`). É o Total de vendas dos cards (Outros canais fica fora),
+  com a mesma classificação deles, e cada número tem o "+" por cidade. A de implantação
+  mostra em cada folha quantas implantações vêm de vendas ("N de vendas",
+  `fromSales`), e nenhuma folha pode ter mais vendas do que implantações. Se mudar a
+  classificação das vendas ou as folhas das implantações, mude as duas árvores juntas.
 - **Aba "Árvore das implantações"**: LNA → Serviços/VCG → situações, com os
   números reais do painel (`lib/implantation-tree.ts` monta, e
   `components/implantation-tree.tsx` desenha). **Só o desenho do usuário**: nomes
@@ -115,9 +125,9 @@ sai da máquina. O site fica hospedado na Cloudflare Workers.
 
 - **Venda faturável**: cada chave é Social, Faturada, Provisória, Sem base de
   consulta ou Faturável. A precedência é:
-  1. Social **constatado no Serviço Avulso**: a cobrança da ligação de água da
-     matrícula traz a categoria SOCIAL ou SOCIAL ESPECIAL
-     (`serviceAvulsoSocialConnectionSet`)
+  1. Social: a **mesma regra das Implantações** — sub-categoria do Consulta Cliente
+     (Social, Cad Único, Projetos, Baixa Renda) ou categoria Social da O.S. ou do
+     Cadastro (`socialConnectionSet`)
   2. Faturada (parcela de ligação de água no Serviço Avulso ou lançamento no
      Faturamento Implantação)
   3. Provisória de venda
@@ -125,29 +135,28 @@ sai da máquina. O site fica hospedado na Cloudflare Workers.
   5. Ligação provisória
   6. Faturável
 
-  **Social só o que o Serviço Avulso já constatou** (pedido do usuário, 05/10/2026:
-  "não vamos classificar como social as 36. Somente o que já foi constatado no
-  serviço avulso"). O Social do Consulta Cliente (Social, Cad Único, Projetos, Baixa
-  Renda), da O.S. e do Cadastro **não classifica** a venda faturável: sem cobrança, a
-  matrícula fica no Backlog. A matrícula Social que já tem cobrança conta só como
-  Social, não em Faturadas. As caixinhas são três: **Faturadas, Social e Backlog**
+  **Social é a mesma regra nas Vendas e nas Implantações** (pedido do usuário,
+  05/10/2026, para a árvore de vendas bater com a de implantação; ele já tinha pedido
+  "só o Serviço Avulso" e voltou atrás ao ver que a venda e a implantação passariam a
+  dizer coisas diferentes). A matrícula Social que já tem cobrança conta só como Social,
+  não em Faturadas. As caixinhas são três: **Faturadas, Social e Backlog**
   (Backlog = faturável + provisória + sem base), e Faturadas + Social + Backlog =
-  total, nos cards, no PDF, no texto, no Excel e na aba Conferências. A regra de
-  Social das Implantações é outra e não mudou.
+  total, nos cards, no PDF, no texto, no Excel e na aba Conferências.
 - **Motivo do Backlog da venda faturável** (`backlogReason`): para cada matrícula do
   Backlog, o painel cruza com as O.S. de Ligação de Água de **todos os meses lidos** e
   diz por que ela ainda não faturou — houve implantação finalizada? Se sim, a situação
-  dela nas Implantações (aguardando faturamento, indicada como Social sem cobrança ou
-  cliente sem cadastro). Se não, a última O.S. de implantação que não terminou
+  dela nas Implantações (aguardando faturamento ou cliente sem cadastro; a matrícula
+  Social não é Backlog, é a caixinha Social). Se não, a última O.S. de implantação que não terminou
   (paralisada, encerrada com ocorrência, cancelada) e a data de instalação do Consulta
   Cliente ("Instalado em", coluna guardada por `PARSER_VERSION` 20): instalada no mês da
   venda ou depois, ou antes dele. Os dois cards têm a lista recolhida "Por que o Backlog
   ainda não faturou" (contagem por motivo); o Excel das faturáveis traz, por matrícula,
   `Implantação finalizada`, `Situação nas Implantações`, `Ligação instalada em` e
-  `Motivo de ainda não ter faturado`. O PDF não leva os motivos. O "Social" que aparece no
-  motivo é o das Implantações e **não** classifica a venda faturável.
-- **Social da venda faturável não soma com o Social das implantações**: são
-  etapas diferentes e somar contaria duas vezes.
+  `Motivo de ainda não ter faturado`. O PDF não leva os motivos.
+- **Social da venda faturável não soma com o Social das implantações**: a regra é a
+  mesma, mas são etapas diferentes (a venda vira implantação) e somar contaria duas
+  vezes; a árvore de vendas mostra, em "Implantação · … · Social", as vendas que já
+  são o Social das implantações.
 - **Venda × tratativa cadastral** (dentro das faturáveis, nos dois cards "Venda
   Faturável" e no Excel das matrículas faturáveis): **Venda** = O.S. de venda VCG
   (313001) do Field ou resposta "Venda factível" do Forms; **Tratativa cadastral** =

@@ -336,8 +336,8 @@ const MELHORIAS = [
         dashboard,
         "function faturableStatus(",
         '"Consulta Cliente"',
-        // O card mostra Faturadas, Social (só o que o Serviço Avulso constatou) e Backlog.
-        "o que o Serviço Avulso já constatou como Social",
+        // O card mostra Faturadas, Social (a regra das Implantações) e Backlog.
+        "a mesma regra das Implantações",
         "Sem base de consulta",
       ),
   },
@@ -359,17 +359,32 @@ const MELHORIAS = [
   },
   {
     area: "Faturamento",
-    nome: "Social da venda faturável é só o que o Serviço Avulso já constatou",
+    nome: "Árvore das vendas em cima da árvore de implantação, batendo com ela",
     porque:
-      "36 das 60 vendas eram classificadas como Social pelo Consulta Cliente sem nenhuma delas aparecer no Serviço Avulso — presumir Social sem prova escondia matrícula que ainda vai faturar",
+      "o painel não dizia onde cada matrícula vendida estava na implantação: 'se não faturou e não é Social, então onde está?' não tinha resposta, e a árvore de implantação não mostrava quantas das suas implantações vêm de vendas",
     presente: () =>
       contem(
         dashboard,
-        "function serviceAvulsoSocialConnectionSet(",
-        "serviceAvulsoSocialConnectionSet(serviceAvulsoRows)",
-        "Social (constatado no Serviço Avulso)",
-        "const vcgSalesSocial = vcgSalesStatus.Social;",
-      ) && !dashboard.includes("function socialConnectionSet("),
+        "<SalesTreeView tree={model.salesTree} />",
+        "function saleDestination(",
+        "function implantationLeaf(",
+        "fromSales: salesFromImplantation,",
+        'title="Árvore das vendas"',
+      ),
+  },
+  {
+    area: "Faturamento",
+    nome: "Social da venda faturável é a mesma regra das Implantações",
+    porque:
+      "a venda e a implantação diziam coisas diferentes: 41 vendas que não faturaram já estavam como Social na árvore de implantação, e a árvore de vendas não bateria com a de baixo",
+    presente: () =>
+      contem(
+        dashboard,
+        "function socialConnectionSet(",
+        "const socialFaturableConnections = socialConnectionSet(",
+        "Social (Consulta Cliente, O.S. ou Cadastro)",
+        "if (\n    socialElsewhere ||",
+      ) && !dashboard.includes("serviceAvulsoSocialConnectionSet"),
   },
   {
     area: "Faturamento",

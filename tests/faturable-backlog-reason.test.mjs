@@ -71,11 +71,6 @@ test("with a finalized implantation, the reason is what the Implantações tab s
   assert.match(cadastro.detail, /Implantação finalizada em 21\/09\/2026/);
   assert.match(cadastro.detail, /sem cadastro/);
 
-  const social = motivo({ trail: trilha(21), situation: "Não faturada — Social" });
-  assert.equal(social.key, "implantedSocial");
-  // O Social das Implantações não classifica a venda faturável: o motivo diz isso.
-  assert.match(social.detail, /Serviço Avulso ainda não constatou/);
-
   for (const situacao of ["Backlog", "Com serviço adicional"]) {
     const aguardando = motivo({ trail: trilha(21), situation: situacao });
     assert.equal(aguardando.key, "implantedAwaiting", situacao);
@@ -85,9 +80,11 @@ test("with a finalized implantation, the reason is what the Implantações tab s
 
 test("an implantation from another month is read from the Consulta Cliente", () => {
   const trail = trilha(2);
-  assert.equal(motivo({ trail, consulta: consulta({ subCategory: "CAD UNICO" }) }).key, "implantedSocial");
   assert.equal(motivo({ trail, consulta: consulta({ customerName: "LOTE NAO CADASTRADO" }) }).key, "implantedNoRegistration");
   assert.equal(motivo({ trail, consulta: consulta() }).key, "implantedAwaiting");
+  // A matrícula Social não é Backlog (é a caixinha Social), então não há motivo Social.
+  assert.equal(h.backlogReasonCounts([{ key: "implantedAwaiting" }]).length, 1);
+  assert.doesNotMatch(dashboard, /implantedSocial/);
 });
 
 test("without a finalized implantation, the installation date and the last O.S. explain it", () => {

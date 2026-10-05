@@ -76,12 +76,14 @@ Antes de alterar qualquer cálculo:
 - Árvore das implantações: só o desenho do usuário, com os mesmos números dos
   cards. "Com serviço adicional" não é folha (já está no Backlog de Serviços e nos
   sem cadastro da VCG). Cada número tem um "+" que abre a contagem por cidade.
-- Venda faturável do VCG: Social é só o que o Serviço Avulso já constatou (a cobrança
-  da ligação de água traz a categoria SOCIAL ou SOCIAL ESPECIAL). O Social do Consulta
-  Cliente, da O.S. e do Cadastro não classifica a venda faturável: sem cobrança, fica no
-  Backlog (decisão do usuário, 05/10/2026). Os cards, o PDF e o texto mostram as três
-  caixinhas, Faturadas + Social + Backlog = total. A regra de Social das Implantações é
-  outra e não mudou.
+- Venda faturável do VCG: Social é a mesma regra das Implantações (Consulta Cliente, O.S.
+  ou Cadastro; decisão do usuário, 05/10/2026, para as árvores baterem). A Social que já
+  faturou conta só como Social. Os cards, o PDF e o texto mostram as três caixinhas,
+  Faturadas + Social + Backlog = total.
+- Aba Árvore: primeiro a árvore das vendas (Comercial e Faturável VCG → caixinha → onde
+  a matrícula está na árvore de implantação, ou o motivo de estar fora), logo embaixo a
+  das implantações, que diz em cada folha quantas implantações vêm de vendas. As duas
+  fecham: nenhuma folha tem mais vendas do que implantações.
 - Backlog da venda faturável: cada matrícula traz o motivo de ainda não ter faturado,
   cruzando com as O.S. de Ligação de Água de todos os meses lidos (implantação
   finalizada ou não, situação nas Implantações, última O.S. que não terminou) e com a

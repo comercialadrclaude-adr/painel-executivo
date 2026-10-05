@@ -36,17 +36,14 @@ Ele ajuda a classificar as matrículas faturáveis do VCG em situações, nesta 
 precedência (a primeira que vale é a da matrícula):
 
 ```text
-Social (constatado no Serviço Avulso)  >  Faturada  >  Provisória de venda  >  Sem base de consulta  >  Ligação provisória  >  Faturável
+Social  >  Faturada  >  Provisória de venda  >  Sem base de consulta  >  Ligação provisória  >  Faturável
 ```
 
-- **Social**: só o que o **Serviço Avulso já constatou**. A cobrança da ligação de
-  água da matrícula traz a categoria SOCIAL ou SOCIAL ESPECIAL
-  (`serviceAvulsoSocialConnectionSet`). A sub-categoria do Consulta Cliente (SOCIAL,
-  CAD UNICO, PROJETOS, BAIXA RENDA), a categoria da O.S. e a do Cadastro **não**
-  classificam mais a matrícula como Social aqui (pedido do usuário, 05/10/2026:
-  "não vamos classificar como social as 36. Somente o que já foi constatado no
-  serviço avulso"): sem cobrança, ela fica no Backlog. A matrícula Social que já tem
-  cobrança conta só como Social, não em Faturadas.
+- **Social**: a **mesma regra das Implantações** — sub-categoria SOCIAL, CAD UNICO,
+  PROJETOS ou BAIXA RENDA no Consulta Cliente, ou categoria Social da O.S. ou do
+  Cadastro (`socialConnectionSet`). A isenção não depende de tratativa, e a matrícula
+  Social que já tem cobrança conta só como Social, não em Faturadas. (Pedido do usuário,
+  05/10/2026, para a árvore de vendas bater com a de implantação.)
 - **Provisória de venda**: a matrícula ainda não é real (não tem 9 dígitos
   começando em 1). Vem da venda de ligação nova e só vira matrícula de verdade
   depois da tratativa.
@@ -59,17 +56,17 @@ As situações são exclusivas e somam o total apurado no Forms + Field.
 
 **Nos cards de Venda Faturável** (aba Vendas e Implantação e aba Cadastro - VCG)
 o detalhe tem três linhas, que somam o número grande: **Faturadas**, **Social**
-(o que o Serviço Avulso já constatou como Social) e **Backlog** (o que ainda não
-faturou: faturável confirmada, provisória e sem base). O Social do Consulta Cliente
-fica no Backlog. O PDF e o texto do resumo trazem as mesmas três caixinhas.
+(a regra das Implantações) e **Backlog** (o que ainda não faturou: faturável
+confirmada, provisória e sem base). O PDF e o texto do resumo trazem as mesmas três
+caixinhas.
 
 **Por que o Backlog ainda não faturou.** Para cada matrícula do Backlog, o painel cruza
 com as O.S. de **Ligação de Água de todos os meses lidos** (a implantação de uma venda de
 setembro pode ser de outubro) e com o Consulta Cliente, e diz o motivo:
 
 - **Houve implantação finalizada**: a situação dela nas Implantações do mês — aguardando
-  faturamento, indicada como Social sem cobrança (o Serviço Avulso ainda não constatou
-  Social) ou cliente sem cadastro (falta tratar o cadastro). Fora do mês filtrado, a mesma
+  faturamento ou cliente sem cadastro (falta tratar o cadastro); a matrícula Social não é
+  Backlog, é a caixinha Social. Fora do mês filtrado, a mesma
   pergunta é respondida pelo Consulta Cliente (sub-categoria e nome do cliente).
 - **Não houve**: a última O.S. de implantação que não terminou (paralisada, encerrada com
   ocorrência ou cancelada) e a coluna **Instalado em** do Consulta Cliente — ligação
@@ -94,8 +91,8 @@ continua somando o número grande inteiro.
 
 **Nenhum número fica solto.** Cada matrícula faturável, venda ou tratativa cadastral, cai
 em exatamente uma caixinha: **Faturadas** (já tem cobrança de ligação de água no Serviço
-Avulso ou no Faturamento Implantação), **Social** (só o que o Serviço Avulso já constatou
-como Social) ou **Backlog** (o que falta faturar). Faturadas + Social + Backlog = o total
+Avulso ou no Faturamento Implantação), **Social** (a regra das Implantações) ou **Backlog**
+(o que falta faturar). Faturadas + Social + Backlog = o total
 de cada tipo, e o card mostra cada tipo assim: "Faturadas 14 · Social 1 · Backlog 30".
 No Excel, a coluna `Caixinha` traz isso por matrícula, junto com a prova da cobrança
 (`Cobrança — referência`, `valor` e `origem`) e, quando existe, a cobrança de outro
@@ -233,6 +230,26 @@ arquivos do cache anterior são relidos. O código da atividade principal não
 substitui o código do serviço adicional. A referência histórica validada
 continua preenchendo respostas ausentes, mas não sobrepõe uma resposta
 explícita contendo somente outros serviços.
+
+### Aba "Árvore": vendas e implantações
+
+Primeiro a **árvore das vendas** e, logo embaixo, a **das implantações**, as duas
+batendo uma com a outra. A de vendas vem toda aberta: **Vendas** (o Total de vendas dos
+cards; Outros canais fica fora) → **Comercial** e **Faturável VCG** → (na VCG, **Venda**
+e **Tratativa cadastral**) → **Faturadas**, **Social** ou **Backlog** → **onde a matrícula
+está na árvore de implantação** ("Implantação · Serviços · Backlog", "Implantação · VCG ·
+Clientes sem cadastro"...) ou o motivo de ainda estar fora dela (implantada em outro mês,
+O.S. paralisada, encerrada com ocorrência ou cancelada, ligação instalada sem O.S.
+finalizada, instalada antes do período, sem implantação). Assim "se não faturou e não é
+Social, onde está?" tem resposta em cada folha. Cada número tem o "+" por cidade.
+
+A árvore das implantações mostra, em cada folha, quantas das suas implantações vêm de
+vendas ("N de vendas"). A conta fecha: nenhuma folha pode ter mais vendas do que
+implantações, e a árvore de vendas diz quantas vendas já estão na de baixo e quantas
+ainda estão fora. A caixinha de cada venda é a mesma dos cards (Social primeiro, depois
+Faturadas); a venda faturada em referência posterior ao mês aparece como "cobrança em
+referência posterior" na folha que a implantação ainda ocupa (as Implantações só contam a
+cobrança até o mês selecionado).
 
 ### Aba "Árvore das implantações"
 

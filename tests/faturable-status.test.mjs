@@ -5,15 +5,14 @@ import vm from "node:vm";
 import ts from "typescript";
 
 // Nem todo "faturável" do Forms vira cobrança, e cada matrícula cai em
-// exatamente uma situação: Faturada, Social, Provisória, Sem base de consulta ou
+// exatamente uma situação: Social, Faturada, Provisória, Sem base de consulta ou
 // Faturável (as três últimas são o Backlog).
 //
-// Social é só o que o Serviço Avulso JÁ constatou: a cobrança da ligação de água
-// da matrícula traz a categoria SOCIAL ou SOCIAL ESPECIAL. O Social do Consulta
-// Cliente (Social, Cad Único, Projetos, Baixa Renda), da O.S. e do Cadastro não
-// classifica a venda faturável (pedido do usuário, 05/10/2026: "não vamos
-// classificar como social as 36. Somente o que já foi constatado no serviço
-// avulso"). As matrículas reais de set/26 estão nos testes abaixo.
+// Social é a MESMA regra das Implantações (pedido do usuário, 05/10/2026, para a
+// árvore de vendas bater com a de implantação): a sub-categoria do Consulta
+// Cliente (Social, Cad Único, Projetos, Baixa Renda) ou a categoria Social da
+// O.S. ou do Cadastro. Social vem antes de Faturada: a matrícula Social que já
+// tem cobrança conta só como Social.
 
 const source = await readFile(
   new URL("../app/dashboard-client.tsx", import.meta.url),
@@ -21,7 +20,7 @@ const source = await readFile(
 );
 
 const bloco = source.slice(
-  source.indexOf("// Uma matrícula de verdade tem 9 dígitos e começa com 1."),
+  source.indexOf("const NON_BILLING_SUB_CATEGORIES"),
   source.indexOf("function isGenericTermRequester"),
 );
 assert.ok(bloco.includes("faturableStatus"), "trecho não encontrado");
@@ -71,12 +70,12 @@ test("sends the sales provisional number to Provisória, whatever else it is", (
   assert.equal(isProvisionalConnectionNumber("103123149"), false);
 });
 
-test("does not classify as Social what only the Consulta Cliente, the O.S. or the Cadastro says", () => {
-  // Sem cobrança nem categoria Social no Serviço Avulso, a matrícula segue a
-  // regra de qualquer outra — mesmo quando o Consulta Cliente diz Social, Cad
-  // Único, Projetos ou Baixa Renda. É o caso das 36 de set/26.
+test("treats the four non-billing sub-categories of the Consulta Cliente as Social", () => {
+  // Os quatro nomes que o negócio trata como Social. Procurar pela palavra
+  // "SOCIAL" acharia só o primeiro.
   for (const sub of ["SOCIAL", "CAD UNICO", "PROJETOS", "BAIXA RENDA"])
-    assert.equal(faturableStatus("103123149", consulta(sub)), "Faturável", sub);
+    assert.equal(faturableStatus("103123149", consulta(sub)), "Social", sub);
+  // E as que faturam continuam faturando.
   for (const sub of [
     "RESIDENCIAL NORMAL",
     "COMERCIAL NORMAL",
@@ -86,25 +85,24 @@ test("does not classify as Social what only the Consulta Cliente, the O.S. or th
     "INDUSTRIAL NORMAL",
   ])
     assert.equal(faturableStatus("103123149", consulta(sub)), "Faturável", sub);
-  // A ligação provisória continua provisória, Social ou não.
-  assert.equal(
-    faturableStatus("103491625", consulta("SOCIAL", "PROVISORIA")),
-    "Provisória",
-  );
-  assert.equal(
-    faturableStatus("103491692", consulta("CAD UNICO", "PROVISORIA")),
-    "Provisória",
-  );
+  // Uma ligação Social não passa a faturar por ser tratada, então Social vem
+  // antes de "provisória".
+  assert.equal(faturableStatus("103491625", consulta("SOCIAL", "PROVISORIA")), "Social");
+  assert.equal(faturableStatus("103491692", consulta("CAD UNICO", "PROVISORIA")), "Social");
+  // Já uma residencial com ligação provisória fica a tratar.
+  assert.equal(faturableStatus("103491694", consulta("RESIDENCIAL NORMAL", "PROVISORIA")), "Provisória");
 });
 
-test("is Social only when the Serviço Avulso already found it as Social", () => {
-  // O quarto argumento é o que o Serviço Avulso constatou. Vem antes de tudo:
-  // a matrícula Social que já tem cobrança conta só como Social.
-  assert.equal(faturableStatus("103123145", consulta("SOCIAL"), true, true), "Social");
-  assert.equal(faturableStatus("103123145", undefined, true, true), "Social");
-  assert.equal(faturableStatus("103123145", consulta("RESIDENCIAL NORMAL"), false, true), "Social");
-  // Sem a constatação do Serviço Avulso, a cobrança a faz Faturada.
-  assert.equal(faturableStatus("103123145", consulta("SOCIAL"), true, false), "Faturada");
+test("is Social too when only the O.S. or the Cadastro says Social, and Social comes before Faturada", () => {
+  // O quarto argumento é a categoria Social da O.S. ou do Cadastro.
+  assert.equal(faturableStatus("103123149", consulta("RESIDENCIAL NORMAL"), false, true), "Social");
+  assert.equal(faturableStatus("103999999", undefined, false, true), "Social");
+  assert.equal(faturableStatus("92602642990", undefined, false, true), "Social");
+  // A matrícula Social que já tem cobrança conta só como Social, como nas Implantações.
+  assert.equal(faturableStatus("103123145", consulta("SOCIAL"), true), "Social");
+  assert.equal(faturableStatus("103123145", consulta("RESIDENCIAL NORMAL"), true, true), "Social");
+  // Sem Social, a cobrança faz a Faturada.
+  assert.equal(faturableStatus("103123145", consulta("RESIDENCIAL NORMAL"), true, false), "Faturada");
 });
 
 test("never guesses where the lookup does not reach", () => {
@@ -115,34 +113,24 @@ test("never guesses where the lookup does not reach", () => {
   assert.equal(faturableStatus("103999999", undefined), "Sem base de consulta");
 });
 
-test("reproduces the 60 of set/26: 15 + 1 Faturadas-or-Social, and every Social of the Consulta Cliente in the Backlog", () => {
-  // Cobrança de ligação de água no Serviço Avulso de set/26 e a categoria Social
-  // dela: 14 matrículas cobradas, uma delas com categoria SOCIAL (103123145).
+test("reproduces the sort of the 60 of set/26: Social first, then Faturadas, then the Backlog", () => {
   const casos = [
-    // [matrícula, sub-categoria no Consulta Cliente, situação da ligação, cobrada, Social no Serviço Avulso]
-    ["103123145", "SOCIAL", "ATIVA", true, true],
+    // [matrícula, sub-categoria no Consulta Cliente, situação da ligação, cobrada, Social na O.S./Cadastro]
+    ["103123145", "SOCIAL", "ATIVA", true, false], // Social que já faturou: só Social
     ["103123072", "RESIDENCIAL NORMAL", "ATIVA", true, false],
     ["103121399", "RESIDENCIAL NORMAL", "CORTE PEDIDO", true, false],
-    // Social só pelo Consulta Cliente / O.S.: fora do Serviço Avulso, são Backlog.
     ["103123149", "SOCIAL", "ATIVA", false, false],
     ["103283420", "CAD UNICO", "ATIVA", false, false],
     ["103471981", "PROJETOS", "ATIVA", false, false],
-    // O resto do Backlog: faturável e provisória de ligação.
+    ["103123150", "RESIDENCIAL NORMAL", "ATIVA", false, true], // Social só pela O.S.
     ["103283357", "RESIDENCIAL NORMAL", "ATIVA", false, false],
     ["103491815", "RESIDENCIAL NORMAL", "PROVISORIA", false, false],
-    // Número provisório de venda (926...): Provisória.
     ["92602745870", null, null, false, false],
   ];
   const contagem = { Faturada: 0, Social: 0, Faturável: 0, Provisória: 0, "Sem base de consulta": 0 };
   for (const [matricula, sub, situacao, cobrada, social] of casos)
     contagem[faturableStatus(matricula, sub ? consulta(sub, situacao) : undefined, cobrada, social)] += 1;
-  assert.deepEqual(contagem, {
-    Faturada: 2,
-    Social: 1,
-    Faturável: 4,
-    Provisória: 2,
-    "Sem base de consulta": 0,
-  });
+  assert.deepEqual(contagem, { Faturada: 2, Social: 5, Faturável: 1, Provisória: 2, "Sem base de consulta": 0 });
   // E as situações somam as apuradas, que é o que o card promete.
   assert.equal(Object.values(contagem).reduce((soma, n) => soma + n, 0), casos.length);
 });
@@ -224,8 +212,7 @@ test("classifies every card's own population, not the neighbour's number", () =>
 test("both faturável cards split the total into Faturadas, Social and Backlog", () => {
   // O número grande é o apurado, que é também o que o Total de vendas soma.
   // O detalhe o abre em três caixinhas que somam ele: o que já faturou, o Social
-  // (só o que o Serviço Avulso já constatou) e o Backlog — tudo o que ainda não
-  // faturou. O Social do Consulta Cliente, da O.S. e do Cadastro fica no Backlog.
+  // (a mesma regra das Implantações) e o Backlog — tudo o que ainda não faturou.
   for (const icone of ["Users", "CircleDollarSign"]) {
     const card = cardFaturavel(icone);
     assert.match(
@@ -237,7 +224,7 @@ test("both faturável cards split the total into Faturadas, Social and Backlog",
     const social = card.indexOf(">Social<");
     const backlog = card.indexOf(">Backlog<");
     assert.ok(faturadas > 0 && social > faturadas && backlog > social, `${icone}: ordem do detalhe`);
-    assert.match(card, /o que o Serviço Avulso já constatou como Social/, icone);
+    assert.match(card, /a mesma regra das Implantações/, icone);
     // Nada de "inclui N Social": o Social não está mais dentro do Backlog.
     assert.doesNotMatch(card, /Social, até serem tratadas|inclui/, icone);
     assert.doesNotMatch(card, /Social · não fatura|Backlog · a faturar/);
@@ -253,7 +240,7 @@ test("both faturável cards split the total into Faturadas, Social and Backlog",
     /const vcgSalesBacklog =\s*vcgSalesStatus\["Faturável"\] \+\s*vcgSalesStatus\["Provisória"\] \+\s*vcgSalesStatus\["Sem base de consulta"\];/,
   );
   // E a conta fecha: Faturadas + Social + Backlog = total apurado. O Social do
-  // Consulta Cliente (matrículas 2 e 3) fica no Backlog.
+  // Consulta Cliente (matrículas 2 e 3) e o da O.S. (a 6) são a caixinha Social.
   const contagem = faturableStatusCounts(
     [1, 2, 3, 4, 5, 6].map((n) => `2026-09|MAT|10000000${n}`),
     new Map([
@@ -268,8 +255,8 @@ test("both faturável cards split the total into Faturadas, Social and Backlog",
   );
   const backlog = contagem["Faturável"] + contagem["Provisória"] + contagem["Sem base de consulta"];
   assert.equal(contagem.Faturada, 1);
-  assert.equal(contagem.Social, 1);
-  assert.equal(backlog, 4);
+  assert.equal(contagem.Social, 3);
+  assert.equal(backlog, 2);
   assert.equal(contagem.Faturada + contagem.Social + backlog, 6);
 });
 
@@ -313,11 +300,10 @@ test("puts \"Faturada\" ahead of every other situação but Social, since real b
     faturableStatus("103123149", consulta("RESIDENCIAL NORMAL"), true),
     "Faturada",
   );
-  // Mesmo com o Consulta Cliente dizendo Social, a cobrança faz a Faturada.
-  assert.equal(faturableStatus("103123149", consulta("SOCIAL"), true), "Faturada");
-  // Sem cobrança lançada, cada uma segue a regra de sempre — e o Social do
-  // Consulta Cliente é Backlog (Faturável).
-  assert.equal(faturableStatus("103123149", consulta("SOCIAL"), false), "Faturável");
+  // Com o Consulta Cliente dizendo Social, a matrícula é só Social, mesmo cobrada.
+  assert.equal(faturableStatus("103123149", consulta("SOCIAL"), true), "Social");
+  // Sem cobrança lançada, o Social segue Social.
+  assert.equal(faturableStatus("103123149", consulta("SOCIAL"), false), "Social");
 });
 
 test("both faturável cards show a fifth line for what is already billed, without leaking to the neighbour", () => {
@@ -387,52 +373,56 @@ test("counts as billed what the Implantações tab counts as billed: Serviço Av
   assert.equal(contagem["Faturável"], 1);
 });
 
-// A única evidência de Social da venda faturável é o Serviço Avulso: a cobrança
-// da ligação de água da matrícula traz a categoria SOCIAL ou SOCIAL ESPECIAL.
-test("finds the Social the Serviço Avulso already found, and nothing else", () => {
+// A categoria Social da O.S. ou do Cadastro é a segunda evidência de Social da
+// venda faturável (a primeira é a sub-categoria do Consulta Cliente).
+test("finds Social in the O.S. category and in the Cadastro", () => {
   const trecho = source.slice(
-    source.indexOf("function serviceAvulsoSocialConnectionSet"),
+    source.indexOf("function socialConnectionSet"),
     source.indexOf("function isGenericTermRequester"),
   );
-  const norm = (value) =>
-    String(value ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().trim();
   const ctx = vm.createContext({
     Set,
-    norm,
-    val: (row, ...keys) => keys.map((key) => row[key]).find((value) => value) ?? null,
-    serviceAvulsoConnection: (row) => String(row["N. da Ligacao"] ?? "").replace(/\D/g, ""),
+    norm: (value) =>
+      String(value ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().trim(),
+    text: (row, ...keys) => String(keys.map((key) => row[key]).find((value) => value) ?? ""),
+    activityFaturableConnection: (row) => String(row["Matrícula"] ?? "").replace(/\D/g, ""),
   });
   vm.runInContext(
     ts.transpileModule(trecho, {
       compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.None },
-    }).outputText + "\nglobalThis.__social = serviceAvulsoSocialConnectionSet;",
+    }).outputText + "\nglobalThis.__social = socialConnectionSet;",
     ctx,
   );
-  const social = ctx.__social([
-    { "N. da Ligacao": "103123145", Categoria: "SOCIAL" },
-    { "N. da Ligacao": "103123146", Categoria: "SOCIAL ESPECIAL" },
-    { "N. da Ligacao": "103123147", Categoria: "RESIDENCIAL" },
-    { "N. da Ligacao": "", Categoria: "SOCIAL" },
-  ]);
-  assert.deepEqual([...social].sort(), ["103123145", "103123146"]);
+  const social = ctx.__social(
+    [
+      { "Matrícula": "103140818", Categoria: "Social" },
+      { "Matrícula": "103140819", Categoria: "Residencial" },
+      { "Matrícula": "", Categoria: "Social" },
+    ],
+    new Map([
+      ["103283678", "SOCIAL"],
+      ["103283679", "RESIDENCIAL"],
+    ]),
+  );
+  assert.deepEqual([...social].sort(), ["103140818", "103283678"]);
 
-  // Os dois cards e o Excel partem do MESMO conjunto, montado das linhas de
-  // cobrança de ligação de água do Serviço Avulso — e de mais nada.
+  // Os dois cards e o Excel partem do MESMO conjunto, montado de todas as O.S.
+  // do interior e do Cadastro.
   assert.match(
     source,
-    /const socialFaturableConnections =\s*serviceAvulsoSocialConnectionSet\(serviceAvulsoRows\);/,
+    /const socialFaturableConnections = socialConnectionSet\(\s*scopedActivities,\s*cadastroCategoryByConnection,\s*\);/,
   );
   assert.match(source, /socialFaturableConnections\.has\(connection\),/);
-  assert.doesNotMatch(source, /function socialConnectionSet|socialConnectionSet\(/);
+  assert.doesNotMatch(source, /serviceAvulsoSocialConnectionSet/);
 });
 
-test("the Excel and the cards describe the three caixinhas and the new Social rule", () => {
-  assert.match(source, /Social \(constatado no Serviço Avulso\)/);
+test("the Excel and the cards describe the three caixinhas and the Social rule of the Implantações", () => {
+  assert.match(source, /Social \(Consulta Cliente, O\.S\. ou Cadastro\)/);
   assert.match(source, /Faturadas \+ Social \+ Backlog = total/);
-  assert.match(source, /O Social do Consulta Cliente, da O\.S\. e do Cadastro NÃO classifica a matrícula aqui/);
-  // Sem os totais antigos de Social dentro do Backlog.
+  assert.match(source, /A matrícula Social que já tem cobrança conta só como Social/);
   assert.doesNotMatch(source, /vcgFaturableSocialPending|vcgFaturableSocialInBacklog|vcgSalesSocialInBacklog/);
   assert.doesNotMatch(source, /"Social a tratar"/);
+  assert.doesNotMatch(source, /constatado no Serviço Avulso|já constatou como Social/);
 });
 
 test("reads the matrícula out of the key, and admits when there is none", () => {

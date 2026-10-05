@@ -9,10 +9,11 @@ import { appRow, loadDashboardHelpers } from "./support/dashboard-helpers.mjs";
 //
 //   Faturadas  · já tem cobrança de ligação de água no Serviço Avulso (ou no
 //                Faturamento Implantação);
-//   Social     · SÓ o que o Serviço Avulso já constatou como Social (a cobrança
-//                da ligação de água traz a categoria SOCIAL ou SOCIAL ESPECIAL).
-//                O Social do Consulta Cliente, da O.S. e do Cadastro não
-//                classifica mais a matrícula (pedido do usuário, 05/10/2026);
+//   Social     · a MESMA regra das Implantações: a sub-categoria do Consulta Cliente
+//                (Social, Cad Único, Projetos, Baixa Renda) ou a categoria Social
+//                da O.S. ou do Cadastro. Social vem antes de Faturada (pedido do
+//                usuário, 05/10/2026, para a árvore de vendas bater com a de
+//                implantação);
 //   Backlog    · o que falta faturar: faturável confirmada, provisória e sem base.
 //
 // Faturadas + Social + Backlog = o total de cada tipo, e Venda + Tratativa
@@ -42,11 +43,11 @@ const resposta = (matricula, texto) =>
 const chave = (matricula) => `2026-09|MAT|${matricula}`;
 const consulta = (subCategory, connectionStatus = "ATIVA") => ({ subCategory, connectionStatus });
 
-// Dez matrículas, uma de cada destino possível: sete de venda e três de tratativa.
+// Nove matrículas, uma de cada destino possível: seis de venda e três de tratativa.
 const VENDAS = {
   faturada: "103000001",
   social: "103000002",
-  socialSoDoConsulta: "103000003",
+  socialSoDaOS: "103000003",
   faturavel: "103000004",
   provisoria: "92600000001",
   semBase: "103000006",
@@ -63,17 +64,17 @@ function cenario() {
   const base = new Map([
     [VENDAS.faturada, consulta("RESIDENCIAL NORMAL")],
     [VENDAS.social, consulta("SOCIAL")],
-    // Social só pelo Consulta Cliente: não classifica, vai para o Backlog.
-    [VENDAS.socialSoDoConsulta, consulta("CAD UNICO")],
+    // Social só pela O.S.: também é Social.
+    [VENDAS.socialSoDaOS, consulta("RESIDENCIAL NORMAL")],
     [VENDAS.faturavel, consulta("RESIDENCIAL NORMAL")],
     [TRATATIVAS.faturada, consulta("RESIDENCIAL NORMAL")],
-    [TRATATIVAS.social, consulta("RESIDENCIAL NORMAL")],
+    [TRATATIVAS.social, consulta("CAD UNICO")],
     [TRATATIVAS.faturavel, consulta("RESIDENCIAL NORMAL")],
   ]);
-  const faturadas = new Set([VENDAS.faturada, VENDAS.social, TRATATIVAS.faturada, TRATATIVAS.social]);
-  // O que o Serviço Avulso já constatou como Social.
-  const sociaisDoServicoAvulso = new Set([VENDAS.social, TRATATIVAS.social]);
-  return { chaves, campo, porChave, base, faturadas, sociaisDoServicoAvulso };
+  // A Social que já tem cobrança (VENDAS.social) conta só como Social.
+  const faturadas = new Set([VENDAS.faturada, VENDAS.social, TRATATIVAS.faturada]);
+  const sociaisDaOS = new Set([VENDAS.socialSoDaOS]);
+  return { chaves, campo, porChave, base, faturadas, sociaisDoServicoAvulso: sociaisDaOS };
 }
 
 test("each status falls into exactly one caixinha", () => {
@@ -89,9 +90,9 @@ test("venda and tratativa cadastral each add up to their three caixinhas", () =>
   const itens = h.faturableKeyItems(c.chaves, c.campo, c.porChave, c.base, c.faturadas, c.sociaisDoServicoAvulso);
   const caixas = plain(h.faturableKindBoxes(itens));
 
-  // Venda: 1 faturada, 1 Social (Serviço Avulso) e 4 no Backlog — a Social só do
-  // Consulta Cliente, a faturável, a provisória e a sem base.
-  assert.deepEqual(caixas.sale, { total: 6, billed: 1, social: 1, backlog: 4 });
+  // Venda: 1 faturada, 2 Social (o Consulta Cliente, mesmo já cobrada, e a O.S.) e
+  // 3 no Backlog — a faturável, a provisória e a sem base.
+  assert.deepEqual(caixas.sale, { total: 6, billed: 1, social: 2, backlog: 3 });
   assert.deepEqual(caixas.cadastral, { total: 3, billed: 1, social: 1, backlog: 1 });
   for (const tipo of [caixas.sale, caixas.cadastral])
     assert.equal(tipo.billed + tipo.social + tipo.backlog, tipo.total);
@@ -107,23 +108,21 @@ test("the caixinhas by type agree with the lines at the top of the card", () => 
 
   assert.equal(situacao["Faturada"], caixas.sale.billed + caixas.cadastral.billed);
   assert.equal(situacao["Social"], caixas.sale.social + caixas.cadastral.social);
-  // O Backlog do card é a faturável, a provisória e a sem base — o Social não está nele.
   const backlogDoCard = situacao["Faturável"] + situacao["Provisória"] + situacao["Sem base de consulta"];
   assert.equal(backlogDoCard, caixas.sale.backlog + caixas.cadastral.backlog);
-  // Faturadas + Social + Backlog = o número grande.
   assert.equal(situacao["Faturada"] + situacao["Social"] + backlogDoCard, c.chaves.length);
 });
 
-test("the Social of the Consulta Cliente is Backlog, and the Social of the Serviço Avulso is only Social", () => {
-  // Social só pelo Consulta Cliente (Cad Único), sem cobrança: Backlog.
+test("the Social of the Consulta Cliente is Social even when it is already billed", () => {
+  // Social pelo Consulta Cliente (Cad Único), sem cobrança: Social.
   const soConsulta = [chave("103000010")];
   const base = new Map([["103000010", consulta("CAD UNICO")]]);
   let itens = h.faturableKeyItems(soConsulta, new Set(soConsulta), new Map(), base, new Set(), new Set());
-  assert.deepEqual(plain(h.faturableKindBoxes(itens)).sale, { total: 1, billed: 0, social: 0, backlog: 1 });
-  // Social constatado no Serviço Avulso, com cobrança: só Social, não conta em Faturadas.
-  const noServicoAvulso = [chave("103000011")];
+  assert.deepEqual(plain(h.faturableKindBoxes(itens)).sale, { total: 1, billed: 0, social: 1, backlog: 0 });
+  // Social com cobrança: só Social, não conta em Faturadas (como nas Implantações).
+  const cobrada = [chave("103000011")];
   const base2 = new Map([["103000011", consulta("SOCIAL")]]);
-  itens = h.faturableKeyItems(noServicoAvulso, new Set(noServicoAvulso), new Map(), base2, new Set(["103000011"]), new Set(["103000011"]));
+  itens = h.faturableKeyItems(cobrada, new Set(cobrada), new Map(), base2, new Set(["103000011"]), new Set());
   assert.deepEqual(plain(h.faturableKindBoxes(itens)).sale, { total: 1, billed: 0, social: 1, backlog: 0 });
 });
 
