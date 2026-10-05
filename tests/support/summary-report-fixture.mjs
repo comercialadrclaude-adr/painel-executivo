@@ -101,8 +101,8 @@ export function reportData(overrides = {}) {
       termsCount: 180,
     },
     implantationFronts: [
-      { name: "Serviços", implanted: 204, billed: 115, socialBilled: 3, social: 78, withoutRegistration: 0 },
-      { name: "VCG", implanted: 123, billed: 20, socialBilled: 0, social: 15, withoutRegistration: 82 },
+      { name: "Serviços", implanted: 204, billed: 115, social: 78, withoutRegistration: 0 },
+      { name: "VCG", implanted: 123, billed: 20, social: 15, withoutRegistration: 82 },
     ],
     // Os 384 termos do card, abertos pela frente de serviço da equipe.
     termsByFront: [

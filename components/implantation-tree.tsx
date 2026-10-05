@@ -68,14 +68,6 @@ function Leaf({ leaf }: { leaf: TreeLeaf }) {
             {count(leaf.value)}
           </strong>
         </div>
-        {leaf.part ? (
-          <p className="mt-1 pl-4 text-xs text-slate-500">
-            dos quais {leaf.part.label}:{" "}
-            <strong className="text-amber-700 tabular-nums">
-              {count(leaf.part.value)}
-            </strong>
-          </p>
-        ) : null}
       </div>
     </li>
   );

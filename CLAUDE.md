@@ -29,9 +29,11 @@ sai da máquina. O site fica hospedado na Cloudflare Workers.
 - **Aba "Árvore das implantações"**: LNA → Serviços/VCG → situações, com os
   números reais do painel (`lib/implantation-tree.ts` monta, e
   `components/implantation-tree.tsx` desenha). **Só o desenho do usuário**: nomes
-  e números, sem percentuais e sem "Com serviço adicional" (que só aparece se
-  tiver número, para a soma fechar). Ao mudar uma situação das implantações,
-  mude a árvore junto.
+  e números, sem percentuais e **sem "Com serviço adicional"** — essas
+  implantações ficam no Backlog (Serviços) / Base faturável (VCG) da árvore, e só
+  a aba Implantações as separa (em Serviços entram no Backlog; na VCG entram em
+  Clientes sem cadastro). Não há "Social faturado": a Social que faturou conta só
+  em Social. Ao mudar uma situação das implantações, mude a árvore junto.
 - **Copiar/Baixar Resumo** (texto do WhatsApp): a versão em texto do PDF, em
   `lib/summary-text.ts`. Lê os mesmos dados do PDF (`summaryReportData()`), com os
   mesmos blocos na mesma ordem, e usa os mesmos formatadores e a mesma conta da
@@ -85,9 +87,14 @@ sai da máquina. O site fica hospedado na Cloudflare Workers.
 - Repositório: `analistafjp-design/painel-executivo` (privado), base `main`.
 - Para cada pedido, crie um branch a partir do `main` atualizado
   (`feature/<descricao>`), faça commit, envie e abra o PR como **draft**.
-- **Só mescle quando o usuário disser "Pode mesclar"** (ou "Pode"). Antes de
-  mesclar, tire o PR do modo draft e faça squash merge com
-  `expectedHeadSha`.
+- **Pode mesclar sozinha, sem esperar ordem.** O usuário autorizou em
+  05/10/2026 ("Não espere minha ordem para mesclar. Grave isso!") e vale para
+  qualquer sessão. Mescle quando os checks `build-and-test` e
+  `Workers Builds: painel-executivo` do último commit estiverem `success` e não
+  houver conflito nem pergunta sua em aberto para o usuário sobre aquele PR.
+  Antes de mesclar, tire o PR do modo draft e faça squash merge com
+  `expectedHeadSha` (os 40 caracteres do commit). Depois, avise o usuário o que
+  foi mesclado. Check vermelho, conflito ou dúvida sobre o pedido: **não mescle**.
 - Mensagens de commit e descrições de PR em português.
 
 ## Publicação (Cloudflare) — atenção
@@ -129,16 +136,21 @@ sai da máquina. O site fica hospedado na Cloudflare Workers.
     adicional e Clientes sem cadastro.
   - **Backlog** = finalizada, não Social, com nome válido, coluna "Serviço
     adicionais resposta" **vazia** e sem faturamento.
-  - **Social faturado**: matrícula Social (O.S./Cadastro ou Consulta Cliente)
-    que já tem cobrança. Continua Faturada e é contada à parte
-    (`socialBilled`, já incluída nas Faturadas).
+  - **Social conta só como Social**: matrícula Social (O.S./Cadastro ou Consulta
+    Cliente) que já tem cobrança continua com o registro "Faturada" (o valor
+    dela segue no valor faturado), mas é contada só em Social, não em Faturadas
+    (`countImplantationSituations`). **Não existe "Social faturado"** (o usuário
+    pediu para tirar, "por enquanto"). Faturadas + Social + Backlog + com
+    serviço adicional + sem cadastro = implantadas, e a auditoria soma todas.
   - Com qualquer serviço adicional preenchido (vistoria pós-varredura,
     substituição de HD…), a implantação fica fora do Backlog. Essa marca
     (`__SERVICO_ADICIONAL`) é gravada em `normalizedRow`.
 - **Mês fechado**: o Backlog dos casos já na coorte de um mês encerrado só
-  diminui, nunca cresce (`closedImplantationStatus`). Casos que chegam depois do
-  fechamento (arquivo completo que substituiu um parcial) entram na coorte
-  (`mergeClosedImplantationSnapshot`).
+  diminui, nunca cresce (`closedImplantationStatus`). Um caso guardado como sem
+  cadastro ou com serviço adicional **vira Social** quando o dado atual diz Social
+  (o Consulta Cliente pode alcançá-lo depois do fechamento); isso não aumenta o
+  Backlog. Casos que chegam depois do fechamento (arquivo completo que substituiu
+  um parcial) entram na coorte (`mergeClosedImplantationSnapshot`).
 - **Quem implanta pelo VCG**: só a equipe `RIOVCGEXTIN` (`isImplantationTeam`).
   Outras equipes com nome de VCG não implantam e não contam em nenhuma frente.
 - **Arquivo duplicado**: a mesma atividade em dois arquivos vale pelo modificado
@@ -158,7 +170,7 @@ sai da máquina. O site fica hospedado na Cloudflare Workers.
      por dia (matriz)
   2. **Implantações**: Resultado + Implantações por dia + Faturamento (valor
      TOTAL faturado, não só o do mês) + Situação das implantações (Frente,
-     Implantadas, Faturadas, **% Faturadas**, **Social faturado**, Social, % Social,
+     Implantadas, Faturadas, **% Faturadas**, Social, % Social,
      Sem cadastro; as duas % são sobre o que foi implantado na frente)
   3. **Termos**: Resultado + Termos aplicados por dia + Termos aplicados por
      frente de serviço + Faturamento (valor total faturado)

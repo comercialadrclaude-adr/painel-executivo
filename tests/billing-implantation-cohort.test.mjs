@@ -84,6 +84,30 @@ test("lets a closed backlog case move sideways, but never grows the backlog", ()
   assert.equal(closedImplantationStatus("Backlog", undefined), "Backlog");
 });
 
+test("brings a closed case into Social when the current data says Social, without growing the backlog", () => {
+  // set/26: 7 matrículas da VCG ficaram guardadas como "Clientes sem cadastro"
+  // e o Consulta Cliente depois as mostrou como Social. A coorte as contava
+  // como sem cadastro e escondia o Social real.
+  assert.equal(
+    closedImplantationStatus("Clientes sem cadastro", "Não faturada — Social"),
+    "Não faturada — Social",
+  );
+  assert.equal(
+    closedImplantationStatus("Com serviço adicional", "Não faturada — Social"),
+    "Não faturada — Social",
+  );
+  // Faturada continua vencendo, e o Social guardado não volta atrás.
+  assert.equal(closedImplantationStatus("Clientes sem cadastro", "Faturada"), "Faturada");
+  assert.equal(
+    closedImplantationStatus("Não faturada — Social", "Clientes sem cadastro"),
+    "Não faturada — Social",
+  );
+  // Nenhuma outra situação guardada vira Backlog: o Backlog só diminui.
+  for (const guardada of ["Clientes sem cadastro", "Com serviço adicional", "Não faturada — Social"])
+    assert.notEqual(closedImplantationStatus(guardada, "Backlog"), "Backlog");
+  assert.equal(closedImplantationStatus("Clientes sem cadastro", undefined), "Clientes sem cadastro");
+});
+
 test("groups the period's billing by the month each matrícula was implanted", () => {
   const block = source.slice(
     source.indexOf("const billingCohortRows = ("),
@@ -204,7 +228,9 @@ test("counts an installment as billed, but never as a full charge", () => {
   // Continua faturada: a implantação ESTÁ sendo cobrada, em 48x. Mandá-la de
   // volta ao Backlog faria o VCG inteiro parecer não faturado outra vez —
   // exatamente a confusão que esta rodada resolveu.
-  assert.match(block, /billed: records\.filter\(\(record\) => record\.status === "Faturada"\)/);
+  // As Faturadas são as que faturaram e não são Social (a Social conta só como Social).
+  assert.match(block, /\.\.\.countImplantationSituations\(records\)/);
+  assert.match(source, /billed: count\(\(record\) => record\.status === "Faturada" && !record\.social\)/);
   assert.doesNotMatch(block, /backlog[\s\S]{0,200}isServiceAvulsoInstallment/);
 
   // Mas sai destacada, para R$ 30,66 não se confundir com R$ 1.272,96 no

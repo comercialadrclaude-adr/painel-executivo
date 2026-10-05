@@ -23,6 +23,12 @@ const bloco = source.slice(
   source.indexOf("      realizedBilledValue ="),
 );
 assert.ok(bloco.includes("realizedBillingVcg"), "trecho não encontrado");
+// A contagem de cada situação mora numa função pura, usada pelo trecho acima.
+const contagem = source.slice(
+  source.indexOf("function countImplantationSituations("),
+  source.indexOf("function isNonBillableConnection("),
+);
+assert.ok(contagem.includes("withoutRegistration"), "contagem não encontrada");
 
 function calcular(registros) {
   const context = vm.createContext({
@@ -34,7 +40,7 @@ function calcular(registros) {
   // O trecho é um pedaço de uma lista `const a = ..., b = ...`: entra sem o
   // `const` e termina em vírgula. Aqui ele vira uma declaração completa.
   vm.runInContext(
-    ts.transpileModule("const " + bloco.trimEnd().replace(/,$/, ";"), {
+    ts.transpileModule(contagem + "\nconst " + bloco.trimEnd().replace(/,$/, ";"), {
       compilerOptions: {
         target: ts.ScriptTarget.ES2022,
         module: ts.ModuleKind.None,

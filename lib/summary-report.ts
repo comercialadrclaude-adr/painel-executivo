@@ -21,9 +21,9 @@ export type SummaryImplantationFront = {
   name: string;
   // O total implantado da frente, o mesmo do quadro Resultado.
   implanted: number;
+  // As que faturaram e não são Social.
   billed: number;
-  // Das faturadas, as que são Social (já contadas nelas).
-  socialBilled: number;
+  // Todo o Social, tenha faturado ou não: a matrícula Social conta só aqui.
   social: number;
   withoutRegistration: number;
 };
@@ -285,7 +285,6 @@ function implantationSection(data: SummaryReportData) {
     number(front.implanted),
     number(front.billed),
     front.implanted ? percent(front.billed / front.implanted) : "—",
-    number(front.socialBilled),
     number(front.social),
     front.implanted ? percent(front.social / front.implanted) : "—",
     number(front.withoutRegistration),
@@ -296,7 +295,6 @@ function implantationSection(data: SummaryReportData) {
       row("Total", {
         implanted: sum("implanted"),
         billed: sum("billed"),
-        socialBilled: sum("socialBilled"),
         social: sum("social"),
         withoutRegistration: sum("withoutRegistration"),
       }),
@@ -316,7 +314,6 @@ function implantationSection(data: SummaryReportData) {
       "Implantadas",
       "Faturadas",
       "% Faturadas",
-      "Social faturado",
       "Social",
       "% Social",
       "Sem cadastro",

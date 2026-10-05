@@ -186,7 +186,8 @@ test("turns operational data into prioritized process and revenue insights", asy
   assert.match(insights, /Casos com receita destravável/);
   assert.match(insights, /Estimativa: casos recuperáveis × ticket médio faturado/);
   assert.match(insights, /Causa observada, ação recomendada e impacto esperado/);
-  assert.match(dashboard, /realizedBilledValue \/ model\.realizedBilled/);
+  // O ticket médio divide o valor de todas as cobranças pelas implantações com cobrança.
+  assert.match(dashboard, /realizedBilledValue \/ model\.realizedCharged/);
 });
 
 test("uses a balanced implantation card grid", async () => {

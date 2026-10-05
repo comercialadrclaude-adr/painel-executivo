@@ -5,18 +5,18 @@
 // frente e se as frentes somam o total.
 //
 // As folhas são exclusivas e somam a frente:
-//   Faturado · Social (não faturado) · Backlog (VCG: base faturável, clientes
-//   com cadastro) · Clientes sem cadastro (e, só quando existe, Com serviço
-//   adicional).
-// O "Social faturado" é uma parte do Faturado — a matrícula é Social (pela
-// O.S., pelo Cadastro ou pelo Consulta Cliente: Social, Projetos, Cad Único,
-// Baixa Renda) e mesmo assim tem cobrança lançada.
+//   Faturado · Social · Backlog (VCG: base faturável, clientes com cadastro) ·
+//   Clientes sem cadastro (só na VCG, ou quando existe).
+// A matrícula Social conta só como Social, tenha faturado ou não: não há
+// "Social faturado" na árvore nem no Faturado.
+// "Com serviço adicional" não é uma folha. A implantação com serviço adicional
+// vai para a folha que o desenho do time tem para ela: Backlog em Serviços e
+// Clientes sem cadastro na VCG. Só a aba Implantações a separa.
 
 export type TreeFrontInput = {
   // As implantações da frente (matrícula distinta), o mesmo número dos cards.
   implanted: number;
   billed: number;
-  socialBilled: number;
   social: number;
   backlog: number;
   additionalService: number;
@@ -31,12 +31,10 @@ export type ImplantationTreeInput = {
 export type TreeTone = "green" | "amber" | "blue" | "slate" | "rose";
 
 export type TreeLeaf = {
-  key: "billed" | "social" | "backlog" | "additionalService" | "withoutRegistration";
+  key: "billed" | "social" | "backlog" | "withoutRegistration";
   label: string;
   value: number;
   tone: TreeTone;
-  // Uma parte desta folha que merece contagem própria (o Social faturado).
-  part: { label: string; value: number } | null;
 };
 
 export type TreeBranch = {
@@ -59,9 +57,10 @@ export type ImplantationTree = {
 
 // As folhas do desenho do time: Serviços tem Faturado, Social e Backlog; a VCG
 // tem Faturado, Social, Base faturável (clientes com cadastro) e Clientes sem
-// cadastro. Uma situação que o desenho não traz só aparece quando tem número
-// (Com serviço adicional em qualquer frente, Clientes sem cadastro em
-// Serviços): sem isso a soma das folhas não fecharia com a frente.
+// cadastro. Clientes sem cadastro em Serviços só aparece quando tem número: sem
+// isso a soma das folhas não fecharia com a frente. O desenho não tem uma folha
+// para "Com serviço adicional", e a soma tem de fechar: em Serviços ele entra no
+// Backlog e na VCG entra em Clientes sem cadastro.
 function buildBranch(
   key: "services" | "vcg",
   label: string,
@@ -73,30 +72,21 @@ function buildBranch(
     leafLabel: string,
     value: number,
     tone: TreeTone,
-    part: TreeLeaf["part"] = null,
-  ): TreeLeaf => ({ key: leafKey, label: leafLabel, value, tone, part });
-  const showWithoutRegistration = key === "vcg" || front.withoutRegistration > 0;
+  ): TreeLeaf => ({ key: leafKey, label: leafLabel, value, tone });
+  const isVcg = key === "vcg";
+  const backlog = front.backlog + (isVcg ? 0 : front.additionalService);
+  const withoutRegistration =
+    front.withoutRegistration + (isVcg ? front.additionalService : 0);
   const leaves = [
-    leaf("billed", "Faturado", front.billed, "green", {
-      label: "Social faturado",
-      value: front.socialBilled,
-    }),
+    leaf("billed", "Faturado", front.billed, "green"),
     leaf("social", "Social", front.social, "amber"),
-    leaf("backlog", backlogLabel, front.backlog, "blue"),
-    ...(front.additionalService > 0
-      ? [leaf("additionalService", "Com serviço adicional", front.additionalService, "slate")]
-      : []),
-    ...(showWithoutRegistration
-      ? [leaf("withoutRegistration", "Clientes sem cadastro", front.withoutRegistration, "rose")]
+    leaf("backlog", backlogLabel, backlog, "blue"),
+    ...(isVcg || withoutRegistration > 0
+      ? [leaf("withoutRegistration", "Clientes sem cadastro", withoutRegistration, "rose")]
       : []),
   ];
-  // As folhas escondidas valem zero, então a soma é a de todas as situações.
-  const sum =
-    front.billed +
-    front.social +
-    front.backlog +
-    front.additionalService +
-    front.withoutRegistration;
+  // A folha escondida vale zero.
+  const sum = leaves.reduce((total, item) => total + item.value, 0);
   return { key, label, value: front.implanted, leaves, sum, consistent: sum === front.implanted };
 }
 

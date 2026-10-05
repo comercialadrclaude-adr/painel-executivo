@@ -81,9 +81,9 @@ test("Implantações: result, total billed value and the situation of each front
     // O faturamento é o valor TOTAL faturado, o mesmo cartão do PDF.
     "*Valor total faturado:* R$ 204.061,90 (147 lançamentos)",
     "_Situação das implantações finalizadas_",
-    "Serviços: 204 implantadas · 115 faturadas (56,4%) · 3 Social faturado · 78 Social (38,2%) · 0 sem cadastro",
-    "VCG: 123 implantadas · 20 faturadas (16,3%) · 0 Social faturado · 15 Social (12,2%) · 82 sem cadastro",
-    "Total: 327 implantadas · 135 faturadas (41,3%) · 3 Social faturado · 93 Social (28,4%) · 82 sem cadastro",
+    "Serviços: 204 implantadas · 115 faturadas (56,4%) · 78 Social (38,2%) · 0 sem cadastro",
+    "VCG: 123 implantadas · 20 faturadas (16,3%) · 15 Social (12,2%) · 82 sem cadastro",
+    "Total: 327 implantadas · 135 faturadas (41,3%) · 93 Social (28,4%) · 82 sem cadastro",
   ]);
 });
 

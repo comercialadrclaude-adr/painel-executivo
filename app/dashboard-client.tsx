@@ -358,7 +358,7 @@ type RealizedImplantationRecord = {
   status: ImplantationBillingStatus;
   // A matrícula é Social pela categoria da O.S./Cadastro ou pela sub-categoria
   // do Consulta Cliente (SOCIAL, CAD UNICO, PROJETOS, BAIXA RENDA), mesmo
-  // quando já faturou — é assim que se conta o "Social faturado".
+  // quando já faturou: a matrícula Social é contada só como Social.
   social: boolean;
   value: number;
 };
@@ -1272,6 +1272,12 @@ function closedImplantationStatus(
   current?: ImplantationBillingStatus,
 ): ImplantationBillingStatus {
   if (saved === "Faturada" || current === "Faturada") return "Faturada";
+  // Social é a categoria da O.S./Cadastro ou do Consulta Cliente, não uma
+  // etapa do faturamento: quando o dado atual diz Social, o caso é Social
+  // mesmo que a coorte o tenha guardado como sem cadastro ou com serviço
+  // adicional (a coorte foi guardada antes de o Consulta Cliente alcançá-lo).
+  // Isso não aumenta o Backlog.
+  if (current === "Não faturada — Social") return current;
   if (saved === "Backlog" && current && current !== "Backlog") return current;
   return saved;
 }
@@ -2485,6 +2491,36 @@ function buildRealizedImplantationRecords(
           : 0,
     } satisfies RealizedImplantationRecord;
   });
+}
+// Quantas implantações há em cada situação. A matrícula Social conta só como
+// Social, mesmo quando já faturou: as Faturadas são as que faturaram e não são
+// Social. Cada implantação cai numa situação só, então Faturadas + Social +
+// Backlog + com serviço adicional + sem cadastro = implantadas.
+function countImplantationSituations(
+  records: Pick<RealizedImplantationRecord, "status" | "social">[],
+) {
+  const count = (matches: (record: (typeof records)[number]) => boolean) =>
+    records.filter(matches).length;
+  return {
+    billed: count((record) => record.status === "Faturada" && !record.social),
+    // O status "Não faturada — Social" já diz que é Social, mesmo numa coorte
+    // guardada antes do campo `social`; a Social que faturou vem da marca.
+    social: count(
+      (record) =>
+        record.status === "Não faturada — Social" ||
+        (record.status === "Faturada" && record.social),
+    ),
+    // Todas as que têm cobrança lançada, Social ou não: a base do ticket médio,
+    // que divide o valor faturado (de todas elas) por quantas são.
+    charged: count((record) => record.status === "Faturada"),
+    backlog: count((record) => record.status === "Backlog"),
+    additionalService: count(
+      (record) => record.status === "Com serviço adicional",
+    ),
+    withoutRegistration: count(
+      (record) => record.status === "Clientes sem cadastro",
+    ),
+  };
 }
 function isNonBillableConnection(value: unknown) {
   const status = norm(value);
@@ -5818,25 +5854,7 @@ export default function DashboardClient() {
             })
           : currentRealizedBillingRecords,
       realizedBillingMetrics = (records: typeof realizedBillingRecords) => ({
-        billed: records.filter((record) => record.status === "Faturada").length,
-        // Social que, mesmo assim, faturou: a matrícula é Social (O.S.,
-        // Cadastro ou Consulta Cliente) e tem cobrança lançada. Conta dentro
-        // das Faturadas, e não nas Não faturadas — Social.
-        socialBilled: records.filter(
-          (record) => record.status === "Faturada" && record.social,
-        ).length,
-        social: records.filter(
-          (record) => record.status === "Não faturada — Social",
-        ).length,
-        backlog: records.filter(
-          (record) => record.status === "Backlog",
-        ).length,
-        additionalService: records.filter(
-          (record) => record.status === "Com serviço adicional",
-        ).length,
-        withoutRegistration: records.filter(
-          (record) => record.status === "Clientes sem cadastro",
-        ).length,
+        ...countImplantationSituations(records),
         value: records.reduce(
           (sum, record) =>
             sum + (record.status === "Faturada" ? record.value : 0),
@@ -5871,7 +5889,7 @@ export default function DashboardClient() {
         realizedBillingRecords.filter((record) => record.front === "VCG"),
       ),
       realizedBilled = realizedBillingTotal.billed,
-      realizedSocialBilled = realizedBillingTotal.socialBilled,
+      realizedCharged = realizedBillingTotal.charged,
       realizedSocial = realizedBillingTotal.social,
       realizedBacklog = realizedBillingTotal.backlog,
       realizedAdditionalService = realizedBillingTotal.additionalService,
@@ -6989,8 +7007,10 @@ export default function DashboardClient() {
           realizedBilled +
           realizedSocial +
           realizedBacklog +
+          realizedAdditionalService +
           realizedWithoutRegistration,
-        criterion: "Faturadas + Social + Backlog + clientes sem cadastro",
+        criterion:
+          "Faturadas + Social + Backlog + com serviço adicional + clientes sem cadastro",
       },
       {
         indicator: "Resultados do Forms",
@@ -7267,7 +7287,7 @@ export default function DashboardClient() {
       serviceAvulsoSelectedRows: serviceAvulsoRows.length,
       implantationTree,
       realizedBilled,
-      realizedSocialBilled,
+      realizedCharged,
       realizedSocial,
       realizedBacklog,
       realizedAdditionalService,
@@ -7417,8 +7437,8 @@ export default function DashboardClient() {
   const hasData = store.files.length > 0;
   const daysRemaining = remainingBusinessDays();
   const revenueInsights = useMemo(() => {
-    const averageTicket = model.realizedBilled
-      ? model.realizedBilledValue / model.realizedBilled
+    const averageTicket = model.realizedCharged
+      ? model.realizedBilledValue / model.realizedCharged
       : 0;
     const recoverableCases =
       model.realizedBacklog + model.realizedWithoutRegistration;
@@ -7646,11 +7666,10 @@ export default function DashboardClient() {
       ]
         .filter((item) => includesFront(item.name))
         .map(
-          ({ name, implanted, billed, socialBilled, social, withoutRegistration }) => ({
+          ({ name, implanted, billed, social, withoutRegistration }) => ({
             name,
             implanted,
             billed,
-            socialBilled,
             social,
             withoutRegistration,
           }),
@@ -7781,11 +7800,7 @@ export default function DashboardClient() {
         { Indicador: "Fonte do valor faturado", Valor: model.billedValueSource },
         { Indicador: "Realizadas e faturadas", Valor: model.realizedBilled },
         {
-          Indicador: "Realizadas e faturadas — das quais Social (já contadas nas faturadas)",
-          Valor: model.realizedSocialBilled,
-        },
-        {
-          Indicador: "Realizadas não faturadas — categoria Social",
+          Indicador: "Realizadas — categoria Social (inclui as que já faturaram)",
           Valor: model.realizedSocial,
         },
         { Indicador: "Backlog de implantações", Valor: model.realizedBacklog },
@@ -7896,8 +7911,7 @@ export default function DashboardClient() {
         { Seção: "Implantação", Indicador: "Serviços", Valor: model.implServices },
         { Seção: "Implantação", Indicador: "VCG", Valor: model.implVcg },
         { Seção: "Implantação", Indicador: "Faturadas", Valor: model.realizedBilled },
-        { Seção: "Implantação", Indicador: "Faturadas — das quais Social", Valor: model.realizedSocialBilled },
-        { Seção: "Implantação", Indicador: "Não faturadas - Social", Valor: model.realizedSocial },
+        { Seção: "Implantação", Indicador: "Social", Valor: model.realizedSocial },
         {
           Seção: "Implantação",
           Indicador: "Backlog de faturamento",
@@ -9960,11 +9974,12 @@ export default function DashboardClient() {
                         color: COLORS.gray,
                       },
                       {
-                        label: "Implantações não faturadas — categoria Social",
+                        label: "Implantações — categoria Social",
                         value: model.realizedSocial,
                         services: model.realizedBillingServices.social,
                         vcg: model.realizedBillingVcg.social,
-                        action: "Isentas de cobrança pela categoria",
+                        action:
+                          "Isentas de cobrança pela categoria (inclui as que já faturaram)",
                         color: COLORS.yellow,
                       },
                     ].map(({ label, value, services, vcg, action, color }) => (
@@ -10384,31 +10399,20 @@ export default function DashboardClient() {
                 <KpiCard
                   label="Faturadas"
                   value={brNumber(model.realizedBilled)}
-                  note="Finalizadas e localizadas com valor"
+                  note="Finalizadas e localizadas com valor · não Social"
                   icon={CheckCircle2}
                   tone="green"
                   detail={
-                    <div className="space-y-2">
-                      <FrontSplit
-                        services={model.realizedBillingServices.billed}
-                        vcg={model.realizedBillingVcg.billed}
-                      />
-                      <p className="border-t border-slate-100 pt-2 text-[11px] leading-snug text-slate-500">
-                        Social faturado:{" "}
-                        <strong className="text-amber-700">
-                          {brNumber(model.realizedSocialBilled)}
-                        </strong>{" "}
-                        ({brNumber(model.realizedBillingServices.socialBilled)}{" "}
-                        Serviços · {brNumber(model.realizedBillingVcg.socialBilled)}{" "}
-                        VCG) · já contado nas Faturadas
-                      </p>
-                    </div>
+                    <FrontSplit
+                      services={model.realizedBillingServices.billed}
+                      vcg={model.realizedBillingVcg.billed}
+                    />
                   }
                 />
                 <KpiCard
-                  label="Não faturadas — Social"
+                  label="Social"
                   value={brNumber(model.realizedSocial)}
-                  note="Categoria com variação de Social"
+                  note="Categoria Social, Cad Único, Projetos ou Baixa Renda · só aqui, mesmo se já faturou"
                   icon={FileCheck2}
                   tone="yellow"
                   detail={
@@ -10552,12 +10556,6 @@ export default function DashboardClient() {
                         </span>
                         <span>
                           <strong className="block text-lg">
-                            {brNumber(model.realizedBillingServices.socialBilled)}
-                          </strong>
-                          Social faturado
-                        </span>
-                        <span>
-                          <strong className="block text-lg">
                             {brNumber(model.realizedBillingServices.social)}
                           </strong>
                           Social
@@ -10611,12 +10609,6 @@ export default function DashboardClient() {
                           {model.realizedBillingVcg.billedByInstallment
                             ? ` · ${brNumber(model.realizedBillingVcg.billedByInstallment)} em parcela`
                             : ""}
-                        </span>
-                        <span>
-                          <strong className="block text-lg">
-                            {brNumber(model.realizedBillingVcg.socialBilled)}
-                          </strong>
-                          Social faturado
                         </span>
                         <span>
                           <strong className="block text-lg">
@@ -11421,7 +11413,7 @@ export default function DashboardClient() {
             <TabsContent value="arvore" className="space-y-5">
               <Panel
                 title="Árvore das implantações"
-                subtitle={`LNA em ${periodLabel} · matrícula distinta · os mesmos números da aba Vendas e Implantação`}
+                subtitle={`LNA em ${periodLabel} · matrícula distinta`}
               >
                 <ImplantationTreeView tree={model.implantationTree} />
                 <p

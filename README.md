@@ -196,20 +196,31 @@ explícita contendo somente outros serviços.
 
 Mostra, como no desenho que o time montou, **LNA** (as ligações de água
 implantadas no período) → **Serviços** e **VCG** → a situação de cada matrícula:
-Serviços tem Faturado (com "dos quais Social faturado"), Social e Backlog; a VCG
-tem Faturado, Social, "Base faturável (clientes com cadastro)" e Clientes sem
-cadastro. Só nomes e números. "Com serviço adicional" não aparece — só se algum
-dia tiver número, para a soma das situações continuar fechando com a frente. Os
-números são os mesmos da aba Vendas e Implantação, respondem aos mesmos filtros
-(mês, cidade, frente, dia) e a aba confere sozinha se as situações somam cada
-frente e as frentes somam o LNA (`lib/implantation-tree.ts`). Como a contagem é por
-**matrícula distinta**, uma matrícula executada duas vezes (por exemplo, 21/09 e
-23/09 com o mesmo protocolo) conta uma vez só.
+Serviços tem Faturado, Social e Backlog; a VCG tem Faturado, Social, "Base
+faturável (clientes com cadastro)" e Clientes sem cadastro. Só nomes e números.
+
+- **Social é só Social.** A matrícula Social conta só na folha Social, tenha
+  faturado ou não; o Faturado é quem faturou e não é Social. Não existe "Social
+  faturado" na árvore (nem em nenhuma outra tela: foi retirado a pedido, "por
+  enquanto").
+- **"Com serviço adicional" não aparece.** Na árvore essas implantações ficam em
+  **Backlog** (Serviços) e em **Clientes sem cadastro** (VCG), para a soma das
+  folhas fechar com a frente. Só a aba Implantações as mostra à parte, fora do
+  Backlog; por isso o Backlog da árvore pode ser maior que o dessa aba (10 + 2 com
+  serviço adicional = 12 em Serviços, set/26).
+
+Os números respondem aos mesmos filtros (mês, cidade, frente, dia) e a aba confere
+sozinha se as situações somam cada frente e as frentes somam o LNA
+(`lib/implantation-tree.ts`). Como a contagem é por **matrícula distinta**, uma
+matrícula executada duas vezes (por exemplo, 21/09 e 23/09 com o mesmo protocolo)
+conta uma vez só.
 
 ### Meses encerrados e a coorte congelada
 
 Um mês já encerrado guarda a coorte de implantações no navegador: um caso
-fechado só pode sair do Backlog ou virar Faturada, nunca voltar a aumentar o
+fechado só pode sair do Backlog ou virar Faturada (ou Social, quando o dado atual
+diz Social: um caso guardado como sem cadastro ou com serviço adicional vira Social,
+o que não aumenta o Backlog), nunca voltar a aumentar o
 Backlog daquele mês. Essa coorte guardada **substitui** o dado ao vivo na tela.
 
 **Casos que chegam depois do fechamento entram na coorte.** Quando o arquivo de
@@ -409,14 +420,16 @@ faz o faturável passar a ter duas cidades — e a dedução automática de cida
 - Tipo de Atividade `Ligação de Água`.
 - Status `Finalizada`.
 - Matrícula preenchida.
-- **Social faturado**: a matrícula é Social (categoria da O.S./Cadastro ou
-  Consulta Cliente: Social, Projetos, Cad Único, Baixa Renda) e mesmo assim tem
-  cobrança lançada no Serviço Avulso (ou no Faturamento Implantação). Ela
-  continua **Faturada** — a cobrança é fato — e o painel conta quantas das
-  faturadas são Social ("Social faturado", já contado nas Faturadas): nos cards,
-  por frente, no Excel (coluna `Social` da aba `Situacao_Implantacoes`), no PDF e
-  no texto do resumo. Sem cobrança, a matrícula Social vai para "Não faturada —
-  Social".
+- **Social conta só como Social**: a matrícula é Social (categoria da
+  O.S./Cadastro ou Consulta Cliente: Social, Projetos, Cad Único, Baixa Renda) e
+  vai para a contagem Social **mesmo quando já tem cobrança** lançada no Serviço
+  Avulso (ou no Faturamento Implantação). As Faturadas são as que faturaram e não
+  são Social (`countImplantationSituations`), e Faturadas + Social + Backlog + com
+  serviço adicional + sem cadastro = implantadas. O registro dela segue
+  "Faturada" e o valor dela continua no valor faturado e no ticket médio; só a
+  contagem a trata como Social. Não há "Social faturado" separado (retirado a
+  pedido, "por enquanto"); a coluna `Social` (Sim/Não) da aba
+  `Situacao_Implantacoes` do Excel continua.
 - Serviços e VCG são separados pela mesma regra de frente já usada no painel.
   **Pelo VCG, quem implanta é só a equipe `RIOVCGEXTIN`** (Rio Bonito). As outras
   equipes com nome de VCG (`RIOVCGPOPIN`, `RIOVCGVENIN`, `RIOVCGVARTIN`…) não

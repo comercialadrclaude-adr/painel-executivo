@@ -29,7 +29,7 @@ test("stops repeating the implantation status totals already shown in the KPI gr
 
   // A fonte única desses quatro totais agora é o KPI grid no topo da aba.
   assert.match(kpiGrid, /label="Faturadas"/);
-  assert.match(kpiGrid, /label="Não faturadas — Social"/);
+  assert.match(kpiGrid, /label="Social"/);
   // "Backlog" sozinho não diz backlog de quê, e o painel de cobertura já
   // chamava de "Backlog de faturamento": o mesmo número tinha dois nomes em
   // telas diferentes. O rótulo é um só agora; o VALOR do status continua
@@ -67,7 +67,7 @@ test("keeps exporting the implantation status totals to Excel", async () => {
   assert.match(exportBody, /Indicador: "Faturadas", Valor: model\.realizedBilled/);
   assert.match(
     exportBody,
-    /Indicador: "Não faturadas - Social", Valor: model\.realizedSocial/,
+    /Indicador: "Social", Valor: model\.realizedSocial/,
   );
   assert.match(
     exportBody,
@@ -122,4 +122,15 @@ test("gives the status one label everywhere, without renaming the stored value",
   // E nenhuma tela imprime mais o rótulo antigo sozinho.
   assert.doesNotMatch(dashboard, /<span>Backlog<\/span>/);
   assert.doesNotMatch(dashboard, /label="Backlog"/);
+});
+
+test("the audit adds up every implantation situation, Com serviço adicional included", async () => {
+  const dashboard = await readFile(`${root}/app/dashboard-client.tsx`, "utf8");
+  // Sem o serviço adicional a soma ficava abaixo do total e a auditoria
+  // apontava uma diferença que não existia (2 em Serviços e 6 na VCG em set/26).
+  assert.match(
+    dashboard,
+    /indicator: "Situação das implantações",\s*displayed: implantationTotal,\s*recalculated:\s*realizedBilled \+\s*realizedSocial \+\s*realizedBacklog \+\s*realizedAdditionalService \+\s*realizedWithoutRegistration,/,
+  );
+  assert.match(dashboard, /"Faturadas \+ Social \+ Backlog \+ com serviço adicional \+ clientes sem cadastro"/);
 });

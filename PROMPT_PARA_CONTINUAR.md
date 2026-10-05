@@ -56,9 +56,16 @@ Antes de alterar qualquer cálculo:
   faturamento), nunca voltar a aumentá-lo. Casos que só aparecem depois — o
   arquivo de um dia foi exportado pela metade e o completo chegou depois do
   fechamento — entram na coorte: a contagem do mês tem que ficar completa.
-- Social faturado: matrícula Social (O.S./Cadastro ou Consulta Cliente: Social,
-  Projetos, Cad Único, Baixa Renda) que já faturou. Continua Faturada e é contada
-  à parte, dentro das Faturadas.
+  Um caso guardado como sem cadastro ou com serviço adicional vira Social quando o
+  dado atual diz Social (o Consulta Cliente pode alcançá-lo depois do fechamento);
+  isso não aumenta o Backlog.
+- Social conta só como Social: a matrícula Social (O.S./Cadastro ou Consulta
+  Cliente: Social, Projetos, Cad Único, Baixa Renda) que já faturou é contada em
+  Social, não em Faturadas. Não existe "Social faturado" (o usuário pediu para
+  tirar, "por enquanto").
+- Árvore das implantações: só o desenho do usuário. "Com serviço adicional" não é
+  folha da árvore: em Serviços entra no Backlog e na VCG entra em Clientes sem
+  cadastro; só a aba Implantações o separa do Backlog.
 - Venda faturável do VCG: todo o Social (o do Consulta Cliente e o que só vem do
   Cadastro/O.S.) conta no Backlog até ser tratado. Os cards mostram Faturadas e
   Backlog (que inclui o Social); se depois da implantação a matrícula não faturar,

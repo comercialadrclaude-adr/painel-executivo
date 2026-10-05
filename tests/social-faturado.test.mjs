@@ -5,9 +5,10 @@ import { appRow, loadDashboardHelpers } from "./support/dashboard-helpers.mjs";
 
 // Implantações: a matrícula é Social pela categoria da O.S./Cadastro ou pela
 // sub-categoria do Consulta Cliente (Social, Projetos, Cad Único, Baixa Renda).
-// Quando ela já faturou, continua Faturada — a cobrança lançada é fato — e o
-// "Social faturado" conta quantas das faturadas são Social. Sem cobrança, vai
-// para Social.
+// O registro de uma Social que já faturou segue "Faturada" — a cobrança lançada
+// é fato e o valor faturado a conta —, mas na contagem das situações ela é só
+// Social: não existe "Social faturado" separado, e as Faturadas são as que
+// faturaram e não são Social.
 
 const dashboard = await readFile(new URL("../app/dashboard-client.tsx", import.meta.url), "utf8");
 const h = loadDashboardHelpers([
@@ -17,6 +18,7 @@ const h = loadDashboardHelpers([
   "implantationMatricula",
   "implantationMeasure",
   "buildRealizedImplantationRecords",
+  "countImplantationSituations",
   "mergeClosedImplantationSnapshot",
 ]);
 
@@ -53,7 +55,7 @@ function classificar(rows, { faturadas = {}, consultas = {}, cadastro = {} } = {
     .map((record) => ({ connection: record.connection, status: record.status, social: record.social }));
 }
 
-test("a billed Social matrícula stays Faturada and is counted as Social faturado", () => {
+test("a billed Social matrícula keeps its Faturada record, flagged Social", () => {
   const rows = [
     atividade("100000001", { Categoria: "RE-SOCIAL" }), // Social pela O.S., sem cobrança
     atividade("100000002", { Categoria: "RE-SOCIAL" }), // Social pela O.S., com cobrança
@@ -73,11 +75,8 @@ test("a billed Social matrícula stays Faturada and is counted as Social faturad
   assert.deepEqual(por["100000004"], { connection: "100000004", status: "Não faturada — Social", social: true });
   assert.deepEqual(por["100000005"], { connection: "100000005", status: "Faturada", social: false });
   assert.deepEqual(por["100000006"], { connection: "100000006", status: "Backlog", social: false });
-  // O Social faturado: faturadas que são Social (2), já contadas nas 3 faturadas.
-  const faturadas = resultado.filter((item) => item.status === "Faturada");
-  assert.equal(faturadas.length, 3);
-  assert.equal(faturadas.filter((item) => item.social).length, 2);
-  // E as não faturadas — Social são só as sem cobrança (2).
+  // Três registros têm cobrança (2 deles Social) e dois Social ainda não faturaram.
+  assert.equal(resultado.filter((item) => item.status === "Faturada").length, 3);
   assert.equal(resultado.filter((item) => item.status === "Não faturada — Social").length, 2);
 });
 
@@ -94,18 +93,82 @@ test("Social, Cad Único, Projetos and Baixa Renda in the Consulta Cliente all c
   assert.equal(comum.status, "Backlog");
 });
 
-test("the dashboard counts Social faturado inside the Faturadas, per front and in total", () => {
-  assert.match(
-    dashboard,
-    /socialBilled: records\.filter\(\s*\(record\) => record\.status === "Faturada" && record\.social,\s*\)\.length,/,
+test("a Social matrícula counts only as Social, even when it already billed", () => {
+  const rows = [
+    atividade("100000001", { Categoria: "RE-SOCIAL" }), // Social pela O.S., sem cobrança
+    atividade("100000002", { Categoria: "RE-SOCIAL" }), // Social pela O.S., com cobrança
+    atividade("100000003"), // Cad Único pelo Consulta Cliente, com cobrança
+    atividade("100000004"), // Projetos pelo Consulta Cliente, sem cobrança
+    atividade("100000005"), // residencial comum, com cobrança
+    atividade("100000006"), // residencial comum, sem cobrança
+  ];
+  const registros = h.buildRealizedImplantationRecords(
+    rows,
+    new Map(),
+    new Map(Object.entries({ "100000002": 1272.96, "100000003": 1272.96, "100000005": 1272.96 })),
+    candidatos(...rows.map((row) => h.implantationMatricula(row))),
+    new Map(),
+    new Map(),
+    new Map(Object.entries({ "100000003": consulta("CAD UNICO"), "100000004": consulta("PROJETOS") })),
   );
-  assert.match(dashboard, /realizedSocialBilled = realizedBillingTotal\.socialBilled,/);
-  // Cartão de Faturadas, blocos de cada frente, Excel e PDF/texto trazem o número.
-  assert.match(dashboard, /Social faturado:\{" "\}/);
-  assert.equal((dashboard.match(/Social faturado\n\s+<\/span>/g) ?? []).length, 2);
-  assert.match(dashboard, /Faturadas — das quais Social/);
-  assert.equal((dashboard.match(/Social: record\.social \? "Sim" : "Não",/g) ?? []).length, 2);
-  assert.match(dashboard, /socialBilled, social, withoutRegistration/);
+  const situacoes = plain(h.countImplantationSituations(registros));
+  // Faturadas: só a comum que faturou. Social: as 4 (2 sem cobrança e 2 que já faturaram).
+  assert.equal(situacoes.billed, 1);
+  assert.equal(situacoes.social, 4);
+  assert.equal(situacoes.backlog, 1);
+  // "charged" é quem tem cobrança lançada, Social ou não: a base do ticket médio.
+  assert.equal(situacoes.charged, 3);
+  // Cada implantação cai numa situação só: a soma fecha com as 6.
+  assert.equal(
+    situacoes.billed + situacoes.social + situacoes.backlog + situacoes.additionalService + situacoes.withoutRegistration,
+    registros.length,
+  );
+});
+
+test("counts the other situations once each, so the situations always add up to the implanted", () => {
+  const registro = (status, social = false) => ({ status, social });
+  const registros = [
+    registro("Faturada"),
+    registro("Faturada", true),
+    registro("Não faturada — Social", true),
+    registro("Backlog"),
+    registro("Com serviço adicional"),
+    registro("Com serviço adicional"),
+    registro("Clientes sem cadastro"),
+  ];
+  assert.deepEqual(plain(h.countImplantationSituations(registros)), {
+    billed: 1,
+    social: 2,
+    charged: 2,
+    backlog: 1,
+    additionalService: 2,
+    withoutRegistration: 1,
+  });
+  // Uma coorte guardada antes do campo `social` traz o status sem a marca: o
+  // status "Não faturada — Social" já diz que é Social, e a soma continua fechando.
+  const antigo = plain(
+    h.countImplantationSituations([{ status: "Não faturada — Social" }, { status: "Faturada" }]),
+  );
+  assert.equal(antigo.social, 1);
+  assert.equal(antigo.billed, 1);
+  // Sem registros, tudo zero.
+  assert.deepEqual(plain(h.countImplantationSituations([])), {
+    billed: 0,
+    social: 0,
+    charged: 0,
+    backlog: 0,
+    additionalService: 0,
+    withoutRegistration: 0,
+  });
+});
+
+test("the dashboard has no Social faturado anymore: Faturadas and Social come from the same count", () => {
+  // Os blocos de cada frente, os cards, o Excel, o PDF e o texto leem os mesmos números.
+  assert.match(dashboard, /\.\.\.countImplantationSituations\(records\),/);
+  assert.doesNotMatch(dashboard, /socialBilled|realizedSocialBilled|Social faturado/);
+  // O ticket médio divide o valor de todas as cobranças pelas que têm cobrança.
+  assert.match(dashboard, /model\.realizedBilledValue \/ model\.realizedCharged/);
+  assert.match(dashboard, /Social: record\.social \? "Sim" : "Não",/);
 });
 
 test("the same matrícula executed twice counts once, and only RIOVCGEXTIN implants for the VCG", () => {
