@@ -120,34 +120,43 @@ test("a Social matrícula counts only as Social, even when it already billed", (
   assert.equal(situacoes.charged, 3);
   // Cada implantação cai numa situação só: a soma fecha com as 6.
   assert.equal(
-    situacoes.billed + situacoes.social + situacoes.backlog + situacoes.additionalService + situacoes.withoutRegistration,
+    situacoes.billed + situacoes.social + situacoes.backlog + situacoes.withoutRegistration,
     registros.length,
   );
 });
 
 test("counts the other situations once each, so the situations always add up to the implanted", () => {
-  const registro = (status, social = false) => ({ status, social });
+  const registro = (front, status, social = false) => ({ front, status, social });
   const registros = [
-    registro("Faturada"),
-    registro("Faturada", true),
-    registro("Não faturada — Social", true),
-    registro("Backlog"),
-    registro("Com serviço adicional"),
-    registro("Com serviço adicional"),
-    registro("Clientes sem cadastro"),
+    registro("Serviços", "Faturada"),
+    registro("Serviços", "Faturada", true),
+    registro("Serviços", "Não faturada — Social", true),
+    registro("Serviços", "Backlog"),
+    registro("Serviços", "Com serviço adicional"),
+    registro("VCG", "Com serviço adicional"),
+    registro("VCG", "Com serviço adicional"),
+    registro("VCG", "Clientes sem cadastro"),
   ];
-  assert.deepEqual(plain(h.countImplantationSituations(registros)), {
+  const contagem = plain(h.countImplantationSituations(registros));
+  // O serviço adicional não tem situação própria: em Serviços é Backlog (1 + 1) e
+  // na VCG é Cliente sem cadastro (1 + 2). A soma das quatro fecha com as 8.
+  assert.deepEqual(contagem, {
     billed: 1,
     social: 2,
     charged: 2,
-    backlog: 1,
-    additionalService: 2,
-    withoutRegistration: 1,
+    backlog: 2,
+    withoutRegistration: 3,
+    additionalService: 3,
   });
+  assert.equal(contagem.billed + contagem.social + contagem.backlog + contagem.withoutRegistration, registros.length);
+  // As frentes separadas somam o total.
+  const porFrente = (front) => plain(h.countImplantationSituations(registros.filter((item) => item.front === front)));
+  assert.equal(porFrente("Serviços").backlog + porFrente("VCG").backlog, contagem.backlog);
+  assert.equal(porFrente("VCG").withoutRegistration, 3);
   // Uma coorte guardada antes do campo `social` traz o status sem a marca: o
   // status "Não faturada — Social" já diz que é Social, e a soma continua fechando.
   const antigo = plain(
-    h.countImplantationSituations([{ status: "Não faturada — Social" }, { status: "Faturada" }]),
+    h.countImplantationSituations([{ front: "VCG", status: "Não faturada — Social" }, { front: "VCG", status: "Faturada" }]),
   );
   assert.equal(antigo.social, 1);
   assert.equal(antigo.billed, 1);
@@ -157,8 +166,8 @@ test("counts the other situations once each, so the situations always add up to 
     social: 0,
     charged: 0,
     backlog: 0,
-    additionalService: 0,
     withoutRegistration: 0,
+    additionalService: 0,
   });
 });
 

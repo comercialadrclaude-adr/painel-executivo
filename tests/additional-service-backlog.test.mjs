@@ -4,9 +4,11 @@ import test from "node:test";
 import vm from "node:vm";
 import ts from "typescript";
 
-// A implantação só é Backlog de faturamento quando a coluna "Serviço
-// adicionais resposta" está vazia. A coluna é reduzida aos códigos de termo
-// já na leitura, então a marca de "veio preenchida" tem de nascer ali.
+// A coluna "Serviço adicionais resposta" preenchida marca a implantação com
+// serviço adicional. A coluna é reduzida aos códigos de termo já na leitura,
+// então a marca de "veio preenchida" tem de nascer ali. Na contagem, essas
+// implantações não têm situação própria: em Serviços entram no Backlog e na VCG
+// entram em Clientes sem cadastro (countImplantationSituations).
 
 const source = await readFile(
   new URL("../app/dashboard-client.tsx", import.meta.url),
@@ -64,11 +66,15 @@ test("rereads the cached folder so the new mark reaches every row", () => {
   assert.ok(Number(source.match(/const PARSER_VERSION = (\d+);/)[1]) >= 19);
 });
 
-test("shows the implantations with an additional service apart from the backlog", () => {
-  assert.match(source, /label: "Com serviço adicional — não é Backlog"/);
-  assert.match(source, /value: model\.realizedAdditionalService/);
+test("counts the implantations with an additional service inside the Backlog, not apart from it", () => {
+  // Sem linha própria nos cards de ações: o Backlog e os sem cadastro já as contêm.
+  assert.doesNotMatch(source, /Com serviço adicional — não é Backlog/);
+  // O Excel as mostra só como informação, dizendo onde elas já estão contadas.
   assert.match(
     source,
-    /Indicador: "Com serviço adicional \(fora do Backlog\)", Valor: model\.realizedAdditionalService/,
+    /Indicador: "Com serviço adicional \(já dentro do Backlog de Serviços e dos sem cadastro da VCG\)", Valor: model\.realizedAdditionalService/,
   );
+  // O cartão e o texto de ajuda do Backlog não dizem mais "sem serviço adicional".
+  assert.doesNotMatch(source, /não Social · sem serviço adicional/);
+  assert.doesNotMatch(source, /Backlog = finalizadas, não Social, com nome válido, sem serviço adicional/);
 });

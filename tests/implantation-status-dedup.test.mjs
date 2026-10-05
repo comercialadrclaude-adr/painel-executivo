@@ -124,13 +124,13 @@ test("gives the status one label everywhere, without renaming the stored value",
   assert.doesNotMatch(dashboard, /label="Backlog"/);
 });
 
-test("the audit adds up every implantation situation, Com serviço adicional included", async () => {
+test("the audit adds up the four implantation situations, with the additional service already inside them", async () => {
   const dashboard = await readFile(`${root}/app/dashboard-client.tsx`, "utf8");
-  // Sem o serviço adicional a soma ficava abaixo do total e a auditoria
-  // apontava uma diferença que não existia (2 em Serviços e 6 na VCG em set/26).
+  // O serviço adicional (2 em Serviços e 6 na VCG em set/26) já está no Backlog
+  // de Serviços e nos sem cadastro da VCG: somá-lo de novo passaria do total.
   assert.match(
     dashboard,
-    /indicator: "Situação das implantações",\s*displayed: implantationTotal,\s*recalculated:\s*realizedBilled \+\s*realizedSocial \+\s*realizedBacklog \+\s*realizedAdditionalService \+\s*realizedWithoutRegistration,/,
+    /indicator: "Situação das implantações",\s*displayed: implantationTotal,\s*recalculated:\s*realizedBilled \+\s*realizedSocial \+\s*realizedBacklog \+\s*realizedWithoutRegistration,/,
   );
-  assert.match(dashboard, /"Faturadas \+ Social \+ Backlog \+ com serviço adicional \+ clientes sem cadastro"/);
+  assert.doesNotMatch(dashboard, /recalculated:\s*realizedBilled \+\s*realizedSocial \+\s*realizedBacklog \+\s*realizedAdditionalService/);
 });

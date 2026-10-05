@@ -48,9 +48,10 @@ Antes de alterar qualquer cálculo:
 
 - Implantação executada: Ligação de Água finalizada, por matrícula distinta.
 - Social não entra no backlog de faturamento.
-- Backlog: finalizada, não Social, nome válido, coluna "Serviço adicionais
-  resposta" vazia e ainda sem faturamento. Com serviço adicional preenchido
-  a implantação vai para "Com serviço adicional", fora do Backlog.
+- Backlog: finalizada, não Social, nome válido e ainda sem faturamento. A
+  implantação com serviço adicional preenchido ("Serviço adicionais resposta") conta
+  no Backlog em Serviços e em Clientes sem cadastro na VCG, para os cards e a
+  árvore baterem. Ordens judiciais ficam no Backlog.
 - Clientes sem cadastro: finalizadas sem faturamento e sem nome válido.
 - Em mês encerrado, um caso já na coorte só pode sair do Backlog (quando houver
   faturamento), nunca voltar a aumentá-lo. Casos que só aparecem depois — o
@@ -63,9 +64,9 @@ Antes de alterar qualquer cálculo:
   Cliente: Social, Projetos, Cad Único, Baixa Renda) que já faturou é contada em
   Social, não em Faturadas. Não existe "Social faturado" (o usuário pediu para
   tirar, "por enquanto").
-- Árvore das implantações: só o desenho do usuário. "Com serviço adicional" não é
-  folha da árvore: em Serviços entra no Backlog e na VCG entra em Clientes sem
-  cadastro; só a aba Implantações o separa do Backlog.
+- Árvore das implantações: só o desenho do usuário, com os mesmos números dos
+  cards. "Com serviço adicional" não é folha (já está no Backlog de Serviços e nos
+  sem cadastro da VCG). Cada número tem um "+" que abre a contagem por cidade.
 - Venda faturável do VCG: todo o Social (o do Consulta Cliente e o que só vem do
   Cadastro/O.S.) conta no Backlog até ser tratado. Os cards mostram Faturadas e
   Backlog (que inclui o Social); se depois da implantação a matrícula não faturar,

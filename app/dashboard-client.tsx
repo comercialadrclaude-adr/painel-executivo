@@ -2494,10 +2494,12 @@ function buildRealizedImplantationRecords(
 }
 // Quantas implantações há em cada situação. A matrícula Social conta só como
 // Social, mesmo quando já faturou: as Faturadas são as que faturaram e não são
-// Social. Cada implantação cai numa situação só, então Faturadas + Social +
-// Backlog + com serviço adicional + sem cadastro = implantadas.
+// Social. A implantação com serviço adicional não tem situação própria na
+// contagem: em Serviços ela é Backlog e na VCG ela é Cliente sem cadastro. Cada
+// implantação cai numa situação só, então Faturadas + Social + Backlog + sem
+// cadastro = implantadas, nos cards, no Excel, na árvore e na auditoria.
 function countImplantationSituations(
-  records: Pick<RealizedImplantationRecord, "status" | "social">[],
+  records: Pick<RealizedImplantationRecord, "status" | "social" | "front">[],
 ) {
   const count = (matches: (record: (typeof records)[number]) => boolean) =>
     records.filter(matches).length;
@@ -2513,12 +2515,20 @@ function countImplantationSituations(
     // Todas as que têm cobrança lançada, Social ou não: a base do ticket médio,
     // que divide o valor faturado (de todas elas) por quantas são.
     charged: count((record) => record.status === "Faturada"),
-    backlog: count((record) => record.status === "Backlog"),
-    additionalService: count(
-      (record) => record.status === "Com serviço adicional",
+    backlog: count(
+      (record) =>
+        record.status === "Backlog" ||
+        (record.status === "Com serviço adicional" && record.front !== "VCG"),
     ),
     withoutRegistration: count(
-      (record) => record.status === "Clientes sem cadastro",
+      (record) =>
+        record.status === "Clientes sem cadastro" ||
+        (record.status === "Com serviço adicional" && record.front === "VCG"),
+    ),
+    // Só informativo: quantas das de cima têm serviço adicional (já estão no
+    // Backlog de Serviços e nos Clientes sem cadastro da VCG; não somam de novo).
+    additionalService: count(
+      (record) => record.status === "Com serviço adicional",
     ),
   };
 }
@@ -5899,7 +5909,10 @@ export default function DashboardClient() {
         .filter(
           (record) =>
             record.front === "VCG" &&
-            ["Backlog", "Clientes sem cadastro"].includes(record.status),
+            // As com serviço adicional da VCG contam em Clientes sem cadastro.
+            ["Backlog", "Clientes sem cadastro", "Com serviço adicional"].includes(
+              record.status,
+            ),
         )
         .sort(
           (a, b) =>
@@ -5910,9 +5923,24 @@ export default function DashboardClient() {
 
     // A árvore das implantações (aba "Árvore"): LNA → Serviços e VCG → a
     // situação de cada matrícula. Só reúne os números acima.
+    // Cada número da árvore abre por cidade: as mesmas implantações e a mesma
+    // contagem de situações, agrupadas pela cidade da implantação.
+    const implantationTreeCities = [
+      ...new Set(realizedBillingRecords.map((record) => record.city)),
+    ].map((city) => {
+      const inCity = realizedBillingRecords.filter(
+        (record) => record.city === city,
+      );
+      const front = (name: "Serviços" | "VCG") => {
+        const items = inCity.filter((record) => record.front === name);
+        return { implanted: items.length, ...countImplantationSituations(items) };
+      };
+      return { city, services: front("Serviços"), vcg: front("VCG") };
+    });
     const implantationTree = buildImplantationTree({
       services: { implanted: implServices, ...realizedBillingServices },
       vcg: { implanted: implVcg, ...realizedBillingVcg },
+      byCity: implantationTreeCities,
     });
 
     // Conciliação: por que uma implantação finalizada não aparece como
@@ -7007,10 +7035,9 @@ export default function DashboardClient() {
           realizedBilled +
           realizedSocial +
           realizedBacklog +
-          realizedAdditionalService +
           realizedWithoutRegistration,
         criterion:
-          "Faturadas + Social + Backlog + com serviço adicional + clientes sem cadastro",
+          "Faturadas + Social + Backlog + clientes sem cadastro (o serviço adicional já está no Backlog de Serviços e nos sem cadastro da VCG)",
       },
       {
         indicator: "Resultados do Forms",
@@ -7917,7 +7944,7 @@ export default function DashboardClient() {
           Indicador: "Backlog de faturamento",
           Valor: model.realizedBacklog,
         },
-        { Seção: "Implantação", Indicador: "Com serviço adicional (fora do Backlog)", Valor: model.realizedAdditionalService },
+        { Seção: "Implantação", Indicador: "Com serviço adicional (já dentro do Backlog de Serviços e dos sem cadastro da VCG)", Valor: model.realizedAdditionalService },
         { Seção: "Implantação", Indicador: "Clientes sem cadastro", Valor: model.realizedWithoutRegistration },
         { Seção: "Faturamento", Indicador: "Valor faturado", Valor: model.billedValue },
       ]);
@@ -8926,7 +8953,7 @@ export default function DashboardClient() {
     }
     const criteria = {
       Backlog:
-        "Implantações finalizadas, com nome de cliente válido, fora da categoria Social, sem serviço adicional e sem faturamento localizado",
+        "Implantações finalizadas, com nome de cliente válido, fora da categoria Social e sem faturamento localizado (as com serviço adicional entram aqui em Serviços e em Clientes sem cadastro na VCG)",
       "Clientes sem cadastro":
         "Implantações finalizadas e sem faturamento localizado, cujo nome de cliente não é válido",
     }[status];
@@ -9951,18 +9978,8 @@ export default function DashboardClient() {
                         services: model.realizedBillingServices.backlog,
                         vcg: model.realizedBillingVcg.backlog,
                         action:
-                          "Finalizada, cliente válido, não Social e sem serviço adicional",
+                          "Finalizada, cliente válido, não Social e sem faturamento (em Serviços, inclui as com serviço adicional)",
                         color: COLORS.red,
-                      },
-                      {
-                        label: "Com serviço adicional — não é Backlog",
-                        value: model.realizedAdditionalService,
-                        services:
-                          model.realizedBillingServices.additionalService,
-                        vcg: model.realizedBillingVcg.additionalService,
-                        action:
-                          "Coluna Serviço adicionais resposta preenchida (vistoria, substituição de HD…)",
-                        color: COLORS.gray,
                       },
                       {
                         label: "Clientes sem cadastro",
@@ -10428,7 +10445,7 @@ export default function DashboardClient() {
                   note={
                     model.monthlyClosureApplied
                       ? "Mês fechado · diminui com o faturamento · arquivos novos completam o mês"
-                      : "Finalizadas · cliente válido · não Social · sem serviço adicional"
+                      : "Finalizadas · cliente válido · não Social · sem faturamento"
                   }
                   icon={AlertTriangle}
                   tone="red"
@@ -10778,7 +10795,7 @@ export default function DashboardClient() {
                       })}
                     </div>
                     <p className="mt-2 text-[11px] text-slate-500">
-                      Backlog = finalizadas, não Social, com nome válido, sem serviço adicional e sem faturamento. Clientes sem cadastro = demais finalizadas não Social sem nome válido.{" "}
+                      Backlog = finalizadas, não Social, com nome válido e sem faturamento (em Serviços inclui as com serviço adicional). Clientes sem cadastro = demais finalizadas não Social sem nome válido (na VCG inclui as com serviço adicional).{" "}
                       <strong>Faturadas</strong> e o valor logo abaixo contam
                       somente implantações finalizadas{" "}
                       {month === "all"
@@ -11424,8 +11441,8 @@ export default function DashboardClient() {
                   }`}
                 >
                   {model.implantationTree.consistent
-                    ? "As situações somam cada frente e as frentes somam o LNA."
-                    : "Atenção: as situações não fecham com o total da frente. Avise quem mantém o painel."}
+                    ? "As situações somam cada frente, as frentes somam o LNA e as cidades somam cada número."
+                    : "Atenção: as situações ou as cidades não fecham com o total. Avise quem mantém o painel."}
                   {model.monthlyClosureApplied
                     ? " · Mês fechado: diminui com o faturamento e recebe os arquivos que completam o mês."
                     : ""}

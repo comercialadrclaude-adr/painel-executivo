@@ -203,15 +203,19 @@ faturável (clientes com cadastro)" e Clientes sem cadastro. Só nomes e número
   faturado ou não; o Faturado é quem faturou e não é Social. Não existe "Social
   faturado" na árvore (nem em nenhuma outra tela: foi retirado a pedido, "por
   enquanto").
-- **"Com serviço adicional" não aparece.** Na árvore essas implantações ficam em
-  **Backlog** (Serviços) e em **Clientes sem cadastro** (VCG), para a soma das
-  folhas fechar com a frente. Só a aba Implantações as mostra à parte, fora do
-  Backlog; por isso o Backlog da árvore pode ser maior que o dessa aba (10 + 2 com
-  serviço adicional = 12 em Serviços, set/26).
+- **"Com serviço adicional" não aparece.** A contagem do painel inteiro já o põe
+  no **Backlog** em Serviços (10 + 2 = 12 em set/26) e em **Clientes sem
+  cadastro** na VCG (83 + 6 = 89), então a árvore bate com os cards da aba
+  Implantações e a soma das folhas fecha com a frente.
+- **Cada número tem um "+"** (o LNA, as duas frentes e todas as folhas) que abre,
+  no lugar, a contagem daquele número **por cidade**, da maior para a menor; o "−"
+  fecha. A soma das cidades dá o número do nó, e a aba confere isso sozinha. As
+  cidades saem dos mesmos registros e da mesma contagem das folhas
+  (`countImplantationSituations`).
 
 Os números respondem aos mesmos filtros (mês, cidade, frente, dia) e a aba confere
-sozinha se as situações somam cada frente e as frentes somam o LNA
-(`lib/implantation-tree.ts`). Como a contagem é por **matrícula distinta**, uma
+sozinha se as situações somam cada frente, as frentes somam o LNA e as cidades
+somam cada número (`lib/implantation-tree.ts`). Como a contagem é por **matrícula distinta**, uma
 matrícula executada duas vezes (por exemplo, 21/09 e 23/09 com o mesmo protocolo)
 conta uma vez só.
 
@@ -424,8 +428,8 @@ faz o faturável passar a ter duas cidades — e a dedução automática de cida
   O.S./Cadastro ou Consulta Cliente: Social, Projetos, Cad Único, Baixa Renda) e
   vai para a contagem Social **mesmo quando já tem cobrança** lançada no Serviço
   Avulso (ou no Faturamento Implantação). As Faturadas são as que faturaram e não
-  são Social (`countImplantationSituations`), e Faturadas + Social + Backlog + com
-  serviço adicional + sem cadastro = implantadas. O registro dela segue
+  são Social (`countImplantationSituations`), e Faturadas + Social + Backlog +
+  sem cadastro = implantadas. O registro dela segue
   "Faturada" e o valor dela continua no valor faturado e no ticket médio; só a
   contagem a trata como Social. Não há "Social faturado" separado (retirado a
   pedido, "por enquanto"); a coluna `Social` (Sim/Não) da aba
@@ -476,7 +480,7 @@ faz o faturável passar a ter duas cidades — e a dedução automática de cida
 - O painel **Faturamento do período por mês de implantação** (aba Vendas e Implantação) abre o faturamento do período pela data da implantação de cada matrícula, com Serviços, VCG, matrículas, lançamentos e valor por mês. A cobrança sai pela referência de leitura, então um mês de faturamento mistura implantações do próprio mês com implantações anteriores faturadas só agora — sem essa separação, "faturadas" parece não bater com "implantadas". A mesma quebra vai para a aba `Faturamento_Por_Mes_Implantacao` do Excel.
 - "Implantação não localizada" nesse painel são cobranças cuja matrícula não tem implantação nos arquivos carregados, normalmente de meses ainda não importados.
 - O "Vem Com a Gente" é o programa parcelado: a implantação é cobrada em 48x, então uma linha do Serviço Avulso com uma fração do valor cheio é parcela dele. O valor cheio é deduzido da mediana das próprias cobranças `LIG AGUA` carregadas — nada fixo no código, porque o valor muda por diâmetro e pavimento. Uma parcela cuja matrícula não tem implantação nos arquivos carregados é creditada ao VCG; uma cobrança **cheia** sem implantação continua sem frente, porque nada a distingue de uma implantação de Serviços ainda não importada. A frente de quem executou a implantação sempre tem prioridade sobre essa regra.
-- Uma implantação só é **Backlog de faturamento** com a coluna `Serviço adicionais resposta` vazia. Qualquer serviço ali (por exemplo `VISTORIA DE IRREGULARIDADE - PÓS VARREDURA` ou `SUBSTITUIÇÃO DE HD (SEM CUSTO)`) tira a implantação do Backlog e a coloca em **Com serviço adicional**, mostrada à parte. Como a coluna é reduzida aos códigos de termo já na leitura, a marca `__SERVICO_ADICIONAL` nasce em `normalizedRow` (PARSER_VERSION 19).
+- A coluna `Serviço adicionais resposta` preenchida (por exemplo `VISTORIA DE IRREGULARIDADE - PÓS VARREDURA` ou `SUBSTITUIÇÃO DE HD (SEM CUSTO)`) marca a implantação como **Com serviço adicional** (o status guardado). Na contagem do painel ela não tem situação própria: em **Serviços conta no Backlog** e na **VCG conta em Clientes sem cadastro**, para os cards, o Excel, a árvore e a auditoria baterem (o Excel mostra quantas são, só como informação). Como a coluna é reduzida aos códigos de termo já na leitura, a marca `__SERVICO_ADICIONAL` nasce em `normalizedRow` (PARSER_VERSION 19).
 - Uma implantação faturada **só por parcela** continua contando como faturada: ela está sendo cobrada, em 48x, e devolvê-la ao Backlog faria o VCG inteiro parecer não faturado de novo. O que ela não faz é passar por cobrança cheia — a contagem (`billedByInstallment`) e o valor (`installmentValue`) das parceladas aparecem destacados ao lado de Faturadas e do valor da frente, e a aba `Situacao_Implantacoes` do Excel ganha a coluna "Cobrança parcelada".
 - Os blocos Serviços e VCG de "Situação das implantações finalizadas" separam o faturamento em duas linhas rotuladas: **Faturado · implantações de {mês}** (a coorte do período, mesma base dos contadores Faturadas/Social/Backlog/Sem cadastro) e **Faturado · implantações de outros meses** (matrículas · valor, com a contagem de parcelas quando houver). Em "todos os meses" os rótulos passam a comparar contra a referência de cada cobrança. A nota do painel repete que os quatro contadores são só a coorte do mês.
 - Uma implantação de mês fechado que só é faturada depois **sai do Backlog daquele mês** e passa a contar como faturada nele: o valor volta para a coorte da implantação, não para a do mês da cobrança. Um caso já faturado nunca retorna ao Backlog (`closedImplantationStatus`).

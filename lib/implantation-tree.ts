@@ -10,8 +10,13 @@
 // A matrícula Social conta só como Social, tenha faturado ou não: não há
 // "Social faturado" na árvore nem no Faturado.
 // "Com serviço adicional" não é uma folha. A implantação com serviço adicional
-// vai para a folha que o desenho do time tem para ela: Backlog em Serviços e
-// Clientes sem cadastro na VCG. Só a aba Implantações a separa.
+// já vem contada na folha que o desenho do time tem para ela: Backlog em Serviços
+// e Clientes sem cadastro na VCG (a contagem do painel inteiro é essa, ver
+// countImplantationSituations), e por isso a árvore bate com os cards.
+//
+// Cada número da árvore (o LNA, cada frente e cada folha) pode ser aberto por
+// cidade: `cities` traz a contagem daquele nó em cada cidade, calculada com a
+// mesma regra das folhas, e a soma das cidades tem de dar o número do nó.
 
 export type TreeFrontInput = {
   // As implantações da frente (matrícula distinta), o mesmo número dos cards.
@@ -19,22 +24,34 @@ export type TreeFrontInput = {
   billed: number;
   social: number;
   backlog: number;
-  additionalService: number;
   withoutRegistration: number;
+};
+
+// Os números de uma cidade, por frente, com a mesma forma dos da árvore toda.
+export type TreeCityInput = {
+  city: string;
+  services: TreeFrontInput;
+  vcg: TreeFrontInput;
 };
 
 export type ImplantationTreeInput = {
   services: TreeFrontInput;
   vcg: TreeFrontInput;
+  // Uma entrada por cidade com implantações. Sem ela, os nós não abrem por cidade.
+  byCity?: TreeCityInput[];
 };
 
 export type TreeTone = "green" | "amber" | "blue" | "slate" | "rose";
+
+// A contagem de um nó numa cidade. Só entram as cidades com número maior que zero.
+export type TreeCityCount = { name: string; value: number };
 
 export type TreeLeaf = {
   key: "billed" | "social" | "backlog" | "withoutRegistration";
   label: string;
   value: number;
   tone: TreeTone;
+  cities: TreeCityCount[];
 };
 
 export type TreeBranch = {
@@ -42,6 +59,7 @@ export type TreeBranch = {
   label: string;
   value: number;
   leaves: TreeLeaf[];
+  cities: TreeCityCount[];
   // A soma das folhas e se ela fecha com a frente.
   sum: number;
   consistent: boolean;
@@ -51,54 +69,104 @@ export type ImplantationTree = {
   label: "LNA";
   total: number;
   branches: TreeBranch[];
-  // As folhas somam as frentes e as frentes somam o total.
+  cities: TreeCityCount[];
+  // As folhas somam as frentes, as frentes somam o total e, quando há cidades,
+  // as cidades somam o número de cada nó.
   consistent: boolean;
 };
 
 // As folhas do desenho do time: Serviços tem Faturado, Social e Backlog; a VCG
 // tem Faturado, Social, Base faturável (clientes com cadastro) e Clientes sem
 // cadastro. Clientes sem cadastro em Serviços só aparece quando tem número: sem
-// isso a soma das folhas não fecharia com a frente. O desenho não tem uma folha
-// para "Com serviço adicional", e a soma tem de fechar: em Serviços ele entra no
-// Backlog e na VCG entra em Clientes sem cadastro.
-function buildBranch(
+// isso a soma das folhas não fecharia com a frente.
+function buildLeaves(
   key: "services" | "vcg",
-  label: string,
   backlogLabel: string,
   front: TreeFrontInput,
-): TreeBranch {
+): Omit<TreeLeaf, "cities">[] {
   const leaf = (
     leafKey: TreeLeaf["key"],
     leafLabel: string,
     value: number,
     tone: TreeTone,
-  ): TreeLeaf => ({ key: leafKey, label: leafLabel, value, tone });
-  const isVcg = key === "vcg";
-  const backlog = front.backlog + (isVcg ? 0 : front.additionalService);
-  const withoutRegistration =
-    front.withoutRegistration + (isVcg ? front.additionalService : 0);
-  const leaves = [
+  ) => ({ key: leafKey, label: leafLabel, value, tone });
+  return [
     leaf("billed", "Faturado", front.billed, "green"),
     leaf("social", "Social", front.social, "amber"),
-    leaf("backlog", backlogLabel, backlog, "blue"),
-    ...(isVcg || withoutRegistration > 0
-      ? [leaf("withoutRegistration", "Clientes sem cadastro", withoutRegistration, "rose")]
+    leaf("backlog", backlogLabel, front.backlog, "blue"),
+    // Só a VCG mostra Clientes sem cadastro sempre; em Serviços, quando tem número.
+    ...(key === "vcg" || front.withoutRegistration > 0
+      ? [leaf("withoutRegistration", "Clientes sem cadastro", front.withoutRegistration, "rose")]
       : []),
   ];
-  // A folha escondida vale zero.
-  const sum = leaves.reduce((total, item) => total + item.value, 0);
-  return { key, label, value: front.implanted, leaves, sum, consistent: sum === front.implanted };
 }
 
+const BRANCHES = [
+  { key: "services", label: "Serviços", backlogLabel: "Backlog" },
+  { key: "vcg", label: "VCG", backlogLabel: "Base faturável (clientes com cadastro)" },
+] as const;
+
+// As cidades de um nó: maior primeiro, empate pelo nome; zero fica de fora.
+function cityCounts(
+  byCity: TreeCityInput[],
+  valueOf: (city: TreeCityInput) => number,
+): TreeCityCount[] {
+  return byCity
+    .map((city) => ({ name: city.city, value: valueOf(city) }))
+    .filter((item) => item.value > 0)
+    .sort((a, b) => b.value - a.value || a.name.localeCompare(b.name, "pt-BR"));
+}
+
+const sumOf = (items: TreeCityCount[]) =>
+  items.reduce((total, item) => total + item.value, 0);
+
 export function buildImplantationTree(input: ImplantationTreeInput): ImplantationTree {
-  const branches = [
-    buildBranch("services", "Serviços", "Backlog", input.services),
-    buildBranch("vcg", "VCG", "Base faturável (clientes com cadastro)", input.vcg),
-  ];
+  const byCity = input.byCity ?? [];
+  const branches: TreeBranch[] = BRANCHES.map(({ key, label, backlogLabel }) => {
+    const front = input[key];
+    // Cada cidade passa pela mesma regra das folhas; a folha que uma cidade não
+    // tem (Clientes sem cadastro em Serviços) vale zero ali.
+    const leavesOf = new Map(
+      byCity.map((city) => [city, buildLeaves(key, backlogLabel, city[key])] as const),
+    );
+    const leaves = buildLeaves(key, backlogLabel, front).map((leaf) => ({
+      ...leaf,
+      cities: cityCounts(
+        byCity,
+        (city) => leavesOf.get(city)?.find((item) => item.key === leaf.key)?.value ?? 0,
+      ),
+    }));
+    // A folha escondida vale zero.
+    const sum = leaves.reduce((total, item) => total + item.value, 0);
+    return {
+      key,
+      label,
+      value: front.implanted,
+      leaves,
+      cities: cityCounts(byCity, (city) => city[key].implanted),
+      sum,
+      consistent: sum === front.implanted,
+    };
+  });
+  const total = input.services.implanted + input.vcg.implanted;
+  const cities = cityCounts(
+    byCity,
+    (city) => city.services.implanted + city.vcg.implanted,
+  );
+  // Com cidades, a soma delas tem de dar o número de cada nó.
+  const citiesAddUp =
+    byCity.length === 0 ||
+    (sumOf(cities) === total &&
+      branches.every(
+        (branch) =>
+          sumOf(branch.cities) === branch.value &&
+          branch.leaves.every((leaf) => sumOf(leaf.cities) === leaf.value),
+      ));
   return {
     label: "LNA",
-    total: input.services.implanted + input.vcg.implanted,
+    total,
     branches,
-    consistent: branches.every((branch) => branch.consistent),
+    cities,
+    consistent: citiesAddUp && branches.every((branch) => branch.consistent),
   };
 }

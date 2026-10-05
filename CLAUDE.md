@@ -30,10 +30,11 @@ sai da máquina. O site fica hospedado na Cloudflare Workers.
   números reais do painel (`lib/implantation-tree.ts` monta, e
   `components/implantation-tree.tsx` desenha). **Só o desenho do usuário**: nomes
   e números, sem percentuais e **sem "Com serviço adicional"** — essas
-  implantações ficam no Backlog (Serviços) / Base faturável (VCG) da árvore, e só
-  a aba Implantações as separa (em Serviços entram no Backlog; na VCG entram em
-  Clientes sem cadastro). Não há "Social faturado": a Social que faturou conta só
-  em Social. Ao mudar uma situação das implantações, mude a árvore junto.
+  implantações já vêm contadas no Backlog (Serviços) e em Clientes sem cadastro
+  (VCG) por `countImplantationSituations`, a mesma conta dos cards (a árvore **tem
+  de bater com os cards**). Não há "Social faturado": a Social que faturou conta só
+  em Social. Cada número tem um **"+"** que abre a contagem por cidade (a soma das
+  cidades dá o número). Ao mudar uma situação das implantações, mude a árvore junto.
 - **Copiar/Baixar Resumo** (texto do WhatsApp): a versão em texto do PDF, em
   `lib/summary-text.ts`. Lê os mesmos dados do PDF (`summaryReportData()`), com os
   mesmos blocos na mesma ordem, e usa os mesmos formatadores e a mesma conta da
@@ -134,17 +135,22 @@ sai da máquina. O site fica hospedado na Cloudflare Workers.
   - É uma Ligação de Água finalizada, contada por matrícula distinta.
   - Status possíveis: Faturada, Não faturada — Social, Backlog, Com serviço
     adicional e Clientes sem cadastro.
-  - **Backlog** = finalizada, não Social, com nome válido, coluna "Serviço
-    adicionais resposta" **vazia** e sem faturamento.
+  - **Backlog** = finalizada, não Social, com nome válido e sem faturamento.
+    **Em Serviços inclui as com serviço adicional**; na VCG elas contam em
+    Clientes sem cadastro (a árvore e os cards batem, a pedido do usuário).
   - **Social conta só como Social**: matrícula Social (O.S./Cadastro ou Consulta
     Cliente) que já tem cobrança continua com o registro "Faturada" (o valor
     dela segue no valor faturado), mas é contada só em Social, não em Faturadas
     (`countImplantationSituations`). **Não existe "Social faturado"** (o usuário
-    pediu para tirar, "por enquanto"). Faturadas + Social + Backlog + com
-    serviço adicional + sem cadastro = implantadas, e a auditoria soma todas.
-  - Com qualquer serviço adicional preenchido (vistoria pós-varredura,
-    substituição de HD…), a implantação fica fora do Backlog. Essa marca
-    (`__SERVICO_ADICIONAL`) é gravada em `normalizedRow`.
+    pediu para tirar, "por enquanto"). Faturadas + Social + Backlog + sem
+    cadastro = implantadas, e a auditoria soma essas quatro.
+  - **Com serviço adicional**: coluna "Serviço adicionais resposta" preenchida
+    (vistoria pós-varredura, substituição de HD…). É o status guardado, mas não
+    tem situação própria na contagem: Serviços → Backlog, VCG → Clientes sem
+    cadastro. Essa marca (`__SERVICO_ADICIONAL`) é gravada em `normalizedRow`.
+  - **Ordem judicial** (matrículas de Itaocara etc. que o time anota na planilha
+    deles): nenhum arquivo traz essa marca; **ficam no Backlog** (decisão do
+    usuário, 05/10/2026).
 - **Mês fechado**: o Backlog dos casos já na coorte de um mês encerrado só
   diminui, nunca cresce (`closedImplantationStatus`). Um caso guardado como sem
   cadastro ou com serviço adicional **vira Social** quando o dado atual diz Social
