@@ -69,7 +69,8 @@ Antes de alterar qualquer cálculo:
   sem cadastro da VCG). Cada número tem um "+" que abre a contagem por cidade.
 - Venda faturável do VCG: todo o Social (o do Consulta Cliente e o que só vem do
   Cadastro/O.S.) conta no Backlog até ser tratado. Os cards mostram Faturadas e
-  Backlog (que inclui o Social); se depois da implantação a matrícula não faturar,
+  Backlog (que inclui o Social); o PDF e o texto trazem só Faturadas e Backlog, sem o
+  "dos quais Social". Se depois da implantação a matrícula não faturar,
   vira Social nas Implantações.
 - Pelo VCG, quem implanta é só a equipe RIOVCGEXTIN. Outras equipes com nome de
   VCG não implantam e suas Ligações de Água não contam em nenhuma frente.

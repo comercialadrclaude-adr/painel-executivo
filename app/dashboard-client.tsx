@@ -2532,6 +2532,67 @@ function countImplantationSituations(
     ),
   };
 }
+// Como a tabela "Faturamento do período por mês de implantação" fecha com as
+// Faturadas de uma frente. A tabela traz as matrículas cobradas na referência do
+// período; as Faturadas são as implantações do mês já cobradas em qualquer
+// referência e que não são Social. A diferença é sempre uma destas três:
+// cobrança em referência posterior (+), Social faturada que a tabela conta e as
+// Faturadas não (−), ou matrícula cobrada sem implantação faturada no painel (−).
+type BilledReconciliation = {
+  table: number;
+  later: number;
+  socialInTable: number;
+  others: number;
+  billed: number;
+};
+// As partes da conta: `entries` são as cobranças do período (com a frente e o mês
+// da implantação) e `records` as implantações do mês com a situação de cada uma.
+function reconcileBilledWithPeriod(
+  entries: { front: "Serviços" | "VCG" | null; implantationMonth: string; connection: string }[],
+  records: { front: "Serviços" | "VCG"; status: string; social: boolean; connection: string }[],
+  target: "Serviços" | "VCG",
+  month: string,
+): BilledReconciliation | null {
+  if (month === "all") return null;
+  const table = new Set(
+    entries
+      .filter(
+        (item) =>
+          item.front === target &&
+          item.implantationMonth === month &&
+          item.connection,
+      )
+      .map((item) => item.connection),
+  );
+  const charged = records.filter(
+    (record) => record.front === target && record.status === "Faturada",
+  );
+  const billedSet = new Set(
+    charged.filter((record) => !record.social).map((r) => r.connection),
+  );
+  const socialSet = new Set(
+    charged.filter((record) => record.social).map((r) => r.connection),
+  );
+  return {
+    table: table.size,
+    later: [...billedSet].filter((c) => !table.has(c)).length,
+    socialInTable: [...socialSet].filter((c) => table.has(c)).length,
+    others: [...table].filter((c) => !billedSet.has(c) && !socialSet.has(c))
+      .length,
+    billed: billedSet.size,
+  };
+}
+function billedReconciliationText(rec: BilledReconciliation) {
+  const n = (value: number) => value.toLocaleString("pt-BR");
+  const parts = [`${n(rec.table)} nesta tabela`];
+  if (rec.later)
+    parts.push(`+ ${n(rec.later)} com cobrança em referência posterior`);
+  if (rec.socialInTable)
+    parts.push(`− ${n(rec.socialInTable)} Social faturada (conta em Social)`);
+  if (rec.others)
+    parts.push(`− ${n(rec.others)} sem implantação faturada no painel`);
+  return `${parts.join(" ")} = ${n(rec.billed)} Faturadas`;
+}
 function isNonBillableConnection(value: unknown) {
   const status = norm(value);
   return ["DESATIVADA", "INATIVA", "PROVISORIA"].some((pattern) =>
@@ -5943,6 +6004,34 @@ export default function DashboardClient() {
       byCity: implantationTreeCities,
     });
 
+    // O faturamento do período por frente: o total de cada coluna da tabela por
+    // mês de implantação (as implantações do mês e as de meses anteriores), com o
+    // valor. É o "total faturado neste mês" de cada frente.
+    const billedInPeriod = (target: "Serviços" | "VCG") => ({
+      connections: billingByImplantationMonth.reduce(
+        (sum, item) => sum + (target === "VCG" ? item.vcg : item.services),
+        0,
+      ),
+      value: billingCohortEntries
+        .filter((item) => item.front === target)
+        .reduce((sum, item) => sum + item.value, 0),
+    });
+    const billedInPeriodServices = billedInPeriod("Serviços");
+    const billedInPeriodVcg = billedInPeriod("VCG");
+    // E a conta que fecha a linha do mês dessa tabela com as Faturadas.
+    const billedReconciliationServices = reconcileBilledWithPeriod(
+      billingCohortEntries,
+      realizedBillingRecords,
+      "Serviços",
+      month,
+    );
+    const billedReconciliationVcg = reconcileBilledWithPeriod(
+      billingCohortEntries,
+      realizedBillingRecords,
+      "VCG",
+      month,
+    );
+
     // Conciliação: por que uma implantação finalizada não aparece como
     // faturada. O cruzamento passa por vários filtros encadeados e, quando
     // um deles derruba a linha, o caso some sem dizer onde quebrou — só
@@ -7313,6 +7402,10 @@ export default function DashboardClient() {
       serviceAvulsoIgnoredRows,
       serviceAvulsoSelectedRows: serviceAvulsoRows.length,
       implantationTree,
+      billedInPeriodServices,
+      billedInPeriodVcg,
+      billedReconciliationServices,
+      billedReconciliationVcg,
       realizedBilled,
       realizedCharged,
       realizedSocial,
@@ -7565,6 +7658,13 @@ export default function DashboardClient() {
     month === "all"
       ? "Faturado · implantação em mês anterior ao da cobrança"
       : "Faturado · implantações de outros meses";
+  // O total faturado da frente no período: as implantações do mês mais as de
+  // meses anteriores cuja cobrança saiu agora (o total da coluna da tabela por
+  // mês de implantação).
+  const billedTotalPeriodLabel =
+    month === "all"
+      ? "Faturado · total de todas as referências carregadas"
+      : `Faturado · total de ${periodLabel}, com as implantações de outros meses`;
   const activeTabLabel =
     {
       resumo: "Resumo executivo",
@@ -7707,7 +7807,6 @@ export default function DashboardClient() {
         effectiveness: model.effectiveness,
         faturable: model.vcgFaturable,
         billed: model.vcgFaturableBilled,
-        social: model.vcgFaturableSocialInBacklog,
         backlog: model.vcgFaturableBacklog,
       },
     };
@@ -10611,6 +10710,17 @@ export default function DashboardClient() {
                             ? ` · ${brNumber(model.billingFromOtherMonthsServices.installments)} parcela(s)`
                             : ""}
                         </span>
+                        <span
+                          className="col-span-full min-w-0 border-t border-sky-100 pt-3"
+                          data-billed-total="services"
+                        >
+                          <strong className="block max-w-full break-words text-base leading-tight tabular-nums sm:text-lg">
+                            {brNumber(model.billedInPeriodServices.connections)}
+                            {" · "}
+                            {brCurrency(model.billedInPeriodServices.value)}
+                          </strong>
+                          {billedTotalPeriodLabel}
+                        </span>
                       </div>
                     </div>
                     <div className="min-w-0 rounded-2xl border border-emerald-200 bg-gradient-to-br from-emerald-50/80 to-white p-4 shadow-sm">
@@ -10666,6 +10776,17 @@ export default function DashboardClient() {
                           {model.billingFromOtherMonthsVcg.installments
                             ? ` · ${brNumber(model.billingFromOtherMonthsVcg.installments)} parcela(s)`
                             : ""}
+                        </span>
+                        <span
+                          className="col-span-full min-w-0 border-t border-emerald-100 pt-3"
+                          data-billed-total="vcg"
+                        >
+                          <strong className="block max-w-full break-words text-base leading-tight tabular-nums sm:text-lg">
+                            {brNumber(model.billedInPeriodVcg.connections)}
+                            {" · "}
+                            {brCurrency(model.billedInPeriodVcg.value)}
+                          </strong>
+                          {billedTotalPeriodLabel}
                         </span>
                       </div>
                     </div>
@@ -10926,6 +11047,33 @@ export default function DashboardClient() {
                       cuja matrícula não tem implantação nos arquivos
                       carregados — normalmente de meses ainda não importados.
                     </p>
+                    {model.billedReconciliationServices &&
+                    model.billedReconciliationVcg ? (
+                      <div
+                        className="mt-3 space-y-1 rounded-xl border border-slate-200 bg-slate-50/70 p-3 text-[11px] leading-relaxed text-slate-600"
+                        data-billed-reconciliation
+                      >
+                        <p className="font-semibold text-slate-700">
+                          Como a linha de {periodLabel} fecha com as Faturadas
+                        </p>
+                        <p>
+                          <strong className="text-[#0B3B66]">Serviços:</strong>{" "}
+                          {billedReconciliationText(
+                            model.billedReconciliationServices,
+                          )}
+                        </p>
+                        <p>
+                          <strong className="text-emerald-800">VCG:</strong>{" "}
+                          {billedReconciliationText(model.billedReconciliationVcg)}
+                        </p>
+                        <p className="text-slate-500">
+                          A tabela traz só a cobrança da referência de{" "}
+                          {periodLabel}; as Faturadas contam as implantações do
+                          mês já cobradas em qualquer referência, e a Social que
+                          faturou conta em Social.
+                        </p>
+                      </div>
+                    ) : null}
                   </>
                 ) : (
                   <p className="text-xs text-slate-500">

@@ -118,7 +118,7 @@ export function reportData(overrides = {}) {
     termsUnmappedTeams: ["RIOVCGVENIN-001"],
     vcg: {
       visited: 1069, results: 171, effectiveness: 0.16, faturable: 62,
-      billed: 14, backlog: 48, social: 32,
+      billed: 14, backlog: 48,
     },
     ...overrides,
   };

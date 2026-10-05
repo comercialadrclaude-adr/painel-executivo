@@ -77,8 +77,6 @@ export type SummaryReportData = {
     // Tudo o que ainda não faturou, incluindo TODO o Social (até ele ser
     // tratado). Faturadas + Backlog = faturable.
     backlog: number;
-    // Dos quais, o Social (já contado no Backlog).
-    social: number;
   };
 };
 
@@ -378,15 +376,8 @@ function vcgSection(vcg: SummaryReportData["vcg"]) {
     percent(vcg.effectiveness),
     "Resultado ÷ O.S. percorridas",
   )}</div><div class="part"><h3>Venda faturável VCG</h3>${table(
-    ["Quantidade de venda", "Faturadas", "Backlog", "dos quais Social"],
-    [
-      [
-        number(vcg.faturable),
-        number(vcg.billed),
-        number(vcg.backlog),
-        number(vcg.social),
-      ],
-    ],
+    ["Quantidade de venda", "Faturadas", "Backlog"],
+    [[number(vcg.faturable), number(vcg.billed), number(vcg.backlog)]],
     0,
   )}</div></section>`;
 }
