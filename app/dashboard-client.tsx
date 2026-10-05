@@ -12558,7 +12558,11 @@ export default function DashboardClient() {
                     : "Atenção: a árvore de vendas não fecha com o Total de vendas ou com os níveis. Avise quem mantém o painel."}
                 </p>
                 <p className="mt-1 text-xs text-slate-500" data-sales-tree-note>
-                  {`${brNumber(model.salesTree.inImplantation)} vendas já estão na árvore de implantação logo abaixo (cada uma na folha onde foi implantada no mês) e ${brNumber(model.salesTree.outsideImplantation)} ainda estão fora dela, com o motivo. Social é a regra das Implantações (Consulta Cliente, O.S. ou Cadastro).`}
+                  {`"Onde está": em azul, a folha da árvore de implantação logo abaixo onde a matrícula foi implantada no mês (${brNumber(model.salesTree.inImplantation)} vendas); em cinza, o motivo de ainda estar fora dela (${brNumber(model.salesTree.outsideImplantation)} vendas). Social é a regra das Implantações (Consulta Cliente, O.S. ou Cadastro). Faturável VCG = Venda + Cadastro Completo (${brNumber(
+                    model.salesTree.branches
+                      .filter((branch) => branch.key !== "comercial")
+                      .reduce((sum, branch) => sum + branch.value, 0),
+                  )}); não abre por cidade, é só Rio Bonito.`}
                 </p>
               </Panel>
               <Panel

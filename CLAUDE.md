@@ -28,11 +28,16 @@ sai da máquina. O site fica hospedado na Cloudflare Workers.
   (`DailyGoalMatrix`). As duas leem o mesmo modelo, `lib/daily-matrix.ts`.
 - **Aba "Árvore"**: primeiro a **árvore das vendas** e, logo embaixo, a **das
   implantações**. A de vendas (`lib/sales-tree.ts` monta, `components/sales-tree.tsx`
-  desenha, toda aberta): Vendas → Comercial e Faturável VCG → (Venda e Tratativa
-  cadastral, na VCG) → Faturadas, Social ou Backlog → **onde a matrícula está na árvore
-  de implantação** ("Implantação · Serviços · Backlog", etc.) ou o motivo de ainda estar
-  fora dela (`saleDestination`). É o Total de vendas dos cards (Outros canais fica fora),
-  com a mesma classificação deles, e cada número tem o "+" por cidade. A de implantação
+  desenha, toda aberta, **no mesmo desenho da de implantação**: raiz à esquerda, caixas
+  no meio, folhas à direita; o usuário reclamou de uma versão que ficou "feia e
+  confusa"): Vendas → **Comercial**, **Faturáveis - Venda** e **Faturáveis - Cadastro
+  Completo** (a Faturável VCG já aberta em venda e tratativa cadastral, lado a lado com
+  o Comercial) → Faturadas, Social ou Backlog → **"Onde está:"**, a folha da árvore de
+  implantação onde a matrícula foi implantada ("Implantação · Serviços · Backlog", etc.,
+  em azul) ou o motivo de ainda estar fora dela (em cinza, `saleDestination`). É o Total
+  de vendas dos cards (Outros canais fica fora), com a mesma classificação deles. O "+"
+  por cidade existe no total e no Comercial; **os Faturáveis da VCG não abrem por
+  cidade** (é só Rio Bonito; pedido do usuário). A de implantação
   mostra em cada folha quantas implantações vêm de vendas ("N de vendas",
   `fromSales`), e nenhuma folha pode ter mais vendas do que implantações. Se mudar a
   classificação das vendas ou as folhas das implantações, mude as duas árvores juntas.

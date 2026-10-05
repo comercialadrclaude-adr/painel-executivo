@@ -25,7 +25,7 @@ export const TONES: Record<TreeTone, { dot: string; value: string }> = {
   rose: { dot: "bg-rose-500", value: "text-rose-700" },
 };
 
-const BRANCH_STYLES = {
+export const BRANCH_STYLES = {
   services: {
     box: "border-sky-200 bg-gradient-to-br from-sky-50 to-white",
     title: "text-[#0B3B66]",
@@ -47,7 +47,7 @@ type NodeControl = {
 };
 
 // O traço que liga uma coluna à outra; some em tela estreita.
-function Link({ className = "" }: { className?: string }) {
+export function Link({ className = "" }: { className?: string }) {
   return (
     <span
       aria-hidden="true"

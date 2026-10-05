@@ -80,10 +80,12 @@ Antes de alterar qualquer cálculo:
   ou Cadastro; decisão do usuário, 05/10/2026, para as árvores baterem). A Social que já
   faturou conta só como Social. Os cards, o PDF e o texto mostram as três caixinhas,
   Faturadas + Social + Backlog = total.
-- Aba Árvore: primeiro a árvore das vendas (Comercial e Faturável VCG → caixinha → onde
-  a matrícula está na árvore de implantação, ou o motivo de estar fora), logo embaixo a
-  das implantações, que diz em cada folha quantas implantações vêm de vendas. As duas
-  fecham: nenhuma folha tem mais vendas do que implantações.
+- Aba Árvore: primeiro a árvore das vendas, no mesmo desenho da de implantação (Comercial,
+  "Faturáveis - Venda" e "Faturáveis - Cadastro Completo" → caixinha → "Onde está": a folha
+  da árvore de implantação, ou o motivo de estar fora), logo embaixo a das implantações,
+  que diz em cada folha quantas implantações vêm de vendas. As duas fecham: nenhuma folha
+  tem mais vendas do que implantações. Os Faturáveis da VCG não abrem por cidade (só Rio
+  Bonito).
 - Backlog da venda faturável: cada matrícula traz o motivo de ainda não ter faturado,
   cruzando com as O.S. de Ligação de Água de todos os meses lidos (implantação
   finalizada ou não, situação nas Implantações, última O.S. que não terminou) e com a

@@ -17,11 +17,13 @@ import { fileURLToPath } from "node:url";
 // registro de quais decisões foram tomadas, e mexer nela deve ser deliberado.
 
 const root = fileURLToPath(new URL("..", import.meta.url));
-const [dashboard, css, wrangler, page] = await Promise.all([
+const [dashboard, css, wrangler, page, salesTreeView, salesTreeModel] = await Promise.all([
   readFile(`${root}/app/dashboard-client.tsx`, "utf8"),
   readFile(`${root}/app/globals.css`, "utf8"),
   readFile(`${root}/wrangler.jsonc`, "utf8"),
   readFile(`${root}/app/page.tsx`, "utf8"),
+  readFile(`${root}/components/sales-tree.tsx`, "utf8"),
+  readFile(`${root}/lib/sales-tree.ts`, "utf8"),
 ]);
 
 const contem = (texto, ...partes) => partes.every((parte) => texto.includes(parte));
@@ -370,6 +372,20 @@ const MELHORIAS = [
         "function implantationLeaf(",
         "fromSales: salesFromImplantation,",
         'title="Árvore das vendas"',
+      ),
+  },
+  {
+    area: "Faturamento",
+    nome: "Árvore das vendas no desenho da árvore de implantação, com os Faturáveis da VCG em Venda e Cadastro Completo",
+    porque:
+      "a primeira versão da árvore das vendas ficou 'feia e confusa': o usuário pediu o mesmo desenho da árvore de implantação, a VCG aberta em 'Faturáveis - Venda' e 'Faturáveis - Cadastro Completo' e sem abrir por cidade, já que é só Rio Bonito",
+    presente: () =>
+      contem(salesTreeView, "data-branch={branch.key}", "Onde está:") &&
+      contem(
+        salesTreeModel,
+        '"Faturáveis - Venda"',
+        '"Faturáveis - Cadastro Completo"',
+        'byCity: key === "comercial"',
       ),
   },
   {

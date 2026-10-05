@@ -1,21 +1,27 @@
-// A árvore das vendas: Vendas → Comercial e Faturável VCG → (a Venda e a
-// Tratativa cadastral, no VCG) → a caixinha de cada matrícula (Faturadas, Social
-// ou Backlog) → onde ela está na árvore das implantações, logo abaixo. É o mesmo
-// modelo que a aba mostra, montado só com as vendas que o painel já conta (nenhum
-// número tem fonte própria), e confere sozinho se cada nível soma o de cima.
+// A árvore das vendas, no mesmo desenho da árvore das implantações: Vendas (o
+// Total de vendas dos cards) à esquerda → Comercial, "Faturáveis - Venda" e
+// "Faturáveis - Cadastro Completo" no meio (a Faturável VCG aberta nas suas duas
+// partes: a venda e a tratativa cadastral) → a caixinha de cada matrícula
+// (Faturadas, Social ou Backlog) à direita. Em cada
+// caixinha, "onde está": a folha da árvore das implantações, logo abaixo, onde a
+// matrícula foi implantada no mês ("Implantação · Serviços · Backlog"...) ou o
+// motivo de ainda estar fora dela. É o mesmo modelo que a aba mostra, montado só
+// com as vendas que o painel já conta (nenhum número tem fonte própria), e confere
+// sozinho se as caixinhas somam a frente, se as frentes somam o total e se os
+// destinos somam a caixinha.
 //
-// Cada venda termina numa folha de destino:
+// Cada venda termina num destino:
 //   - "Implantação · Serviços · Backlog" (ou Faturado, Social, Clientes sem
 //     cadastro; o mesmo na VCG): a matrícula foi implantada no mês e está nessa
 //     folha da árvore de implantação;
-//   - o motivo de ainda estar fora dela (selo "fora da implantação do mês"):
-//     implantada em outro mês, O.S. paralisada, encerrada com ocorrência ou
-//     cancelada, ligação instalada sem O.S. finalizada, instalada antes do período
-//     ou sem implantação.
-// Assim, "se não faturou e não é Social, onde está?" tem resposta em cada folha.
+//   - o motivo de ainda estar fora dela: implantada em outro mês, O.S. paralisada,
+//     encerrada com ocorrência ou cancelada, ligação instalada sem O.S. finalizada,
+//     instalada antes do período ou sem implantação.
+// Assim, "se não faturou e não é Social, onde está?" tem resposta em cada caixinha.
 //
-// Cada número pode ser aberto por cidade: `cities` traz a contagem daquele nó em
-// cada cidade, e a soma das cidades tem de dar o número do nó.
+// Cada número do Comercial e do total pode ser aberto por cidade: `cities` traz a
+// contagem daquele nó em cada cidade, e a soma das cidades tem de dar o número do
+// nó. Os Faturáveis da VCG não abrem por cidade (é só Rio Bonito).
 
 import type { TreeCityCount, TreeTone } from "@/lib/implantation-tree";
 
@@ -35,24 +41,49 @@ export type SalesTreeSale = {
   };
 };
 
-export type SalesTreeNode = {
+// Onde estão as vendas de uma caixinha: um destino por linha, com quantas.
+export type SalesTreeDestination = {
   id: string;
   label: string;
   value: number;
+  inImplantation: boolean;
+};
+
+export type SalesTreeLeaf = {
+  key: SalesTreeBox;
+  label: string;
+  value: number;
   tone: TreeTone;
-  // Só nas folhas de destino: a venda está na árvore de implantação.
-  inImplantation?: boolean;
   cities: TreeCityCount[];
-  children: SalesTreeNode[];
+  destinations: SalesTreeDestination[];
+};
+
+export type SalesTreeBranch = {
+  // O Comercial e a Faturável VCG aberta em venda e cadastro completo (tratativa
+  // cadastral). Os dois da VCG somam a Faturável VCG dos cards.
+  key: "comercial" | "vcgSale" | "vcgCadastral";
+  label: string;
+  value: number;
+  leaves: SalesTreeLeaf[];
+  cities: TreeCityCount[];
+  // A frente abre por cidade (o "+"). A VCG não: ela atua só em Rio Bonito, então a
+  // cidade não diz nada. O número da frente e das caixinhas dela segue somando.
+  byCity: boolean;
+  // A soma das caixinhas e se ela fecha com a frente.
+  sum: number;
+  consistent: boolean;
 };
 
 export type SalesTree = {
+  label: "Vendas";
   total: number;
-  root: SalesTreeNode;
+  branches: SalesTreeBranch[];
+  cities: TreeCityCount[];
   // Quantas vendas já estão na árvore de implantação e quantas ainda estão fora.
   inImplantation: number;
   outsideImplantation: number;
-  // Os filhos somam cada nó, e as cidades somam cada número.
+  // As caixinhas somam a frente, as frentes somam o total, os destinos somam a
+  // caixinha e as cidades somam o número de cada nó.
   consistent: boolean;
 };
 
@@ -61,6 +92,9 @@ const BOXES: { key: SalesTreeBox; label: string; tone: TreeTone }[] = [
   { key: "social", label: "Social", tone: "amber" },
   { key: "backlog", label: "Backlog", tone: "blue" },
 ];
+
+const sumOf = (items: { value: number }[]) =>
+  items.reduce((total, item) => total + item.value, 0);
 
 // As cidades de um nó: maior primeiro, empate pelo nome; zero fica de fora.
 function cityCounts(sales: SalesTreeSale[]): TreeCityCount[] {
@@ -74,32 +108,9 @@ function cityCounts(sales: SalesTreeSale[]): TreeCityCount[] {
     .sort((a, b) => b.value - a.value || a.name.localeCompare(b.name, "pt-BR"));
 }
 
-function makeNode(
-  id: string,
-  label: string,
-  tone: TreeTone,
-  sales: SalesTreeSale[],
-  children: SalesTreeNode[] = [],
-  extra: { inImplantation?: boolean } = {},
-): SalesTreeNode {
-  return {
-    id,
-    label,
-    value: sales.length,
-    tone,
-    cities: cityCounts(sales),
-    children,
-    ...extra,
-  };
-}
-
 // Os destinos de uma caixinha: primeiro os que estão na árvore de implantação (na
 // ordem das folhas de lá), depois os de fora, do maior para o menor.
-function destinationNodes(
-  prefix: string,
-  tone: TreeTone,
-  sales: SalesTreeSale[],
-): SalesTreeNode[] {
+function destinationsOf(sales: SalesTreeSale[]): SalesTreeDestination[] {
   const groups = new Map<string, SalesTreeSale[]>();
   sales.forEach((sale) => {
     const list = groups.get(sale.destination.id) ?? [];
@@ -107,85 +118,93 @@ function destinationNodes(
     groups.set(sale.destination.id, list);
   });
   return [...groups.entries()]
-    .map(([id, list]) => ({ id, list, first: list[0].destination }))
+    .map(([id, list]) => ({
+      id,
+      label: list[0].destination.label,
+      value: list.length,
+      inImplantation: list[0].destination.inImplantation,
+    }))
     .sort((a, b) => {
-      if (a.first.inImplantation !== b.first.inImplantation)
-        return a.first.inImplantation ? -1 : 1;
-      if (a.first.inImplantation) return a.id.localeCompare(b.id, "pt-BR");
-      return (
-        b.list.length - a.list.length ||
-        a.first.label.localeCompare(b.first.label, "pt-BR")
-      );
-    })
-    .map(({ id, list, first }) =>
-      makeNode(`${prefix}:${id}`, first.label, tone, list, [], {
-        inImplantation: first.inImplantation,
-      }),
-    );
+      if (a.inImplantation !== b.inImplantation) return a.inImplantation ? -1 : 1;
+      if (a.inImplantation) return a.id.localeCompare(b.id, "pt-BR");
+      return b.value - a.value || a.label.localeCompare(b.label, "pt-BR");
+    });
 }
 
-function boxNodes(prefix: string, sales: SalesTreeSale[]): SalesTreeNode[] {
-  return BOXES.map(({ key, label, tone }) => {
-    const inBox = sales.filter((sale) => sale.box === key);
-    return makeNode(
-      `${prefix}:${key}`,
-      label,
+function buildBranch(
+  key: SalesTreeBranch["key"],
+  label: string,
+  sales: SalesTreeSale[],
+): SalesTreeBranch {
+  const leaves: SalesTreeLeaf[] = BOXES.map(({ key: box, label: boxLabel, tone }) => {
+    const inBox = sales.filter((sale) => sale.box === box);
+    return {
+      key: box,
+      label: boxLabel,
+      value: inBox.length,
       tone,
-      inBox,
-      destinationNodes(`${prefix}:${key}`, tone, inBox),
-    );
+      cities: cityCounts(inBox),
+      destinations: destinationsOf(inBox),
+    };
   });
-}
-
-// Confere o nó e, de baixo para cima, todos os filhos.
-function nodeConsistent(node: SalesTreeNode): boolean {
-  const sum = (items: { value: number }[]) =>
-    items.reduce((total, item) => total + item.value, 0);
-  if (sum(node.cities) !== node.value) return false;
-  if (node.children.length && sum(node.children) !== node.value) return false;
-  return node.children.every(nodeConsistent);
+  const sum = sumOf(leaves);
+  return {
+    key,
+    label,
+    value: sales.length,
+    leaves,
+    cities: cityCounts(sales),
+    byCity: key === "comercial",
+    sum,
+    consistent: sum === sales.length,
+  };
 }
 
 export function buildSalesTree(input: { sales: SalesTreeSale[] }): SalesTree {
   const { sales } = input;
-  const comercial = sales.filter((sale) => sale.front === "comercial");
   const vcg = sales.filter((sale) => sale.front === "vcg");
-  const vcgSale = vcg.filter((sale) => sale.kind === "sale");
-  const vcgCadastral = vcg.filter((sale) => sale.kind === "cadastral");
-  const root = makeNode("sales", "Vendas", "blue", sales, [
-    makeNode(
-      "sales:comercial",
+  const branches = [
+    buildBranch(
+      "comercial",
       "Comercial",
-      "blue",
-      comercial,
-      boxNodes("sales:comercial", comercial),
+      sales.filter((sale) => sale.front === "comercial"),
     ),
-    makeNode("sales:vcg", "Faturável VCG", "green", vcg, [
-      makeNode(
-        "sales:vcg:sale",
-        "Venda",
-        "slate",
-        vcgSale,
-        boxNodes("sales:vcg:sale", vcgSale),
-      ),
-      makeNode(
-        "sales:vcg:cadastral",
-        "Tratativa cadastral",
-        "slate",
-        vcgCadastral,
-        boxNodes("sales:vcg:cadastral", vcgCadastral),
-      ),
-    ]),
-  ]);
+    buildBranch(
+      "vcgSale",
+      "Faturáveis - Venda",
+      vcg.filter((sale) => sale.kind === "sale"),
+    ),
+    buildBranch(
+      "vcgCadastral",
+      "Faturáveis - Cadastro Completo",
+      vcg.filter((sale) => sale.kind === "cadastral"),
+    ),
+  ];
+  const cities = cityCounts(sales);
   const inImplantation = sales.filter(
     (sale) => sale.destination.inImplantation,
   ).length;
+  const consistent =
+    sumOf(branches) === sales.length &&
+    sumOf(cities) === sales.length &&
+    branches.every(
+      (branch) =>
+        branch.consistent &&
+        sumOf(branch.cities) === branch.value &&
+        branch.leaves.every(
+          (leaf) =>
+            sumOf(leaf.cities) === leaf.value &&
+            sumOf(leaf.destinations) === leaf.value,
+        ),
+    );
   return {
+    label: "Vendas",
     total: sales.length,
-    root,
+    branches,
+    cities,
     inImplantation,
     outsideImplantation: sales.length - inImplantation,
-    consistent: nodeConsistent(root),
+    consistent,
   };
 }
 

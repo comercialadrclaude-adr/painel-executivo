@@ -235,13 +235,16 @@ explícita contendo somente outros serviços.
 
 Primeiro a **árvore das vendas** e, logo embaixo, a **das implantações**, as duas
 batendo uma com a outra. A de vendas vem toda aberta: **Vendas** (o Total de vendas dos
-cards; Outros canais fica fora) → **Comercial** e **Faturável VCG** → (na VCG, **Venda**
-e **Tratativa cadastral**) → **Faturadas**, **Social** ou **Backlog** → **onde a matrícula
-está na árvore de implantação** ("Implantação · Serviços · Backlog", "Implantação · VCG ·
-Clientes sem cadastro"...) ou o motivo de ainda estar fora dela (implantada em outro mês,
-O.S. paralisada, encerrada com ocorrência ou cancelada, ligação instalada sem O.S.
-finalizada, instalada antes do período, sem implantação). Assim "se não faturou e não é
-Social, onde está?" tem resposta em cada folha. Cada número tem o "+" por cidade.
+cards; Outros canais fica fora) → **Comercial**, **Faturáveis - Venda** e **Faturáveis -
+Cadastro Completo** (a Faturável VCG aberta em venda e tratativa cadastral) →
+**Faturadas**, **Social** ou **Backlog** → **"Onde está:"**, a folha da árvore de
+implantação onde a matrícula foi implantada ("Implantação · Serviços · Backlog",
+"Implantação · VCG · Clientes sem cadastro"...) ou o motivo de ainda estar fora dela
+(implantada em outro mês, O.S. paralisada, encerrada com ocorrência ou cancelada, ligação
+instalada sem O.S. finalizada, instalada antes do período, sem implantação). Assim "se
+não faturou e não é Social, onde está?" tem resposta em cada folha. O desenho é o mesmo
+da árvore das implantações. O "+" por cidade existe no total e no Comercial; os
+Faturáveis da VCG não abrem por cidade, porque é só Rio Bonito.
 
 A árvore das implantações mostra, em cada folha, quantas das suas implantações vêm de
 vendas ("N de vendas"). A conta fecha: nenhuma folha pode ter mais vendas do que

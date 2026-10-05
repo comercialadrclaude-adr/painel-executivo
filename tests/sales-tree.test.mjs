@@ -7,12 +7,13 @@ import { renderToStaticMarkup } from "react-dom/server";
 import ts from "typescript";
 import { loadDashboardHelpers } from "./support/dashboard-helpers.mjs";
 
-// A aba "Árvore": primeiro a árvore das vendas e, logo embaixo, a das implantações.
-// Vendas → Comercial e Faturável VCG → (Venda e Tratativa cadastral, na VCG) →
-// Faturadas, Social ou Backlog → onde a matrícula está na árvore de implantação (ou
-// o motivo de ainda estar fora). Cada folha de destino da árvore de vendas aponta
-// para uma folha da de implantação, que diz quantas das suas implantações vêm de
-// vendas. Se não faturou e não é Social, a árvore diz onde está.
+// A aba "Árvore": primeiro a árvore das vendas e, logo embaixo, a das implantações,
+// no MESMO desenho: Vendas à esquerda → Comercial, "Faturáveis - Venda" e "Faturáveis -
+// Cadastro Completo" no meio → Faturadas, Social e Backlog à direita. Em cada caixinha,
+// "Onde está": a folha da árvore de implantação onde a matrícula foi implantada no mês
+// ou o motivo de ainda estar fora dela. A árvore de implantação diz em cada folha
+// quantas implantações vêm de vendas. Se não faturou e não é Social, a árvore diz onde
+// está. Os Faturáveis da VCG não abrem por cidade (é só Rio Bonito).
 
 const salesSource = await readFile(new URL("../lib/sales-tree.ts", import.meta.url), "utf8");
 const implSource = await readFile(new URL("../lib/implantation-tree.ts", import.meta.url), "utf8");
@@ -62,46 +63,63 @@ const AMOSTRA = [
   venda("vcg", "cadastral", "social", "Rio Bonito", SEM_IMPL),
 ];
 
-test("builds Vendas → Comercial and Faturável VCG → type → caixinha → destination", () => {
+test("builds Vendas → Comercial, Faturáveis - Venda and Faturáveis - Cadastro Completo → Faturadas, Social and Backlog, like the implantation tree", () => {
   const tree = plain(buildSalesTree({ sales: AMOSTRA }));
+  assert.equal(tree.label, "Vendas");
   assert.equal(tree.total, 10);
-  assert.equal(tree.root.label, "Vendas");
-  const [comercial, vcg] = tree.root.children;
-  assert.deepEqual([comercial.label, comercial.value], ["Comercial", 6]);
-  assert.deepEqual([vcg.label, vcg.value], ["Faturável VCG", 4]);
-  // O comercial tem as três caixinhas direto; a VCG, a Venda e a Tratativa cadastral.
-  assert.deepEqual(comercial.children.map((c) => [c.label, c.value]), [["Faturadas", 2], ["Social", 0], ["Backlog", 4]]);
-  assert.deepEqual(vcg.children.map((c) => [c.label, c.value]), [["Venda", 2], ["Tratativa cadastral", 2]]);
-  assert.deepEqual(vcg.children[0].children.map((c) => [c.label, c.value]), [["Faturadas", 0], ["Social", 1], ["Backlog", 1]]);
-  assert.deepEqual(vcg.children[1].children.map((c) => [c.label, c.value]), [["Faturadas", 1], ["Social", 1], ["Backlog", 0]]);
+  assert.deepEqual(tree.branches.map((b) => [b.key, b.label, b.value]), [
+    ["comercial", "Comercial", 6],
+    ["vcgSale", "Faturáveis - Venda", 2],
+    ["vcgCadastral", "Faturáveis - Cadastro Completo", 2],
+  ]);
+  const [comercial, venda, cadastro] = tree.branches;
+  // As três caixinhas, na mesma ordem, em cada frente.
+  assert.deepEqual(comercial.leaves.map((l) => [l.label, l.value]), [["Faturadas", 2], ["Social", 0], ["Backlog", 4]]);
+  assert.deepEqual(venda.leaves.map((l) => [l.label, l.value]), [["Faturadas", 0], ["Social", 1], ["Backlog", 1]]);
+  assert.deepEqual(cadastro.leaves.map((l) => [l.label, l.value]), [["Faturadas", 1], ["Social", 1], ["Backlog", 0]]);
+  // Venda + Cadastro Completo são a Faturável VCG dos cards (4), e não sobra nem falta nenhuma.
+  assert.equal(venda.value + cadastro.value, 4);
+  assert.equal(comercial.value + venda.value + cadastro.value, tree.total);
 });
 
 test("says where a sale that did not bill and is not Social is: in the implantation tree or outside it, with the reason", () => {
   const tree = plain(buildSalesTree({ sales: AMOSTRA }));
-  const backlog = tree.root.children[0].children[2];
+  const backlog = tree.branches[0].leaves[2];
   // Primeiro o que já está na árvore de implantação, depois o que ainda está fora, do maior para o menor.
   assert.deepEqual(
-    backlog.children.map((c) => [c.label, c.value, c.inImplantation]),
+    backlog.destinations.map((d) => [d.label, d.value, d.inImplantation]),
     [["Implantação · Serviços · Backlog", 1, true], ["Sem implantação", 2, false], ["Implantação paralisada", 1, false]],
   );
+  // Faturadas e Social também dizem onde estão.
+  assert.deepEqual(tree.branches[0].leaves[0].destinations.map((d) => [d.label, d.value]), [["Implantação · Serviços · Faturado", 2]]);
   assert.equal(tree.inImplantation, 5);
   assert.equal(tree.outsideImplantation, 5);
   assert.equal(tree.inImplantation + tree.outsideImplantation, tree.total);
 });
 
-test("every level adds up to the one above, and the cities add up to each number", () => {
+test("the caixinhas add up to the front, the fronts to the total, the destinations to the caixinha and the cities to each number", () => {
   const tree = plain(buildSalesTree({ sales: AMOSTRA }));
   assert.equal(tree.consistent, true);
   const soma = (itens) => itens.reduce((total, item) => total + item.value, 0);
-  const confere = (no) => {
-    assert.equal(soma(no.cities), no.value, `${no.id}: as cidades têm de somar o número`);
-    if (no.children.length) assert.equal(soma(no.children), no.value, `${no.id}: os filhos têm de somar o nó`);
-    no.children.forEach(confere);
-  };
-  confere(tree.root);
+  assert.equal(soma(tree.branches), tree.total);
+  assert.equal(soma(tree.cities), tree.total);
+  for (const ramo of tree.branches) {
+    assert.equal(soma(ramo.leaves), ramo.value, `${ramo.key}: as caixinhas somam a frente`);
+    assert.equal(soma(ramo.cities), ramo.value, `${ramo.key}: as cidades somam a frente`);
+    for (const folha of ramo.leaves) {
+      assert.equal(soma(folha.destinations), folha.value, `${ramo.key}:${folha.key}: os destinos somam a caixinha`);
+      assert.equal(soma(folha.cities), folha.value, `${ramo.key}:${folha.key}: as cidades somam a caixinha`);
+    }
+  }
   // Cidade em branco vira "Cidade não informada", e a maior cidade vem primeiro.
-  assert.deepEqual(tree.root.cities.map((c) => [c.name, c.value]), [["Rio Bonito", 7], ["Cantagalo", 2], ["Cidade não informada", 1]]);
+  assert.deepEqual(tree.cities.map((c) => [c.name, c.value]), [["Rio Bonito", 7], ["Cantagalo", 2], ["Cidade não informada", 1]]);
   assert.deepEqual(buildSalesTree({ sales: [] }).total, 0);
+  assert.equal(buildSalesTree({ sales: [] }).consistent, true);
+});
+
+test("the Faturáveis da VCG do not open by city, since it is only Rio Bonito", () => {
+  const tree = plain(buildSalesTree({ sales: AMOSTRA }));
+  assert.deepEqual(tree.branches.map((b) => [b.key, b.byCity]), [["comercial", true], ["vcgSale", false], ["vcgCadastral", false]]);
 });
 
 test("tells the implantation tree how many of each leaf come from sales", () => {
@@ -144,25 +162,35 @@ test("flags it when a leaf has more sales than implantations", () => {
   assert.equal(escondida.consistent, false);
 });
 
-test("draws the whole tree open, with a + on every number and the destination badge", () => {
+test("draws the tree like the implantation one: root, three boxes, three caixinhas each with where the sales are", () => {
   const tree = buildSalesTree({ sales: AMOSTRA });
   const html = renderToStaticMarkup(React.createElement(SalesTreeView, { tree }));
-  // Todos os nós aparecem (a árvore vem toda aberta): raiz, 2 frentes, 2 tipos e as caixinhas e folhas.
-  const nos = [...html.matchAll(/data-sales-node="([^"]+)"/g)].map((m) => m[1]);
-  assert.ok(nos.includes("sales") && nos.includes("sales:comercial") && nos.includes("sales:vcg"));
-  assert.ok(nos.includes("sales:vcg:sale") && nos.includes("sales:vcg:cadastral"));
-  assert.ok(nos.includes("sales:comercial:backlog") && nos.includes("sales:vcg:cadastral:social"));
-  // Um "+" por número, fechado.
-  const mais = [...html.matchAll(/data-city-toggle="([^"]+)"/g)].map((m) => m[1]);
-  assert.equal(mais.length, nos.length);
-  assert.ok(html.includes('aria-expanded="false"'));
+  assert.match(html, /aria-label="Árvore das vendas"/);
+  // Comercial, Faturáveis - Venda e Faturáveis - Cadastro Completo, com as três caixinhas de cada um.
+  assert.deepEqual([...html.matchAll(/data-branch="([^"]+)"/g)].map((m) => m[1]), ["comercial", "vcgSale", "vcgCadastral"]);
+  assert.match(html, />Faturáveis - Venda</);
+  assert.match(html, />Faturáveis - Cadastro Completo</);
+  assert.equal([...html.matchAll(/data-leaf="([^"]+)"/g)].length, 9);
+  // "Onde está" só nas caixinhas que têm venda (3 das 9 estão vazias).
+  assert.equal([...html.matchAll(/data-destinations="([^"]+)"/g)].length, 9 - 3);
+  assert.match(html, /Onde está:/);
   // O selo diz se a venda já está na árvore de implantação ou ainda está fora dela.
-  assert.match(html, /data-destination="in"[^>]*>na árvore de implantação/);
-  assert.match(html, /data-destination="out"[^>]*>fora da implantação do mês/);
-  // A lista por cidade abre no lugar.
-  const aberto = renderToStaticMarkup(React.createElement(SalesTreeView, { tree, defaultOpen: ["sales:comercial"] }));
-  assert.match(aberto, /data-cities="sales:comercial"/);
+  assert.match(html, /data-destination="in"[^>]*>.*?Implantação · Serviços · Backlog/);
+  assert.match(html, /data-destination="out"[^>]*>.*?Sem implantação/);
+  // A VCG já vem aberta em venda e cadastro completo: não há legenda de "Venda 2 · Tratativa".
+  assert.doesNotMatch(html, /Tratativa cadastral \d/);
+  // "+" só no total e no Comercial (a frente e as três caixinhas): 1 + 1 + 3 = 5; a VCG não tem.
+  const mais = [...html.matchAll(/data-city-toggle="([^"]+)"/g)].map((m) => m[1]);
+  assert.deepEqual(mais, ["sales", "comercial", "comercial:billed", "comercial:social", "comercial:backlog"]);
+  assert.ok(html.includes('aria-expanded="false"'));
+  // A lista por cidade abre no lugar, no Comercial e no total; na VCG não há lista.
+  const aberto = renderToStaticMarkup(
+    React.createElement(SalesTreeView, { tree, defaultOpen: ["comercial", "vcgSale", "vcgCadastral", "vcgSale:backlog", "comercial:backlog"] }),
+  );
+  assert.match(aberto, /data-cities="comercial"/);
+  assert.match(aberto, /data-cities="comercial:backlog"/);
   assert.match(aberto, /Cantagalo/);
+  assert.doesNotMatch(aberto, /data-cities="vcg/);
 });
 
 const h = loadDashboardHelpers([
