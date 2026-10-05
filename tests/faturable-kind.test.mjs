@@ -15,7 +15,12 @@ const h = loadDashboardHelpers([
   "norm",
   "formFaturableKind",
   "faturableKind",
-  "faturableKindCounts",
+  "faturableBox",
+  "faturableKindBoxes",
+  "faturableKeyItems",
+  "faturableKeyStatus",
+  "faturableStatus",
+  "isProvisionalConnectionNumber",
   "groupFaturableFormRows",
 ]);
 const plain = (value) => JSON.parse(JSON.stringify(value));
@@ -57,21 +62,23 @@ test("counts the faturáveis as venda plus tratativa cadastral, adding up to the
   // A O.S. 313001 de uma quinta matrícula (só Field) e a da 103000003 (nas duas).
   const campo = new Set([chave("103000003"), "2026-09|MAT|103000005"]);
   const todas = [...chaves, "2026-09|MAT|103000005"];
-  const contagem = plain(h.faturableKindCounts(todas, campo, agrupadas));
+  const itens = h.faturableKeyItems(todas, campo, agrupadas, new Map(), new Set(), new Set());
+  const contagem = plain(h.faturableKindBoxes(itens));
   // Venda: 103000001 (Forms), 103000003 (Field) e 103000005 (só Field). Tratativa: 2 e 4.
-  assert.deepEqual(contagem, { sale: 3, cadastral: 2 });
-  assert.equal(contagem.sale + contagem.cadastral, todas.length);
+  assert.equal(contagem.sale.total, 3);
+  assert.equal(contagem.cadastral.total, 2);
+  assert.equal(contagem.sale.total + contagem.cadastral.total, todas.length);
 });
 
 test("both Venda Faturável cards and the Excel carry the split", () => {
   // Os dois cards (Vendas e Cadastro VCG) mostram as duas linhas, vindas do modelo.
-  assert.match(dashboard, /<FaturableKinds kinds=\{model\.vcgFaturableKinds\} \/>/);
-  assert.match(dashboard, /<FaturableKinds kinds=\{model\.vcgSalesKinds\} \/>/);
+  assert.match(dashboard, /<FaturableKinds kinds=\{model\.vcgFaturableKindBoxes\} \/>/);
+  assert.match(dashboard, /<FaturableKinds kinds=\{model\.vcgSalesKindBoxes\} \/>/);
   assert.match(dashboard, /Tratativa cadastral/);
   // O registro de cada matrícula traz o tipo, e o Excel o escreve na coluna Tipo.
   assert.match(dashboard, /kind: faturableKind\(\s*Boolean\(fieldRow\),/);
   assert.match(dashboard, /Tipo: record\.kind,/);
   // A venda e a tratativa cadastral não entram no PDF nem mudam o Total de vendas.
   const pdf = dashboard.slice(dashboard.indexOf("  function summaryReportData()"), dashboard.indexOf("  async function exportPdf()"));
-  assert.doesNotMatch(pdf, /vcgFaturableKinds|vcgSalesKinds/);
+  assert.doesNotMatch(pdf, /vcgFaturableKindBoxes|vcgSalesKindBoxes/);
 });

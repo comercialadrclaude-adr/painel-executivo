@@ -50,7 +50,9 @@ Antes de alterar qualquer cálculo:
   matrícula duplicada com o mesmo serviço é desconsiderada (a aba Árvore diz isso).
 - Venda faturável: dentro das faturáveis, "Venda" é a O.S. 313001 do Field ou a
   resposta "Venda factível" do Forms, e "Tratativa cadastral" é a resposta "Lote não
-  cadastrado — novo cliente" do Forms sem venda; as duas somam o total do card.
+  cadastrado — novo cliente" do Forms sem venda; as duas somam o total do card. Cada
+  matrícula cai em exatamente uma caixinha (Faturadas, Social ou Backlog sem o Social),
+  e o card mostra cada tipo com a sua conta, com o Social dentro do Backlog.
 - Social não entra no backlog de faturamento.
 - Backlog: finalizada, não Social, nome válido e ainda sem faturamento. A
   implantação com serviço adicional preenchido ("Serviço adicionais resposta") conta

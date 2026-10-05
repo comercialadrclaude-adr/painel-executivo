@@ -2139,6 +2139,20 @@ function faturableStatus(
 // A chave é `mês|MAT|matrícula` quando há matrícula. Quando não há (`|OS|` ou
 // `|FORMS|`), não existe o que consultar: cai em "Sem base de consulta", que é
 // a resposta honesta — não sabemos, em vez de supor que fatura.
+function faturableKeyStatus(
+  key: string,
+  lookup: Map<string, ConsultaClienteRecord>,
+  billedConnections: Set<string>,
+  socialConnections: Set<string>,
+): FaturableStatus {
+  const connection = key.includes("|MAT|") ? key.split("|MAT|")[1] : "";
+  return faturableStatus(
+    connection,
+    lookup.get(connection),
+    billedConnections.has(connection),
+    socialConnections.has(connection),
+  );
+}
 function faturableStatusCounts(
   keys: Iterable<string>,
   lookup: Map<string, ConsultaClienteRecord>,
@@ -2154,14 +2168,8 @@ function faturableStatusCounts(
     "Sem base de consulta": 0,
   };
   for (const key of keys) {
-    const connection = key.includes("|MAT|") ? key.split("|MAT|")[1] : "";
     counts[
-      faturableStatus(
-        connection,
-        lookup.get(connection),
-        billedConnections.has(connection),
-        socialConnections.has(connection),
-      )
+      faturableKeyStatus(key, lookup, billedConnections, socialConnections)
     ] += 1;
   }
   return counts;
@@ -3219,20 +3227,63 @@ function faturableKind(hasFieldSale: boolean, formRows: Row[]): FaturableKind {
     ? "Venda"
     : "Tratativa cadastral";
 }
-// Quantas das chaves faturáveis são venda e quantas são tratativa cadastral:
-// as duas somam o total.
-function faturableKindCounts(
+// Em qual caixinha cai cada matrícula faturável, seja venda ou tratativa
+// cadastral: Faturadas (já tem cobrança), Social (o confirmado pelo Consulta
+// Cliente e o que ainda vai ser tratado) ou Backlog (o que falta faturar, sem o
+// Social). Nenhum número fica solto: cada uma cai em exatamente uma caixinha, e
+// Faturadas + Social + Backlog = o total do tipo. No card, o Social aparece
+// dentro do Backlog, até ser tratado.
+type FaturableBox = "billed" | "social" | "backlog";
+type FaturableBoxCounts = { total: number } & Record<FaturableBox, number>;
+type FaturableKindBoxes = {
+  sale: FaturableBoxCounts;
+  cadastral: FaturableBoxCounts;
+};
+function faturableBox(status: FaturableStatus): FaturableBox {
+  if (status === "Faturada") return "billed";
+  if (status === "Social" || status === "Social a tratar") return "social";
+  return "backlog";
+}
+function faturableKindBoxes(
+  items: Iterable<{ kind: FaturableKind; status: FaturableStatus }>,
+): FaturableKindBoxes {
+  const empty = (): FaturableBoxCounts => ({
+    total: 0,
+    billed: 0,
+    social: 0,
+    backlog: 0,
+  });
+  const boxes: FaturableKindBoxes = { sale: empty(), cadastral: empty() };
+  for (const item of items) {
+    const counts = item.kind === "Venda" ? boxes.sale : boxes.cadastral;
+    counts.total += 1;
+    counts[faturableBox(item.status)] += 1;
+  }
+  return boxes;
+}
+// O tipo e a situação de cada chave da população do card da aba Vendas (o mesmo
+// recorte que faturableStatusCounts classifica).
+function faturableKeyItems(
   keys: Iterable<string>,
   fieldSaleKeys: Set<string>,
   formRowsByKey: Map<string, Row[]>,
+  lookup: Map<string, ConsultaClienteRecord>,
+  billedConnections: Set<string>,
+  socialConnections: Set<string>,
 ) {
-  const counts = { sale: 0, cadastral: 0 };
-  for (const key of keys) {
-    if (faturableKind(fieldSaleKeys.has(key), formRowsByKey.get(key) ?? []) === "Venda")
-      counts.sale += 1;
-    else counts.cadastral += 1;
-  }
-  return counts;
+  return [...keys].map((key) => ({
+    key,
+    kind: faturableKind(
+      fieldSaleKeys.has(key),
+      formRowsByKey.get(key) ?? [],
+    ),
+    status: faturableKeyStatus(
+      key,
+      lookup,
+      billedConnections,
+      socialConnections,
+    ),
+  }));
 }
 function groupFaturableFormRows(rows: Row[]) {
   const grouped = new Map<string, Row[]>();
@@ -3687,29 +3738,48 @@ const brGoalPercent = (value: number) =>
   })}%`;
 
 // O que é venda e o que é tratativa cadastral dentro das faturáveis (as duas
-// somam o número grande do card).
-function FaturableKinds({
-  kinds,
+// somam o número grande do card) e em qual caixinha cada uma caiu: nenhum número
+// fica solto. O Social aparece dentro do Backlog, como nas duas linhas de cima.
+function FaturableKindLine({
+  label,
+  counts,
+  kind,
 }: {
-  kinds: { sale: number; cadastral: number };
+  label: string;
+  counts: FaturableBoxCounts;
+  kind: "sale" | "cadastral";
 }) {
+  const backlog = counts.backlog + counts.social;
+  return (
+    <div data-faturable-kind={kind}>
+      <div className="flex items-baseline justify-between gap-3">
+        <span className="text-slate-600">{label}</span>
+        <span className="shrink-0 font-bold text-[#0B3B66] tabular-nums">
+          {brNumber(counts.total)}
+        </span>
+      </div>
+      <p
+        className="text-[11px] leading-snug text-slate-500"
+        data-faturable-boxes={kind}
+      >
+        Faturadas {brNumber(counts.billed)} · Backlog {brNumber(backlog)}
+        {counts.social > 0 ? ` (${brNumber(counts.social)} Social)` : ""}
+      </p>
+    </div>
+  );
+}
+function FaturableKinds({ kinds }: { kinds: FaturableKindBoxes }) {
   return (
     <div
       className="mt-1 space-y-1.5 border-t border-slate-100 pt-2"
       data-faturable-kinds
     >
-      <div className="flex items-baseline justify-between gap-3">
-        <span className="text-slate-600">Venda</span>
-        <span className="shrink-0 font-bold text-[#0B3B66] tabular-nums">
-          {brNumber(kinds.sale)}
-        </span>
-      </div>
-      <div className="flex items-baseline justify-between gap-3">
-        <span className="text-slate-600">Tratativa cadastral</span>
-        <span className="shrink-0 font-bold text-[#0B3B66] tabular-nums">
-          {brNumber(kinds.cadastral)}
-        </span>
-      </div>
+      <FaturableKindLine label="Venda" counts={kinds.sale} kind="sale" />
+      <FaturableKindLine
+        label="Tratativa cadastral"
+        counts={kinds.cadastral}
+        kind="cadastral"
+      />
       <p className="text-[11px] leading-snug text-slate-500">
         Venda: O.S. de venda VCG (313001) ou &quot;Venda factível&quot; do Forms.
         Tratativa cadastral: &quot;Lote não cadastrado — novo cliente&quot; do
@@ -4734,6 +4804,31 @@ export default function DashboardClient() {
       serviceAvulsoCandidates.length - serviceAvulsoRows.length,
     );
 
+    // Cobrança de outro serviço do Serviço Avulso (religação, corte...): não é
+    // ligação de água e não faz a matrícula faturada, mas explica por que ela
+    // aparece lá — e a pessoa que confere precisa ver. Só entram os arquivos que a
+    // água usa (o snapshot mais recente de cada referência), para não repetir
+    // linha de um arquivo substituído.
+    const serviceAvulsoFiles = new Set(serviceAvulsoSourceFiles);
+    const otherServiceChargesByConnection = new Map<string, string[]>();
+    store.billing.forEach((row) => {
+      if (
+        !isServiceAvulsoBillingRow(row) ||
+        isWaterImplantationCharge(row) ||
+        !serviceAvulsoFiles.has(String(row.__FILE ?? "")) ||
+        !isInteriorCity(val(row, "Nome da Localidade"))
+      )
+        return;
+      const connection = serviceAvulsoConnection(row);
+      if (!connection) return;
+      otherServiceChargesByConnection.set(connection, [
+        ...(otherServiceChargesByConnection.get(connection) ?? []),
+        `${String(val(row, "Rubrica") ?? "").trim()} · ${String(
+          val(row, "Referencia de Leitura") ?? "",
+        )} · ${brCurrency(numeric(val(row, "Valor Parcela")))}`,
+      ]);
+    });
+
     const otherChannelRows = uniqueRows(
       store.attendance.filter(isOtherChannelAttendanceRow),
       attendanceKey,
@@ -4958,6 +5053,7 @@ export default function DashboardClient() {
       serviceAvulsoRows,
       serviceAvulsoSourceFiles,
       serviceAvulsoIgnoredRows,
+      otherServiceChargesByConnection,
       otherChannelRows,
       eligibleBillingRows,
       billingByFrontConnection,
@@ -5060,6 +5156,7 @@ export default function DashboardClient() {
       serviceAvulsoRows,
       serviceAvulsoSourceFiles,
       serviceAvulsoIgnoredRows,
+      otherServiceChargesByConnection,
       otherChannelRows,
       eligibleBillingRows,
       billingByFrontConnection,
@@ -5240,17 +5337,56 @@ export default function DashboardClient() {
       scopedActivities,
       cadastroCategoryByConnection,
     );
+    // A prova da cobrança de cada matrícula: as parcelas de ligação de água do
+    // Serviço Avulso (referência e valor) ou, na falta delas, o lançamento do
+    // Faturamento Implantação. É o que o Excel das matrículas faturáveis mostra
+    // para dar para conferir por que uma matrícula caiu em Faturadas e outra não.
+    const billingEvidenceByConnection = new Map<
+      string,
+      { reference: string; value: number; source: string }[]
+    >();
+    serviceAvulsoRows.forEach((row) => {
+      const connection = serviceAvulsoConnection(row),
+        value = numeric(val(row, "Valor Parcela"));
+      if (!connection || value <= 0) return;
+      billingEvidenceByConnection.set(connection, [
+        ...(billingEvidenceByConnection.get(connection) ?? []),
+        {
+          reference: String(val(row, "Referencia de Leitura") ?? ""),
+          value,
+          source: "Serviço Avulso",
+        },
+      ]);
+    });
+    billingByFrontConnection.forEach((match, key) => {
+      const connection = key.slice(key.indexOf("|") + 1);
+      if (!connection || match.status !== "Faturada") return;
+      if (billingEvidenceByConnection.has(connection)) return;
+      billingEvidenceByConnection.set(connection, [
+        {
+          reference: "",
+          value: match.value,
+          source: "Faturamento Implantação",
+        },
+      ]);
+    });
     const vcgSalesStatus = faturableStatusCounts(
       faturableKeys,
       consultaClienteByConnection,
       billedFaturableConnections,
       socialFaturableConnections,
     );
-    // Dentro das faturáveis, o que é venda e o que é tratativa cadastral.
-    const vcgSalesKinds = faturableKindCounts(
-      faturableKeys,
-      new Set(vcgSaleRows.map(activityFaturableKey)),
-      groupFaturableFormRows(generalFaturableForms),
+    // Dentro das faturáveis, o que é venda e o que é tratativa cadastral, e em
+    // qual caixinha (Faturadas, Social ou Backlog) cada tipo caiu.
+    const vcgSalesKindBoxes = faturableKindBoxes(
+      faturableKeyItems(
+        faturableKeys,
+        new Set(vcgSaleRows.map(activityFaturableKey)),
+        groupFaturableFormRows(generalFaturableForms),
+        consultaClienteByConnection,
+        billedFaturableConnections,
+        socialFaturableConnections,
+      ),
     );
     const vcgFaturableOsKeys = new Set(
       vcgDaySaleRows.map(activityFaturableKey).filter(Boolean),
@@ -5308,21 +5444,36 @@ export default function DashboardClient() {
           connection =
             (fieldRow ? activityFaturableConnection(fieldRow) : "") ||
             (formRow ? formMatricula(formRow) : ""),
-          consulta = consultaClienteByConnection.get(connection);
-        return {
-          key,
-          connection,
+          consulta = consultaClienteByConnection.get(connection),
           // A situação real desta matrícula na base comercial. É ela que diz
           // se o "faturável" do Forms vai mesmo virar cobrança, e as duas
           // colunas que a sustentam viajam junto para dar para conferir. Uma
           // matrícula já faturada (Serviço Avulso ou Faturamento
           // Implantação) cai em "Faturada" e sai das outras quatro.
-          status: faturableStatus(
+          status = faturableStatus(
             connection,
             consulta,
             billedFaturableConnections.has(connection),
             socialFaturableConnections.has(connection),
           ),
+          evidence = billingEvidenceByConnection.get(connection) ?? [];
+        return {
+          key,
+          connection,
+          status,
+          // Em qual caixinha ela caiu: Faturadas, Social ou Backlog.
+          box: faturableBox(status),
+          // A cobrança que a sustenta (vazia quando não foi faturada).
+          billingReference: [
+            ...new Set(evidence.map((item) => item.reference).filter(Boolean)),
+          ].join(" · "),
+          billingValue: evidence.reduce((sum, item) => sum + item.value, 0),
+          billingSource: [...new Set(evidence.map((item) => item.source))].join(
+            " + ",
+          ),
+          otherCharges: (
+            otherServiceChargesByConnection.get(connection) ?? []
+          ).join("; "),
           consultaSubCategory: consulta?.subCategory ?? "",
           consultaConnectionStatus: consulta?.connectionStatus ?? "",
           consultaCustomerName: consulta?.customerName ?? "",
@@ -5523,15 +5674,9 @@ export default function DashboardClient() {
     const vcgFaturableBilled = vcgFaturableRecords.filter(
       (record) => record.status === "Faturada",
     ).length;
-    // Dentro das faturáveis do card, o que é venda e o que é tratativa cadastral:
-    // as duas somam o número grande.
-    const vcgFaturableKinds = {
-      sale: vcgFaturableRecords.filter((record) => record.kind === "Venda")
-        .length,
-      cadastral: vcgFaturableRecords.filter(
-        (record) => record.kind === "Tratativa cadastral",
-      ).length,
-    };
+    // Dentro das faturáveis do card, o que é venda e o que é tratativa cadastral,
+    // cada uma na sua caixinha: as duas somam o número grande.
+    const vcgFaturableKindBoxes = faturableKindBoxes(vcgFaturableRecords);
     // Backlog da venda faturável: tudo o que ainda não faturou — a faturável
     // confirmada, a provisória, a que ainda não tem base de consulta e TODO o
     // Social (o confirmado pelo Consulta Cliente e o que só vem do Cadastro).
@@ -7430,6 +7575,52 @@ export default function DashboardClient() {
           vcgFaturableOverlap,
         criterion: "Forms + Base Interior − matrículas presentes nas duas",
       },
+      // Nenhum número fica solto: cada matrícula faturável, venda ou tratativa
+      // cadastral, cai em exatamente uma caixinha (Faturadas, Social ou Backlog).
+      {
+        indicator: "Venda Faturável: Faturadas + Backlog",
+        displayed: vcgSales,
+        recalculated: vcgSalesStatus["Faturada"] + vcgSalesBacklog,
+        criterion:
+          "Card da aba Vendas: Faturadas + Backlog (que inclui todo o Social)",
+      },
+      {
+        indicator: "Venda Faturável: Venda + Tratativa cadastral",
+        displayed: vcgSales,
+        recalculated:
+          vcgSalesKindBoxes.sale.total + vcgSalesKindBoxes.cadastral.total,
+        criterion: "Card da aba Vendas: os dois tipos somam o número grande",
+      },
+      {
+        indicator: "Venda Faturável: caixinhas por tipo",
+        displayed: vcgSales,
+        recalculated: [vcgSalesKindBoxes.sale, vcgSalesKindBoxes.cadastral].reduce(
+          (sum, boxes) => sum + boxes.billed + boxes.social + boxes.backlog,
+          0,
+        ),
+        criterion:
+          "Card da aba Vendas: Faturadas + Social + Backlog de cada tipo somam o número grande",
+      },
+      {
+        indicator: "Venda Faturável (Cadastro VCG): Faturadas + Backlog",
+        displayed: vcgFaturable,
+        recalculated: vcgFaturableBilled + vcgFaturableBacklog,
+        criterion:
+          "Card da aba Cadastro VCG: Faturadas + Backlog (que inclui todo o Social)",
+      },
+      {
+        indicator: "Venda Faturável (Cadastro VCG): caixinhas por tipo",
+        displayed: vcgFaturable,
+        recalculated: [
+          vcgFaturableKindBoxes.sale,
+          vcgFaturableKindBoxes.cadastral,
+        ].reduce(
+          (sum, boxes) => sum + boxes.billed + boxes.social + boxes.backlog,
+          0,
+        ),
+        criterion:
+          "Card da aba Cadastro VCG: Faturadas + Social + Backlog de cada tipo somam o número grande",
+      },
       {
         indicator: "Faturamento de termos no período",
         displayed: termDashboardBilledInPeriod,
@@ -7620,8 +7811,8 @@ export default function DashboardClient() {
       vcgFaturableProvisional,
       vcgFaturableNoLookup,
       vcgFaturableBilled,
-      vcgFaturableKinds,
-      vcgSalesKinds,
+      vcgFaturableKindBoxes,
+      vcgSalesKindBoxes,
       vcgFaturableBacklog,
       vcgFaturableSocialPending,
       vcgFaturableSocialInBacklog,
@@ -8884,15 +9075,42 @@ export default function DashboardClient() {
             Valor:
               "Já faturada (parcela no Serviço Avulso ou lançamento no Faturamento Implantação — a mesma regra da aba de Implantações) > Social (Consulta Cliente: sub-categoria SOCIAL, CAD UNICO, PROJETOS ou BAIXA RENDA) > Social a tratar (categoria Social só na O.S. ou no Cadastro) > Provisória de venda (matrícula que não é 9 dígitos começando em 1) > Sem base de consulta > Ligação provisória > Faturável. As situações são exclusivas e somam as apuradas — uma matrícula já faturada sai das outras e entra só nesta. O Backlog é tudo o que ainda não faturou e inclui TODO o Social (Social + Social a tratar), até ele ser tratado; se não faturar depois da implantação, vira Social nas Implantações. Faturadas + Backlog = total.",
           },
-          { Indicador: "Venda", Valor: model.vcgFaturableKinds.sale },
+          {
+            Indicador: "Venda",
+            Valor: model.vcgFaturableKindBoxes.sale.total,
+          },
+          {
+            Indicador: "Venda — Faturadas",
+            Valor: model.vcgFaturableKindBoxes.sale.billed,
+          },
+          {
+            Indicador: "Venda — Social",
+            Valor: model.vcgFaturableKindBoxes.sale.social,
+          },
+          {
+            Indicador: "Venda — Backlog (sem o Social)",
+            Valor: model.vcgFaturableKindBoxes.sale.backlog,
+          },
           {
             Indicador: "Tratativa cadastral",
-            Valor: model.vcgFaturableKinds.cadastral,
+            Valor: model.vcgFaturableKindBoxes.cadastral.total,
+          },
+          {
+            Indicador: "Tratativa cadastral — Faturadas",
+            Valor: model.vcgFaturableKindBoxes.cadastral.billed,
+          },
+          {
+            Indicador: "Tratativa cadastral — Social",
+            Valor: model.vcgFaturableKindBoxes.cadastral.social,
+          },
+          {
+            Indicador: "Tratativa cadastral — Backlog (sem o Social)",
+            Valor: model.vcgFaturableKindBoxes.cadastral.backlog,
           },
           {
             Indicador: "Critério venda × tratativa cadastral",
             Valor:
-              "Venda = O.S. de venda VCG (313001) do Field ou resposta \"Venda factível\" do Forms. Tratativa cadastral = resposta \"Lote não cadastrado — novo cliente\" do Forms, sem venda em nenhuma das duas fontes. As duas linhas somam o total e são as mesmas da coluna Tipo na aba de detalhe.",
+              "Venda = O.S. de venda VCG (313001) do Field ou resposta \"Venda factível\" do Forms. Tratativa cadastral = resposta \"Lote não cadastrado — novo cliente\" do Forms, sem venda em nenhuma das duas fontes. As duas somam o total e são as mesmas da coluna Tipo na aba de detalhe. Cada matrícula cai em exatamente uma caixinha (coluna Caixinha): Faturadas + Social + Backlog = Venda, e o mesmo para a Tratativa cadastral. No card, o Social fica dentro do Backlog.",
           },
           { Indicador: "Só no Forms", Valor: model.vcgFaturableFormsOnly },
           { Indicador: "Só no Field", Valor: model.vcgFaturableFieldOnly },
@@ -8909,7 +9127,17 @@ export default function DashboardClient() {
       const detail = XLSX.utils.json_to_sheet(
         records.map((record) => ({
           Matrícula: record.connection,
+          Caixinha: {
+            billed: "Faturada",
+            social: "Social",
+            backlog: "Backlog",
+          }[record.box],
           Situação: record.status,
+          "Cobrança — referência": record.billingReference,
+          "Cobrança — valor": record.billingValue || "",
+          "Cobrança — origem": record.billingSource,
+          "Outra cobrança no Serviço Avulso (não é ligação de água)":
+            record.otherCharges,
           "Sub-Categoria (Consulta Cliente)": record.consultaSubCategory,
           "Situação da Ligação (Consulta Cliente)":
             record.consultaConnectionStatus,
@@ -10585,7 +10813,9 @@ export default function DashboardClient() {
                 {/* O número grande aqui é o mesmo que o Total de vendas soma:
                     a venda existe assim que é apurada, independente de já poder
                     ser cobrada. Quanto disso vira cobrança é o detalhe abaixo:
-                    Faturadas + Social + Backlog somam o número grande. */}
+                    Faturadas + Backlog (que inclui o Social) somam o número
+                    grande, e Venda + Tratativa cadastral também — cada uma com
+                    a sua caixinha. */}
                 <KpiCard
                   label="Venda Faturável"
                   value={brNumber(model.vcgSales)}
@@ -10610,7 +10840,7 @@ export default function DashboardClient() {
                           Social, até serem tratadas
                         </p>
                       ) : null}
-                      <FaturableKinds kinds={model.vcgSalesKinds} />
+                      <FaturableKinds kinds={model.vcgSalesKindBoxes} />
                     </div>
                   }
                   icon={Users}
@@ -13092,7 +13322,8 @@ export default function DashboardClient() {
                 />
                 {/* Mesma leitura do card da aba de Vendas: o número grande é o
                     que entra no Total de vendas, e o detalhe o abre em
-                    Faturadas + Social + Backlog, que somam o número grande. */}
+                    Faturadas + Backlog (que inclui o Social) e em Venda +
+                    Tratativa cadastral, cada uma com a sua caixinha. */}
                 <KpiCard
                   label="Venda Faturável"
                   value={brNumber(model.vcgFaturable)}
@@ -13119,7 +13350,7 @@ export default function DashboardClient() {
                           Social, até serem tratadas
                         </p>
                       ) : null}
-                      <FaturableKinds kinds={model.vcgFaturableKinds} />
+                      <FaturableKinds kinds={model.vcgFaturableKindBoxes} />
                     </div>
                   }
                   action={

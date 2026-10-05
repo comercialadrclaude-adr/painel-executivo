@@ -30,6 +30,13 @@ const funcao = source.slice(
 );
 assert.ok(funcao.includes("Matriculas_Faturaveis"), "trecho não encontrado");
 
+const caixinhas = (registros) => ({
+  total: registros.length,
+  billed: registros.filter((r) => r.box === "billed").length,
+  social: registros.filter((r) => r.box === "social").length,
+  backlog: registros.filter((r) => r.box === "backlog").length,
+});
+
 async function rodar(records) {
   const mensagens = [];
   let arquivo = null,
@@ -56,9 +63,10 @@ async function rodar(records) {
       vcgFaturableFormsOnly: records.filter((r) => r.source === "Só Forms").length,
       vcgFaturableFieldOnly: records.filter((r) => r.source === "Só Field").length,
       vcgFaturableOverlap: records.filter((r) => r.source === "Nas duas fontes").length,
-      vcgFaturableKinds: {
-        sale: records.filter((r) => r.kind === "Venda").length,
-        cadastral: records.filter((r) => r.kind === "Tratativa cadastral").length,
+      // Cada tipo na sua caixinha, contado dos próprios registros.
+      vcgFaturableKindBoxes: {
+        sale: caixinhas(records.filter((r) => r.kind === "Venda")),
+        cadastral: caixinhas(records.filter((r) => r.kind === "Tratativa cadastral")),
       },
       exportData: { vcgFaturableRecords: records },
     },
@@ -98,15 +106,19 @@ async function rodar(records) {
 
 const REGISTROS = [
   { key: "2026-09|MAT|101", connection: "101", source: "Só Forms", month: "2026-09",
-    status: "Faturada", kind: "Venda", consultaSubCategory: "RESIDENCIAL NORMAL",
-    consultaConnectionStatus: "ATIVA",
+    status: "Faturada", box: "billed", kind: "Venda", consultaSubCategory: "RESIDENCIAL NORMAL",
+    consultaConnectionStatus: "ATIVA", billingReference: "09/2026", billingValue: 1272.96,
+    billingSource: "Serviço Avulso", otherCharges: "",
     date: new Date(2026, 8, 3), city: "", team: "EQUIPE A" },
   { key: "2026-09|MAT|102", connection: "102", source: "Só Field", month: "2026-09",
-    status: "Social", kind: "Tratativa cadastral", consultaSubCategory: "CAD UNICO",
-    consultaConnectionStatus: "ATIVA",
+    status: "Social", box: "social", kind: "Tratativa cadastral", consultaSubCategory: "CAD UNICO",
+    consultaConnectionStatus: "ATIVA", billingReference: "", billingValue: 0,
+    billingSource: "", otherCharges: "",
     date: new Date(2026, 8, 4), city: "Miracema", team: "RIOVCGVENIN-001" },
   { key: "2026-09|MAT|103", connection: "103", source: "Nas duas fontes", month: "2026-09",
-    status: "Provisória", kind: "Venda", consultaSubCategory: "", consultaConnectionStatus: "",
+    status: "Provisória", box: "backlog", kind: "Venda", consultaSubCategory: "", consultaConnectionStatus: "",
+    billingReference: "", billingValue: 0, billingSource: "",
+    otherCharges: "RELIGACAO NO REGISTRO DE DERIVACAO · 09/2026 · R$ 422,78",
     date: new Date(2026, 8, 5), city: "Cordeiro", team: "RIOVCGVENIN-002" },
 ];
 
@@ -272,4 +284,54 @@ test("tells which matrículas are venda and which are tratativa cadastral, in th
     ["Tratativa cadastral", "Tratativa cadastral"],
   ])
     assert.equal(linhas.filter((l) => l.Tipo === tipo).length, valor(indicador));
+});
+
+test("puts every matrícula in one caixinha, so no number is left loose", async () => {
+  const resultado = await rodar(REGISTROS);
+  const resumo = resultado.linhas(resultado.book, "Resumo");
+  const valor = (i) => resumo.find((l) => l.Indicador === i)?.Valor;
+  const linhas = resultado.linhas(resultado.book, "Matriculas_Faturaveis");
+
+  // A coluna Caixinha tem só as três caixinhas, e cada matrícula está em uma.
+  assert.deepEqual(Array.from(linhas, (l) => l.Caixinha), ["Faturada", "Social", "Backlog"]);
+  // Cada tipo fecha com as suas três caixinhas: Faturadas + Social + Backlog = tipo.
+  for (const tipo of ["Venda", "Tratativa cadastral"]) {
+    assert.equal(
+      valor(`${tipo} — Faturadas`) + valor(`${tipo} — Social`) + valor(`${tipo} — Backlog (sem o Social)`),
+      valor(tipo),
+      `${tipo}: as caixinhas têm de somar o tipo`,
+    );
+    // E filtrar a aba de detalhe por tipo e caixinha devolve o número do Resumo.
+    for (const [rotulo, caixinha] of [
+      [`${tipo} — Faturadas`, "Faturada"],
+      [`${tipo} — Social`, "Social"],
+      [`${tipo} — Backlog (sem o Social)`, "Backlog"],
+    ])
+      assert.equal(
+        linhas.filter((l) => l.Tipo === tipo && l.Caixinha === caixinha).length,
+        valor(rotulo),
+        `${rotulo}: filtrar Tipo e Caixinha tem de dar o número do Resumo`,
+      );
+  }
+  assert.equal(valor("Venda — Faturadas"), 1);
+  assert.equal(valor("Venda — Backlog (sem o Social)"), 1);
+  assert.equal(valor("Tratativa cadastral — Social"), 1);
+  assert.match(valor("Critério venda × tratativa cadastral"), /exatamente uma caixinha/);
+});
+
+test("shows the billing that sustains Faturada, and the other Serviço Avulso charges, in the detail", async () => {
+  const resultado = await rodar(REGISTROS);
+  const linhas = resultado.linhas(resultado.book, "Matriculas_Faturaveis");
+
+  // A matrícula faturada traz a prova: referência, valor e de onde veio a cobrança.
+  assert.equal(linhas[0]["Cobrança — referência"], "09/2026");
+  assert.equal(linhas[0]["Cobrança — valor"], 1272.96);
+  assert.equal(linhas[0]["Cobrança — origem"], "Serviço Avulso");
+  // A que não faturou não traz cobrança de ligação, mas traz a cobrança de outro
+  // serviço que ela tem no Serviço Avulso (religação, corte...), para a conferência.
+  assert.equal(linhas[2]["Cobrança — referência"], "");
+  assert.match(
+    linhas[2]["Outra cobrança no Serviço Avulso (não é ligação de água)"],
+    /RELIGACAO NO REGISTRO DE DERIVACAO/,
+  );
 });

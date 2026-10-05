@@ -71,6 +71,21 @@ partes que somam o total: **Venda** (a O.S. de venda VCG 313001 do Field ou a re
 `Tipo` da aba `Matriculas_Faturaveis` traz isso por matrícula. O Total de vendas
 continua somando o número grande inteiro.
 
+**Nenhum número fica solto.** Cada matrícula faturável, venda ou tratativa cadastral, cai
+em exatamente uma caixinha: **Faturadas** (já tem cobrança de ligação de água no Serviço
+Avulso ou no Faturamento Implantação), **Social** (confirmado pelo Consulta Cliente, ou
+Social só pela O.S./Cadastro, ainda a tratar) ou **Backlog** (o que falta faturar, sem o
+Social). Faturadas + Social + Backlog = o total de cada tipo. No card, o Social aparece
+dentro do Backlog ("Faturadas 13 · Backlog 32 (26 Social)"), como nas duas linhas de
+cima. No Excel, a coluna `Caixinha` traz isso por matrícula, junto com a prova da
+cobrança (`Cobrança — referência`, `valor` e `origem`) e, quando existe, a cobrança de
+outro serviço do Serviço Avulso (religação, corte...) que **não** é ligação de água e
+por isso não faz a matrícula faturada. A aba Conferências confere que as caixinhas
+fecham com o número grande. A Faturada vem antes do Social: a matrícula Social que já
+tem cobrança está só em Faturadas. O card de Venda Faturável olha a cobrança de
+qualquer referência, e o das implantações só até o mês selecionado — por isso as
+Faturadas dos dois não são a mesma conta (uma é venda, a outra é implantação).
+
 ## Bases reconhecidas pelas colunas
 
 - **Atividades**: Tipo de Atividade, Status da Atividade e Recurso.

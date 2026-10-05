@@ -344,6 +344,23 @@ const MELHORIAS = [
   },
   {
     area: "Faturamento",
+    nome: "Cada venda e cada tratativa cadastral cai numa caixinha: Faturadas, Social ou Backlog",
+    porque:
+      "o card dizia 45 vendas e 15 tratativas cadastrais sem dizer em qual caixinha estavam — o número ficava solto, e a conta das Faturadas (16) não dava para conferir contra o Serviço Avulso",
+    presente: () =>
+      contem(
+        dashboard,
+        "function faturableBox(",
+        "function faturableKindBoxes(",
+        "function FaturableKindLine(",
+        "data-faturable-boxes",
+        "Venda Faturável: caixinhas por tipo",
+        '"Cobrança — referência"',
+        "Caixinha: {",
+      ),
+  },
+  {
+    area: "Faturamento",
     nome: "A repartição das matrículas faturáveis soma o total",
     porque:
       "a parcela do Forms era inclusiva ao lado de duas exclusivas: 18 + 11 + 5 dava 34 para um total de 29, e o Resumo do Excel dizia 18 no Forms enquanto a aba de detalhe trazia 13 com essa fonte",

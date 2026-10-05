@@ -359,7 +359,7 @@ test("both faturável cards show a fifth line for what is already billed, withou
 
 test("classifies each record with the billed flag, so a paid matrícula leaves the other four", () => {
   const bloco = source.slice(
-    source.indexOf("status: faturableStatus(\n"),
+    source.indexOf("status = faturableStatus(\n"),
     source.indexOf("consultaSubCategory: consulta?.subCategory"),
   );
   assert.match(bloco, /billedFaturableConnections\.has\(connection\),/);
@@ -507,7 +507,7 @@ test("finds Social in the O.S. category and in the Cadastro", () => {
 
 test("reads the matrícula out of the key, and admits when there is none", () => {
   const contador = source.slice(
-    source.indexOf("function faturableStatusCounts"),
+    source.indexOf("function faturableKeyStatus"),
     source.indexOf("function isGenericTermRequester"),
   );
   assert.match(contador, /key\.includes\("\|MAT\|"\) \? key\.split\("\|MAT\|"\)\[1\] : ""/);

@@ -137,6 +137,15 @@ sai da máquina. O site fica hospedado na Cloudflare Workers.
   resposta "Lote não cadastrado — novo cliente" do Forms, sem venda em nenhuma das
   duas fontes (`faturableKind`). As duas somam o número grande, que entra inteiro no
   Total de vendas (o usuário só pediu para ver a separação, não para tirar nada).
+  **Nenhum número fica solto**: cada matrícula, venda ou tratativa cadastral, cai em
+  exatamente uma **caixinha** — Faturadas, Social ou Backlog (sem o Social)
+  (`faturableBox`, `faturableKindBoxes`). O card mostra cada tipo com a sua conta
+  ("Faturadas 13 · Backlog 32 (26 Social)": o Social fica dentro do Backlog, como nas
+  duas linhas de cima), o Excel traz a coluna `Caixinha`, a prova da cobrança
+  (referência, valor e origem) e a cobrança de outro serviço do Serviço Avulso, e a
+  aba Conferências confere Faturadas + Backlog, Venda + Tratativa e as caixinhas por
+  tipo contra o número grande. A Faturada vem antes do Social: a matrícula Social que
+  já tem cobrança de ligação de água está só em Faturadas.
 - **Implantação**:
   - É uma Ligação de Água finalizada, contada por matrícula distinta. **A matrícula
     duplicada com o mesmo serviço é desconsiderada** (a 103491697, executada em 21/09
