@@ -26,21 +26,19 @@ sai da máquina. O site fica hospedado na Cloudflare Workers.
   passa por `escapeHtml`. O PDF não tem gráficos: a produção por dia é uma
   matriz (dias nas colunas, uma linha por frente), igual à do painel
   (`DailyGoalMatrix`). As duas leem o mesmo modelo, `lib/daily-matrix.ts`.
-- **Aba "Árvore"**: primeiro a **árvore das vendas** e, logo embaixo, a **das
-  implantações**. A de vendas (`lib/sales-tree.ts` monta, `components/sales-tree.tsx`
-  desenha, toda aberta, **no mesmo desenho da de implantação**: raiz à esquerda, caixas
-  no meio, folhas à direita; o usuário reclamou de uma versão que ficou "feia e
-  confusa"): Vendas → **Comercial**, **Faturáveis - Venda** e **Faturáveis - Cadastro
-  Completo** (a Faturável VCG já aberta em venda e tratativa cadastral, lado a lado com
-  o Comercial) → Faturadas, Social ou Backlog → **"Onde está:"**, a folha da árvore de
-  implantação onde a matrícula foi implantada ("Implantação · Serviços · Backlog", etc.,
-  em azul) ou o motivo de ainda estar fora dela (em cinza, `saleDestination`). É o Total
-  de vendas dos cards (Outros canais fica fora), com a mesma classificação deles. O "+"
-  por cidade existe no total e no Comercial; **os Faturáveis da VCG não abrem por
-  cidade** (é só Rio Bonito; pedido do usuário). A de implantação
-  mostra em cada folha quantas implantações vêm de vendas ("N de vendas",
-  `fromSales`), e nenhuma folha pode ter mais vendas do que implantações. Se mudar a
-  classificação das vendas ou as folhas das implantações, mude as duas árvores juntas.
+- **Árvore das vendas: retirada por enquanto** (pedido do usuário, 05/10/2026: "vamos
+  retirar por enquanto a árvore das vendas e deixar somente as de implantações; depois,
+  vamos nos estruturar melhor e fazer a árvore dos faturáveis da forma correta"). A aba
+  "Árvore" tem só a das implantações, sem "N de vendas" nas folhas. **Não recrie a das
+  vendas sem o usuário pedir.** O que se aprendeu, para quando for refeita: a venda do
+  **Comercial sai com matrícula provisória (926…)** e a implantação sai com a definitiva,
+  então as duas **não se cruzam** (em set/26, 126 das 203 vendas do Comercial eram
+  provisórias; protocolo e "OS de Origem" também não ligam); a **faturável vem do
+  Forms/Field com matrícula real** e cruza com a implantação do mês pela matrícula; o
+  Serviço Avulso só diz se já foi cobrado, não é chave de ligação nem regra de Social; e
+  **prévia feita com a planilha exportada não é a tela do usuário** (os números diferem:
+  o Social vem do Consulta Cliente, que a planilha não traz). A tentativa só das
+  faturáveis ficou no PR #95 (fechado, não mesclado, `claude/beautiful-wozniak-pbzwxd`).
 - **Aba "Árvore das implantações"**: LNA → Serviços/VCG → situações, com os
   números reais do painel (`lib/implantation-tree.ts` monta, e
   `components/implantation-tree.tsx` desenha). **Só o desenho do usuário**: nomes
@@ -141,7 +139,7 @@ sai da máquina. O site fica hospedado na Cloudflare Workers.
   6. Faturável
 
   **Social é a mesma regra nas Vendas e nas Implantações** (pedido do usuário,
-  05/10/2026, para a árvore de vendas bater com a de implantação; ele já tinha pedido
+  05/10/2026, para a venda e a implantação dizerem a mesma coisa; ele já tinha pedido
   "só o Serviço Avulso" e voltou atrás ao ver que a venda e a implantação passariam a
   dizer coisas diferentes). A matrícula Social que já tem cobrança conta só como Social,
   não em Faturadas. As caixinhas são três: **Faturadas, Social e Backlog**
@@ -160,8 +158,7 @@ sai da máquina. O site fica hospedado na Cloudflare Workers.
   `Motivo de ainda não ter faturado`. O PDF não leva os motivos.
 - **Social da venda faturável não soma com o Social das implantações**: a regra é a
   mesma, mas são etapas diferentes (a venda vira implantação) e somar contaria duas
-  vezes; a árvore de vendas mostra, em "Implantação · … · Social", as vendas que já
-  são o Social das implantações.
+  vezes.
 - **Venda × tratativa cadastral** (dentro das faturáveis, nos dois cards "Venda
   Faturável" e no Excel das matrículas faturáveis): **Venda** = O.S. de venda VCG
   (313001) do Field ou resposta "Venda factível" do Forms; **Tratativa cadastral** =

@@ -17,13 +17,11 @@ import { fileURLToPath } from "node:url";
 // registro de quais decisões foram tomadas, e mexer nela deve ser deliberado.
 
 const root = fileURLToPath(new URL("..", import.meta.url));
-const [dashboard, css, wrangler, page, salesTreeView, salesTreeModel] = await Promise.all([
+const [dashboard, css, wrangler, page] = await Promise.all([
   readFile(`${root}/app/dashboard-client.tsx`, "utf8"),
   readFile(`${root}/app/globals.css`, "utf8"),
   readFile(`${root}/wrangler.jsonc`, "utf8"),
   readFile(`${root}/app/page.tsx`, "utf8"),
-  readFile(`${root}/components/sales-tree.tsx`, "utf8"),
-  readFile(`${root}/lib/sales-tree.ts`, "utf8"),
 ]);
 
 const contem = (texto, ...partes) => partes.every((parte) => texto.includes(parte));
@@ -361,38 +359,23 @@ const MELHORIAS = [
   },
   {
     area: "Faturamento",
-    nome: "Árvore das vendas em cima da árvore de implantação, batendo com ela",
+    nome: "A aba Árvore tem só a árvore das implantações (a das vendas foi retirada por enquanto)",
     porque:
-      "o painel não dizia onde cada matrícula vendida estava na implantação: 'se não faturou e não é Social, então onde está?' não tinha resposta, e a árvore de implantação não mostrava quantas das suas implantações vêm de vendas",
+      "o usuário pediu (05/10/2026) para retirar a árvore das vendas até estruturar melhor a árvore dos faturáveis: a venda do Comercial sai com matrícula provisória (926…) e não cruza com a implantação, então a árvore não batia com a de baixo",
     presente: () =>
       contem(
         dashboard,
-        "<SalesTreeView tree={model.salesTree} />",
-        "function saleDestination(",
-        "function implantationLeaf(",
-        "fromSales: salesFromImplantation,",
-        'title="Árvore das vendas"',
-      ),
-  },
-  {
-    area: "Faturamento",
-    nome: "Árvore das vendas no desenho da árvore de implantação, com os Faturáveis da VCG em Venda e Cadastro Completo",
-    porque:
-      "a primeira versão da árvore das vendas ficou 'feia e confusa': o usuário pediu o mesmo desenho da árvore de implantação, a VCG aberta em 'Faturáveis - Venda' e 'Faturáveis - Cadastro Completo' e sem abrir por cidade, já que é só Rio Bonito",
-    presente: () =>
-      contem(salesTreeView, "data-branch={branch.key}", "Onde está:") &&
-      contem(
-        salesTreeModel,
-        '"Faturáveis - Venda"',
-        '"Faturáveis - Cadastro Completo"',
-        'byCity: key === "comercial"',
-      ),
+        'title="Árvore das implantações"',
+        "<ImplantationTreeView tree={model.implantationTree} />",
+      ) &&
+      !dashboard.includes("SalesTreeView") &&
+      !dashboard.includes('title="Árvore das vendas"'),
   },
   {
     area: "Faturamento",
     nome: "Social da venda faturável é a mesma regra das Implantações",
     porque:
-      "a venda e a implantação diziam coisas diferentes: 41 vendas que não faturaram já estavam como Social na árvore de implantação, e a árvore de vendas não bateria com a de baixo",
+      "a venda e a implantação diziam coisas diferentes: 41 vendas que não faturaram já estavam como Social na árvore de implantação (a regra continua a das Implantações mesmo com a árvore das vendas retirada)",
     presente: () =>
       contem(
         dashboard,

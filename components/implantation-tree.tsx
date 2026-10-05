@@ -16,8 +16,8 @@ import type {
 // Cada número tem um "+" que abre, no lugar, a contagem daquele nó por cidade
 // (e vira "−" para fechar). Os nós abertos ficam no estado do componente.
 
-export const count = (value: number) => Math.round(value).toLocaleString("pt-BR");
-export const TONES: Record<TreeTone, { dot: string; value: string }> = {
+const count = (value: number) => Math.round(value).toLocaleString("pt-BR");
+const TONES: Record<TreeTone, { dot: string; value: string }> = {
   green: { dot: "bg-emerald-500", value: "text-emerald-700" },
   amber: { dot: "bg-amber-500", value: "text-amber-700" },
   blue: { dot: "bg-[#2F75B5]", value: "text-[#0B3B66]" },
@@ -25,7 +25,7 @@ export const TONES: Record<TreeTone, { dot: string; value: string }> = {
   rose: { dot: "bg-rose-500", value: "text-rose-700" },
 };
 
-export const BRANCH_STYLES = {
+const BRANCH_STYLES = {
   services: {
     box: "border-sky-200 bg-gradient-to-br from-sky-50 to-white",
     title: "text-[#0B3B66]",
@@ -47,7 +47,7 @@ type NodeControl = {
 };
 
 // O traço que liga uma coluna à outra; some em tela estreita.
-export function Link({ className = "" }: { className?: string }) {
+function Link({ className = "" }: { className?: string }) {
   return (
     <span
       aria-hidden="true"
@@ -57,7 +57,7 @@ export function Link({ className = "" }: { className?: string }) {
 }
 
 // O "+" ao lado de um número: abre (e fecha) a contagem daquele nó por cidade.
-export function CityToggle({
+function CityToggle({
   id,
   name,
   isOpen,
@@ -89,7 +89,7 @@ export function CityToggle({
 }
 
 // A contagem de um nó em cada cidade, da maior para a menor.
-export function CityList({
+function CityList({
   id,
   cities,
   columns = false,
@@ -153,14 +153,6 @@ function Leaf({
           />
           <span className="min-w-0 text-sm font-medium text-slate-700">
             {leaf.label}
-            {leaf.fromSales !== undefined ? (
-              <span
-                className="ml-2 text-[11px] font-normal text-slate-500"
-                data-from-sales={leaf.fromSales}
-              >
-                {count(leaf.fromSales)} de vendas
-              </span>
-            ) : null}
           </span>
           <span
             aria-hidden="true"

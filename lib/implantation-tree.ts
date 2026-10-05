@@ -34,20 +34,11 @@ export type TreeCityInput = {
   vcg: TreeFrontInput;
 };
 
-// Quantas vendas do período terminam em cada folha, por frente (a árvore de
-// vendas, logo acima, liga cada venda a uma folha daqui). Sem ela, as folhas não
-// dizem quantas vêm de vendas.
-export type TreeFromSales = Record<
-  "services" | "vcg",
-  Partial<Record<"billed" | "social" | "backlog" | "withoutRegistration", number>>
->;
-
 export type ImplantationTreeInput = {
   services: TreeFrontInput;
   vcg: TreeFrontInput;
   // Uma entrada por cidade com implantações. Sem ela, os nós não abrem por cidade.
   byCity?: TreeCityInput[];
-  fromSales?: TreeFromSales;
 };
 
 export type TreeTone = "green" | "amber" | "blue" | "slate" | "rose";
@@ -61,9 +52,6 @@ export type TreeLeaf = {
   value: number;
   tone: TreeTone;
   cities: TreeCityCount[];
-  // Quantas das implantações desta folha vêm de vendas do período (a árvore de
-  // vendas termina aqui). Ausente quando a árvore de vendas não foi montada.
-  fromSales?: number;
 };
 
 export type TreeBranch = {
@@ -147,9 +135,6 @@ export function buildImplantationTree(input: ImplantationTreeInput): Implantatio
         byCity,
         (city) => leavesOf.get(city)?.find((item) => item.key === leaf.key)?.value ?? 0,
       ),
-      ...(input.fromSales
-        ? { fromSales: input.fromSales[key][leaf.key] ?? 0 }
-        : {}),
     }));
     // A folha escondida vale zero.
     const sum = leaves.reduce((total, item) => total + item.value, 0);
@@ -168,15 +153,6 @@ export function buildImplantationTree(input: ImplantationTreeInput): Implantatio
     byCity,
     (city) => city.services.implanted + city.vcg.implanted,
   );
-  // As vendas que terminam numa folha são parte das implantações dela: nenhuma
-  // folha pode ter mais vendas do que implantações — nem uma folha escondida.
-  const salesFit =
-    !input.fromSales ||
-    (["services", "vcg"] as const).every((key) =>
-      (["billed", "social", "backlog", "withoutRegistration"] as const).every(
-        (leaf) => (input.fromSales?.[key][leaf] ?? 0) <= input[key][leaf],
-      ),
-    );
   // Com cidades, a soma delas tem de dar o número de cada nó.
   const citiesAddUp =
     byCity.length === 0 ||
@@ -191,7 +167,6 @@ export function buildImplantationTree(input: ImplantationTreeInput): Implantatio
     total,
     branches,
     cities,
-    consistent:
-      citiesAddUp && salesFit && branches.every((branch) => branch.consistent),
+    consistent: citiesAddUp && branches.every((branch) => branch.consistent),
   };
 }

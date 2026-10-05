@@ -43,7 +43,7 @@ Social  >  Faturada  >  Provisória de venda  >  Sem base de consulta  >  Ligaç
   PROJETOS ou BAIXA RENDA no Consulta Cliente, ou categoria Social da O.S. ou do
   Cadastro (`socialConnectionSet`). A isenção não depende de tratativa, e a matrícula
   Social que já tem cobrança conta só como Social, não em Faturadas. (Pedido do usuário,
-  05/10/2026, para a árvore de vendas bater com a de implantação.)
+  05/10/2026, para a venda e a implantação dizerem a mesma coisa.)
 - **Provisória de venda**: a matrícula ainda não é real (não tem 9 dígitos
   começando em 1). Vem da venda de ligação nova e só vira matrícula de verdade
   depois da tratativa.
@@ -231,28 +231,14 @@ substitui o código do serviço adicional. A referência histórica validada
 continua preenchendo respostas ausentes, mas não sobrepõe uma resposta
 explícita contendo somente outros serviços.
 
-### Aba "Árvore": vendas e implantações
+### Árvore das vendas (retirada por enquanto)
 
-Primeiro a **árvore das vendas** e, logo embaixo, a **das implantações**, as duas
-batendo uma com a outra. A de vendas vem toda aberta: **Vendas** (o Total de vendas dos
-cards; Outros canais fica fora) → **Comercial**, **Faturáveis - Venda** e **Faturáveis -
-Cadastro Completo** (a Faturável VCG aberta em venda e tratativa cadastral) →
-**Faturadas**, **Social** ou **Backlog** → **"Onde está:"**, a folha da árvore de
-implantação onde a matrícula foi implantada ("Implantação · Serviços · Backlog",
-"Implantação · VCG · Clientes sem cadastro"...) ou o motivo de ainda estar fora dela
-(implantada em outro mês, O.S. paralisada, encerrada com ocorrência ou cancelada, ligação
-instalada sem O.S. finalizada, instalada antes do período, sem implantação). Assim "se
-não faturou e não é Social, onde está?" tem resposta em cada folha. O desenho é o mesmo
-da árvore das implantações. O "+" por cidade existe no total e no Comercial; os
-Faturáveis da VCG não abrem por cidade, porque é só Rio Bonito.
-
-A árvore das implantações mostra, em cada folha, quantas das suas implantações vêm de
-vendas ("N de vendas"). A conta fecha: nenhuma folha pode ter mais vendas do que
-implantações, e a árvore de vendas diz quantas vendas já estão na de baixo e quantas
-ainda estão fora. A caixinha de cada venda é a mesma dos cards (Social primeiro, depois
-Faturadas); a venda faturada em referência posterior ao mês aparece como "cobrança em
-referência posterior" na folha que a implantação ainda ocupa (as Implantações só contam a
-cobrança até o mês selecionado).
+A aba "Árvore" tem só a **árvore das implantações**. A árvore das vendas foi retirada a
+pedido do usuário (05/10/2026), até a árvore dos faturáveis ser estruturada da forma
+correta. O motivo: a venda do Comercial sai com matrícula provisória (926…) e a
+implantação com a definitiva, então não se cruzam; só a faturável, que vem do
+Forms/Field com a matrícula real, cruza. A tentativa só das faturáveis está no PR #95
+(fechado, não mesclado).
 
 ### Aba "Árvore das implantações"
 

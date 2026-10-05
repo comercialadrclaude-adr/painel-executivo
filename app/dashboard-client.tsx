@@ -79,13 +79,7 @@ import {
   type DailyMatrixInput,
 } from "@/lib/daily-matrix";
 import { ImplantationTreeView } from "@/components/implantation-tree";
-import { SalesTreeView } from "@/components/sales-tree";
 import { buildImplantationTree } from "@/lib/implantation-tree";
-import {
-  buildSalesTree,
-  salesInImplantation,
-  type SalesTreeSale,
-} from "@/lib/sales-tree";
 import { groupTermsByServiceFront, termFrontForTeam } from "@/lib/service-fronts";
 import {
   buildSummaryReportHtml,
@@ -2586,26 +2580,6 @@ function countImplantationSituations(
     ),
   };
 }
-// Em qual folha da árvore de implantação cai uma implantação: a mesma conta de
-// countImplantationSituations, uma implantação de cada vez. A árvore de vendas
-// termina nestas folhas, e a árvore de implantação diz quantas delas vêm de vendas.
-type ImplantationLeaf = "billed" | "social" | "backlog" | "withoutRegistration";
-function implantationLeaf(
-  record: Pick<RealizedImplantationRecord, "status" | "social" | "front">,
-): ImplantationLeaf {
-  if (
-    record.status === "Não faturada — Social" ||
-    (record.status === "Faturada" && record.social)
-  )
-    return "social";
-  if (record.status === "Faturada") return "billed";
-  if (
-    record.status === "Clientes sem cadastro" ||
-    (record.status === "Com serviço adicional" && record.front === "VCG")
-  )
-    return "withoutRegistration";
-  return "backlog";
-}
 // Como a tabela "Faturamento do período por mês de implantação" fecha com as
 // Faturadas de uma frente. A tabela traz as matrículas cobradas na referência do
 // período; as Faturadas são as implantações do mês já cobradas em qualquer
@@ -3464,66 +3438,6 @@ function backlogReasonCounts(reasons: Iterable<BacklogReason>) {
     label: item.label,
     count: counts.get(item.key) ?? 0,
   }));
-}
-// Onde cada venda está na árvore de implantação: na folha onde a matrícula foi
-// implantada no mês (Faturado, Social, Backlog ou Clientes sem cadastro; o rótulo
-// diz "Implantação · Frente · Folha") ou fora dela, com o motivo — implantada em
-// outro mês, O.S. paralisada, encerrada com
-// ocorrência ou cancelada, ligação instalada sem O.S. finalizada, instalada antes
-// do período ou sem implantação. O id é o que liga a árvore de vendas à de
-// implantação.
-const IMPLANTATION_LEAF_LABEL: Record<ImplantationLeaf, string> = {
-  billed: "Faturado",
-  social: "Social",
-  backlog: "Backlog",
-  withoutRegistration: "Clientes sem cadastro",
-};
-type SaleDestination = {
-  id: string;
-  label: string;
-  inImplantation: boolean;
-  front?: "Serviços" | "VCG";
-  leaf?: ImplantationLeaf;
-};
-function saleDestination(input: {
-  saleMonth: string;
-  box: FaturableBox;
-  implantation: { front: "Serviços" | "VCG"; leaf: ImplantationLeaf } | undefined;
-  trail: ImplantationTrail | undefined;
-  consulta: ConsultaClienteRecord | undefined;
-}): SaleDestination {
-  const { implantation } = input;
-  if (implantation) {
-    // A venda faturada em referência posterior ao mês ainda é Backlog (ou sem
-    // cadastro) nas Implantações do mês: a árvore diz isso em vez de esconder.
-    const later = input.box === "billed" && implantation.leaf !== "billed";
-    return {
-      id: `in:${implantation.front}:${implantation.leaf}${later ? ":later" : ""}`,
-      label: `Implantação · ${implantation.front} · ${
-        IMPLANTATION_LEAF_LABEL[implantation.leaf]
-      }${later ? " (cobrança em referência posterior)" : ""}`,
-      inImplantation: true,
-      front: implantation.front,
-      leaf: implantation.leaf,
-    };
-  }
-  if (input.trail?.finalizedAt)
-    return {
-      id: "out:implantedOtherMonth",
-      label: "Implantada em outro mês",
-      inImplantation: false,
-    };
-  const reason = backlogReason({
-    saleMonth: input.saleMonth,
-    trail: input.trail,
-    situation: null,
-    consulta: input.consulta,
-  });
-  return {
-    id: `out:${reason.key}`,
-    label: reason.label,
-    inImplantation: false,
-  };
 }
 function groupFaturableFormRows(rows: Row[]) {
   const grouped = new Map<string, Row[]>();
@@ -6652,14 +6566,7 @@ export default function DashboardClient() {
     // a implantação de uma venda de setembro pode ser de outubro.
     const connectionOfKey = (key: string) =>
       key.includes("|MAT|") ? key.split("|MAT|")[1] : "";
-    const commercialConnections = commercialRows.map((row) =>
-      connectionKey(
-        val(row, "Matrícula", "Matricula", "NUM_LIGACAO", "Nº Ligação"),
-      ),
-    );
-    // As matrículas de todas as vendas (as do Backlog pedem o motivo; as da árvore
-    // de vendas pedem o destino).
-    const backlogReasonConnections = new Set<string>(commercialConnections);
+    const backlogReasonConnections = new Set<string>();
     vcgSalesItems.forEach((item) =>
       backlogReasonConnections.add(connectionOfKey(item.key)),
     );
@@ -6709,78 +6616,6 @@ export default function DashboardClient() {
         record.reason ? [record.reason] : [],
       ),
     );
-    // A árvore das vendas (aba "Árvore"): o Total de vendas — o time comercial e a
-    // Faturável VCG, sem Outros canais — com a caixinha de cada matrícula
-    // (Faturadas, Social ou Backlog) e a folha da árvore de implantação onde ela
-    // está (ou o motivo de ainda estar fora). É a mesma classificação dos cards.
-    const implantationByConnection = new Map<
-      string,
-      { front: "Serviços" | "VCG"; leaf: ImplantationLeaf }
-    >();
-    realizedBillingRecords.forEach((record) => {
-      if (!implantationByConnection.has(record.connection))
-        implantationByConnection.set(record.connection, {
-          front: record.front,
-          leaf: implantationLeaf(record),
-        });
-    });
-    const treeSales: SalesTreeSale[] = [];
-    const treeSalesSeen = new Set<string>();
-    commercialSalesRecords.forEach((record, index) => {
-      const connection = commercialConnections[index];
-      const saleMonth = monthKey(activityDate(commercialRows[index])) || "";
-      // A mesma matrícula vendida duas vezes no mês conta uma vez na árvore.
-      const dedupe = connection ? `C|${saleMonth}|${connection}` : record.key;
-      if (treeSalesSeen.has(dedupe)) return;
-      treeSalesSeen.add(dedupe);
-      const consulta = consultaClienteByConnection.get(connection);
-      const box = faturableBox(
-        faturableStatus(
-          connection,
-          consulta,
-          billedFaturableConnections.has(connection),
-          socialFaturableConnections.has(connection),
-        ),
-      );
-      treeSales.push({
-        front: "comercial",
-        kind: "sale",
-        box,
-        city: record.city,
-        destination: saleDestination({
-          saleMonth,
-          box,
-          implantation: implantationByConnection.get(connection),
-          trail: backlogTrails.get(connection),
-          consulta,
-        }),
-      });
-    });
-    const vcgSalesItemByKey = new Map(
-      vcgSalesItems.map((item) => [item.key, item] as const),
-    );
-    resolvedFaturableSalesRecords.forEach((record) => {
-      const item = vcgSalesItemByKey.get(record.key.replace(/^FATURAVEL\|/, ""));
-      if (!item) return;
-      const connection = connectionOfKey(item.key);
-      const box = faturableBox(item.status);
-      treeSales.push({
-        front: "vcg",
-        kind: item.kind === "Venda" ? "sale" : "cadastral",
-        box,
-        city: record.city,
-        destination: saleDestination({
-          saleMonth: item.key.split("|")[0],
-          box,
-          implantation: implantationByConnection.get(connection),
-          trail: backlogTrails.get(connection),
-          consulta: consultaClienteByConnection.get(connection),
-        }),
-      });
-    });
-    const salesTree = buildSalesTree({ sales: treeSales });
-    const salesFromImplantation = salesInImplantation(treeSales);
-
     // A árvore das implantações (aba "Árvore"): LNA → Serviços e VCG → a
     // situação de cada matrícula. Só reúne os números acima.
     // Cada número da árvore abre por cidade: as mesmas implantações e a mesma
@@ -6801,7 +6636,6 @@ export default function DashboardClient() {
       services: { implanted: implServices, ...realizedBillingServices },
       vcg: { implanted: implVcg, ...realizedBillingVcg },
       byCity: implantationTreeCities,
-      fromSales: salesFromImplantation,
     });
 
     // O faturamento do período por frente: o total de cada coluna da tabela por
@@ -7923,13 +7757,6 @@ export default function DashboardClient() {
         criterion: "Venda comercial + Faturável; Outros Canais fica fora",
       },
       {
-        indicator: "Árvore das vendas",
-        displayed: salesTotal,
-        recalculated: salesTree.total,
-        criterion:
-          "Comercial + Faturável VCG, uma matrícula por mês; cada nível da árvore soma o de cima",
-      },
-      {
         indicator: "Implantações",
         displayed: implantationTotal,
         recalculated: implServices + implVcg,
@@ -8270,7 +8097,6 @@ export default function DashboardClient() {
       serviceAvulsoIgnoredRows,
       serviceAvulsoSelectedRows: serviceAvulsoRows.length,
       implantationTree,
-      salesTree,
       implantationDuplicates,
       billedInPeriodServices,
       billedInPeriodVcg,
@@ -12539,32 +12365,6 @@ export default function DashboardClient() {
               </aside>
             </TabsContent>
             <TabsContent value="arvore" className="space-y-5">
-              <Panel
-                title="Árvore das vendas"
-                subtitle={`Total de vendas em ${periodLabel} · Comercial + Faturável VCG · Outros canais fica fora`}
-              >
-                <SalesTreeView tree={model.salesTree} />
-                <p
-                  className={`mt-4 text-xs font-medium ${
-                    model.salesTree.consistent &&
-                    model.salesTree.total === model.salesTotal
-                      ? "text-emerald-700"
-                      : "text-red-700"
-                  }`}
-                >
-                  {model.salesTree.consistent &&
-                  model.salesTree.total === model.salesTotal
-                    ? "Cada nível soma o de cima, as cidades somam cada número e o total é o Total de vendas."
-                    : "Atenção: a árvore de vendas não fecha com o Total de vendas ou com os níveis. Avise quem mantém o painel."}
-                </p>
-                <p className="mt-1 text-xs text-slate-500" data-sales-tree-note>
-                  {`"Onde está": em azul, a folha da árvore de implantação logo abaixo onde a matrícula foi implantada no mês (${brNumber(model.salesTree.inImplantation)} vendas); em cinza, o motivo de ainda estar fora dela (${brNumber(model.salesTree.outsideImplantation)} vendas). Social é a regra das Implantações (Consulta Cliente, O.S. ou Cadastro). Faturável VCG = Venda + Cadastro Completo (${brNumber(
-                    model.salesTree.branches
-                      .filter((branch) => branch.key !== "comercial")
-                      .reduce((sum, branch) => sum + branch.value, 0),
-                  )}); não abre por cidade, é só Rio Bonito.`}
-                </p>
-              </Panel>
               <Panel
                 title="Árvore das implantações"
                 subtitle={`LNA em ${periodLabel} · matrícula distinta`}
