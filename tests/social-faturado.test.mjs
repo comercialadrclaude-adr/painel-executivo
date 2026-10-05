@@ -174,7 +174,7 @@ test("counts the other situations once each, so the situations always add up to 
 test("the dashboard has no Social faturado anymore: Faturadas and Social come from the same count", () => {
   // Os blocos de cada frente, os cards, o Excel, o PDF e o texto leem os mesmos números.
   assert.match(dashboard, /\.\.\.countImplantationSituations\(records\),/);
-  assert.doesNotMatch(dashboard, /socialBilled|realizedSocialBilled|Social faturado/);
+  assert.doesNotMatch(dashboard, /realizedSocialBilled|Social faturado/);
   // O ticket médio divide o valor de todas as cobranças pelas que têm cobrança.
   assert.match(dashboard, /model\.realizedBilledValue \/ model\.realizedCharged/);
   assert.match(dashboard, /Social: record\.social \? "Sim" : "Não",/);

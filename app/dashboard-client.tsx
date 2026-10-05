@@ -1270,7 +1270,14 @@ function saveClosedImplantationSnapshots(
 function closedImplantationStatus(
   saved: ImplantationBillingStatus,
   current?: ImplantationBillingStatus,
+  // A matrícula só foi cobrada numa referência POSTERIOR ao mês. A cobrança de
+  // um mês de referência só conta para esse mês e os anteriores: uma coorte
+  // guardada como Faturada por causa de cobrança posterior volta à situação que
+  // o dado do mês diz (Backlog se ele não disser outra).
+  billedLater = false,
 ): ImplantationBillingStatus {
+  if (billedLater && saved === "Faturada" && current !== "Faturada")
+    return current ?? "Backlog";
   if (saved === "Faturada" || current === "Faturada") return "Faturada";
   // Social é a categoria da O.S./Cadastro ou do Consulta Cliente, não uma
   // etapa do faturamento: quando o dado atual diz Social, o caso é Social
@@ -1293,6 +1300,8 @@ function closedImplantationStatus(
 function mergeClosedImplantationSnapshot(
   snapshot: ClosedImplantationSnapshot,
   currentRecords: ClosedImplantationRecord[],
+  // As matrículas do mês cobradas só em referência posterior (ver closedImplantationStatus).
+  billedLater?: Set<string>,
 ): ClosedImplantationSnapshot {
   const currentByKey = new Map(
     currentRecords.map((record) => [record.key, record]),
@@ -1303,7 +1312,11 @@ function mergeClosedImplantationSnapshot(
   let changed = eligible.length !== snapshot.records.length;
   const kept = eligible.map((saved) => {
     const current = currentByKey.get(saved.key),
-      status = closedImplantationStatus(saved.status, current?.status),
+      status = closedImplantationStatus(
+        saved.status,
+        current?.status,
+        billedLater?.has(saved.connection),
+      ),
       value =
         status === "Faturada"
           ? current?.status === "Faturada"
@@ -2344,6 +2357,32 @@ function serviceAvulsoValueByConnection(rows: Row[]) {
   });
   return values;
 }
+// A cobrança de uma referência só conta para o mês selecionado e os anteriores:
+// o que foi cobrado numa referência POSTERIOR (a implantação de 30/09 cobrada em
+// out/26, por exemplo) não entra nas Faturadas de setembro, que então fecham com
+// o faturamento de set/26 e com as "implantações de outros meses". Em "todos os
+// meses" (`through` = "all") não há corte.
+function billingReferenceCounts(reference: string, through: string) {
+  return through === "all" || !through || !reference || reference <= through;
+}
+function serviceAvulsoThroughMonth(rows: Row[], through: string) {
+  return serviceAvulsoValueByConnection(
+    rows.filter((row) =>
+      billingReferenceCounts(
+        referenceMonthKey(val(row, "Referencia de Leitura")),
+        through,
+      ),
+    ),
+  );
+}
+function legacyBillingThroughMonth(
+  records: ImplantationBillingRecord[],
+  through: string,
+) {
+  return implantationBillingByFrontConnection(
+    records.filter((record) => billingReferenceCounts(record.period, through)),
+  );
+}
 function buildRealizedImplantationRecords(
   rows: Row[],
   billingByFrontConnection: Map<string, ImplantationBillingMatch>,
@@ -2582,13 +2621,36 @@ function reconcileBilledWithPeriod(
     billed: billedSet.size,
   };
 }
+// De que é feito o total faturado de uma frente no período: as Faturadas do mês,
+// a Social que faturou (que conta em Social e não nas Faturadas) e as
+// implantações de outros meses cobradas agora. Se sobrar ou faltar alguma, a
+// diferença aparece em vez de ficar escondida.
+function billedPeriodBreakdownText(parts: {
+  total: number;
+  billed: number;
+  socialCharged: number;
+  others: number;
+}) {
+  const n = (value: number) => value.toLocaleString("pt-BR");
+  const items = [`${n(parts.billed)} Faturadas`];
+  if (parts.socialCharged)
+    items.push(
+      `${n(parts.socialCharged)} Social (cobrada${parts.socialCharged === 1 ? "" : "s"} no mês)`,
+    );
+  items.push(`${n(parts.others)} de outros meses`);
+  const rest = parts.total - parts.billed - parts.socialCharged - parts.others;
+  const tail = rest
+    ? ` ${rest > 0 ? "+" : "−"} ${n(Math.abs(rest))} sem implantação faturada no painel`
+    : "";
+  return `= ${items.join(" + ")}${tail}`;
+}
 function billedReconciliationText(rec: BilledReconciliation) {
   const n = (value: number) => value.toLocaleString("pt-BR");
   const parts = [`${n(rec.table)} nesta tabela`];
   if (rec.later)
     parts.push(`+ ${n(rec.later)} com cobrança em referência posterior`);
   if (rec.socialInTable)
-    parts.push(`− ${n(rec.socialInTable)} Social faturada (conta em Social)`);
+    parts.push(`− ${n(rec.socialInTable)} Social cobrada no mês (conta em Social)`);
   if (rec.others)
     parts.push(`− ${n(rec.others)} sem implantação faturada no painel`);
   return `${parts.join(" ")} = ${n(rec.billed)} Faturadas`;
@@ -4610,6 +4672,35 @@ export default function DashboardClient() {
       ),
       serviceAvulsoByConnection =
         serviceAvulsoValueByConnection(serviceAvulsoRows);
+    // As mesmas bases de cobrança, cortadas na referência de cada mês: é com elas
+    // que a situação das implantações de um mês é decidida.
+    const billingThroughCache = new Map<
+      string,
+      {
+        serviceAvulso: Map<string, number>;
+        legacy: Map<string, ImplantationBillingMatch>;
+      }
+    >();
+    const billingThrough = (through: string) => {
+      const cached = billingThroughCache.get(through);
+      if (cached) return cached;
+      const maps = {
+        serviceAvulso: serviceAvulsoThroughMonth(serviceAvulsoRows, through),
+        legacy: legacyBillingThroughMonth(allConsolidatedBilling, through),
+      };
+      billingThroughCache.set(through, maps);
+      return maps;
+    };
+    const billedEver = billedConnectionSet(
+      serviceAvulsoByConnection,
+      billingByFrontConnection,
+    );
+    // As matrículas cobradas, mas só em referência posterior ao mês.
+    const billedLaterThrough = (through: string) => {
+      const maps = billingThrough(through),
+        billedByThen = billedConnectionSet(maps.serviceAvulso, maps.legacy);
+      return new Set([...billedEver].filter((item) => !billedByThen.has(item)));
+    };
     const implantationRowsByMonth = new Map<string, Row[]>();
     scopedActivities.filter(isImplantation).forEach((row) => {
       const period = monthKey(activityDate(row));
@@ -4623,13 +4714,16 @@ export default function DashboardClient() {
       string,
       ClosedImplantationRecord[]
     >();
+    const billedLaterByMonth = new Map<string, Set<string>>();
     implantationRowsByMonth.forEach((rows, period) => {
+      const through = billingThrough(period);
+      billedLaterByMonth.set(period, billedLaterThrough(period));
       closedImplantationCandidates.set(
         period,
         buildRealizedImplantationRecords(
           rows,
-          billingByFrontConnection,
-          serviceAvulsoByConnection,
+          through.legacy,
+          through.serviceAvulso,
           customerCandidatesByConnection,
           cadastroCategoryByConnection,
           cadastroCityByConnection,
@@ -4756,6 +4850,9 @@ export default function DashboardClient() {
       billingByFrontConnection,
       serviceAvulsoByConnection,
       closedImplantationCandidates,
+      billedLaterByMonth,
+      billingThrough,
+      billedLaterThrough,
       allTermCases,
       scopedTermBillingRows,
       termBillingSourceFiles,
@@ -4813,6 +4910,7 @@ export default function DashboardClient() {
       const merged = mergeClosedImplantationSnapshot(
         existing,
         currentRecords,
+        prepared.billedLaterByMonth.get(key),
       );
       if (merged !== existing) {
         next[key] = merged;
@@ -4853,6 +4951,8 @@ export default function DashboardClient() {
       eligibleBillingRows,
       billingByFrontConnection,
       serviceAvulsoByConnection,
+      billingThrough,
+      billedLaterThrough,
       allTermCases,
       scopedTermBillingRows,
       termBillingSourceFiles,
@@ -5889,10 +5989,14 @@ export default function DashboardClient() {
     // daquele mês; casos que só aparecem depois (arquivo completo que chegou
     // depois do fechamento) são acrescentados à coorte, ver
     // mergeClosedImplantationSnapshot.
+    // A cobrança que decide a situação do mês é a das referências até ele, sem
+    // as posteriores (ver billingReferenceCounts).
+    const billingOfMonth = billingThrough(month),
+      billedLaterThanMonth = billedLaterThrough(month);
     const currentRealizedBillingRecords = buildRealizedImplantationRecords(
         currentImplRows,
-        billingByFrontConnection,
-        serviceAvulsoByConnection,
+        billingOfMonth.legacy,
+        billingOfMonth.serviceAvulso,
         customerCandidatesByConnection,
         cadastroCategoryByConnection,
         cadastroCityByConnection,
@@ -5908,6 +6012,7 @@ export default function DashboardClient() {
                 status = closedImplantationStatus(
                   saved.status,
                   current?.status,
+                  billedLaterThanMonth.has(saved.connection),
                 ),
                 value =
                   status === "Faturada"
@@ -6016,8 +6121,19 @@ export default function DashboardClient() {
         .filter((item) => item.front === target)
         .reduce((sum, item) => sum + item.value, 0),
     });
-    const billedInPeriodServices = billedInPeriod("Serviços");
-    const billedInPeriodVcg = billedInPeriod("VCG");
+    const billedInPeriodServices = {
+      ...billedInPeriod("Serviços"),
+      billed: realizedBillingServices.billed,
+      socialCharged:
+        realizedBillingServices.charged - realizedBillingServices.billed,
+      others: billingFromOtherMonthsServices.connections,
+    };
+    const billedInPeriodVcg = {
+      ...billedInPeriod("VCG"),
+      billed: realizedBillingVcg.billed,
+      socialCharged: realizedBillingVcg.charged - realizedBillingVcg.billed,
+      others: billingFromOtherMonthsVcg.connections,
+    };
     // E a conta que fecha a linha do mês dessa tabela com as Faturadas.
     const billedReconciliationServices = reconcileBilledWithPeriod(
       billingCohortEntries,
@@ -10720,6 +10836,17 @@ export default function DashboardClient() {
                             {brCurrency(model.billedInPeriodServices.value)}
                           </strong>
                           {billedTotalPeriodLabel}
+                          <span
+                            className="mt-0.5 block text-[11px] text-slate-500"
+                            data-billed-breakdown
+                          >
+                            {billedPeriodBreakdownText({
+                              total: model.billedInPeriodServices.connections,
+                              billed: model.billedInPeriodServices.billed,
+                              socialCharged: model.billedInPeriodServices.socialCharged,
+                              others: model.billedInPeriodServices.others,
+                            })}
+                          </span>
                         </span>
                       </div>
                     </div>
@@ -10787,6 +10914,17 @@ export default function DashboardClient() {
                             {brCurrency(model.billedInPeriodVcg.value)}
                           </strong>
                           {billedTotalPeriodLabel}
+                          <span
+                            className="mt-0.5 block text-[11px] text-slate-500"
+                            data-billed-breakdown
+                          >
+                            {billedPeriodBreakdownText({
+                              total: model.billedInPeriodVcg.connections,
+                              billed: model.billedInPeriodVcg.billed,
+                              socialCharged: model.billedInPeriodVcg.socialCharged,
+                              others: model.billedInPeriodVcg.others,
+                            })}
+                          </span>
                         </span>
                       </div>
                     </div>

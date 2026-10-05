@@ -53,6 +53,9 @@ Antes de alterar qualquer cálculo:
   no Backlog em Serviços e em Clientes sem cadastro na VCG, para os cards e a
   árvore baterem. Ordens judiciais ficam no Backlog.
 - Clientes sem cadastro: finalizadas sem faturamento e sem nome válido.
+- A cobrança só conta até o mês selecionado: a situação das implantações de um mês
+  olha as referências até ele, sem as posteriores (uma implantação de 30/09 cobrada
+  só em out/26 é Backlog em setembro e "de outros meses" em outubro).
 - Em mês encerrado, um caso já na coorte só pode sair do Backlog (quando houver
   faturamento), nunca voltar a aumentá-lo. Casos que só aparecem depois — o
   arquivo de um dia foi exportado pela metade e o completo chegou depois do

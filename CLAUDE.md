@@ -151,6 +151,13 @@ sai da máquina. O site fica hospedado na Cloudflare Workers.
   - **Ordem judicial** (matrículas de Itaocara etc. que o time anota na planilha
     deles): nenhum arquivo traz essa marca; **ficam no Backlog** (decisão do
     usuário, 05/10/2026).
+- **A cobrança só conta até o mês selecionado** (`billingReferenceCounts`,
+  `billingThrough`): a situação das implantações de um mês olha a cobrança das
+  referências até ele, **sem as posteriores** (pedido do usuário, 05/10/2026: "não
+  pegue mês posterior"). Uma implantação de 30/09 cobrada só em out/26 é Backlog em
+  setembro e "implantação de outros meses" em outubro; assim Faturadas + "outros
+  meses" = faturamento do período. Vale também para a coorte guardada
+  (`billedLater`). O card de Venda faturável ainda olha qualquer referência.
 - **Mês fechado**: o Backlog dos casos já na coorte de um mês encerrado só
   diminui, nunca cresce (`closedImplantationStatus`). Um caso guardado como sem
   cadastro ou com serviço adicional **vira Social** quando o dado atual diz Social

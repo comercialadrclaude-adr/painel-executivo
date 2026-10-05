@@ -13,7 +13,7 @@ import { loadDashboardHelpers } from "./support/dashboard-helpers.mjs";
 // Faturadas, em vez de deixar dois números sem explicação.
 
 const dashboard = await readFile(new URL("../app/dashboard-client.tsx", import.meta.url), "utf8");
-const h = loadDashboardHelpers(["reconcileBilledWithPeriod", "billedReconciliationText"]);
+const h = loadDashboardHelpers(["reconcileBilledWithPeriod", "billedReconciliationText", "billedPeriodBreakdownText"]);
 const plain = (value) => JSON.parse(JSON.stringify(value));
 
 const ids = (prefix, n) => Array.from({ length: n }, (_, i) => `${prefix}${String(i).padStart(3, "0")}`);
@@ -49,11 +49,11 @@ test("closes the month row of the table with the Faturadas of each front", () =>
   // Serviços: 117 na tabela + 1 cobrada em referência posterior = 118 Faturadas.
   assert.deepEqual(servicos, { table: 117, later: 1, socialInTable: 0, others: 0, billed: 118 });
   assert.equal(h.billedReconciliationText(servicos), "117 nesta tabela + 1 com cobrança em referência posterior = 118 Faturadas");
-  // VCG: 19 na tabela + 1 posterior − 1 Social faturada (conta em Social) = 19 Faturadas.
+  // VCG: 19 na tabela + 1 posterior − 1 Social cobrada no mês (conta em Social) = 19 Faturadas.
   assert.deepEqual(vcg, { table: 19, later: 1, socialInTable: 1, others: 0, billed: 19 });
   assert.equal(
     h.billedReconciliationText(vcg),
-    "19 nesta tabela + 1 com cobrança em referência posterior − 1 Social faturada (conta em Social) = 19 Faturadas",
+    "19 nesta tabela + 1 com cobrança em referência posterior − 1 Social cobrada no mês (conta em Social) = 19 Faturadas",
   );
   // A conta sempre fecha: tabela + posterior − Social − outras = Faturadas.
   for (const r of [servicos, vcg]) assert.equal(r.table + r.later - r.socialInTable - r.others, r.billed);
@@ -92,6 +92,29 @@ test("says so when the numbers already match, and counts a billed matrícula wit
   assert.deepEqual(outra, { table: 1, later: 0, socialInTable: 0, others: 0, billed: 1 });
   // Em "todos os meses" não há um mês para fechar: sem conta.
   assert.equal(h.reconcileBilledWithPeriod(entradas, registros, "VCG", "all"), null);
+});
+
+test("says what the total billed in the period of each front is made of", () => {
+  // Serviços em set/26: 117 Faturadas + 2 de meses anteriores = 119 (a cobrança de out/26 não entra).
+  assert.equal(
+    h.billedPeriodBreakdownText({ total: 119, billed: 117, socialCharged: 0, others: 2 }),
+    "= 117 Faturadas + 2 de outros meses",
+  );
+  // VCG: 18 Faturadas + 1 Social que faturou (conta em Social) + 9 de meses anteriores = 28.
+  assert.equal(
+    h.billedPeriodBreakdownText({ total: 28, billed: 18, socialCharged: 1, others: 9 }),
+    "= 18 Faturadas + 1 Social (cobrada no mês) + 9 de outros meses",
+  );
+  assert.equal(
+    h.billedPeriodBreakdownText({ total: 30, billed: 18, socialCharged: 2, others: 9 }),
+    "= 18 Faturadas + 2 Social (cobradas no mês) + 9 de outros meses + 1 sem implantação faturada no painel",
+  );
+  // Se sobrar ou faltar alguma, a diferença aparece.
+  assert.equal(
+    h.billedPeriodBreakdownText({ total: 27, billed: 18, socialCharged: 0, others: 10 }),
+    "= 18 Faturadas + 10 de outros meses − 1 sem implantação faturada no painel",
+  );
+  assert.equal((dashboard.match(/data-billed-breakdown/g) ?? []).length, 2);
 });
 
 test("shows the total billed in the period of each front and the reconciliation under the table", () => {
