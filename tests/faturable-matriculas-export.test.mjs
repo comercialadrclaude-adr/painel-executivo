@@ -41,6 +41,12 @@ async function rodar(records) {
       vcgFaturable: records.length,
       vcgFaturableConfirmed: records.filter((r) => r.status === "Faturável").length,
       vcgFaturableSocial: records.filter((r) => r.status === "Social").length,
+      vcgFaturableSocialPending:
+        records.filter((r) => r.status === "Social a tratar").length,
+      // O Backlog é tudo o que ainda não faturou e inclui todo o Social.
+      vcgFaturableSocialInBacklog:
+        records.filter((r) => r.status === "Social" || r.status === "Social a tratar").length,
+      vcgFaturableBacklog: records.filter((r) => r.status !== "Faturada").length,
       vcgFaturableProvisional: records.filter((r) => r.status === "Provisória").length,
       vcgFaturableNoLookup:
         records.filter((r) => r.status === "Sem base de consulta").length,
@@ -181,14 +187,24 @@ test("carries the real situation of each matrícula into the sheet", async () =>
 
   // Encontramos matrícula que já tinha faturado ainda contando como
   // Faturável, sem sinalização nenhuma disso. "Faturada" tira a matrícula
-  // das outras quatro — as cinco situações são exclusivas e somam o apurado.
+  // das outras — as situações são exclusivas e somam o apurado.
   assert.equal(
     valor("Já faturada") +
       valor("Faturável confirmado") +
-      valor("Social — não fatura") +
+      valor("Social confirmado pelo Consulta Cliente") +
+      valor("Social do cadastro — a tratar") +
       valor("Provisória — a tratar") +
       valor("Sem base de consulta"),
     valor("Apuradas no Forms + Field"),
+  );
+  // O Backlog é tudo o que ainda não faturou e inclui todo o Social.
+  assert.equal(
+    valor("Backlog (inclui todo o Social)"),
+    valor("Apuradas no Forms + Field") - valor("Já faturada"),
+  );
+  assert.equal(
+    valor("dos quais Social"),
+    valor("Social confirmado pelo Consulta Cliente") + valor("Social do cadastro — a tratar"),
   );
   assert.deepEqual(
     Array.from(linhas, (l) => l.Situação),

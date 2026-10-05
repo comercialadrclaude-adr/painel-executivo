@@ -222,24 +222,25 @@ test("classifies every card's own population, not the neighbour's number", () =>
   const vendas = cardFaturavel("Users");
   assert.match(vendas, /value=\{brNumber\(model\.vcgSales\)\}/);
   assert.match(vendas, /brNumber\(model\.vcgSalesStatus\["Faturada"\]\)/);
-  assert.match(vendas, /brNumber\(model\.vcgSalesStatus\.Social\)/);
+  assert.match(vendas, /brNumber\(model\.vcgSalesSocialInBacklog\)/);
   assert.match(vendas, /brNumber\(model\.vcgSalesBacklog\)/);
 
   const vcg = cardFaturavel("CircleDollarSign");
   assert.match(vcg, /value=\{brNumber\(model\.vcgFaturable\)\}/);
   assert.match(vcg, /brNumber\(model\.vcgFaturableBilled\)/);
-  assert.match(vcg, /brNumber\(model\.vcgFaturableSocial\)/);
+  assert.match(vcg, /brNumber\(model\.vcgFaturableSocialInBacklog\)/);
   assert.match(vcg, /brNumber\(model\.vcgFaturableBacklog\)/);
   // Nenhum dos dois pode ler o campo do vizinho.
   assert.ok(!/vcgFaturable/.test(vendas));
   assert.ok(!/vcgSalesStatus/.test(vcg));
 });
 
-test("both faturável cards split the total into Faturadas, Social and Backlog", () => {
+test("both faturável cards split the total into Faturadas and Backlog, with all the Social inside the Backlog", () => {
   // O número grande é o apurado, que é também o que o Total de vendas soma.
-  // O detalhe o abre em três partes que somam ele: o que já faturou, o que
-  // tem o impedimento de Social e o backlog — tudo o mais, que ainda falta
-  // faturar (faturável confirmada, provisória e sem base de consulta).
+  // O detalhe o abre em duas partes que somam ele: o que já faturou e o
+  // Backlog — tudo o que ainda não faturou, INCLUINDO todo o Social, que fica
+  // no Backlog até ser tratado (se depois da implantação não faturar, é a aba
+  // de Implantações que o leva para Social).
   for (const icone of ["Users", "CircleDollarSign"]) {
     const card = cardFaturavel(icone);
     assert.match(
@@ -248,20 +249,47 @@ test("both faturável cards split the total into Faturadas, Social and Backlog",
       `${icone}: o card não diz que o número grande entra no total`,
     );
     const faturadas = card.indexOf(">Faturadas<");
-    const social = card.indexOf("Social · não fatura");
-    const backlog = card.indexOf("Backlog · a faturar");
-    assert.ok(faturadas > 0 && social > faturadas && backlog > social, `${icone}: ordem do detalhe`);
+    const backlog = card.indexOf(">Backlog<");
+    assert.ok(faturadas > 0 && backlog > faturadas, `${icone}: ordem do detalhe`);
+    // O Social não é mais uma linha à parte, e o rótulo é só "Backlog".
+    assert.doesNotMatch(card, /Social · não fatura|Backlog · a faturar/);
     assert.doesNotMatch(card, /Faturável · confirmado|Provisória · a tratar/);
   }
-  // O Social que só vem do Cadastro/O.S. ("Social a tratar") conta no Backlog.
   assert.match(
     source,
-    /const vcgFaturableBacklog =\s*vcgFaturableConfirmed \+\s*vcgFaturableProvisional \+\s*vcgFaturableNoLookup \+\s*vcgFaturableSocialPending;/,
+    /const vcgFaturableSocialInBacklog =\s*vcgFaturableSocial \+ vcgFaturableSocialPending;/,
   );
   assert.match(
     source,
-    /const vcgSalesBacklog =\s*vcgSalesStatus\["Faturável"\] \+\s*vcgSalesStatus\["Provisória"\] \+\s*vcgSalesStatus\["Sem base de consulta"\] \+\s*vcgSalesSocialPending;/,
+    /const vcgFaturableBacklog =\s*vcgFaturableConfirmed \+\s*vcgFaturableProvisional \+\s*vcgFaturableNoLookup \+\s*vcgFaturableSocialInBacklog;/,
   );
+  assert.match(
+    source,
+    /const vcgSalesSocialInBacklog =\s*vcgSalesStatus\.Social \+ vcgSalesStatus\["Social a tratar"\];/,
+  );
+  assert.match(
+    source,
+    /const vcgSalesBacklog =\s*vcgSalesStatus\["Faturável"\] \+\s*vcgSalesStatus\["Provisória"\] \+\s*vcgSalesStatus\["Sem base de consulta"\] \+\s*vcgSalesSocialInBacklog;/,
+  );
+  // E a conta fecha: Faturadas + Backlog = total apurado.
+  const contagem = faturableStatusCounts(
+    [1, 2, 3, 4, 5].map((n) => `2026-09|MAT|10000000${n}`),
+    new Map([
+      ["100000002", consulta("SOCIAL")],
+      ["100000003", consulta("CAD UNICO")],
+      ["100000004", consulta("RESIDENCIAL NORMAL")],
+      ["100000005", consulta("RESIDENCIAL NORMAL")],
+    ]),
+    new Set(["100000001"]),
+    new Set(["100000005"]),
+  );
+  const social = contagem.Social + contagem["Social a tratar"];
+  const backlog =
+    contagem["Faturável"] + contagem["Provisória"] + contagem["Sem base de consulta"] + social;
+  assert.equal(contagem.Faturada, 1);
+  assert.equal(social, 3);
+  assert.equal(backlog, 4);
+  assert.equal(contagem.Faturada + backlog, 5);
 });
 
 test("the sales card shows the same figure the total adds up", () => {
@@ -424,16 +452,17 @@ test("keeps the Social that only comes from the Cadastro or the O.S. in the Back
   );
 });
 
-test("both faturável cards say how much of the Backlog is Social still to be treated", () => {
+test("both faturável cards say how much of the Backlog is Social, until it is treated", () => {
   for (const icone of ["Users", "CircleDollarSign"]) {
     const card = cardFaturavel(icone);
-    assert.match(card, /Social\s+do cadastro, a tratar|Social do cadastro, a tratar/, icone);
+    assert.match(card, /Social, até serem tratadas/, icone);
   }
-  assert.match(cardFaturavel("Users"), /model\.vcgSalesSocialPending/);
-  assert.match(cardFaturavel("CircleDollarSign"), /model\.vcgFaturableSocialPending/);
+  assert.match(cardFaturavel("Users"), /model\.vcgSalesSocialInBacklog/);
+  assert.match(cardFaturavel("CircleDollarSign"), /model\.vcgFaturableSocialInBacklog/);
   // O Excel diz o mesmo e descreve a ordem das regras.
-  assert.match(source, /Social do cadastro — a tratar \(conta no Backlog\)/);
-  assert.match(source, /Social a tratar \(categoria Social só na O\.S\. ou no Cadastro/);
+  assert.match(source, /Backlog \(inclui todo o Social\)/);
+  assert.match(source, /Faturadas \+ Backlog = total/);
+  assert.match(source, /Social a tratar \(categoria Social só na O\.S\. ou no Cadastro\)/);
 });
 
 test("finds Social in the O.S. category and in the Cadastro", () => {

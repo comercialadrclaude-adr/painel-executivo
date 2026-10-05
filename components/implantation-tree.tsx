@@ -7,16 +7,11 @@ import type {
 
 // A árvore das implantações, desenhada como a que o time monta no papel:
 // LNA à esquerda, Serviços e VCG no meio e a situação de cada matrícula à
-// direita, ligados por traços. Em tela estreita as três colunas viram uma
-// pilha. Só mostra o que o modelo (lib/implantation-tree.ts) entrega.
+// direita, ligados por traços — só nomes e números, como no desenho. Em tela
+// estreita as três colunas viram uma pilha. Só mostra o que o modelo
+// (lib/implantation-tree.ts) entrega.
 
 const count = (value: number) => Math.round(value).toLocaleString("pt-BR");
-const share = (value: number) =>
-  `${(value * 100).toLocaleString("pt-BR", {
-    minimumFractionDigits: 1,
-    maximumFractionDigits: 1,
-  })}%`;
-
 const TONES: Record<TreeTone, { dot: string; value: string }> = {
   green: { dot: "bg-emerald-500", value: "text-emerald-700" },
   amber: { dot: "bg-amber-500", value: "text-amber-700" },
@@ -72,9 +67,6 @@ function Leaf({ leaf }: { leaf: TreeLeaf }) {
           >
             {count(leaf.value)}
           </strong>
-          <span className="w-14 shrink-0 text-right text-[11px] text-slate-500 tabular-nums">
-            {share(leaf.share)}
-          </span>
         </div>
         {leaf.part ? (
           <p className="mt-1 pl-4 text-xs text-slate-500">
@@ -104,9 +96,6 @@ function Branch({ branch }: { branch: TreeBranch }) {
         <p className={`text-3xl leading-tight font-bold tabular-nums ${style.title}`}>
           {count(branch.value)}
         </p>
-        <p className="text-[11px] text-slate-500">
-          {share(branch.share)} do total
-        </p>
       </div>
       <Link />
       <ul className="min-w-0 flex-1 space-y-1.5 border-l-2 border-slate-300 py-1 pl-3 lg:pl-0">
@@ -131,9 +120,6 @@ export function ImplantationTreeView({ tree }: { tree: ImplantationTree }) {
         </p>
         <p className="mt-1 text-4xl leading-tight font-bold text-[#0B3B66] tabular-nums">
           {count(tree.total)}
-        </p>
-        <p className="mt-1 text-[11px] text-slate-500">
-          ligações de água implantadas
         </p>
       </div>
       <Link />

@@ -40,11 +40,8 @@ Faturada  >  Social  >  Social a tratar  >  Provisória de venda  >  Sem base de
 ```
 
 - **Social a tratar**: a matrícula é Social só pela categoria da O.S. ou do
-  Cadastro. Ainda não foi tratada, então **conta no Backlog** (e o card diz
-  quantas são). Se, depois da implantação, ela não faturar, é a aba de
-  Implantações que a leva para Social. Quando o Consulta Cliente confirma a
+  Cadastro. Ainda não foi tratada. Quando o Consulta Cliente confirma a
   sub-categoria, ela passa a Social.
-
 - **Provisória de venda**: a matrícula ainda não é real (não tem 9 dígitos
   começando em 1). Vem da venda de ligação nova e só vira matrícula de verdade
   depois da tratativa.
@@ -56,7 +53,15 @@ Faturada  >  Social  >  Social a tratar  >  Provisória de venda  >  Sem base de
   dá para saber se vai faturar antes de tratar.
 
 As situações são exclusivas e somam o total apurado no Forms + Field.
-**Backlog** = Social a tratar + Provisória + Sem base de consulta + Faturável.
+
+**Nos cards de Venda Faturável** (aba Vendas e Implantação e aba Cadastro - VCG)
+o detalhe tem só duas linhas, que somam o número grande: **Faturadas** e
+**Backlog**. O Backlog é tudo o que ainda não faturou e **inclui todo o Social**
+(o confirmado pelo Consulta Cliente e o "Social a tratar"), até ele ser tratado; o
+card diz quantos do Backlog são Social ("inclui N Social, até serem tratadas"). Se
+depois da implantação a matrícula não faturar, é a aba de Implantações que a leva
+para Social. O PDF e o texto do resumo trazem o mesmo: Faturadas, Backlog e "dos
+quais Social".
 
 ## Bases reconhecidas pelas colunas
 
@@ -189,15 +194,17 @@ explícita contendo somente outros serviços.
 
 ### Aba "Árvore das implantações"
 
-Mostra, como a árvore que o time monta no papel, **LNA** (as ligações de água
+Mostra, como no desenho que o time montou, **LNA** (as ligações de água
 implantadas no período) → **Serviços** e **VCG** → a situação de cada matrícula:
-Faturado (com "dos quais Social faturado"), Social, Backlog (na VCG, "Base
-faturável — clientes com cadastro"), Com serviço adicional e Clientes sem
-cadastro. Os números são os mesmos da aba Vendas e Implantação, respondem aos
-mesmos filtros (mês, cidade, frente, dia) e a aba confere sozinha se as
-situações somam cada frente e as frentes somam o LNA (`lib/implantation-tree.ts`).
-Como a contagem é por **matrícula distinta**, uma matrícula executada duas vezes
-(por exemplo, 21/09 e 23/09 com o mesmo protocolo) conta uma vez só.
+Serviços tem Faturado (com "dos quais Social faturado"), Social e Backlog; a VCG
+tem Faturado, Social, "Base faturável (clientes com cadastro)" e Clientes sem
+cadastro. Só nomes e números. "Com serviço adicional" não aparece — só se algum
+dia tiver número, para a soma das situações continuar fechando com a frente. Os
+números são os mesmos da aba Vendas e Implantação, respondem aos mesmos filtros
+(mês, cidade, frente, dia) e a aba confere sozinha se as situações somam cada
+frente e as frentes somam o LNA (`lib/implantation-tree.ts`). Como a contagem é por
+**matrícula distinta**, uma matrícula executada duas vezes (por exemplo, 21/09 e
+23/09 com o mesmo protocolo) conta uma vez só.
 
 ### Meses encerrados e a coorte congelada
 

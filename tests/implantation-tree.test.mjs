@@ -64,21 +64,48 @@ test("builds LNA from the two fronts and each front from its situations", () => 
   );
   const leaves = (index) =>
     plain(tree.branches[index].leaves.map((leaf) => [leaf.label, leaf.value]));
+  // O desenho do time: Serviços tem Faturado, Social e Backlog.
   assert.deepEqual(leaves(0), [
     ["Faturado", 117],
     ["Social", 81],
     ["Backlog", 13],
-    ["Com serviço adicional", 0],
-    ["Clientes sem cadastro", 0],
   ]);
-  // Na VCG o Backlog é a base faturável: clientes que já têm cadastro.
+  // A VCG tem Faturado, Social, Base faturável (clientes com cadastro) e
+  // Clientes sem cadastro. O Backlog da VCG é a base faturável.
   assert.deepEqual(leaves(1), [
     ["Faturado", 19],
     ["Social", 9],
     ["Base faturável (clientes com cadastro)", 0],
-    ["Com serviço adicional", 0],
     ["Clientes sem cadastro", 106],
   ]);
+});
+
+test("only the situations of the drawing show up, unless another one has a number", () => {
+  // "Com serviço adicional" não está no desenho: some quando é zero.
+  const tree = buildImplantationTree(exemplo());
+  assert.equal(
+    tree.branches.some((branch) => branch.leaves.some((leaf) => leaf.key === "additionalService")),
+    false,
+  );
+  assert.equal(
+    plain(tree.branches[0].leaves).some((leaf) => leaf.key === "withoutRegistration"),
+    false,
+  );
+  // Mas se existir, aparece — senão a soma das folhas não fecharia com a frente.
+  const comExtras = buildImplantationTree({
+    services: front({ implanted: 20, billed: 10, social: 5, backlog: 2, additionalService: 2, withoutRegistration: 1 }),
+    vcg: front({ implanted: 10, billed: 4, social: 3, backlog: 1, additionalService: 2 }),
+  });
+  assert.deepEqual(
+    plain(comExtras.branches[0].leaves.map((leaf) => leaf.key)),
+    ["billed", "social", "backlog", "additionalService", "withoutRegistration"],
+  );
+  assert.deepEqual(
+    plain(comExtras.branches[1].leaves.map((leaf) => leaf.key)),
+    ["billed", "social", "backlog", "additionalService", "withoutRegistration"],
+  );
+  assert.equal(comExtras.consistent, true);
+  assert.deepEqual(plain(comExtras.branches.map((branch) => branch.sum)), [20, 10]);
 });
 
 test("the situations add up to each front and the fronts add up to the LNA", () => {
@@ -105,43 +132,30 @@ test("counts the Social faturado inside the Faturado, never on top of it", () =>
   // As outras folhas não têm parte.
   assert.deepEqual(
     plain(tree.branches.flatMap((branch) => branch.leaves.slice(1).map((leaf) => leaf.part))),
-    Array(8).fill(null),
+    Array(5).fill(null),
   );
 });
 
-test("gives each situation its share of the front and each front its share of the total", () => {
-  const tree = buildImplantationTree(exemplo());
-  assert.equal(tree.branches[0].share, 211 / 345);
-  assert.equal(tree.branches[1].share, 134 / 345);
-  assert.equal(tree.branches[0].leaves[0].share, 117 / 211);
-  assert.equal(tree.branches[1].leaves[4].share, 106 / 134);
-  // Frente vazia: nenhuma divisão por zero.
+test("an empty front does not break the tree", () => {
   const vazia = buildImplantationTree({ services: front({}), vcg: front({}) });
   assert.equal(vazia.total, 0);
-  assert.equal(vazia.branches[0].share, 0);
-  assert.equal(vazia.branches[0].leaves[0].share, 0);
   assert.equal(vazia.consistent, true);
+  assert.equal(vazia.branches[0].leaves[0].value, 0);
 });
 
-test("draws the tree: LNA, the two fronts and every situation with its count", () => {
+test("draws the tree: LNA, the two fronts and every situation with its count, nothing else", () => {
   const html = renderToStaticMarkup(
     React.createElement(ImplantationTreeView, { tree: buildImplantationTree(exemplo()) }),
   );
-  const text = html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
-  assert.match(text, /LNA 345 ligações de água implantadas/);
-  assert.match(text, /Serviços 211 61,2% do total/);
-  assert.match(text, /VCG 134 38,8% do total/);
-  assert.match(text, /Faturado 117 55,5%/);
-  assert.match(text, /dos quais Social faturado: 3/);
-  assert.match(text, /Social 81 38,4%/);
-  assert.match(text, /Backlog 13 6,2%/);
-  assert.match(text, /Base faturável \(clientes com cadastro\) 0 0,0%/);
-  assert.match(text, /Clientes sem cadastro 106 79,1%/);
-  // Uma folha por situação em cada frente, e a árvore é acessível.
-  assert.equal((html.match(/data-leaf=/g) ?? []).length, 10);
+  const text = html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+  assert.match(text, /^LNA 345 Serviços 211 Faturado 117 dos quais Social faturado: 3 Social 81 Backlog 13 VCG 134 Faturado 19 dos quais Social faturado: 0 Social 9 Base faturável \(clientes com cadastro\) 0 Clientes sem cadastro 106$/);
+  // Só nomes e números, como no desenho: sem percentuais nem a legenda.
+  assert.doesNotMatch(text, /%|do total|Com serviço adicional/);
+  // Uma folha por situação do desenho (3 em Serviços, 4 na VCG), e a árvore é acessível.
+  assert.equal((html.match(/data-leaf=/g) ?? []).length, 7);
   assert.match(html, /role="group" aria-label="Árvore das implantações"/);
   // A situação zerada fica esmaecida, mas continua na árvore.
-  assert.match(html, /opacity-55" data-leaf="additionalService"/);
+  assert.match(html, /opacity-55" data-leaf="backlog"/);
 });
 
 test("the dashboard has the Árvore tab, fed by the numbers of the Implantação tab", () => {

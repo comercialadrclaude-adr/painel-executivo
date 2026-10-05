@@ -377,9 +377,10 @@ test("keeps the implantation situation per front, with Social as a share of what
   );
   assert.ok(implantacoes.length > 0);
   assert.doesNotMatch(implantacoes, /<th[^>]*>Backlog<\/th>/);
-  // Venda faturável VCG: quantidade, faturadas, Social e o backlog
+  // Venda faturável VCG: quantidade, faturadas e o backlog, que inclui todo o
+  // Social (mostrado à parte como "dos quais Social"). Faturadas + Backlog = total.
   // (faturável + provisória + sem base de consulta) — as três somam 62.
-  assert.match(text, /Venda faturável VCG Quantidade de venda Faturadas Social Backlog 62 14 32 16/);
+  assert.match(text, /Venda faturável VCG Quantidade de venda Faturadas Backlog dos quais Social 62 14 48 32/);
   assert.match(text, /Resultado 171/);
   assert.doesNotMatch(text, /Resultados do Forms/);
   // A tabela de equipes saiu do PDF (continua no painel).
@@ -419,6 +420,7 @@ test("feeds the PDF from the same fields as the dashboard cards", () => {
     ["implanted", "model.implServices"],
     ["implanted", "model.implVcg"],
     ["backlog", "model.vcgFaturableBacklog"],
+    ["social", "model.vcgFaturableSocialInBacklog"],
     ["sales", "model.dailyCharts.sales"],
     ["implantation", "model.dailyCharts.implantation"],
     ["terms", "model.dailyCharts.terms"],

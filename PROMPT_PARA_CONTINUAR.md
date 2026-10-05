@@ -59,9 +59,10 @@ Antes de alterar qualquer cálculo:
 - Social faturado: matrícula Social (O.S./Cadastro ou Consulta Cliente: Social,
   Projetos, Cad Único, Baixa Renda) que já faturou. Continua Faturada e é contada
   à parte, dentro das Faturadas.
-- Venda faturável do VCG: o Social que só vem do Cadastro/O.S. conta como Backlog
-  ("Social a tratar") até ser tratado; se depois da implantação não faturar, vira
-  Social nas Implantações. O Social confirmado pelo Consulta Cliente já é Social.
+- Venda faturável do VCG: todo o Social (o do Consulta Cliente e o que só vem do
+  Cadastro/O.S.) conta no Backlog até ser tratado. Os cards mostram Faturadas e
+  Backlog (que inclui o Social); se depois da implantação a matrícula não faturar,
+  vira Social nas Implantações.
 - Pelo VCG, quem implanta é só a equipe RIOVCGEXTIN. Outras equipes com nome de
   VCG não implantam e suas Ligações de Água não contam em nenhuma frente.
 - A mesma atividade em mais de um arquivo vale pelo arquivo modificado por último.

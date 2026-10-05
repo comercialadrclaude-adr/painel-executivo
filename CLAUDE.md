@@ -28,8 +28,10 @@ sai da máquina. O site fica hospedado na Cloudflare Workers.
   (`DailyGoalMatrix`). As duas leem o mesmo modelo, `lib/daily-matrix.ts`.
 - **Aba "Árvore das implantações"**: LNA → Serviços/VCG → situações, com os
   números reais do painel (`lib/implantation-tree.ts` monta, e
-  `components/implantation-tree.tsx` desenha). Ao mudar uma situação das
-  implantações, mude a árvore junto.
+  `components/implantation-tree.tsx` desenha). **Só o desenho do usuário**: nomes
+  e números, sem percentuais e sem "Com serviço adicional" (que só aparece se
+  tiver número, para a soma fechar). Ao mudar uma situação das implantações,
+  mude a árvore junto.
 - **Copiar/Baixar Resumo** (texto do WhatsApp): a versão em texto do PDF, em
   `lib/summary-text.ts`. Lê os mesmos dados do PDF (`summaryReportData()`), com os
   mesmos blocos na mesma ordem, e usa os mesmos formatadores e a mesma conta da
@@ -114,10 +116,11 @@ sai da máquina. O site fica hospedado na Cloudflare Workers.
   6. Ligação provisória
   7. Faturável
 
-  O **Backlog da venda faturável** é Social a tratar + Faturável + Provisória +
-  Sem base de consulta, e Faturadas + Social + Backlog = total. O Social que só
-  vem do Cadastro/O.S. fica no Backlog **até ser tratado**; se depois da
-  implantação não faturar, vira Social nas Implantações.
+  O **Backlog da venda faturável** é tudo o que ainda não faturou e **inclui todo
+  o Social** (Social do Consulta Cliente + Social a tratar), até ele ser tratado:
+  Faturadas + Backlog = total. Os cards mostram só essas duas linhas e dizem
+  quantos do Backlog são Social. Se depois da implantação não faturar, vira Social
+  nas Implantações.
 - **Social da venda faturável não soma com o Social das implantações**: são
   etapas diferentes e somar contaria duas vezes.
 - **Implantação**:

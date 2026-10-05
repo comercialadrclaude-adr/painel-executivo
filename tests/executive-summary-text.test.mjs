@@ -120,7 +120,7 @@ test("the VCG block and the money values carry the same numbers as the PDF", () 
     "*O.S. percorridas:* 1.069",
     "*Resultado:* 171",
     "*Efetividade:* 16,0%",
-    "*Venda faturável VCG:* 62 · 14 faturadas · 32 Social · 16 backlog",
+    "*Venda faturável VCG:* 62 · 14 faturadas · 48 backlog (32 Social)",
   ]);
   // O PDF diz exatamente o mesmo (valores e quantidades).
   const html = buildSummaryReportHtml(reportData(), "t").replace(/<[^>]+>/g, " ");

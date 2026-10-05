@@ -6,7 +6,8 @@
 //
 // As folhas são exclusivas e somam a frente:
 //   Faturado · Social (não faturado) · Backlog (VCG: base faturável, clientes
-//   com cadastro) · Com serviço adicional · Clientes sem cadastro.
+//   com cadastro) · Clientes sem cadastro (e, só quando existe, Com serviço
+//   adicional).
 // O "Social faturado" é uma parte do Faturado — a matrícula é Social (pela
 // O.S., pelo Cadastro ou pelo Consulta Cliente: Social, Projetos, Cad Único,
 // Baixa Renda) e mesmo assim tem cobrança lançada.
@@ -33,19 +34,15 @@ export type TreeLeaf = {
   key: "billed" | "social" | "backlog" | "additionalService" | "withoutRegistration";
   label: string;
   value: number;
-  // Fatia da frente (0 a 1); 0 quando a frente não tem implantação.
-  share: number;
   tone: TreeTone;
   // Uma parte desta folha que merece contagem própria (o Social faturado).
   part: { label: string; value: number } | null;
-  hint: string;
 };
 
 export type TreeBranch = {
   key: "services" | "vcg";
   label: string;
   value: number;
-  share: number;
   leaves: TreeLeaf[];
   // A soma das folhas e se ela fecha com a frente.
   sum: number;
@@ -60,96 +57,57 @@ export type ImplantationTree = {
   consistent: boolean;
 };
 
-const ratio = (value: number, total: number) => (total > 0 ? value / total : 0);
-
+// As folhas do desenho do time: Serviços tem Faturado, Social e Backlog; a VCG
+// tem Faturado, Social, Base faturável (clientes com cadastro) e Clientes sem
+// cadastro. Uma situação que o desenho não traz só aparece quando tem número
+// (Com serviço adicional em qualquer frente, Clientes sem cadastro em
+// Serviços): sem isso a soma das folhas não fecharia com a frente.
 function buildBranch(
   key: "services" | "vcg",
   label: string,
   backlogLabel: string,
   front: TreeFrontInput,
-  total: number,
 ): TreeBranch {
   const leaf = (
     leafKey: TreeLeaf["key"],
     leafLabel: string,
     value: number,
     tone: TreeTone,
-    hint: string,
     part: TreeLeaf["part"] = null,
-  ): TreeLeaf => ({
-    key: leafKey,
-    label: leafLabel,
-    value,
-    share: ratio(value, front.implanted),
-    tone,
-    part,
-    hint,
-  });
+  ): TreeLeaf => ({ key: leafKey, label: leafLabel, value, tone, part });
+  const showWithoutRegistration = key === "vcg" || front.withoutRegistration > 0;
   const leaves = [
-    leaf(
-      "billed",
-      "Faturado",
-      front.billed,
-      "green",
-      "Com cobrança lançada (Serviço Avulso ou Faturamento Implantação).",
-      { label: "Social faturado", value: front.socialBilled },
-    ),
-    leaf(
-      "social",
-      "Social",
-      front.social,
-      "amber",
-      "Social pela O.S., pelo Cadastro ou pelo Consulta Cliente (Social, Projetos, Cad Único, Baixa Renda) e sem cobrança.",
-    ),
-    leaf(
-      "backlog",
-      backlogLabel,
-      front.backlog,
-      "blue",
-      "Cliente com cadastro, não Social, sem serviço adicional e ainda sem cobrança.",
-    ),
-    leaf(
-      "additionalService",
-      "Com serviço adicional",
-      front.additionalService,
-      "slate",
-      "Cliente com cadastro e serviço adicional preenchido (vistoria, troca de HD…): fica fora do Backlog.",
-    ),
-    leaf(
-      "withoutRegistration",
-      "Clientes sem cadastro",
-      front.withoutRegistration,
-      "rose",
-      "Sem nome de cliente válido na base (lote ainda não cadastrado).",
-    ),
+    leaf("billed", "Faturado", front.billed, "green", {
+      label: "Social faturado",
+      value: front.socialBilled,
+    }),
+    leaf("social", "Social", front.social, "amber"),
+    leaf("backlog", backlogLabel, front.backlog, "blue"),
+    ...(front.additionalService > 0
+      ? [leaf("additionalService", "Com serviço adicional", front.additionalService, "slate")]
+      : []),
+    ...(showWithoutRegistration
+      ? [leaf("withoutRegistration", "Clientes sem cadastro", front.withoutRegistration, "rose")]
+      : []),
   ];
-  const sum = leaves.reduce((acc, item) => acc + item.value, 0);
-  return {
-    key,
-    label,
-    value: front.implanted,
-    share: ratio(front.implanted, total),
-    leaves,
-    sum,
-    consistent: sum === front.implanted,
-  };
+  // As folhas escondidas valem zero, então a soma é a de todas as situações.
+  const sum =
+    front.billed +
+    front.social +
+    front.backlog +
+    front.additionalService +
+    front.withoutRegistration;
+  return { key, label, value: front.implanted, leaves, sum, consistent: sum === front.implanted };
 }
 
 export function buildImplantationTree(input: ImplantationTreeInput): ImplantationTree {
-  const total = input.services.implanted + input.vcg.implanted;
   const branches = [
-    buildBranch("services", "Serviços", "Backlog", input.services, total),
-    buildBranch(
-      "vcg",
-      "VCG",
-      "Base faturável (clientes com cadastro)",
-      input.vcg,
-      total,
-    ),
+    buildBranch("services", "Serviços", "Backlog", input.services),
+    buildBranch("vcg", "VCG", "Base faturável (clientes com cadastro)", input.vcg),
   ];
   return {
     label: "LNA",
-    total,
+    total: input.services.implanted + input.vcg.implanted,
     branches,
     consistent: branches.every((branch) => branch.consistent),
   };

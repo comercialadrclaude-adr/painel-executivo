@@ -5190,21 +5190,26 @@ export default function DashboardClient() {
     const vcgFaturableBilled = vcgFaturableRecords.filter(
       (record) => record.status === "Faturada",
     ).length;
-    // Backlog da venda faturável: o que ainda não foi faturado e não tem
-    // Social confirmado — a faturável confirmada, a provisória, a que ainda
-    // não tem base de consulta e o Social que só vem do Cadastro, que fica
-    // a tratar. Faturadas + Social + Backlog = total.
+    // Backlog da venda faturável: tudo o que ainda não faturou — a faturável
+    // confirmada, a provisória, a que ainda não tem base de consulta e TODO o
+    // Social (o confirmado pelo Consulta Cliente e o que só vem do Cadastro).
+    // O Social fica no Backlog até ser tratado; se depois da implantação a
+    // matrícula não faturar, é a aba de Implantações que a leva para Social.
+    // Faturadas + Backlog = total.
+    const vcgFaturableSocialInBacklog =
+      vcgFaturableSocial + vcgFaturableSocialPending;
     const vcgFaturableBacklog =
       vcgFaturableConfirmed +
       vcgFaturableProvisional +
       vcgFaturableNoLookup +
-      vcgFaturableSocialPending;
-    const vcgSalesSocialPending = vcgSalesStatus["Social a tratar"];
+      vcgFaturableSocialInBacklog;
+    const vcgSalesSocialInBacklog =
+      vcgSalesStatus.Social + vcgSalesStatus["Social a tratar"];
     const vcgSalesBacklog =
       vcgSalesStatus["Faturável"] +
       vcgSalesStatus["Provisória"] +
       vcgSalesStatus["Sem base de consulta"] +
-      vcgSalesSocialPending;
+      vcgSalesSocialInBacklog;
     // Quantas cidades a consulta alcança hoje. Enquanto for só uma, dizer
     // isso na tela é mais honesto do que deixar "Sem base de consulta"
     // parecer um erro de cadastro.
@@ -7213,8 +7218,9 @@ export default function DashboardClient() {
       vcgFaturableBilled,
       vcgFaturableBacklog,
       vcgFaturableSocialPending,
+      vcgFaturableSocialInBacklog,
       vcgSalesBacklog,
-      vcgSalesSocialPending,
+      vcgSalesSocialInBacklog,
       consultaClienteCityCount,
       otherSales,
       salesTotal,
@@ -7655,7 +7661,7 @@ export default function DashboardClient() {
         effectiveness: model.effectiveness,
         faturable: model.vcgFaturable,
         billed: model.vcgFaturableBilled,
-        social: model.vcgFaturableSocial,
+        social: model.vcgFaturableSocialInBacklog,
         backlog: model.vcgFaturableBacklog,
       },
     };
@@ -8441,10 +8447,18 @@ export default function DashboardClient() {
             Valor: model.vcgFaturableBilled,
           },
           { Indicador: "Faturável confirmado", Valor: model.vcgFaturableConfirmed },
-          { Indicador: "Social — não fatura", Valor: model.vcgFaturableSocial },
+          { Indicador: "Social confirmado pelo Consulta Cliente", Valor: model.vcgFaturableSocial },
           {
-            Indicador: "Social do cadastro — a tratar (conta no Backlog)",
+            Indicador: "Social do cadastro — a tratar",
             Valor: model.vcgFaturableSocialPending,
+          },
+          {
+            Indicador: "Backlog (inclui todo o Social)",
+            Valor: model.vcgFaturableBacklog,
+          },
+          {
+            Indicador: "dos quais Social",
+            Valor: model.vcgFaturableSocialInBacklog,
           },
           {
             Indicador: "Provisória — a tratar",
@@ -8457,7 +8471,7 @@ export default function DashboardClient() {
           {
             Indicador: "Critério da situação",
             Valor:
-              "Já faturada (parcela no Serviço Avulso ou lançamento no Faturamento Implantação — a mesma regra da aba de Implantações) > Social (Consulta Cliente: sub-categoria SOCIAL, CAD UNICO, PROJETOS ou BAIXA RENDA) > Social a tratar (categoria Social só na O.S. ou no Cadastro: conta no Backlog até ser tratada; se não faturar depois da implantação, vira Social nas Implantações) > Provisória de venda (matrícula que não é 9 dígitos começando em 1) > Sem base de consulta > Ligação provisória > Faturável. As situações são exclusivas e somam as apuradas — uma matrícula já faturada sai das outras e entra só nesta. Backlog = Social a tratar + Provisória + Sem base de consulta + Faturável.",
+              "Já faturada (parcela no Serviço Avulso ou lançamento no Faturamento Implantação — a mesma regra da aba de Implantações) > Social (Consulta Cliente: sub-categoria SOCIAL, CAD UNICO, PROJETOS ou BAIXA RENDA) > Social a tratar (categoria Social só na O.S. ou no Cadastro) > Provisória de venda (matrícula que não é 9 dígitos começando em 1) > Sem base de consulta > Ligação provisória > Faturável. As situações são exclusivas e somam as apuradas — uma matrícula já faturada sai das outras e entra só nesta. O Backlog é tudo o que ainda não faturou e inclui TODO o Social (Social + Social a tratar), até ele ser tratado; se não faturar depois da implantação, vira Social nas Implantações. Faturadas + Backlog = total.",
           },
           { Indicador: "Só no Forms", Valor: model.vcgFaturableFormsOnly },
           { Indicador: "Só no Field", Valor: model.vcgFaturableFieldOnly },
@@ -10172,25 +10186,15 @@ export default function DashboardClient() {
                         </span>
                       </div>
                       <div className="flex items-baseline justify-between gap-3">
-                        <span className="text-slate-600">
-                          Social · não fatura
-                        </span>
-                        <span className="shrink-0 font-bold text-amber-700 tabular-nums">
-                          {brNumber(model.vcgSalesStatus.Social)}
-                        </span>
-                      </div>
-                      <div className="flex items-baseline justify-between gap-3">
-                        <span className="text-slate-600">
-                          Backlog · a faturar
-                        </span>
+                        <span className="text-slate-600">Backlog</span>
                         <span className="shrink-0 font-bold text-[#0B3B66] tabular-nums">
                           {brNumber(model.vcgSalesBacklog)}
                         </span>
                       </div>
-                      {model.vcgSalesSocialPending > 0 ? (
+                      {model.vcgSalesSocialInBacklog > 0 ? (
                         <p className="text-[11px] leading-snug text-slate-500">
-                          inclui {brNumber(model.vcgSalesSocialPending)} Social
-                          do cadastro, a tratar
+                          inclui {brNumber(model.vcgSalesSocialInBacklog)}{" "}
+                          Social, até serem tratadas
                         </p>
                       ) : null}
                     </div>
@@ -11417,7 +11421,7 @@ export default function DashboardClient() {
             <TabsContent value="arvore" className="space-y-5">
               <Panel
                 title="Árvore das implantações"
-                subtitle={`LNA — ligações de água implantadas em ${periodLabel}, abertas por frente e pela situação de cada matrícula · matrícula distinta · os mesmos números da aba Vendas e Implantação`}
+                subtitle={`LNA em ${periodLabel} · matrícula distinta · os mesmos números da aba Vendas e Implantação`}
               >
                 <ImplantationTreeView tree={model.implantationTree} />
                 <p
@@ -11433,42 +11437,6 @@ export default function DashboardClient() {
                   {model.monthlyClosureApplied
                     ? " · Mês fechado: diminui com o faturamento e recebe os arquivos que completam o mês."
                     : ""}
-                </p>
-              </Panel>
-              <Panel
-                title="Como ler a árvore"
-                subtitle="Cada matrícula implantada cai em uma única situação, na ordem abaixo"
-              >
-                <dl className="grid gap-3 text-sm md:grid-cols-2">
-                  {model.implantationTree.branches[0].leaves.map((leaf) => (
-                    <div
-                      key={leaf.key}
-                      className="rounded-xl border border-slate-200 bg-slate-50/60 px-3 py-2.5"
-                    >
-                      <dt className="font-semibold text-[#0B3B66]">
-                        {leaf.label}
-                        {leaf.key === "backlog"
-                          ? " (VCG: base faturável — clientes com cadastro)"
-                          : ""}
-                      </dt>
-                      <dd className="mt-0.5 text-xs leading-relaxed text-slate-600">
-                        {leaf.hint}
-                        {leaf.part
-                          ? " O Social faturado é a parte que é Social e mesmo assim faturou — já está contada aqui."
-                          : ""}
-                      </dd>
-                    </div>
-                  ))}
-                </dl>
-                <p className="mt-4 rounded-xl border border-sky-100 bg-sky-50/60 px-3 py-2.5 text-xs leading-relaxed text-slate-600">
-                  <strong className="text-[#0B3B66]">
-                    Da venda para a implantação:
-                  </strong>{" "}
-                  na Venda Faturável do VCG, o Social que só vem do Cadastro ou
-                  da O.S. conta como Backlog até ser tratado. Se, depois da
-                  implantação, a matrícula não faturar, ela passa a Social
-                  aqui. O Social confirmado pelo Consulta Cliente (Social,
-                  Projetos, Cad Único) já é Social nas duas abas.
                 </p>
               </Panel>
             </TabsContent>
@@ -12672,25 +12640,15 @@ export default function DashboardClient() {
                         </span>
                       </div>
                       <div className="flex items-baseline justify-between gap-3">
-                        <span className="text-slate-600">
-                          Social · não fatura
-                        </span>
-                        <span className="shrink-0 font-bold text-amber-700 tabular-nums">
-                          {brNumber(model.vcgFaturableSocial)}
-                        </span>
-                      </div>
-                      <div className="flex items-baseline justify-between gap-3">
-                        <span className="text-slate-600">
-                          Backlog · a faturar
-                        </span>
+                        <span className="text-slate-600">Backlog</span>
                         <span className="shrink-0 font-bold text-[#0B3B66] tabular-nums">
                           {brNumber(model.vcgFaturableBacklog)}
                         </span>
                       </div>
-                      {model.vcgFaturableSocialPending > 0 ? (
+                      {model.vcgFaturableSocialInBacklog > 0 ? (
                         <p className="text-[11px] leading-snug text-slate-500">
-                          inclui {brNumber(model.vcgFaturableSocialPending)}{" "}
-                          Social do cadastro, a tratar
+                          inclui {brNumber(model.vcgFaturableSocialInBacklog)}{" "}
+                          Social, até serem tratadas
                         </p>
                       ) : null}
                     </div>
@@ -12824,7 +12782,7 @@ export default function DashboardClient() {
                                 {item.name === "Faturável" &&
                                 item.uniqueMatriculas !== null ? (
                                   <span className="mt-0.5 block text-[10px] font-normal text-slate-500">
-                                    {brNumber(model.vcgFaturableBilled)} faturadas · {brNumber(model.vcgFaturableSocial)} Social · {brNumber(model.vcgFaturableBacklog)} backlog
+                                    {brNumber(model.vcgFaturableBilled)} faturadas · {brNumber(model.vcgFaturableBacklog)} backlog ({brNumber(model.vcgFaturableSocialInBacklog)} Social)
                                   </span>
                                 ) : null}
                               </span>

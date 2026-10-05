@@ -64,7 +64,7 @@ test("shows Forms improvements as the requested horizontal ranking", async () =>
   // A linha "Faturável" detalha a SITUAÇÃO de cada matrícula, não mais a
   // origem. A origem responde "de onde veio", e quem lê o ranking quer saber
   // "quanto disso vai faturar" — a repartição por fonte continua no Excel.
-  assert.match(panel, /faturadas · .*Social · .*backlog/);
+  assert.match(panel, /faturadas · .*backlog \(.*Social\)/);
   assert.match(panel, /model\.formServicesVisible\.map/);
   assert.match(
     dashboard,
