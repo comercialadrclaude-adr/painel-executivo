@@ -113,22 +113,27 @@ sai da máquina. O site fica hospedado na Cloudflare Workers.
 
 ## Regras de negócio que mais causam confusão
 
-- **Venda faturável**: cada chave é Faturada, Social, Social a tratar,
-  Provisória, Sem base de consulta ou Faturável. A precedência é:
-  1. Faturada
-  2. Social confirmado pela Consulta Cliente (Social, Cad Único, Projetos,
-     Baixa Renda)
-  3. Social a tratar (Social só pela O.S./Cadastro)
-  4. Provisória de venda
-  5. Sem base
-  6. Ligação provisória
-  7. Faturável
+- **Venda faturável**: cada chave é Social, Faturada, Provisória, Sem base de
+  consulta ou Faturável. A precedência é:
+  1. Social **constatado no Serviço Avulso**: a cobrança da ligação de água da
+     matrícula traz a categoria SOCIAL ou SOCIAL ESPECIAL
+     (`serviceAvulsoSocialConnectionSet`)
+  2. Faturada (parcela de ligação de água no Serviço Avulso ou lançamento no
+     Faturamento Implantação)
+  3. Provisória de venda
+  4. Sem base
+  5. Ligação provisória
+  6. Faturável
 
-  O **Backlog da venda faturável** é tudo o que ainda não faturou e **inclui todo
-  o Social** (Social do Consulta Cliente + Social a tratar), até ele ser tratado:
-  Faturadas + Backlog = total. Os cards mostram só essas duas linhas e dizem
-  quantos do Backlog são Social. Se depois da implantação não faturar, vira Social
-  nas Implantações.
+  **Social só o que o Serviço Avulso já constatou** (pedido do usuário, 05/10/2026:
+  "não vamos classificar como social as 36. Somente o que já foi constatado no
+  serviço avulso"). O Social do Consulta Cliente (Social, Cad Único, Projetos, Baixa
+  Renda), da O.S. e do Cadastro **não classifica** a venda faturável: sem cobrança, a
+  matrícula fica no Backlog. A matrícula Social que já tem cobrança conta só como
+  Social, não em Faturadas. As caixinhas são três: **Faturadas, Social e Backlog**
+  (Backlog = faturável + provisória + sem base), e Faturadas + Social + Backlog =
+  total, nos cards, no PDF, no texto, no Excel e na aba Conferências. A regra de
+  Social das Implantações é outra e não mudou.
 - **Social da venda faturável não soma com o Social das implantações**: são
   etapas diferentes e somar contaria duas vezes.
 - **Venda × tratativa cadastral** (dentro das faturáveis, nos dois cards "Venda
@@ -138,14 +143,12 @@ sai da máquina. O site fica hospedado na Cloudflare Workers.
   duas fontes (`faturableKind`). As duas somam o número grande, que entra inteiro no
   Total de vendas (o usuário só pediu para ver a separação, não para tirar nada).
   **Nenhum número fica solto**: cada matrícula, venda ou tratativa cadastral, cai em
-  exatamente uma **caixinha** — Faturadas, Social ou Backlog (sem o Social)
+  exatamente uma **caixinha** — Faturadas, Social ou Backlog
   (`faturableBox`, `faturableKindBoxes`). O card mostra cada tipo com a sua conta
-  ("Faturadas 13 · Backlog 32 (26 Social)": o Social fica dentro do Backlog, como nas
-  duas linhas de cima), o Excel traz a coluna `Caixinha`, a prova da cobrança
-  (referência, valor e origem) e a cobrança de outro serviço do Serviço Avulso, e a
-  aba Conferências confere Faturadas + Backlog, Venda + Tratativa e as caixinhas por
-  tipo contra o número grande. A Faturada vem antes do Social: a matrícula Social que
-  já tem cobrança de ligação de água está só em Faturadas.
+  ("Faturadas 14 · Social 1 · Backlog 30"), o Excel traz a coluna `Caixinha`, a prova
+  da cobrança (referência, valor e origem) e a cobrança de outro serviço do Serviço
+  Avulso, e a aba Conferências confere Faturadas + Social + Backlog, Venda + Tratativa
+  e as caixinhas por tipo contra o número grande.
 - **Implantação**:
   - É uma Ligação de Água finalizada, contada por matrícula distinta. **A matrícula
     duplicada com o mesmo serviço é desconsiderada** (a 103491697, executada em 21/09

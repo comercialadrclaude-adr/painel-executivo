@@ -378,10 +378,9 @@ test("keeps the implantation situation per front, with Social as a share of what
   );
   assert.ok(implantacoes.length > 0);
   assert.doesNotMatch(implantacoes, /<th[^>]*>Backlog<\/th>/);
-  // Venda faturável VCG: quantidade, faturadas e o backlog, que inclui todo o
-  // Social. Faturadas + Backlog = total. O PDF não traz o "dos quais Social"
-  // (o card da tela continua dizendo quantos do Backlog são Social).
-  assert.match(text, /Venda faturável VCG Quantidade de venda Faturadas Backlog 62 14 48 /);
+  // Venda faturável VCG: quantidade e as três caixinhas — Faturadas, Social (só o
+  // que o Serviço Avulso já constatou) e Backlog. Faturadas + Social + Backlog = total.
+  assert.match(text, /Venda faturável VCG Quantidade de venda Faturadas Social Backlog 62 14 1 47 /);
   assert.doesNotMatch(text, /dos quais Social/);
   assert.match(text, /Resultado 171/);
   assert.doesNotMatch(text, /Resultados do Forms/);
@@ -421,6 +420,7 @@ test("feeds the PDF from the same fields as the dashboard cards", () => {
     ["terms", "model.goalReferenceTotals.termos"],
     ["implanted", "model.implServices"],
     ["implanted", "model.implVcg"],
+    ["social", "model.vcgFaturableSocial"],
     ["backlog", "model.vcgFaturableBacklog"],
     ["sales", "model.dailyCharts.sales"],
     ["implantation", "model.dailyCharts.implantation"],
@@ -429,8 +429,8 @@ test("feeds the PDF from the same fields as the dashboard cards", () => {
     ["termsUnmappedTeams", "model.termsUnmappedTeams"],
   ])
     assert.match(body, new RegExp(`${field}: ${source.replace(".", "\\.")},`));
-  // O PDF não lê o "dos quais Social" da venda faturável: o card da tela o mostra, o PDF não.
-  assert.doesNotMatch(body, /vcgFaturableSocialInBacklog/);
+  // O Social do PDF é o mesmo do card: só o que o Serviço Avulso já constatou.
+  assert.doesNotMatch(body, /SocialInBacklog|SocialPending/);
 });
 
 test("opens the summary from the dashboard numbers, without mounting the tabs", () => {

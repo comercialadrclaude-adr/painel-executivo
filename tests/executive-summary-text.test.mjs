@@ -121,7 +121,7 @@ test("the VCG block and the money values carry the same numbers as the PDF", () 
     "*Resultado:* 171",
     "*Efetividade:* 16,0%",
     // O texto segue o PDF: Faturadas e Backlog, sem o "dos quais Social".
-    "*Venda faturável VCG:* 62 · 14 faturadas · 48 backlog",
+    "*Venda faturável VCG:* 62 · 14 faturadas · 1 social · 47 backlog",
   ]);
   // O PDF diz exatamente o mesmo (valores e quantidades).
   const html = buildSummaryReportHtml(reportData(), "t").replace(/<[^>]+>/g, " ");

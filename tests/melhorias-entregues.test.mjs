@@ -334,13 +334,26 @@ const MELHORIAS = [
     presente: () =>
       contem(
         dashboard,
-        "NON_BILLING_SUB_CATEGORIES",
         "function faturableStatus(",
         '"Consulta Cliente"',
-        // O card mostra Faturadas e Backlog, e o Backlog inclui todo o Social.
-        "Social, até serem tratadas",
+        // O card mostra Faturadas, Social (só o que o Serviço Avulso constatou) e Backlog.
+        "o que o Serviço Avulso já constatou como Social",
         "Sem base de consulta",
       ),
+  },
+  {
+    area: "Faturamento",
+    nome: "Social da venda faturável é só o que o Serviço Avulso já constatou",
+    porque:
+      "36 das 60 vendas eram classificadas como Social pelo Consulta Cliente sem nenhuma delas aparecer no Serviço Avulso — presumir Social sem prova escondia matrícula que ainda vai faturar",
+    presente: () =>
+      contem(
+        dashboard,
+        "function serviceAvulsoSocialConnectionSet(",
+        "serviceAvulsoSocialConnectionSet(serviceAvulsoRows)",
+        "Social (constatado no Serviço Avulso)",
+        "const vcgSalesSocial = vcgSalesStatus.Social;",
+      ) && !dashboard.includes("function socialConnectionSet("),
   },
   {
     area: "Faturamento",

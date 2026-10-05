@@ -32,36 +32,36 @@ O Consulta Cliente pode ficar em qualquer subpasta da pasta conectada — o
 reconhecimento é pelas colunas, não pelo caminho. O que ele precisa é estar
 **dentro** da pasta que você autorizou; um arquivo fora dela não é lido.
 
-Ele classifica as matrículas faturáveis do VCG em situações, nesta ordem de
+Ele ajuda a classificar as matrículas faturáveis do VCG em situações, nesta ordem de
 precedência (a primeira que vale é a da matrícula):
 
 ```text
-Faturada  >  Social  >  Social a tratar  >  Provisória de venda  >  Sem base de consulta  >  Ligação provisória  >  Faturável
+Social (constatado no Serviço Avulso)  >  Faturada  >  Provisória de venda  >  Sem base de consulta  >  Ligação provisória  >  Faturável
 ```
 
-- **Social a tratar**: a matrícula é Social só pela categoria da O.S. ou do
-  Cadastro. Ainda não foi tratada. Quando o Consulta Cliente confirma a
-  sub-categoria, ela passa a Social.
+- **Social**: só o que o **Serviço Avulso já constatou**. A cobrança da ligação de
+  água da matrícula traz a categoria SOCIAL ou SOCIAL ESPECIAL
+  (`serviceAvulsoSocialConnectionSet`). A sub-categoria do Consulta Cliente (SOCIAL,
+  CAD UNICO, PROJETOS, BAIXA RENDA), a categoria da O.S. e a do Cadastro **não**
+  classificam mais a matrícula como Social aqui (pedido do usuário, 05/10/2026:
+  "não vamos classificar como social as 36. Somente o que já foi constatado no
+  serviço avulso"): sem cobrança, ela fica no Backlog. A matrícula Social que já tem
+  cobrança conta só como Social, não em Faturadas.
 - **Provisória de venda**: a matrícula ainda não é real (não tem 9 dígitos
   começando em 1). Vem da venda de ligação nova e só vira matrícula de verdade
   depois da tratativa.
 - **Sem base de consulta**: a cidade daquela matrícula não está no arquivo. O
   painel não classifica o que não pode consultar.
-- **Social**: sub-categoria SOCIAL, CAD UNICO, PROJETOS ou BAIXA RENDA no
-  Consulta Cliente. Não fatura, e a isenção não depende de tratativa.
 - **Ligação provisória**: matrícula real com a ligação ainda provisória — não
   dá para saber se vai faturar antes de tratar.
 
 As situações são exclusivas e somam o total apurado no Forms + Field.
 
 **Nos cards de Venda Faturável** (aba Vendas e Implantação e aba Cadastro - VCG)
-o detalhe tem só duas linhas, que somam o número grande: **Faturadas** e
-**Backlog**. O Backlog é tudo o que ainda não faturou e **inclui todo o Social**
-(o confirmado pelo Consulta Cliente e o "Social a tratar"), até ele ser tratado; o
-card diz quantos do Backlog são Social ("inclui N Social, até serem tratadas"). Se
-depois da implantação a matrícula não faturar, é a aba de Implantações que a leva
-para Social. O PDF e o texto do resumo trazem só Faturadas e Backlog: o "dos quais
-Social" saiu do PDF a pedido (o card da tela continua dizendo quantos são Social).
+o detalhe tem três linhas, que somam o número grande: **Faturadas**, **Social**
+(o que o Serviço Avulso já constatou como Social) e **Backlog** (o que ainda não
+faturou: faturável confirmada, provisória e sem base). O Social do Consulta Cliente
+fica no Backlog. O PDF e o texto do resumo trazem as mesmas três caixinhas.
 
 **Venda × tratativa cadastral.** Os dois cards "Venda Faturável" (aba Vendas e aba
 Cadastro VCG) e o Excel das matrículas faturáveis separam o número grande em duas
@@ -73,18 +73,16 @@ continua somando o número grande inteiro.
 
 **Nenhum número fica solto.** Cada matrícula faturável, venda ou tratativa cadastral, cai
 em exatamente uma caixinha: **Faturadas** (já tem cobrança de ligação de água no Serviço
-Avulso ou no Faturamento Implantação), **Social** (confirmado pelo Consulta Cliente, ou
-Social só pela O.S./Cadastro, ainda a tratar) ou **Backlog** (o que falta faturar, sem o
-Social). Faturadas + Social + Backlog = o total de cada tipo. No card, o Social aparece
-dentro do Backlog ("Faturadas 13 · Backlog 32 (26 Social)"), como nas duas linhas de
-cima. No Excel, a coluna `Caixinha` traz isso por matrícula, junto com a prova da
-cobrança (`Cobrança — referência`, `valor` e `origem`) e, quando existe, a cobrança de
-outro serviço do Serviço Avulso (religação, corte...) que **não** é ligação de água e
-por isso não faz a matrícula faturada. A aba Conferências confere que as caixinhas
-fecham com o número grande. A Faturada vem antes do Social: a matrícula Social que já
-tem cobrança está só em Faturadas. O card de Venda Faturável olha a cobrança de
-qualquer referência, e o das implantações só até o mês selecionado — por isso as
-Faturadas dos dois não são a mesma conta (uma é venda, a outra é implantação).
+Avulso ou no Faturamento Implantação), **Social** (só o que o Serviço Avulso já constatou
+como Social) ou **Backlog** (o que falta faturar). Faturadas + Social + Backlog = o total
+de cada tipo, e o card mostra cada tipo assim: "Faturadas 14 · Social 1 · Backlog 30".
+No Excel, a coluna `Caixinha` traz isso por matrícula, junto com a prova da cobrança
+(`Cobrança — referência`, `valor` e `origem`) e, quando existe, a cobrança de outro
+serviço do Serviço Avulso (religação, corte...) que **não** é ligação de água e por isso
+não faz a matrícula faturada. A aba Conferências confere que as caixinhas fecham com o
+número grande. O card de Venda Faturável olha a cobrança de qualquer referência, e o das
+implantações só até o mês selecionado — por isso as Faturadas dos dois não são a mesma
+conta (uma é venda, a outra é implantação).
 
 ## Bases reconhecidas pelas colunas
 

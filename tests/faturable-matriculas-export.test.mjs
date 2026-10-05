@@ -48,12 +48,8 @@ async function rodar(records) {
       vcgFaturable: records.length,
       vcgFaturableConfirmed: records.filter((r) => r.status === "Faturável").length,
       vcgFaturableSocial: records.filter((r) => r.status === "Social").length,
-      vcgFaturableSocialPending:
-        records.filter((r) => r.status === "Social a tratar").length,
-      // O Backlog é tudo o que ainda não faturou e inclui todo o Social.
-      vcgFaturableSocialInBacklog:
-        records.filter((r) => r.status === "Social" || r.status === "Social a tratar").length,
-      vcgFaturableBacklog: records.filter((r) => r.status !== "Faturada").length,
+      // O Backlog é o que ainda não faturou e não é Social do Serviço Avulso.
+      vcgFaturableBacklog: records.filter((r) => r.box === "backlog").length,
       vcgFaturableProvisional: records.filter((r) => r.status === "Provisória").length,
       vcgFaturableNoLookup:
         records.filter((r) => r.status === "Sem base de consulta").length,
@@ -202,25 +198,24 @@ test("carries the real situation of each matrícula into the sheet", async () =>
   const linhas = resultado.linhas(resultado.book, "Matriculas_Faturaveis");
 
   // Encontramos matrícula que já tinha faturado ainda contando como
-  // Faturável, sem sinalização nenhuma disso. "Faturada" tira a matrícula
-  // das outras — as situações são exclusivas e somam o apurado.
+  // Faturável, sem sinalização nenhuma disso. As situações são exclusivas e
+  // somam o apurado.
   assert.equal(
     valor("Já faturada") +
+      valor("Social (constatado no Serviço Avulso)") +
       valor("Faturável confirmado") +
-      valor("Social confirmado pelo Consulta Cliente") +
-      valor("Social do cadastro — a tratar") +
       valor("Provisória — a tratar") +
       valor("Sem base de consulta"),
     valor("Apuradas no Forms + Field"),
   );
-  // O Backlog é tudo o que ainda não faturou e inclui todo o Social.
+  // O Backlog é o que ainda não faturou e o Serviço Avulso não constatou como Social.
   assert.equal(
-    valor("Backlog (inclui todo o Social)"),
-    valor("Apuradas no Forms + Field") - valor("Já faturada"),
+    valor("Backlog"),
+    valor("Apuradas no Forms + Field") - valor("Já faturada") - valor("Social (constatado no Serviço Avulso)"),
   );
   assert.equal(
-    valor("dos quais Social"),
-    valor("Social confirmado pelo Consulta Cliente") + valor("Social do cadastro — a tratar"),
+    valor("Backlog"),
+    valor("Faturável confirmado") + valor("Provisória — a tratar") + valor("Sem base de consulta"),
   );
   assert.deepEqual(
     Array.from(linhas, (l) => l.Situação),
@@ -229,10 +224,12 @@ test("carries the real situation of each matrícula into the sheet", async () =>
   // As duas colunas que sustentam a decisão viajam junto, para dar para
   // conferir sem abrir o Consulta Cliente.
   assert.equal(linhas[1]["Sub-Categoria (Consulta Cliente)"], "CAD UNICO");
-  assert.match(valor("Critério da situação"), /CAD UNICO/);
+  assert.match(valor("Critério da situação"), /SOCIAL ESPECIAL/);
+  assert.match(valor("Critério da situação"), /NÃO classifica a matrícula aqui/);
   assert.match(valor("Critério da situação"), /Já faturada/);
   assert.match(valor("Critério da situação"), /Faturamento Implantação/);
   assert.match(valor("Critério da situação"), /exclusivas e somam as apuradas/);
+  assert.match(valor("Critério da situação"), /Faturadas \+ Social \+ Backlog = total/);
 });
 
 test("says so instead of writing an empty workbook", async () => {
@@ -297,7 +294,7 @@ test("puts every matrícula in one caixinha, so no number is left loose", async 
   // Cada tipo fecha com as suas três caixinhas: Faturadas + Social + Backlog = tipo.
   for (const tipo of ["Venda", "Tratativa cadastral"]) {
     assert.equal(
-      valor(`${tipo} — Faturadas`) + valor(`${tipo} — Social`) + valor(`${tipo} — Backlog (sem o Social)`),
+      valor(`${tipo} — Faturadas`) + valor(`${tipo} — Social`) + valor(`${tipo} — Backlog`),
       valor(tipo),
       `${tipo}: as caixinhas têm de somar o tipo`,
     );
@@ -305,7 +302,7 @@ test("puts every matrícula in one caixinha, so no number is left loose", async 
     for (const [rotulo, caixinha] of [
       [`${tipo} — Faturadas`, "Faturada"],
       [`${tipo} — Social`, "Social"],
-      [`${tipo} — Backlog (sem o Social)`, "Backlog"],
+      [`${tipo} — Backlog`, "Backlog"],
     ])
       assert.equal(
         linhas.filter((l) => l.Tipo === tipo && l.Caixinha === caixinha).length,
@@ -314,7 +311,7 @@ test("puts every matrícula in one caixinha, so no number is left loose", async 
       );
   }
   assert.equal(valor("Venda — Faturadas"), 1);
-  assert.equal(valor("Venda — Backlog (sem o Social)"), 1);
+  assert.equal(valor("Venda — Backlog"), 1);
   assert.equal(valor("Tratativa cadastral — Social"), 1);
   assert.match(valor("Critério venda × tratativa cadastral"), /exatamente uma caixinha/);
 });

@@ -51,8 +51,8 @@ Antes de alterar qualquer cálculo:
 - Venda faturável: dentro das faturáveis, "Venda" é a O.S. 313001 do Field ou a
   resposta "Venda factível" do Forms, e "Tratativa cadastral" é a resposta "Lote não
   cadastrado — novo cliente" do Forms sem venda; as duas somam o total do card. Cada
-  matrícula cai em exatamente uma caixinha (Faturadas, Social ou Backlog sem o Social),
-  e o card mostra cada tipo com a sua conta, com o Social dentro do Backlog.
+  matrícula cai em exatamente uma caixinha (Faturadas, Social ou Backlog), e o card
+  mostra cada tipo com a sua conta ("Faturadas 14 · Social 1 · Backlog 30").
 - Social não entra no backlog de faturamento.
 - Backlog: finalizada, não Social, nome válido e ainda sem faturamento. A
   implantação com serviço adicional preenchido ("Serviço adicionais resposta") conta
@@ -76,11 +76,12 @@ Antes de alterar qualquer cálculo:
 - Árvore das implantações: só o desenho do usuário, com os mesmos números dos
   cards. "Com serviço adicional" não é folha (já está no Backlog de Serviços e nos
   sem cadastro da VCG). Cada número tem um "+" que abre a contagem por cidade.
-- Venda faturável do VCG: todo o Social (o do Consulta Cliente e o que só vem do
-  Cadastro/O.S.) conta no Backlog até ser tratado. Os cards mostram Faturadas e
-  Backlog (que inclui o Social); o PDF e o texto trazem só Faturadas e Backlog, sem o
-  "dos quais Social". Se depois da implantação a matrícula não faturar,
-  vira Social nas Implantações.
+- Venda faturável do VCG: Social é só o que o Serviço Avulso já constatou (a cobrança
+  da ligação de água traz a categoria SOCIAL ou SOCIAL ESPECIAL). O Social do Consulta
+  Cliente, da O.S. e do Cadastro não classifica a venda faturável: sem cobrança, fica no
+  Backlog (decisão do usuário, 05/10/2026). Os cards, o PDF e o texto mostram as três
+  caixinhas, Faturadas + Social + Backlog = total. A regra de Social das Implantações é
+  outra e não mudou.
 - Pelo VCG, quem implanta é só a equipe RIOVCGEXTIN. Outras equipes com nome de
   VCG não implantam e suas Ligações de Água não contam em nenhuma frente.
 - A mesma atividade em mais de um arquivo vale pelo arquivo modificado por último.

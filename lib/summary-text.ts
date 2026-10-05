@@ -163,7 +163,7 @@ function vcgBlock(vcg: SummaryReportData["vcg"]) {
     line("Efetividade", percent(vcg.effectiveness)),
     line(
       "Venda faturável VCG",
-      `${number(vcg.faturable)} · ${number(vcg.billed)} faturadas · ${number(vcg.backlog)} backlog`,
+      `${number(vcg.faturable)} · ${number(vcg.billed)} faturadas · ${number(vcg.social)} social · ${number(vcg.backlog)} backlog`,
     ),
   ];
 }
