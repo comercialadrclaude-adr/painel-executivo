@@ -43,7 +43,11 @@ Social  >  Faturada  >  Provisória de venda  >  Sem base de consulta  >  Ligaç
   PROJETOS ou BAIXA RENDA no Consulta Cliente, ou categoria Social da O.S. ou do
   Cadastro (`socialConnectionSet`). A isenção não depende de tratativa, e a matrícula
   Social que já tem cobrança conta só como Social, não em Faturadas. (Pedido do usuário,
-  05/10/2026, para a venda e a implantação dizerem a mesma coisa.)
+  05/10/2026, para a venda e a implantação dizerem a mesma coisa.) O card abre o Social
+  em onde ele está: implantadas no período e Social nas Implantações, implantadas mas
+  não Social lá, e fora das implantações do período. O Social do card (das 60 faturáveis)
+  e o das Implantações (das implantações do período) medem universos diferentes e não
+  precisam ser iguais; o resto não vai para o Backlog.
 - **Provisória de venda**: a matrícula ainda não é real (não tem 9 dígitos
   começando em 1). Vem da venda de ligação nova e só vira matrícula de verdade
   depois da tratativa.

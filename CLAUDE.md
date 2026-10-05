@@ -138,7 +138,8 @@ sai da máquina. O site fica hospedado na Cloudflare Workers.
   5. Ligação provisória
   6. Faturável
 
-  **Social é a mesma regra nas Vendas e nas Implantações** (pedido do usuário,
+  **Social é a mesma regra nas Vendas e nas Implantações, na intenção** (a evidência
+  tem uma diferença pequena; veja "Social da venda faturável não soma…" abaixo) (pedido do usuário,
   05/10/2026, para a venda e a implantação dizerem a mesma coisa; ele já tinha pedido
   "só o Serviço Avulso" e voltou atrás ao ver que a venda e a implantação passariam a
   dizer coisas diferentes). A matrícula Social que já tem cobrança conta só como Social,
@@ -156,9 +157,24 @@ sai da máquina. O site fica hospedado na Cloudflare Workers.
   ainda não faturou" (contagem por motivo); o Excel das faturáveis traz, por matrícula,
   `Implantação finalizada`, `Situação nas Implantações`, `Ligação instalada em` e
   `Motivo de ainda não ter faturado`. O PDF não leva os motivos.
-- **Social da venda faturável não soma com o Social das implantações**: a regra é a
-  mesma, mas são etapas diferentes (a venda vira implantação) e somar contaria duas
-  vezes.
+- **Social da venda faturável não soma com o Social das implantações, e os dois
+  números não precisam ser iguais**: são etapas diferentes (a venda vira implantação)
+  e somar contaria duas vezes. O card "Venda Faturável" conta o Social das 60
+  faturáveis, estejam elas implantadas no período ou não; a aba de Implantações só
+  conta o Social das implantações do período (de qualquer origem, não só das
+  faturáveis). Por isso o card abre o Social em partes que somam o número dele
+  (`lib/faturable-social-split.ts`, `SocialSplitNote`): implantadas no período e
+  Social lá, implantadas mas não Social lá, e fora das implantações do período; o
+  Excel traz o resumo e a coluna `Social: onde está`, e a aba Conferências confere a
+  soma. **O resto do Social não vai para o Backlog** (Social é cliente isento, não
+  fila de cobrança; o #91 fez isso e o usuário voltou atrás no #93, e em 05/10/2026
+  ele escolheu só mostrar a divisão). **A evidência de Social não é idêntica nos dois
+  lados**: a faturável (`socialConnectionSet`) olha o Consulta Cliente, o Cadastro e a
+  categoria de QUALQUER O.S. da matrícula; a implantação olha a categoria da própria
+  O.S. de implantação (o Cadastro só vale se a O.S. vem sem categoria) e o Consulta
+  Cliente. Uma matrícula pode ser Social no card e não nas Implantações (aparece na
+  divisão como "implantadas, mas não Social"). Alinhar as duas regras muda número já
+  validado: só com o usuário pedindo.
 - **Venda × tratativa cadastral** (dentro das faturáveis, nos dois cards "Venda
   Faturável" e no Excel das matrículas faturáveis): **Venda** = O.S. de venda VCG
   (313001) do Field ou resposta "Venda factível" do Forms; **Tratativa cadastral** =

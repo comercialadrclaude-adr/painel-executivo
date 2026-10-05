@@ -387,6 +387,21 @@ const MELHORIAS = [
   },
   {
     area: "Faturamento",
+    nome: "O Social do card Venda Faturável abre em onde está (implantadas no período, ou fora), sem mudar número",
+    porque:
+      "o card dizia Social 37 e as Implantações da VCG só 26, e a conta 'não fechava': os dois medem universos diferentes (as 60 faturáveis, implantadas ou não, contra as implantações do período); o usuário escolheu só mostrar a divisão, não pôr o resto no Backlog (Social é cliente isento, não fila de cobrança)",
+    presente: () =>
+      contem(
+        dashboard,
+        "<SocialSplitNote",
+        "function isSocialImplantation(",
+        "socialInImplantationByConnection",
+        '"Social: onde está"',
+        "Venda Faturável: divisão do Social",
+      ),
+  },
+  {
+    area: "Faturamento",
     nome: "Cada venda e cada tratativa cadastral cai numa caixinha: Faturadas, Social ou Backlog",
     porque:
       "o card dizia 45 vendas e 15 tratativas cadastrais sem dizer em qual caixinha estavam — o número ficava solto, e a conta das Faturadas (16) não dava para conferir contra o Serviço Avulso",

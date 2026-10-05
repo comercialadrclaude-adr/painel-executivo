@@ -71,7 +71,20 @@ async function rodar(records) {
           return conta;
         }, {}),
       ).map(([label, count]) => ({ key: label, label, count })),
+      // A divisão do Social, contada dos próprios registros (a coluna
+      // `socialPlace` de cada Social).
+      vcgFaturableSocialSplit: {
+        implantedAndSocial: records.filter((r) => r.socialPlace === "implantedAndSocial").length,
+        implantedNotSocial: records.filter((r) => r.socialPlace === "implantedNotSocial").length,
+        outside: records.filter((r) => r.socialPlace === "outside").length,
+      },
       exportData: { vcgFaturableRecords: records },
+    },
+    // Os rótulos da divisão do Social (vêm de lib/faturable-social-split.ts).
+    SOCIAL_PLACE_LABEL: {
+      implantedAndSocial: "Implantada no período e Social nas Implantações",
+      implantedNotSocial: "Implantada no período, mas não Social nas Implantações",
+      outside: "Fora das implantações do período",
     },
     month: "2026-09",
     city: "all",
@@ -118,7 +131,7 @@ const REGISTROS = [
   { key: "2026-09|MAT|102", connection: "102", source: "Só Field", month: "2026-09",
     status: "Social", box: "social", kind: "Tratativa cadastral", consultaSubCategory: "CAD UNICO",
     consultaConnectionStatus: "ATIVA", billingReference: "", billingValue: 0,
-    billingSource: "", otherCharges: "",
+    billingSource: "", otherCharges: "", socialPlace: "outside",
     date: new Date(2026, 8, 4), city: "Miracema", team: "RIOVCGVENIN-001" },
   { key: "2026-09|MAT|103", connection: "103", source: "Nas duas fontes", month: "2026-09",
     status: "Provisória", box: "backlog", kind: "Venda", consultaSubCategory: "", consultaConnectionStatus: "",
@@ -176,6 +189,30 @@ test("records a split that adds up to the total", async () => {
   assert.match(valor("Critério"), /conta uma vez/);
   assert.match(valor("Critério"), /mês \+ matrícula/);
   assert.match(valor("Critério"), /exclusivas entre si e somam o total/);
+});
+
+test("opens the Social in where it is, in the Resumo and in a column of the detail", async () => {
+  const resultado = await rodar(REGISTROS);
+  const resumo = resultado.linhas(resultado.book, "Resumo");
+  const valor = (i) => resumo.find((l) => l.Indicador === i)?.Valor;
+  const linhas = resultado.linhas(resultado.book, "Matriculas_Faturaveis");
+
+  // As três partes somam o Social do Resumo; nenhuma matrícula vai para o Backlog.
+  const partes =
+    valor("Social — Implantada no período e Social nas Implantações") +
+    valor("Social — Implantada no período, mas não Social nas Implantações") +
+    valor("Social — Fora das implantações do período");
+  assert.equal(partes, valor("Social (Consulta Cliente, O.S. ou Cadastro)"));
+  assert.equal(valor("Social — Fora das implantações do período"), 1);
+  // Só a caixinha Social tem a coluna preenchida; filtrá-la devolve o número do Resumo.
+  assert.deepEqual(
+    Array.from(linhas, (l) => l["Social: onde está"] ?? ""),
+    ["", "Fora das implantações do período", ""],
+  );
+  assert.equal(
+    linhas.filter((l) => l["Social: onde está"] === "Fora das implantações do período").length,
+    valor("Social — Fora das implantações do período"),
+  );
 });
 
 test("lets the detail sheet be filtered back to each Resumo number", async () => {

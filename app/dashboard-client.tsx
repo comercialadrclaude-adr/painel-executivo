@@ -80,6 +80,12 @@ import {
 } from "@/lib/daily-matrix";
 import { ImplantationTreeView } from "@/components/implantation-tree";
 import { buildImplantationTree } from "@/lib/implantation-tree";
+import {
+  SOCIAL_PLACE_LABEL,
+  socialPlace,
+  splitSocialFaturables,
+  type SocialSplit,
+} from "@/lib/faturable-social-split";
 import { groupTermsByServiceFront, termFrontForTeam } from "@/lib/service-fronts";
 import {
   buildSummaryReportHtml,
@@ -2555,11 +2561,7 @@ function countImplantationSituations(
     billed: count((record) => record.status === "Faturada" && !record.social),
     // O status "Não faturada — Social" já diz que é Social, mesmo numa coorte
     // guardada antes do campo `social`; a Social que faturou vem da marca.
-    social: count(
-      (record) =>
-        record.status === "Não faturada — Social" ||
-        (record.status === "Faturada" && record.social),
-    ),
+    social: count(isSocialImplantation),
     // Todas as que têm cobrança lançada, Social ou não: a base do ticket médio,
     // que divide o valor faturado (de todas elas) por quantas são.
     charged: count((record) => record.status === "Faturada"),
@@ -2663,6 +2665,16 @@ function billedReconciliationText(rec: BilledReconciliation) {
   if (rec.others)
     parts.push(`− ${n(rec.others)} sem implantação faturada no painel`);
   return `${parts.join(" ")} = ${n(rec.billed)} Faturadas`;
+}
+// A implantação que a aba de Implantações conta como Social: "Não faturada —
+// Social", ou Faturada com a marca Social (a Social que faturou conta só aqui).
+function isSocialImplantation(
+  record: Pick<RealizedImplantationRecord, "status" | "social">,
+) {
+  return (
+    record.status === "Não faturada — Social" ||
+    (record.status === "Faturada" && record.social)
+  );
 }
 function isNonBillableConnection(value: unknown) {
   const status = norm(value);
@@ -3939,6 +3951,29 @@ function FaturableKinds({ kinds }: { kinds: FaturableKindBoxes }) {
         Forms, sem venda.
       </p>
     </div>
+  );
+}
+// Onde estão as faturáveis Social: o Social do card conta as faturáveis estejam
+// elas implantadas no período ou não, e o das Implantações só as implantações do
+// período. A nota abre o Social do card nessas partes, que somam o número dele.
+function SocialSplitNote({
+  split,
+  periodLabel,
+}: {
+  split: SocialSplit;
+  periodLabel: string;
+}) {
+  if (!split.total) return null;
+  return (
+    <p className="text-[11px] leading-snug text-slate-500" data-social-split>
+      Das {brNumber(split.total)} Social: {brNumber(split.implantedAndSocial)}{" "}
+      implantadas em {periodLabel} e Social nas Implantações ·{" "}
+      {brNumber(split.outside)} fora das implantações de {periodLabel}
+      {split.implantedNotSocial
+        ? ` · ${brNumber(split.implantedNotSocial)} implantadas, mas não Social nas Implantações`
+        : ""}
+      .
+    </p>
   );
 }
 // Por que o Backlog da venda faturável ainda não faturou: a implantação (Ligação
@@ -6581,6 +6616,29 @@ export default function DashboardClient() {
     const implantationSituationByConnection = new Map<string, string>(
       realizedBillingRecords.map((record) => [record.connection, record.status]),
     );
+    // Onde estão as faturáveis Social: as implantadas no período (e se a
+    // Implantação também as conta como Social) e as que estão fora delas. Só
+    // divide o Social dos cards; nenhum número deles muda.
+    const socialInImplantationByConnection = new Map<string, boolean>();
+    realizedBillingRecords.forEach((record) =>
+      socialInImplantationByConnection.set(
+        record.connection,
+        (socialInImplantationByConnection.get(record.connection) ?? false) ||
+          isSocialImplantation(record),
+      ),
+    );
+    const vcgSalesSocialSplit = splitSocialFaturables(
+      vcgSalesItems
+        .filter((item) => faturableBox(item.status) === "social")
+        .map((item) => connectionOfKey(item.key)),
+      socialInImplantationByConnection,
+    );
+    const vcgFaturableSocialSplit = splitSocialFaturables(
+      vcgFaturableRecords
+        .filter((record) => record.box === "social")
+        .map((record) => record.connection),
+      socialInImplantationByConnection,
+    );
     const backlogReasonOf = (connection: string, saleMonth: string) =>
       backlogReason({
         saleMonth,
@@ -6603,6 +6661,11 @@ export default function DashboardClient() {
         implantationFinalizedAt: implantation?.finalizedAt ?? null,
         implantationSituation:
           implantationSituationByConnection.get(record.connection) ?? "",
+        // Só a caixinha Social: onde ela está em relação às Implantações do período.
+        socialPlace:
+          record.box === "social"
+            ? socialPlace(record.connection, socialInImplantationByConnection)
+            : null,
         // O motivo só existe para o Backlog; as outras caixinhas dizem o porquê
         // pela própria situação.
         reason:
@@ -7835,6 +7898,26 @@ export default function DashboardClient() {
           "Card da aba Vendas: Faturadas + Social + Backlog de cada tipo somam o número grande",
       },
       {
+        indicator: "Venda Faturável: divisão do Social",
+        displayed: vcgSalesSocial,
+        recalculated:
+          vcgSalesSocialSplit.implantedAndSocial +
+          vcgSalesSocialSplit.implantedNotSocial +
+          vcgSalesSocialSplit.outside,
+        criterion:
+          "Card da aba Vendas: o Social = implantadas no período e Social lá + implantadas e não Social lá + fora das implantações do período",
+      },
+      {
+        indicator: "Venda Faturável (Cadastro VCG): divisão do Social",
+        displayed: vcgFaturableSocial,
+        recalculated:
+          vcgFaturableSocialSplit.implantedAndSocial +
+          vcgFaturableSocialSplit.implantedNotSocial +
+          vcgFaturableSocialSplit.outside,
+        criterion:
+          "Card da aba Cadastro VCG: o Social = implantadas no período e Social lá + implantadas e não Social lá + fora das implantações do período",
+      },
+      {
         indicator: "Venda Faturável (Cadastro VCG): Faturadas + Social + Backlog",
         displayed: vcgFaturable,
         recalculated:
@@ -8049,6 +8132,8 @@ export default function DashboardClient() {
       vcgSalesKindBoxes,
       vcgFaturableBacklogReasons,
       vcgSalesBacklogReasons,
+      vcgFaturableSocialSplit,
+      vcgSalesSocialSplit,
       vcgFaturableBacklog,
       vcgSalesBacklog,
       vcgSalesSocial,
@@ -9288,6 +9373,18 @@ export default function DashboardClient() {
             Valor: model.vcgFaturableSocial,
           },
           {
+            Indicador: `Social — ${SOCIAL_PLACE_LABEL.implantedAndSocial}`,
+            Valor: model.vcgFaturableSocialSplit.implantedAndSocial,
+          },
+          {
+            Indicador: `Social — ${SOCIAL_PLACE_LABEL.implantedNotSocial}`,
+            Valor: model.vcgFaturableSocialSplit.implantedNotSocial,
+          },
+          {
+            Indicador: `Social — ${SOCIAL_PLACE_LABEL.outside}`,
+            Valor: model.vcgFaturableSocialSplit.outside,
+          },
+          {
             Indicador: "Backlog",
             Valor: model.vcgFaturableBacklog,
           },
@@ -9375,6 +9472,9 @@ export default function DashboardClient() {
           "Implantação finalizada": record.implantationFinalizedAt ? "Sim" : "Não",
           "Data da implantação finalizada": record.implantationFinalizedAt,
           "Situação nas Implantações": record.implantationSituation,
+          "Social: onde está": record.socialPlace
+            ? SOCIAL_PLACE_LABEL[record.socialPlace]
+            : "",
           "Ligação instalada em (Consulta Cliente)": record.consultaInstalledAt,
           "Motivo de ainda não ter faturado": record.reason
             ? record.reason.detail
@@ -11091,6 +11191,10 @@ export default function DashboardClient() {
                       <p className="text-[11px] leading-snug text-slate-500">
                         Social: a mesma regra das Implantações (Consulta Cliente, O.S. ou Cadastro).
                       </p>
+                      <SocialSplitNote
+                        split={model.vcgSalesSocialSplit}
+                        periodLabel={periodLabel}
+                      />
                       <FaturableKinds kinds={model.vcgSalesKindBoxes} />
                       <FaturableBacklogReasons
                         reasons={model.vcgSalesBacklogReasons}
@@ -13607,6 +13711,10 @@ export default function DashboardClient() {
                       <p className="text-[11px] leading-snug text-slate-500">
                         Social: a mesma regra das Implantações (Consulta Cliente, O.S. ou Cadastro).
                       </p>
+                      <SocialSplitNote
+                        split={model.vcgFaturableSocialSplit}
+                        periodLabel={periodLabel}
+                      />
                       <FaturableKinds kinds={model.vcgFaturableKindBoxes} />
                       <FaturableBacklogReasons
                         reasons={model.vcgFaturableBacklogReasons}

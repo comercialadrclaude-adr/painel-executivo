@@ -79,7 +79,10 @@ Antes de alterar qualquer cálculo:
 - Venda faturável do VCG: Social é a mesma regra das Implantações (Consulta Cliente, O.S.
   ou Cadastro; decisão do usuário, 05/10/2026, para as árvores baterem). A Social que já
   faturou conta só como Social. Os cards, o PDF e o texto mostram as três caixinhas,
-  Faturadas + Social + Backlog = total.
+  Faturadas + Social + Backlog = total. O card abre o Social em onde ele está (implantadas
+  no período e Social lá, implantadas mas não Social lá, fora das implantações do período;
+  decisão do usuário, 05/10/2026): o Social do card e o das Implantações são universos
+  diferentes, e o resto do Social não vai para o Backlog.
 - Aba Árvore: só a árvore das implantações. A árvore das vendas foi retirada por enquanto
   (pedido do usuário, 05/10/2026), até a árvore dos faturáveis ser estruturada da forma
   correta; não recrie sem ele pedir. A venda do Comercial tem matrícula provisória e não
