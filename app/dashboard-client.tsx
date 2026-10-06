@@ -75,6 +75,7 @@ import {
   buildDailyMatrix,
   goalPerBusinessDay,
   heatColor,
+  MATRIX_PALETTE,
   NON_BUSINESS_COLORS,
   type DailyMatrixInput,
 } from "@/lib/daily-matrix";
@@ -4128,37 +4129,42 @@ function DailyGoalMatrix({ chart }: { chart: DailyMatrixInput }) {
   const bands = buildDailyMatrix(chart);
   const summary = goalPerBusinessDay(chart);
   const red = NON_BUSINESS_COLORS;
+  // A matriz inteira tem uma cor só, a do indicador, em tons suaves.
+  const palette = MATRIX_PALETTE[chart.indicator] ?? MATRIX_PALETTE.sales;
   const frontCell =
     "h-7 min-w-[30px] rounded text-center text-[11px] font-semibold tabular-nums";
   const labelCell =
     "sticky left-0 z-10 bg-white py-0.5 pr-2 text-left text-xs font-semibold whitespace-nowrap text-slate-800";
   return (
     <div className="space-y-3">
-      <div className="rounded-lg border border-sky-200 bg-sky-50/60 px-3 py-2 text-xs leading-relaxed text-slate-700">
+      <div
+        className="rounded-lg border px-3 py-2 text-xs leading-relaxed text-slate-700"
+        style={{ borderColor: palette.ring, background: palette.tint }}
+      >
         {summary ? (
           <>
             <p>
               Meta de {chart.goalMonthLabel}:{" "}
-              <b className="text-[#0B3B66]">{brNumber(summary.monthGoal)}</b> ÷{" "}
-              <b className="text-[#0B3B66]">
+              <b style={{ color: palette.ink }}>{brNumber(summary.monthGoal)}</b> ÷{" "}
+              <b style={{ color: palette.ink }}>
                 {brNumber(summary.businessDays)} dias úteis
               </b>{" "}
               = cada dia útil precisa render{" "}
-              <b className="text-sm text-[#0B3B66]">
+              <b className="text-sm" style={{ color: palette.ink }}>
                 {brDecimal(summary.total)}
               </b>
               .
             </p>
             <p className="mt-0.5">
               Por frente:{" "}
-              <b className="text-[#146B88]">
+              <b style={{ color: palette.ink }}>
                 {chart.servicesLabel}{" "}
                 {summary.services !== null
                   ? brDecimal(summary.services)
                   : "sem meta"}
               </b>{" "}
               ·{" "}
-              <b className="text-emerald-700">
+              <b style={{ color: palette.ink }}>
                 {chart.vcgLabel}{" "}
                 {summary.vcg !== null ? brDecimal(summary.vcg) : "sem meta"}
               </b>
@@ -4215,8 +4221,8 @@ function DailyGoalMatrix({ chart }: { chart: DailyMatrixInput }) {
               <tbody>
                 {(
                   [
-                    ["services", chart.servicesLabel, "#146B88"],
-                    ["vcg", chart.vcgLabel, "#10B981"],
+                    ["services", chart.servicesLabel, palette.accent],
+                    ["vcg", chart.vcgLabel, palette.accent],
                   ] as const
                 ).map(([key, label, color]) => (
                   <tr key={key}>
@@ -4229,7 +4235,7 @@ function DailyGoalMatrix({ chart }: { chart: DailyMatrixInput }) {
                     </th>
                     {band.columns.map((column) => {
                       const heat = heatColor(
-                        key,
+                        chart.indicator,
                         column[key],
                         band.max[key],
                       );
@@ -8059,12 +8065,14 @@ export default function DashboardClient() {
     // com serviço, a meta diária de cada frente e a meta do mês com os dias
     // úteis dele, para mostrar quanto é preciso entregar por dia útil.
     const dailyChart = (
+      indicator: DailyMatrixInput["indicator"],
       servicesLabel: string,
       vcgLabel: string,
       days: DailyMatrixInput["days"],
       goals: FrontDailyGoals,
       monthGoal: number | null,
     ): DailyMatrixInput => ({
+      indicator,
       servicesLabel,
       vcgLabel,
       days,
@@ -8076,6 +8084,7 @@ export default function DashboardClient() {
     });
     const dailyCharts = {
       sales: dailyChart(
+        "sales",
         "Comercial",
         "Faturável",
         salesDailyProduction,
@@ -8083,6 +8092,7 @@ export default function DashboardClient() {
         goalReferenceTotals.venda,
       ),
       implantation: dailyChart(
+        "implantation",
         "Serviços",
         "VCG",
         implantationDailyProduction,
@@ -8090,6 +8100,7 @@ export default function DashboardClient() {
         goalReferenceTotals.implantacao,
       ),
       terms: dailyChart(
+        "terms",
         "Serviços",
         "VCG",
         termDailyProduction,
@@ -8497,7 +8508,7 @@ export default function DashboardClient() {
       resumo: "Resumo executivo",
       insights: "Insights e oportunidades",
       vendas: "Vendas e Implantação",
-      arvore: "Árvore das implantações",
+      arvore: "Árvore",
       termos: "Termos",
       vcg: "Cadastro - VCG",
       auditoria: "Auditoria",
@@ -10501,7 +10512,7 @@ export default function DashboardClient() {
                   className={DASHBOARD_TAB_CLASS}
                 >
                   <Network />
-                  Árvore das implantações
+                  Árvore
                 </TabsTrigger>
                 <TabsTrigger
                   value="termos"

@@ -41,7 +41,8 @@ export const loadSummaryReport = () => load("./summary-report");
 export const loadSummaryText = () => load("./summary-text");
 
 // A produção por dia de um serviço, com a meta do mês e os dias úteis dele.
-export const chart = (servicesLabel, vcgLabel, days, goals, monthGoal) => ({
+export const chart = (indicator, servicesLabel, vcgLabel, days, goals, monthGoal) => ({
+  indicator,
   servicesLabel,
   vcgLabel,
   days,
@@ -68,6 +69,7 @@ export function reportData(overrides = {}) {
       // set/26: 01/09 é terça, 05/09 sábado, 06/09 domingo, 07/09 segunda.
       // Meta de venda VCG zero no Metas.xlsx: só a meta do Comercial.
       sales: chart(
+        "sales",
         "Comercial",
         "Faturável",
         [
@@ -80,6 +82,7 @@ export function reportData(overrides = {}) {
       // Sábado 05/09 com serviço executado entra, em vermelho e sem meta;
       // domingo 06/09 sem serviço nem aparece.
       implantation: chart(
+        "implantation",
         "Serviços",
         "VCG",
         [
@@ -92,7 +95,7 @@ export function reportData(overrides = {}) {
         543,
       ),
       // Planilha só com a meta total do indicador, e nenhum termo no período.
-      terms: chart("Serviços", "VCG", [], { services: null, vcg: null, total: 354 / 22 }, 354),
+      terms: chart("terms", "Serviços", "VCG", [], { services: null, vcg: null, total: 354 / 22 }, 354),
     },
     billing: {
       implantationValue: 204061.9,

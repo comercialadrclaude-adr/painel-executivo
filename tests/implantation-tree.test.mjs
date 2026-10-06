@@ -322,7 +322,10 @@ test("the dashboard has the Árvore tab, fed by the numbers of the Implantação
     /const implantationTreeCities = \[\s*\.\.\.new Set\(realizedBillingRecords\.map\(\(record\) => record\.city\)\),\s*\]\.map\(\(city\) => \{[\s\S]*?\.\.\.countImplantationSituations\(items\)/,
   );
   assert.match(dashboard, /<ImplantationTreeView tree=\{model\.implantationTree\} \/>/);
-  assert.match(dashboard, /arvore: "Árvore das implantações"/);
+  // O nome da aba é só "Árvore": ela tem a das implantações e a dos termos.
+  assert.match(dashboard, /arvore: "Árvore"/);
+  assert.match(dashboard, /<Network \/>\s*Árvore\s*<\/TabsTrigger>/);
+  assert.doesNotMatch(dashboard, /<Network \/>\s*Árvore das implantações/);
   // Seis abas cabem na faixa de navegação.
   assert.match(dashboard, /sm:grid-cols-3 lg:grid-cols-6/);
 });

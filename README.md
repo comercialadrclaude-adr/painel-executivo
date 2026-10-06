@@ -255,7 +255,7 @@ implantação com a definitiva, então não se cruzam; só a faturável, que vem
 Forms/Field com a matrícula real, cruza. A tentativa só das faturáveis está no PR #95
 (fechado, não mesclado).
 
-### Aba "Árvore das implantações"
+### Árvore das implantações (na aba "Árvore")
 
 Mostra, como no desenho que o time montou, **LNA** (as ligações de água
 implantadas no período) → **Serviços** e **VCG** → a situação de cada matrícula:
@@ -597,10 +597,14 @@ faz o faturável passar a ter duas cidades — e a dedução automática de cida
 - **Produção diária por frente**: matriz com os **dias nas colunas** e uma linha
   para cada frente (Serviços e VCG; Comercial e Faturável em Vendas), no mesmo
   quadro, com o Total de cada linha e o **Total do dia**. A cor da célula é a
-  intensidade da produção do dia, na escala da própria linha (azul para
-  Comercial/Serviços, verde para VCG/Faturável). Vendas e Implantação usam a
-  mesma matriz — antes eram gráficos de colunas. O modelo é um só
-  (`lib/daily-matrix.ts`), usado pelo painel e pelo PDF.
+  intensidade da produção do dia, na escala da própria linha; **cada matriz tem
+  uma cor só, a do indicador** (azul em Vendas, verde em Implantações e
+  azul-turquesa em Termos, as cores de destaque dos cards de meta), em **tons
+  suaves** (do bem claro a um tom médio, com a tinta escura da mesma cor nos
+  números; pedido do usuário em 06/10/2026, para ficar menos agressivo ao olhar).
+  Vendas, Implantação e Termos usam a mesma matriz — antes eram gráficos de
+  colunas. O modelo é um só (`lib/daily-matrix.ts`, com as cores em
+  `MATRIX_PALETTE`), usado pelo painel e pelo PDF.
   - **Só entram datas com serviço executado.** Dia sem produção não vira coluna.
   - **Dia não útil** (sábado e domingo) aparece **em vermelho** — só os números e
     as letras da data (o dia e a inicial do dia da semana), sem fundo — e **não

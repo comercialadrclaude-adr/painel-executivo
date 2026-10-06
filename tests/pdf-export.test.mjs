@@ -106,10 +106,16 @@ test("draws the daily production as a matrix: days in columns, one row per front
   assert.equal((vendas.match(/<table class="mx">/g) ?? []).length, 1);
   assert.doesNotMatch(vendas, /daily-table|daily-grid/);
   // Cor da célula = intensidade da produção, na escala da própria linha: o
-  // maior valor da linha (12 do Comercial; 10 de Serviços) é o passo mais escuro.
-  assert.match(vendas, /<td class="c" style="background:#0d366b;color:#ffffff">12<\/td>/);
-  assert.match(implantacoes, /<td class="c" style="background:#0d366b;color:#ffffff">10<\/td>/);
-  assert.match(implantacoes, /<td class="c" style="background:#064e3b;color:#ffffff">7<\/td>/);
+  // maior valor da linha (12 do Comercial; 10 de Serviços) é o passo mais forte
+  // da escala. A matriz tem UMA cor só, a do indicador (azul em Vendas, verde em
+  // Implantações), em tons suaves e com a tinta escura da mesma cor.
+  assert.match(vendas, /<td class="c" style="background:#699cca;color:#122c45">12<\/td>/);
+  assert.match(implantacoes, /<td class="c" style="background:#69ab86;color:#113521">10<\/td>/);
+  assert.match(implantacoes, /<td class="c" style="background:#69ab86;color:#113521">7<\/td>/);
+  // As duas linhas da matriz usam a mesma cor (monocromática): nenhuma célula de
+  // Vendas sai verde e nenhuma de Implantações sai azul.
+  assert.doesNotMatch(vendas, /#69ab86|#2E8B57/);
+  assert.doesNotMatch(implantacoes, /#699cca|#2F75B5/);
 });
 
 test("shows only dates with service, and marks the non-business days in red, without goal", () => {
@@ -171,7 +177,7 @@ test("says at the top how much each business day must deliver to reach the month
     /24,7 por dia útil Meta de set\/26: 543 ÷ 22 dias úteis Serviços 13,6 VCG 11,0/,
   );
   // A faixa fica ao lado do título da parte, no topo.
-  assert.match(partOf(html, "Vendas por dia"), /^<h3>Vendas por dia<\/h3><div class="goal-banner">/);
+  assert.match(partOf(html, "Vendas por dia"), /^<h3>Vendas por dia<\/h3><div class="goal-banner"/);
   // Termos: sem dia com serviço no período, a matriz dá lugar ao aviso — e a
   // meta por dia útil continua lá (354 ÷ 22 = 16,1).
   const termos = textOf(partOf(html, "Termos aplicados por dia"));

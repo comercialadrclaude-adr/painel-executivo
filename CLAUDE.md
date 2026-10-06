@@ -40,7 +40,8 @@ sai da máquina. O site fica hospedado na Cloudflare Workers.
   **prévia feita com a planilha exportada não é a tela do usuário** (os números diferem:
   o Social vem do Consulta Cliente, que a planilha não traz). A tentativa só das
   faturáveis ficou no PR #95 (fechado, não mesclado, `claude/beautiful-wozniak-pbzwxd`).
-- **Aba "Árvore das implantações"**: LNA → Serviços/VCG → situações, com os
+- **Aba "Árvore"** (o nome é só esse: ela tem a das implantações e a dos termos; pedido do
+  usuário em 06/10/2026): a árvore das implantações é LNA → Serviços/VCG → situações, com os
   números reais do painel (`lib/implantation-tree.ts` monta, e
   `components/implantation-tree.tsx` desenha). **Só o desenho do usuário**: nomes
   e números, sem percentuais e **sem "Com serviço adicional"** — essas
@@ -245,6 +246,14 @@ sai da máquina. O site fica hospedado na Cloudflare Workers.
 - **Meta diária** = meta do mês da frente ÷ dias úteis do mês (segunda a
   sexta). Há uma linha por frente (Comercial/Serviços e VCG). A frente sem
   meta fica sem linha.
+- **Cores das matrizes "por dia"** (painel e PDF; pedido do usuário, 06/10/2026, "menos
+  agressivo ao olhar"): **cada matriz tem uma cor só, a do indicador** (Vendas azul,
+  Implantações verde, Termos azul-turquesa: as cores de destaque dos cards de meta, `goalCardAccent`),
+  em **tons suaves** de sete passos do bem claro a um tom médio, com a tinta escura da
+  mesma cor nos números (`MATRIX_PALETTE` e `heatColor`, em `lib/daily-matrix.ts`, valem
+  para o painel e para o PDF). Nada de azul-marinho nem verde-floresta, e as duas linhas
+  de uma matriz (Comercial/Faturável, Serviços/VCG) usam a mesma cor. Contraste mínimo 4,5
+  entre o tom e a tinta (um teste confere).
 - **Produção por dia** (painel e PDF): matriz com os dias nas colunas. Só
   entram datas com serviço executado. **Sábado e domingo ficam em vermelho —
   só os números e as letras da data, sem fundo — e não têm meta**; a meta só

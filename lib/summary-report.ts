@@ -10,6 +10,7 @@ import {
   buildDailyMatrix,
   goalPerBusinessDay,
   heatColor,
+  MATRIX_PALETTE,
   type DailyMatrixGoals,
   type DailyMatrixInput,
 } from "./daily-matrix";
@@ -166,21 +167,19 @@ function goalBanner(chart: SummaryDailyChart) {
   const goal = goalPerBusinessDay(chart);
   if (!goal)
     return `<p class="goal-none">Sem meta no Metas.xlsx para ${escapeHtml(chart.goalMonthLabel)}.</p>`;
+  const palette = MATRIX_PALETTE[chart.indicator] ?? MATRIX_PALETTE.sales;
   const front = (label: string, value: number | null, color: string) =>
     `<span><i style="background:${color}"></i>${escapeHtml(label)} <b>${
       value === null ? "sem meta" : escapeHtml(decimal(value))
     }</b></span>`;
-  return `<div class="goal-banner"><strong>${escapeHtml(decimal(goal.total))}</strong><span class="what">por dia útil<small>Meta de ${escapeHtml(
+  return `<div class="goal-banner" style="border-color:${palette.ring};background:${palette.tint}"><strong style="color:${palette.ink}">${escapeHtml(decimal(goal.total))}</strong><span class="what">por dia útil<small>Meta de ${escapeHtml(
     chart.goalMonthLabel,
   )}: ${escapeHtml(number(goal.monthGoal))} ÷ ${escapeHtml(number(goal.businessDays))} dias úteis</small></span><span class="fronts">${front(
     chart.servicesLabel,
     goal.services,
-    SERVICES_INK,
-  )}${front(chart.vcgLabel, goal.vcg, VCG_INK)}</span></div>`;
+    palette.accent,
+  )}${front(chart.vcgLabel, goal.vcg, palette.accent)}</span></div>`;
 }
-
-const SERVICES_INK = "#146B88";
-const VCG_INK = "#10B981";
 
 // A produção por dia em matriz: os dias nas colunas e uma linha para cada
 // frente, no mesmo quadro. Só entram datas com serviço executado; sábado e
@@ -202,10 +201,11 @@ function dailyMatrix(title: string, chart: SummaryDailyChart) {
           )}</i></th>`,
       )
       .join("");
-    const frontRow = (key: "services" | "vcg", label: string, ink: string) =>
-      `<tr><th class="lab"><i style="background:${ink}"></i>${escapeHtml(label)}</th>${columns
+    const dot = (MATRIX_PALETTE[chart.indicator] ?? MATRIX_PALETTE.sales).accent;
+    const frontRow = (key: "services" | "vcg", label: string) =>
+      `<tr><th class="lab"><i style="background:${dot}"></i>${escapeHtml(label)}</th>${columns
         .map((column) => {
-          const heat = heatColor(key, column[key], band.max[key]);
+          const heat = heatColor(chart.indicator, column[key], band.max[key]);
           const style = heat
             ? ` style="background:${heat.background};color:${heat.color}"`
             : "";
@@ -223,8 +223,8 @@ function dailyMatrix(title: string, chart: SummaryDailyChart) {
     // Entre a produção e o que a compara (o total do dia e a meta) vai um
     // respiro, para as duas partes não se misturarem.
     const rows = [
-      frontRow("services", chart.servicesLabel, SERVICES_INK),
-      frontRow("vcg", chart.vcgLabel, VCG_INK),
+      frontRow("services", chart.servicesLabel),
+      frontRow("vcg", chart.vcgLabel),
       `<tr class="gap"><td colspan="${columns.length + 2}"></td></tr>`,
       plainRow(
         "Total do dia",
