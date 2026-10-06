@@ -23,7 +23,6 @@ const { buildDailyMatrix, goalPerBusinessDay, heatColor, isBusinessDay, monthSho
 const plain = (value) => JSON.parse(JSON.stringify(value));
 
 const input = (overrides = {}) => ({
-  indicator: "implantation",
   servicesLabel: "Serviços",
   vcgLabel: "VCG",
   days: [],
@@ -137,26 +136,30 @@ test("says how much each business day must deliver to reach the monthly goal", (
   assert.equal(goalPerBusinessDay(input({ businessDays: 0 })), null);
 });
 
-test("shades each cell by its production, in the scale of its own row, in the one color of the indicator", () => {
+test("shades each cell by its production, in the scale of its own row: light blue for the first row, light green for the second", () => {
   // Sem produção não tem cor; o maior valor da linha é o tom mais forte da escala.
-  assert.equal(heatColor("sales", 0, 22), null);
-  assert.equal(heatColor("terms", 3, 0), null);
-  for (const indicator of ["sales", "implantation", "terms"]) {
-    const palette = MATRIX_PALETTE[indicator];
-    const fraco = heatColor(indicator, 1, 22);
-    const forte = heatColor(indicator, 22, 22);
-    assert.equal(forte.background, palette.ramp[6], indicator);
-    assert.equal(fraco.background, palette.ramp[0], indicator);
+  assert.equal(heatColor("services", 0, 22), null);
+  assert.equal(heatColor("vcg", 3, 0), null);
+  for (const front of ["services", "vcg"]) {
+    const palette = MATRIX_PALETTE[front];
+    const fraco = heatColor(front, 1, 22);
+    const forte = heatColor(front, 22, 22);
+    assert.equal(forte.background, palette.ramp[6], front);
+    assert.equal(fraco.background, palette.ramp[0], front);
     assert.notEqual(fraco.background, forte.background);
     // Os números levam a tinta escura da mesma cor em todos os tons.
     assert.equal(fraco.color, palette.ink);
     assert.equal(forte.color, palette.ink);
     // Escalas independentes por linha: 5 de 5 é tão forte quanto 9 de 9.
-    assert.equal(heatColor(indicator, 5, 5).background, heatColor(indicator, 9, 9).background);
+    assert.equal(heatColor(front, 5, 5).background, heatColor(front, 9, 9).background);
   }
-  // Cada indicador tem a sua cor.
-  const fortes = ["sales", "implantation", "terms"].map((i) => heatColor(i, 4, 4).background);
-  assert.equal(new Set(fortes).size, 3);
+  // Duas cores, uma por linha: a primeira é azul e a segunda é verde (o canal
+  // dominante de cada tom diz a cor).
+  const [rS, gS, bS] = [1, 3, 5].map((i) => parseInt(heatColor("services", 22, 22).background.slice(i, i + 2), 16));
+  const [rV, gV, bV] = [1, 3, 5].map((i) => parseInt(heatColor("vcg", 22, 22).background.slice(i, i + 2), 16));
+  assert.ok(bS > gS && gS > rS, "a primeira linha é azul");
+  assert.ok(gV > bV && gV > rV, "a segunda linha é verde");
+  assert.notEqual(MATRIX_PALETTE.services.ramp[6], MATRIX_PALETTE.vcg.ramp[6]);
 });
 
 // A luminância e o contraste (WCAG) de duas cores #rrggbb.
@@ -172,54 +175,52 @@ const contrast = (a, b) => {
   return (claro + 0.05) / (escuro + 0.05);
 };
 
-test("the matrix colors are soft: light tones of ONE color per indicator, with readable numbers", () => {
-  for (const [indicator, palette] of Object.entries(MATRIX_PALETTE)) {
-    assert.equal(palette.ramp.length, 7, indicator);
+test("the matrix colors are soft: light tones of one color per row, with readable numbers", () => {
+  for (const [front, palette] of Object.entries(MATRIX_PALETTE)) {
+    assert.equal(palette.ramp.length, 7, front);
     // Do mais claro ao mais forte, sempre ficando claro: nada de azul-marinho nem
-    // de verde-floresta (o tom mais forte ainda é um tom médio).
+    // de verde-floresta (o tom mais forte ainda é um tom claro-médio).
     const luminancias = Array.from(palette.ramp, luminance);
-    assert.deepEqual([...luminancias].sort((a, b) => b - a), luminancias, `${indicator}: do claro ao forte`);
-    assert.ok(luminancias[6] >= 0.25, `${indicator}: o tom mais forte é suave (${luminancias[6].toFixed(2)})`);
+    assert.deepEqual([...luminancias].sort((a, b) => b - a), luminancias, `${front}: do claro ao forte`);
+    assert.ok(luminancias[0] >= 0.8, `${front}: o tom mais fraco é bem claro (${luminancias[0].toFixed(2)})`);
+    assert.ok(luminancias[6] >= 0.35, `${front}: o tom mais forte ainda é claro (${luminancias[6].toFixed(2)})`);
     // Todos os tons têm contraste de pelo menos 4,5 com a tinta dos números.
     for (const tom of palette.ramp)
-      assert.ok(contrast(tom, palette.ink) >= 4.5, `${indicator} ${tom} contra ${palette.ink}`);
-    // A tinta é escura e a faixa/contorno são claros.
-    assert.ok(luminance(palette.ink) < 0.1, `${indicator}: tinta escura`);
-    assert.ok(luminance(palette.tint) > 0.85, `${indicator}: faixa clara`);
+      assert.ok(contrast(tom, palette.ink) >= 4.5, `${front} ${tom} contra ${palette.ink}`);
+    // A tinta é escura.
+    assert.ok(luminance(palette.ink) < 0.1, `${front}: tinta escura`);
   }
 });
 
-test("each indicator keeps the accent color the goal cards already use: blue sales, green implantations, cyan terms", async () => {
+test("the dots keep the colors of the goal chart pills: blue for the first row (Vendas), green for the second (Implantações)", async () => {
   const dashboard = await readFile(new URL("../app/dashboard-client.tsx", import.meta.url), "utf8");
   const cores = Object.fromEntries(
-    [...dashboard.matchAll(/^\s{2}(blue2|green|cyan): "(#[0-9A-Fa-f]{6})",$/gm)].map((m) => [m[1], m[2]]),
+    [...dashboard.matchAll(/^\s{2}(blue2|green): "(#[0-9A-Fa-f]{6})",$/gm)].map((m) => [m[1], m[2]]),
   );
-  assert.match(
-    dashboard,
-    /if \(indicator === "venda"\) return COLORS\.blue2;\s*if \(indicator === "implantacao"\) return COLORS\.green;\s*return COLORS\.cyan;/,
-  );
-  assert.equal(MATRIX_PALETTE.sales.accent.toLowerCase(), cores.blue2.toLowerCase());
-  assert.equal(MATRIX_PALETTE.implantation.accent.toLowerCase(), cores.green.toLowerCase());
-  assert.equal(MATRIX_PALETTE.terms.accent.toLowerCase(), cores.cyan.toLowerCase());
+  assert.equal(MATRIX_PALETTE.services.accent.toLowerCase(), cores.blue2.toLowerCase());
+  assert.equal(MATRIX_PALETTE.vcg.accent.toLowerCase(), cores.green.toLowerCase());
 });
 
-test("the panel and the PDF paint the whole matrix with the color of the indicator, not one color per row", async () => {
+test("the panel and the PDF paint each row with its own color in all three matrices, not one color per matrix", async () => {
   const dashboard = await readFile(new URL("../app/dashboard-client.tsx", import.meta.url), "utf8");
   const pdf = await readFile(new URL("../lib/summary-report.ts", import.meta.url), "utf8");
-  // Painel: a faixa do topo, os números da meta, os pontinhos das linhas e as células.
+  // Painel: os pontinhos das linhas, os nomes das frentes na faixa do topo e as células.
   const matriz = dashboard.slice(
     dashboard.indexOf("function DailyGoalMatrix("),
     dashboard.indexOf("function Panel("),
   );
-  assert.match(matriz, /const palette = MATRIX_PALETTE\[chart\.indicator\]/);
-  assert.match(matriz, /heatColor\(\s*chart\.indicator,/);
-  assert.match(matriz, /\["services", chart\.servicesLabel, palette\.accent\]/);
-  assert.match(matriz, /\["vcg", chart\.vcgLabel, palette\.accent\]/);
-  // As cores antigas, uma por frente, saíram.
-  assert.doesNotMatch(matriz, /#146B88|#10B981|text-emerald-700|bg-sky-50/);
-  assert.doesNotMatch(pdf, /SERVICES_INK|VCG_INK|#146B88|#10B981/);
-  // Cada matriz sabe de qual indicador é.
-  assert.match(dashboard, /sales: dailyChart\(\s*"sales",/);
-  assert.match(dashboard, /implantation: dailyChart\(\s*"implantation",/);
-  assert.match(dashboard, /terms: dailyChart\(\s*"terms",/);
+  assert.match(matriz, /\["services", chart\.servicesLabel, MATRIX_PALETTE\.services\.accent\]/);
+  assert.match(matriz, /\["vcg", chart\.vcgLabel, MATRIX_PALETTE\.vcg\.accent\]/);
+  assert.match(matriz, /heatColor\(\s*key,/);
+  assert.match(matriz, /color: MATRIX_PALETTE\.services\.ink/);
+  assert.match(matriz, /color: MATRIX_PALETTE\.vcg\.ink/);
+  // Não existe mais a cor por indicador (a primeira versão, errada), nem as cores
+  // antigas mais fortes.
+  assert.doesNotMatch(dashboard, /MATRIX_PALETTE\[chart\.indicator\]|indicator: DailyMatrixInput/);
+  assert.doesNotMatch(matriz, /#146B88|#10B981/);
+  assert.doesNotMatch(pdf, /SERVICES_INK|VCG_INK|#146B88|#10B981|chart\.indicator/);
+  // O PDF usa a mesma paleta, por linha.
+  assert.match(pdf, /MATRIX_PALETTE\.services\.accent/);
+  assert.match(pdf, /MATRIX_PALETTE\[key\]\.accent/);
+  assert.match(pdf, /heatColor\(key, column\[key\], band\.max\[key\]\)/);
 });

@@ -247,13 +247,16 @@ sai da máquina. O site fica hospedado na Cloudflare Workers.
   sexta). Há uma linha por frente (Comercial/Serviços e VCG). A frente sem
   meta fica sem linha.
 - **Cores das matrizes "por dia"** (painel e PDF; pedido do usuário, 06/10/2026, "menos
-  agressivo ao olhar"): **cada matriz tem uma cor só, a do indicador** (Vendas azul,
-  Implantações verde, Termos azul-turquesa: as cores de destaque dos cards de meta, `goalCardAccent`),
-  em **tons suaves** de sete passos do bem claro a um tom médio, com a tinta escura da
-  mesma cor nos números (`MATRIX_PALETTE` e `heatColor`, em `lib/daily-matrix.ts`, valem
-  para o painel e para o PDF). Nada de azul-marinho nem verde-floresta, e as duas linhas
-  de uma matriz (Comercial/Faturável, Serviços/VCG) usam a mesma cor. Contraste mínimo 4,5
-  entre o tom e a tinta (um teste confere).
+  agressivo ao olhar"): **a primeira linha é azul claro e a segunda é verde claro, nas
+  três matrizes** — Vendas: Comercial azul claro e Faturável verde claro; Implantações e
+  Termos: Serviços azul claro e VCG verde claro. São as cores das pílulas dos eixos do
+  gráfico de meta (azul e verde), em **tons suaves**: sete passos do bem claro a um tom
+  claro-médio, com a tinta escura da mesma cor nos números (`MATRIX_PALETTE` e
+  `heatColor`, em `lib/daily-matrix.ts`, valem para o painel e para o PDF). Nada de
+  azul-marinho nem verde-floresta. Contraste mínimo 4,5 entre o tom e a tinta (um teste
+  confere). **Não pinte a matriz inteira com a cor do indicador**: uma versão assim foi
+  feita por engano ("Está errado!") e o usuário corrigiu para azul claro e verde claro
+  por linha.
 - **Produção por dia** (painel e PDF): matriz com os dias nas colunas. Só
   entram datas com serviço executado. **Sábado e domingo ficam em vermelho —
   só os números e as letras da data, sem fundo — e não têm meta**; a meta só

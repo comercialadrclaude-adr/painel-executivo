@@ -9,12 +9,9 @@
 //   nos dias úteis do mês a que a meta se refere; a meta de cada frente fica na
 //   faixa do topo (`goalPerBusinessDay`);
 // - a cor da célula é a intensidade da produção do dia, numa escala própria
-//   de cada linha; a matriz inteira tem UMA cor só, a do indicador (azul para
-//   Vendas, verde para Implantações e azul-turquesa para Termos, as cores de
-//   destaque dos cards de meta), em tons suaves para não cansar o olhar.
-
-// De qual indicador é a matriz; é ele que dá a cor.
-export type MatrixIndicator = "sales" | "implantation" | "terms";
+//   de cada linha, em tons suaves de UMA cor por linha, nas três matrizes
+//   (Vendas, Implantações e Termos): azul claro na primeira linha (Comercial,
+//   Serviços) e verde claro na segunda (Faturável, VCG).
 
 export type DailyMatrixDay = {
   day: string; // AAAA-MM-DD
@@ -32,7 +29,6 @@ export type DailyMatrixGoals = {
 };
 
 export type DailyMatrixInput = {
-  indicator: MatrixIndicator;
   servicesLabel: string;
   vcgLabel: string;
   days: DailyMatrixDay[];
@@ -163,46 +159,39 @@ export function goalPerBusinessDay(
   };
 }
 
-// A cor de cada indicador: a de destaque dos cards de meta (`accent`), uma escala
-// de sete tons do bem claro a um tom médio (a cor de destaque misturada com branco;
-// nunca chega ao escuro), a tinta escura da mesma cor para os números e o tom claro
-// das faixas e dos contornos. Os sete tons têm contraste de pelo menos 4,5 com a tinta.
+// A cor de cada linha: azul claro para a primeira (Comercial, Serviços) e verde
+// claro para a segunda (Faturável, VCG), as cores das pílulas dos eixos do gráfico
+// de meta. Cada uma tem `accent` (o pontinho da linha), `ink` (a tinta escura da
+// mesma cor, para os números e para o texto) e uma escala de sete tons do bem claro
+// a um tom claro-médio (a cor misturada com branco; nunca chega ao escuro). Os sete
+// tons têm contraste de pelo menos 4,5 com a tinta.
+export type MatrixFront = "services" | "vcg";
+
 export const MATRIX_PALETTE: Record<
-  MatrixIndicator,
-  { accent: string; ink: string; tint: string; ring: string; ramp: string[] }
+  MatrixFront,
+  { accent: string; ink: string; ramp: string[] }
 > = {
-  sales: {
+  services: {
     accent: "#2F75B5",
     ink: "#122c45",
-    tint: "#f0f7fd",
-    ring: "#bcd3e7",
-    ramp: ["#e6eef6", "#d1e1ef", "#bcd3e7", "#a8c5e0", "#93b7d9", "#7ea9d1", "#699cca"],
+    ramp: ["#eaf1f8", "#dae6f2", "#c9dbec", "#b8d0e6", "#a8c5e0", "#97bada", "#86afd4"],
   },
-  implantation: {
+  vcg: {
     accent: "#2E8B57",
     ink: "#113521",
-    tint: "#f0f8f3",
-    ring: "#bcdac9",
-    ramp: ["#e6f1eb", "#d1e5da", "#bcdac9", "#a7ceb8", "#92c3a8", "#7db797", "#69ab86"],
-  },
-  terms: {
-    accent: "#17C7B5",
-    ink: "#094c45",
-    tint: "#eefbf9",
-    ring: "#b5ede7",
-    ramp: ["#e3f8f6", "#ccf3ef", "#b5ede7", "#9ee7e0", "#86e2d9", "#6fdcd1", "#58d7ca"],
+    ramp: ["#eaf3ee", "#d9eae1", "#c9e1d3", "#b8d8c6", "#a7ceb8", "#97c5ab", "#86bc9e"],
   },
 };
 
 // A cor da célula: quanto mais perto do maior valor da linha, mais forte o tom
-// (sempre na cor do indicador). Sem produção não tem cor.
+// (sempre na cor da linha). Sem produção não tem cor.
 export function heatColor(
-  indicator: MatrixIndicator,
+  front: MatrixFront,
   value: number,
   max: number,
 ): { background: string; color: string } | null {
   if (value <= 0 || max <= 0) return null;
-  const palette = MATRIX_PALETTE[indicator] ?? MATRIX_PALETTE.sales;
+  const palette = MATRIX_PALETTE[front];
   const ramp = palette.ramp;
   const step = Math.min(
     ramp.length - 1,
