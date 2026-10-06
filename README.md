@@ -235,6 +235,17 @@ substitui o código do serviço adicional. A referência histórica validada
 continua preenchendo respostas ausentes, mas não sobrepõe uma resposta
 explícita contendo somente outros serviços.
 
+### Árvore dos termos
+
+Na aba "Árvore", logo abaixo da árvore das implantações e no mesmo desenho dela: **TERMOS**
+(os Termos aplicados no período) → **Serviços** e **VCG** (a frente pela equipe que aplicou)
+→ a situação de cada termo: **Faturado**, **Aguardando no prazo**, **Aguardando vencido**,
+**Sem Status**, **Cancelado** e **Isento**. Cada termo aparece em uma só situação, na mesma
+ordem da aba Termos (Faturado, depois Cancelado, depois Isento, depois o prazo), e a árvore
+só reúne as mesmas listas dos cards de lá, então bate com eles. Cada número tem um "+" que
+abre a contagem por cidade (termo sem cidade entra como "Sem cidade"). A aba Conferências
+confere a árvore contra os Termos aplicados.
+
 ### Árvore das vendas (retirada por enquanto)
 
 A aba "Árvore" tem só a **árvore das implantações**. A árvore das vendas foi retirada a

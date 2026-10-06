@@ -83,7 +83,10 @@ Antes de alterar qualquer cálculo:
   no período e Social lá, implantadas mas não Social lá, fora das implantações do período;
   decisão do usuário, 05/10/2026): o Social do card e o das Implantações são universos
   diferentes, e o resto do Social não vai para o Backlog.
-- Aba Árvore: só a árvore das implantações. A árvore das vendas foi retirada por enquanto
+- Aba Árvore: a árvore das implantações e, logo abaixo, a dos termos (mesmo desenho:
+  TERMOS → Serviços e VCG → Faturado, Aguardando no prazo, Aguardando vencido, Sem Status,
+  Cancelado e Isento, com "+" por cidade; só reúne as listas dos cards da aba Termos;
+  pedido do usuário, 06/10/2026). A árvore das vendas foi retirada por enquanto
   (pedido do usuário, 05/10/2026), até a árvore dos faturáveis ser estruturada da forma
   correta; não recrie sem ele pedir. A venda do Comercial tem matrícula provisória e não
   cruza com a implantação; a faturável cruza pela matrícula (tentativa no PR #95, fechado sem mesclar).

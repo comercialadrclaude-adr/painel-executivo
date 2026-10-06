@@ -1,11 +1,5 @@
-import { useState } from "react";
-import type {
-  ImplantationTree,
-  TreeBranch,
-  TreeCityCount,
-  TreeLeaf,
-  TreeTone,
-} from "@/lib/implantation-tree";
+import { createContext, useContext, useState } from "react";
+import type { TreeCityCount, TreeTone } from "@/lib/implantation-tree";
 
 // A árvore das implantações, desenhada como a que o time monta no papel:
 // LNA à esquerda, Serviços e VCG no meio e a situação de cada matrícula à
@@ -15,6 +9,38 @@ import type {
 //
 // Cada número tem um "+" que abre, no lugar, a contagem daquele nó por cidade
 // (e vira "−" para fechar). Os nós abertos ficam no estado do componente.
+//
+// O mesmo desenho serve à árvore dos termos (components/term-tree.tsx): o que o
+// desenho precisa de uma árvore é só a forma abaixo, então as duas trocam apenas
+// os números, os rótulos e o texto de "sem cidades".
+
+export type TreeViewLeaf = {
+  key: string;
+  label: string;
+  value: number;
+  tone: TreeTone;
+  cities: TreeCityCount[];
+};
+export type TreeViewBranch = {
+  key: "services" | "vcg";
+  label: string;
+  value: number;
+  leaves: TreeViewLeaf[];
+  cities: TreeCityCount[];
+};
+export type TreeViewModel = {
+  label: string;
+  total: number;
+  branches: TreeViewBranch[];
+  cities: TreeCityCount[];
+};
+
+// O que muda de uma árvore para outra na tela. `idPrefix` evita ids repetidos
+// quando duas árvores estão na mesma página (o "+" aponta para a lista pelo id).
+const TreeScope = createContext({
+  idPrefix: "",
+  noCitiesText: "Nenhuma implantação por cidade.",
+});
 
 const count = (value: number) => Math.round(value).toLocaleString("pt-BR");
 const TONES: Record<TreeTone, { dot: string; value: string }> = {
@@ -68,12 +94,13 @@ function CityToggle({
   isOpen: boolean;
   onToggle: (id: string) => void;
 }) {
+  const { idPrefix } = useContext(TreeScope);
   return (
     <button
       type="button"
       data-city-toggle={id}
       aria-expanded={isOpen}
-      aria-controls={`tree-cities-${id}`}
+      aria-controls={`tree-cities-${idPrefix}${id}`}
       aria-label={`${isOpen ? "Fechar" : "Abrir"} ${name} por cidade`}
       title={`${isOpen ? "Fechar" : "Abrir"} por cidade`}
       onClick={() => onToggle(id)}
@@ -98,8 +125,9 @@ function CityList({
   cities: TreeCityCount[];
   columns?: boolean;
 }) {
+  const { idPrefix, noCitiesText } = useContext(TreeScope);
   return (
-    <div id={`tree-cities-${id}`} data-cities={id} className="mt-2">
+    <div id={`tree-cities-${idPrefix}${id}`} data-cities={id} className="mt-2">
       {cities.length ? (
         <ul
           className={`gap-x-5 gap-y-0.5 text-xs text-slate-600 ${
@@ -122,7 +150,7 @@ function CityList({
           ))}
         </ul>
       ) : (
-        <p className="text-xs text-slate-400">Nenhuma implantação por cidade.</p>
+        <p className="text-xs text-slate-400">{noCitiesText}</p>
       )}
     </div>
   );
@@ -134,7 +162,7 @@ function Leaf({
   open,
   onToggle,
 }: {
-  leaf: TreeLeaf;
+  leaf: TreeViewLeaf;
   nodeId: string;
 } & NodeControl) {
   const tone = TONES[leaf.tone];
@@ -182,7 +210,7 @@ function Branch({
   branch,
   open,
   onToggle,
-}: { branch: TreeBranch } & NodeControl) {
+}: { branch: TreeViewBranch } & NodeControl) {
   const style = BRANCH_STYLES[branch.key];
   const isOpen = open.includes(branch.key);
   return (
@@ -232,53 +260,80 @@ export function ImplantationTreeView({
   tree,
   defaultOpen = [],
 }: {
-  tree: ImplantationTree;
+  tree: TreeViewModel;
   // Os nós que já começam abertos (usado nos testes e na prévia).
   defaultOpen?: string[];
+}) {
+  return (
+    <TreeView
+      tree={tree}
+      defaultOpen={defaultOpen}
+      ariaLabel="Árvore das implantações"
+      noCitiesText="Nenhuma implantação por cidade."
+      idPrefix=""
+    />
+  );
+}
+
+// O desenho, para qualquer árvore com a forma acima.
+export function TreeView({
+  tree,
+  defaultOpen = [],
+  ariaLabel,
+  noCitiesText,
+  idPrefix,
+}: {
+  tree: TreeViewModel;
+  defaultOpen?: string[];
+  ariaLabel: string;
+  noCitiesText: string;
+  idPrefix: string;
 }) {
   const [open, setOpen] = useState<string[]>(defaultOpen);
   const onToggle = (id: string) => setOpen((current) => toggleTreeNode(current, id));
   const lnaOpen = open.includes("lna");
   return (
-    <div
-      className="flex flex-col gap-4 lg:flex-row lg:items-center lg:gap-0"
-      role="group"
-      aria-label="Árvore das implantações"
-    >
+    <TreeScope.Provider value={{ idPrefix, noCitiesText }}>
       <div
-        className={`rounded-2xl border border-[#0B3B66]/25 bg-[#EAF2F8] px-6 py-5 lg:shrink-0 ${
-          lnaOpen ? "lg:w-64" : "lg:w-44 text-center"
-        }`}
+        className="flex flex-col gap-4 lg:flex-row lg:items-center lg:gap-0"
+        role="group"
+        aria-label={ariaLabel}
       >
-        <p className="text-xs font-bold tracking-[0.18em] text-[#0B3B66]">
-          {tree.label}
-        </p>
         <div
-          className={`mt-1 flex items-center gap-2 ${lnaOpen ? "" : "justify-center"}`}
+          className={`rounded-2xl border border-[#0B3B66]/25 bg-[#EAF2F8] px-6 py-5 lg:shrink-0 ${
+            lnaOpen ? "lg:w-64" : "lg:w-44 text-center"
+          }`}
         >
-          <p className="text-4xl leading-tight font-bold text-[#0B3B66] tabular-nums">
-            {count(tree.total)}
+          <p className="text-xs font-bold tracking-[0.18em] text-[#0B3B66]">
+            {tree.label}
           </p>
-          <CityToggle
-            id="lna"
-            name={tree.label}
-            isOpen={lnaOpen}
-            onToggle={onToggle}
-          />
+          <div
+            className={`mt-1 flex items-center gap-2 ${lnaOpen ? "" : "justify-center"}`}
+          >
+            <p className="text-4xl leading-tight font-bold text-[#0B3B66] tabular-nums">
+              {count(tree.total)}
+            </p>
+            <CityToggle
+              id="lna"
+              name={tree.label}
+              isOpen={lnaOpen}
+              onToggle={onToggle}
+            />
+          </div>
+          {lnaOpen ? <CityList id="lna" cities={tree.cities} /> : null}
         </div>
-        {lnaOpen ? <CityList id="lna" cities={tree.cities} /> : null}
+        <Link />
+        <div className="flex min-w-0 flex-1 flex-col gap-5 border-l-2 border-slate-300 pl-4 lg:gap-6 lg:pl-0">
+          {tree.branches.map((branch) => (
+            <Branch
+              key={branch.key}
+              branch={branch}
+              open={open}
+              onToggle={onToggle}
+            />
+          ))}
+        </div>
       </div>
-      <Link />
-      <div className="flex min-w-0 flex-1 flex-col gap-5 border-l-2 border-slate-300 pl-4 lg:gap-6 lg:pl-0">
-        {tree.branches.map((branch) => (
-          <Branch
-            key={branch.key}
-            branch={branch}
-            open={open}
-            onToggle={onToggle}
-          />
-        ))}
-      </div>
-    </div>
+    </TreeScope.Provider>
   );
 }

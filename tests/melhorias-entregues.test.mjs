@@ -358,8 +358,22 @@ const MELHORIAS = [
       ),
   },
   {
+    area: "Visual e navegação",
+    nome: "Árvore dos termos, no desenho da das implantações, logo abaixo dela",
+    porque:
+      "o usuário pediu (06/10/2026) uma árvore dos termos igual à das implantações: TERMOS → Serviços e VCG → Faturado, Aguardando no prazo, Aguardando vencido, Sem Status, Cancelado e Isento, com o '+' por cidade; ela só reúne as mesmas listas dos cards da aba Termos, então bate com eles",
+    presente: () =>
+      contem(
+        dashboard,
+        "<TermTreeView tree={model.termTree} />",
+        'title="Árvore dos termos"',
+        "const termTreeFront = (",
+        'indicator: "Árvore dos termos"',
+      ),
+  },
+  {
     area: "Faturamento",
-    nome: "A aba Árvore tem só a árvore das implantações (a das vendas foi retirada por enquanto)",
+    nome: "A aba Árvore não tem a árvore das vendas (retirada por enquanto): fica a das implantações",
     porque:
       "o usuário pediu (05/10/2026) para retirar a árvore das vendas até estruturar melhor a árvore dos faturáveis: a venda do Comercial sai com matrícula provisória (926…) e não cruza com a implantação, então a árvore não batia com a de baixo",
     presente: () =>

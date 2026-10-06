@@ -29,7 +29,8 @@ sai da máquina. O site fica hospedado na Cloudflare Workers.
 - **Árvore das vendas: retirada por enquanto** (pedido do usuário, 05/10/2026: "vamos
   retirar por enquanto a árvore das vendas e deixar somente as de implantações; depois,
   vamos nos estruturar melhor e fazer a árvore dos faturáveis da forma correta"). A aba
-  "Árvore" tem só a das implantações, sem "N de vendas" nas folhas. **Não recrie a das
+  "Árvore" não tem a das vendas (tem a das implantações e a dos termos), sem "N de vendas"
+  nas folhas. **Não recrie a das
   vendas sem o usuário pedir.** O que se aprendeu, para quando for refeita: a venda do
   **Comercial sai com matrícula provisória (926…)** e a implantação sai com a definitiva,
   então as duas **não se cruzam** (em set/26, 126 das 203 vendas do Comercial eram
@@ -48,6 +49,18 @@ sai da máquina. O site fica hospedado na Cloudflare Workers.
   de bater com os cards**). Não há "Social faturado": a Social que faturou conta só
   em Social. Cada número tem um **"+"** que abre a contagem por cidade (a soma das
   cidades dá o número). Ao mudar uma situação das implantações, mude a árvore junto.
+- **Árvore dos termos** (aba "Árvore", logo abaixo da das implantações; pedido do usuário,
+  06/10/2026): **no mesmo desenho da das implantações** (o componente é o mesmo,
+  `TreeView`, em `components/implantation-tree.tsx`; `components/term-tree.tsx` só troca
+  nome, texto e prefixo dos ids, para as duas árvores não repetirem id na página).
+  TERMOS (os Termos aplicados) → Serviços e VCG (a frente pela equipe, `termFrontForTeam`)
+  → Faturado, Aguardando no prazo, Aguardando vencido, Sem Status, Cancelado e Isento, com
+  o "+" por cidade em cada número (termo sem cidade entra como "Sem cidade", para a soma
+  das cidades dar o número). `lib/term-tree.ts` monta e **só reúne as MESMAS listas dos
+  cards da aba Termos** (`termDashboardNegotiated`, `termDashboardWaitingOnTime`, …), então
+  a árvore tem de bater com eles; a ordem é a da aba: Faturado > Cancelado > Isento > prazo.
+  A aba Conferências tem a linha "Árvore dos termos". Se mudar uma situação dos termos,
+  mude a árvore junto.
 - **Copiar/Baixar Resumo** (texto do WhatsApp): a versão em texto do PDF, em
   `lib/summary-text.ts`. Lê os mesmos dados do PDF (`summaryReportData()`), com os
   mesmos blocos na mesma ordem, e usa os mesmos formatadores e a mesma conta da

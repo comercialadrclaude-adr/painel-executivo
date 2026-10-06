@@ -21,15 +21,18 @@ test("the sales tree is gone: no files, no import, no tab panel, no model, no ch
   assert.doesNotMatch(dashboard, /Árvore das vendas|Árvore da venda faturável/);
 });
 
-test("the Árvore tab has only the implantation tree, with the same numbers as the cards", async () => {
+test("the Árvore tab has the implantation tree (no sales tree), with the same numbers as the cards", async () => {
   const dashboard = await read("app/dashboard-client.tsx");
   const tab = dashboard.slice(
     dashboard.indexOf('<TabsContent value="arvore"'),
     dashboard.indexOf('<TabsContent\n              value="termos"'),
   );
   assert.ok(tab.length > 0, "the Árvore tab was found");
-  assert.equal((tab.match(/<Panel/g) ?? []).length, 1);
+  // A das implantações e, logo abaixo, a dos termos (tests/term-tree.test.mjs); a das
+  // vendas continua retirada.
+  assert.equal((tab.match(/<Panel/g) ?? []).length, 2);
   assert.match(tab, /title="Árvore das implantações"/);
+  assert.doesNotMatch(tab, /Árvore das vendas|SalesTreeView/);
   assert.match(tab, /<ImplantationTreeView tree=\{model\.implantationTree\} \/>/);
   // A árvore é montada só com os totais por frente e as cidades, como os cards.
   assert.match(

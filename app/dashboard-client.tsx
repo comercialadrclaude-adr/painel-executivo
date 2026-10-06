@@ -79,7 +79,9 @@ import {
   type DailyMatrixInput,
 } from "@/lib/daily-matrix";
 import { ImplantationTreeView } from "@/components/implantation-tree";
+import { TermTreeView } from "@/components/term-tree";
 import { buildImplantationTree } from "@/lib/implantation-tree";
+import { buildTermTree, type TermFrontInput } from "@/lib/term-tree";
 import {
   SOCIAL_PLACE_LABEL,
   socialPlace,
@@ -7339,6 +7341,39 @@ export default function DashboardClient() {
       { name: "Sem Status", value: termDashboardNoStatus.length },
       { name: "Isentos", value: termDashboardNonBillable.length },
     ];
+    // A árvore dos termos (aba "Árvore"): TERMOS → Serviços e VCG → a situação de
+    // cada termo. Só reúne as MESMAS listas dos cards da aba Termos (Faturado,
+    // Cancelado, Isento, Aguardando no prazo, Aguardando vencido e Sem Status), por
+    // frente e por cidade, então a árvore tem de bater com eles.
+    const termTreeFront = (
+      target: "Serviços" | "VCG",
+      inCity: (row: TermCase) => boolean = () => true,
+    ): TermFrontInput => {
+      const count = (rows: TermCase[]) =>
+        rows.filter((row) => row.front === target && inCity(row)).length;
+      return {
+        total: count(termCases),
+        billed: count(termDashboardNegotiated),
+        waitingOnTime: count(termDashboardWaitingOnTime),
+        waitingExpired: count(termDashboardWaitingExpired),
+        noStatus: count(termDashboardNoStatus),
+        cancelled: count(termDashboardCancelled),
+        nonBillable: count(termDashboardNonBillable),
+      };
+    };
+    const termTreeCityName = (row: TermCase) => row.city || "Sem cidade";
+    const termTree = buildTermTree({
+      services: termTreeFront("Serviços"),
+      vcg: termTreeFront("VCG"),
+      byCity: [...new Set(termCases.map(termTreeCityName))].map((city) => {
+        const inCity = (row: TermCase) => termTreeCityName(row) === city;
+        return {
+          city,
+          services: termTreeFront("Serviços", inCity),
+          vcg: termTreeFront("VCG", inCity),
+        };
+      }),
+    });
     const termNonBillableReasons = [
       "Nome Genérico",
       "Categoria Social",
@@ -7958,6 +7993,16 @@ export default function DashboardClient() {
         criterion:
           "Faturados + negociados sem faturamento + cancelados + aguardando + sem status + isentos, sem sobreposição",
       },
+      {
+        indicator: "Árvore dos termos",
+        displayed: appliedTotal,
+        recalculated: termTree.branches.reduce(
+          (sum, branch) => sum + branch.sum,
+          0,
+        ),
+        criterion:
+          "TERMOS = Serviços + VCG; cada frente é a soma das suas situações (as mesmas listas dos cards da aba Termos); as cidades somam cada número",
+      },
     ].map((check) => ({
       ...check,
       ok: check.displayed === check.recalculated,
@@ -8256,6 +8301,7 @@ export default function DashboardClient() {
       termAppliedAndNegotiatedSameMonth,
       termAverageNegotiationDays,
       termStatusDistribution,
+      termTree,
       termNonBillableReasons,
       termMatrixColumns,
       termMatrixRows,
@@ -12493,6 +12539,32 @@ export default function DashboardClient() {
                   data-tree-duplicates
                 >
                   {duplicateImplantationsNote(model.implantationDuplicates)}
+                </p>
+              </Panel>
+              <Panel
+                title="Árvore dos termos"
+                subtitle={`Termos aplicados em ${periodLabel} · Serviços e VCG pela equipe que aplicou`}
+              >
+                <TermTreeView tree={model.termTree} />
+                <p
+                  className={`mt-4 text-xs font-medium ${
+                    model.termTree.consistent &&
+                    model.termTree.total === model.termsProduced
+                      ? "text-emerald-700"
+                      : "text-red-700"
+                  }`}
+                  data-term-tree-check
+                >
+                  {model.termTree.consistent &&
+                  model.termTree.total === model.termsProduced
+                    ? "As situações somam cada frente, as frentes somam os Termos aplicados e as cidades somam cada número."
+                    : "Atenção: as situações ou as cidades não fecham com os Termos aplicados. Avise quem mantém o painel."}
+                </p>
+                <p className="mt-1 text-xs text-slate-500" data-term-tree-note>
+                  Cada termo aparece em uma única situação: Faturado, depois
+                  Cancelado, depois Isento, depois o prazo (Aguardando no prazo,
+                  Aguardando vencido ou Sem Status), a mesma ordem e as mesmas
+                  contas da aba Termos.
                 </p>
               </Panel>
             </TabsContent>
