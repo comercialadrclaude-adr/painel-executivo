@@ -92,7 +92,7 @@ Antes de alterar qualquer cálculo:
   cruza com a implantação; a faturável cruza pela matrícula (tentativa no PR #95, fechado sem mesclar).
 - Backlog da venda faturável (pedido do usuário, 07/10/2026): abre embaixo em três etapas
   que o somam — Pendente de Implantação (não houve implantação finalizada), Pendente de
-  Tratativa (houve, sem desdobro, mas falta nome válido, ou está inativa ou provisória; na
+  Tratativa (houve, mas falta nome válido, ou está inativa ou provisória; na
   VCG, também com serviço adicional) e Aguardando faturamento (tudo certo, só falta a
   cobrança). Cada matrícula traz o motivo, cruzando com as O.S. de Ligação de Água de todos
   os meses lidos e com o Consulta Cliente. Lista recolhida nos dois cards e colunas
@@ -100,10 +100,12 @@ Antes de alterar qualquer cálculo:
   levam as etapas. Os cards não têm frases explicativas (o usuário mandou tirar).
 - Desdobro (pedido do usuário, 07/10/2026): é a coluna "Serviço adicionais resposta"
   preenchida com qualquer frase ou serviço (campo vazio = sem desdobro; não há palavra
-  fixa; exceto resposta com código de termo/VCG que o painel já reconhece). A matrícula com
-  desdobro em qualquer O.S. dela não é venda faturável. **Só nas vendas faturáveis: as
-  implantações não são tocadas** ("implantações vamos manter todas as finalizadas"). O
-  painel diz quantas faturáveis tirou. A cobrança não é tocada.
+  fixa; exceto resposta com código de termo/VCG que o painel já reconhece). **A matrícula com
+  desdobro CONTA nas vendas faturáveis e nas implantações** (o usuário pediu para voltar à
+  contagem de 62: "volte para quando os faturáveis eram 62"; uma versão a tirava e dava 45).
+  O painel só diz quantas faturáveis têm desdobro (Auditoria e Excel). A cobrança não é tocada.
+- O card da venda faturável se chama **Base Faturável** (pedido do usuário, 07/10/2026), com o
+  mesmo resumo embaixo; o PDF e o texto do WhatsApp seguem com "Venda faturável VCG".
 - Pelo VCG, quem implanta é só a equipe RIOVCGEXTIN. Outras equipes com nome de
   VCG não implantam e suas Ligações de Água não contam em nenhuma frente.
 - A mesma atividade em mais de um arquivo vale pelo arquivo modificado por último.

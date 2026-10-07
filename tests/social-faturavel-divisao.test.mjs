@@ -4,7 +4,7 @@ import test from "node:test";
 import vm from "node:vm";
 import ts from "typescript";
 
-// 05/10/2026: o card "Venda Faturável" mostrava Social 37 e as Implantações da VCG
+// 05/10/2026: o card "Base Faturável" mostrava Social 37 e as Implantações da VCG
 // só 26, e a conta "não fechava". Os dois medem universos diferentes (o card conta
 // as faturáveis estejam elas implantadas no período ou não; as Implantações só as
 // implantações do período), então nenhum número muda: o card passa a abrir o Social
@@ -102,7 +102,7 @@ test("the labels name each part for the Excel", () => {
   assert.match(SOCIAL_PLACE_LABEL.implantedNotSocial, /não Social nas Implantações/);
 });
 
-test("both Venda Faturável cards show the split, from the same records as their Social", () => {
+test("both Base Faturável cards show the split, from the same records as their Social", () => {
   // Os dois cards (Vendas e Cadastro VCG) mostram a nota.
   assert.equal((dashboard.match(/<SocialSplitNote/g) ?? []).length, 2);
   assert.match(
@@ -151,11 +151,11 @@ test("the Implantações Social predicate is one function, used by the situation
 test("the Conferências tab checks that the split adds up to the Social of each card", () => {
   assert.match(
     dashboard,
-    /indicator: "Venda Faturável: divisão do Social",\s*displayed: vcgSalesSocial,/,
+    /indicator: "Base Faturável: divisão do Social",\s*displayed: vcgSalesSocial,/,
   );
   assert.match(
     dashboard,
-    /indicator: "Venda Faturável \(Cadastro VCG\): divisão do Social",\s*displayed: vcgFaturableSocial,/,
+    /indicator: "Base Faturável \(Cadastro VCG\): divisão do Social",\s*displayed: vcgFaturableSocial,/,
   );
 });
 

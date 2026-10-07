@@ -73,8 +73,8 @@ async function rodar(records, { desdobro = 0 } = {}) {
         cadastral: caixinhas(records.filter((r) => r.kind === "Tratativa cadastral")),
       },
       vcgFaturableBacklogStages: etapas(records),
-      // O que a regra do desdobro tirou das faturáveis.
-      desdobroExcluded: { faturables: desdobro },
+      // Quantas das faturáveis têm desdobro (já contadas nelas).
+      faturablesWithDesdobro: desdobro,
       // Os motivos do Backlog, contados dos próprios registros.
       vcgFaturableBacklogReasons: Object.entries(
         records.reduce((conta, r) => {
@@ -427,10 +427,11 @@ test("brings the implantation and the reason why each Backlog matrícula has not
   assert.equal(motivos.reduce((soma, l) => soma + l.Valor, 0), valor("Backlog"));
   const criterio = valor("Critério do Backlog");
   assert.match(criterio, /implantação finalizada/);
-  // O critério diz as três etapas e que o desdobro não é faturável.
+  // O critério diz as três etapas e que o serviço adicional (desdobro) é pendente de tratativa na VCG.
   for (const etapa of ["Pendente de Implantação", "Pendente de Tratativa", "Aguardando faturamento"])
     assert.ok(criterio.includes(etapa), `o critério não cita "${etapa}"`);
-  assert.match(criterio, /desdobro/);
+  assert.match(criterio, /serviço adicional/);
+  assert.doesNotMatch(criterio, /não é faturável/);
 });
 
 // Uma matrícula em cada etapa do Backlog, mais uma Faturada e uma Social.
@@ -479,13 +480,13 @@ test("opens the Backlog in its three stages, in the Resumo and in a column of th
   assert.deepEqual(Array.from(new Set(linhas.map((l) => l.Caixinha))).sort(), ["Backlog", "Faturada", "Social"]);
 });
 
-test("says how many matrículas the desdobro took out of the faturáveis", async () => {
+test("says how many of the faturáveis have desdobro, already counted in them", async () => {
   const resultado = await rodar(ETAPAS, { desdobro: 3 });
   const resumo = resultado.linhas(resultado.book, "Resumo");
   const valor = (i) => resumo.find((l) => l.Indicador === i)?.Valor;
-  // A matrícula com desdobro nem está na lista: o Resumo só diz quantas saíram.
-  assert.equal(valor("Matrículas com desdobro (fora das faturáveis)"), 3);
+  // A matrícula com desdobro está na lista como as outras: o Resumo só diz quantas são.
+  assert.equal(valor("Matrículas faturáveis com desdobro (já contadas)"), 3);
+  assert.equal(valor("Matrículas com desdobro (fora das faturáveis)"), undefined);
   const linhas = resultado.linhas(resultado.book, "Matriculas_Faturaveis");
   assert.equal(linhas.length, valor("Apuradas no Forms + Field"));
-  assert.ok(!("Desdobro" in linhas[0]), "a coluna Desdobro não faz sentido: a matrícula com desdobro nem entra");
 });

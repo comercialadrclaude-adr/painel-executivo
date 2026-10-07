@@ -58,7 +58,7 @@ Social  >  Faturada  >  Provisória de venda  >  Sem base de consulta  >  Ligaç
 
 As situações são exclusivas e somam o total apurado no Forms + Field.
 
-**Nos cards de Venda Faturável** (aba Vendas e Implantação e aba Cadastro - VCG)
+**Nos cards de Base Faturável** (aba Vendas e Implantação e aba Cadastro - VCG)
 o detalhe tem três linhas, que somam o número grande: **Faturadas**, **Social**
 (a regra das Implantações) e **Backlog**. O PDF e o texto do resumo trazem as mesmas
 três caixinhas. Os cards não trazem frases explicando o Social nem a Venda × Tratativa
@@ -100,18 +100,18 @@ coluna **preenchida** com qualquer frase ou serviço (inclusive "Pós Varredura"
 já reconhece (os códigos de termo 110013/210013/310013, o 218003 e a equipe RIOVCGEXTIN): é a
 de um termo ou de um serviço do VCG, não de desdobro. A palavra "desdobro" vale sempre.
 
-A matrícula com desdobro em **qualquer O.S. dela** **não é venda faturável**: sai das vendas
-faturáveis (a O.S. 313001 e a resposta Faturável do Forms), e portanto de tudo que sai delas
-(cards, matriz por dia, evolução mensal, rankings, PDF). A resposta do Forms continua nos
-resultados do Forms. **O desdobro não mexe nas implantações**: a aba de Implantações segue com
-todas as Ligações de Água finalizadas (o usuário pediu: "não mexa nas implantações, somente
-nas vendas faturáveis"), e a implantação com a coluna preenchida segue como "Com serviço
-adicional". Também não saem as O.S. percorridas e a efetividade do VCG, a venda comercial, os
-termos e a cobrança. O painel conta quantas faturáveis o desdobro tirou: cartão "Faturáveis
-com desdobro" na Auditoria e linha no Resumo do Excel das faturáveis. A leitura do desdobro
-subiu o `PARSER_VERSION` para 22: a pasta em cache é relida uma vez.
+A matrícula com desdobro em **qualquer O.S. dela** **conta como as outras**, nas vendas
+faturáveis (a O.S. 313001 e a resposta Faturável do Forms) e nas implantações. Houve uma versão
+que a tirava das faturáveis (a "Venda Faturável" caiu de 62 para 45); o usuário pediu em
+07/10/2026 para voltar à contagem anterior ("volte para quando os faturáveis eram 62"), então
+**o desdobro não tira mais nada**. Ele só é contado à parte: cartão "Faturáveis com desdobro" na
+Auditoria e linha "Matrículas faturáveis com desdobro (já contadas)" no Resumo do Excel das
+faturáveis (se a contagem fica em zero, a coluna não está vindo preenchida nos arquivos).
+Na VCG, a implantação com a coluna preenchida segue como "Com serviço adicional" (Clientes
+sem cadastro) e, no Backlog da faturável, cai em Pendente de Tratativa; em Serviços ela segue
+em Aguardando faturamento. A leitura do desdobro subiu o `PARSER_VERSION` para 22.
 
-**Venda × tratativa cadastral.** Os dois cards "Venda Faturável" (aba Vendas e aba
+**Venda × tratativa cadastral.** Os dois cards "Base Faturável" (antes "Venda Faturável"; aba Vendas e aba
 Cadastro VCG) e o Excel das matrículas faturáveis separam o número grande em duas
 partes que somam o total: **Venda** (a O.S. de venda VCG 313001 do Field ou a resposta
 "Venda factível" do Forms) e **Tratativa cadastral** (a resposta "Lote não cadastrado
@@ -128,7 +128,7 @@ No Excel, a coluna `Caixinha` traz isso por matrícula, junto com a prova da cob
 (`Cobrança — referência`, `valor` e `origem`) e, quando existe, a cobrança de outro
 serviço do Serviço Avulso (religação, corte...) que **não** é ligação de água e por isso
 não faz a matrícula faturada. A aba Conferências confere que as caixinhas fecham com o
-número grande. O card de Venda Faturável olha a cobrança de qualquer referência, e o das
+número grande. O card de Base Faturável olha a cobrança de qualquer referência, e o das
 implantações só até o mês selecionado — por isso as Faturadas dos dois não são a mesma
 conta (uma é venda, a outra é implantação).
 

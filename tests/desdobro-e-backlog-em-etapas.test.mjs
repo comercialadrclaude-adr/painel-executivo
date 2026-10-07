@@ -8,9 +8,10 @@ import { appRow, loadDashboardHelpers } from "./support/dashboard-helpers.mjs";
 // Pedido do usuário (07/10/2026):
 //
 // 1) A matrícula com desdobro (coluna "Serviço adicionais resposta" de qualquer
-//    O.S. dela) "nem conta como faturável" na aba de vendas. Só nas vendas
-//    faturáveis: "não mexa nas implantações, implantações vamos manter todas as
-//    finalizadas".
+//    O.S. dela) chegou a sair das vendas faturáveis (#102, 07/10/2026 de manhã).
+//    Depois o usuário pediu para voltar à contagem anterior ("volte para quando os
+//    faturáveis eram 62"): hoje ela CONTA como as outras, nas vendas faturáveis e
+//    nas implantações, e o desdobro só é contado à parte (cartão da Auditoria).
 // 2) O Backlog da venda faturável se abre embaixo em três etapas: Pendente de
 //    Implantação (não houve implantação finalizada), Pendente de Tratativa
 //    (houve, mas falta nome válido, ou está inativa ou provisória) e o que está
@@ -29,7 +30,6 @@ const h = loadDashboardHelpers([
   "implantationMatricula",
   "isImplantationTeam",
   "isImplantation",
-  "isVcgSaleIgnoringDesdobro",
   "isVcgSale",
   "isDesdobroMatricula",
   "hasDesdobro",
@@ -177,7 +177,7 @@ test("the desdobro stamps every row of the matrícula, and only those", () => {
   assert.equal(h.markDesdobroMatriculas(linhas, new Set()), linhas);
 });
 
-test("a matrícula with desdobro is not a faturável sale, but its implantation still counts", () => {
+test("a matrícula with desdobro is still a faturável sale, and its implantation counts too", () => {
   const linhas = [
     { ...os("103000001"), __DESDOBRO: true },
     venda("103000001"),
@@ -185,18 +185,18 @@ test("a matrícula with desdobro is not a faturável sale, but its implantation 
     venda("103000002"),
   ];
   const marcadas = h.markDesdobroMatriculas(linhas, h.connectionsWithDesdobro(linhas));
-  // Sem a marca, as quatro linhas contariam.
-  assert.deepEqual(Array.from(linhas, h.isImplantation), [true, false, true, false]);
+  // A marca existe (serve para contar), mas NÃO tira a venda: as duas vendas contam,
+  // com ou sem a marca (pedido do usuário: "volte para quando os faturáveis eram 62").
   assert.deepEqual(Array.from(linhas, h.isVcgSale), [false, true, false, true]);
-  // Com a marca, a venda faturável da matrícula com desdobro sai da conta…
-  assert.deepEqual(Array.from(marcadas, h.isVcgSale), [false, false, false, true]);
-  // …e a implantação NÃO é tocada: toda Ligação de Água finalizada continua
-  // contando (pedido do usuário: "não mexa nas implantações, somente nas vendas
-  // faturáveis; implantações vamos manter todas as finalizadas").
+  assert.deepEqual(Array.from(marcadas, h.isVcgSale), [false, true, false, true]);
+  assert.deepEqual(Array.from(marcadas, (linha) => h.isDesdobroMatricula(linha)), [true, true, false, false]);
+  // A implantação também segue contando: toda Ligação de Água finalizada.
   assert.deepEqual(Array.from(marcadas, h.isImplantation), [true, false, true, false]);
-  // O predicado "sem a exceção" continua enxergando a venda, o que permite contar
-  // quantas o desdobro tirou.
-  assert.deepEqual(Array.from(marcadas, h.isVcgSaleIgnoringDesdobro), [false, true, false, true]);
+  // O predicado de venda não conhece mais o desdobro (nem a exceção que o tirava).
+  const inicio = source.indexOf("function isVcgSale(");
+  const predicado = source.slice(inicio, source.indexOf("\n}\n", inicio));
+  assert.doesNotMatch(predicado, /esdobro/);
+  assert.doesNotMatch(source, /isVcgSaleIgnoringDesdobro/);
 });
 
 test("the implantations ignore the desdobro entirely, in the predicate, the cohorts and the tree", () => {
@@ -345,26 +345,32 @@ test("the box is still Faturadas, Social or Backlog: the stages only open the Ba
   assert.doesNotMatch(source, /Sem Implantação/);
 });
 
-test("the faturável Forms and the audit follow the desdobro", () => {
-  // Resposta Faturável de matrícula com desdobro não é faturável (mas continua nos resultados do Forms).
-  assert.match(source, /const isFaturableForm = \(row: Row\) =>\s*formType\(row\) === "Faturável" &&\s*!desdobroConnections\.has\(formMatricula\(row\)\);/);
+test("the faturável Forms count the desdobro, and the audit only says how many there are", () => {
+  // Toda resposta Faturável do Forms é faturável, com ou sem desdobro.
+  assert.match(source, /const isFaturableForm = \(row: Row\) => formType\(row\) === "Faturável";/);
+  assert.doesNotMatch(source, /!desdobroConnections\.has\(formMatricula\(row\)\)/);
   assert.match(source, /const generalFaturableForms = generalValidForms\.filter\(isFaturableForm\);/);
   assert.match(source, /const faturableForms = validForms\.filter\(isFaturableForm\);/);
-  // A evolução mensal usa a mesma exclusão.
-  assert.match(source, /formType\(row\) === "Faturável" &&\s*!desdobroConnections\.has\(formMatricula\(row\)\),\s*\);\s*const vcgSaleKeys/);
-  // A conferência dos Forms desconta as respostas de desdobro, em vez de falhar.
-  assert.match(source, /desdobroFaturableFormRecords,\s*criterion:/);
-  // O cartão da Auditoria e a linha do Excel dizem quantas faturáveis o desdobro tirou.
+  // A evolução mensal usa a mesma regra, sem exceção.
+  assert.match(source, /formType\(row\) === "Faturável",\s*\);\s*const vcgSaleKeys/);
+  // A conferência dos Forms não desconta mais nada.
+  assert.doesNotMatch(source, /desdobroFaturableFormRecords|desdobroExcluded/);
+  // O cartão da Auditoria e a linha do Excel dizem quantas faturáveis têm desdobro (já contadas).
   assert.match(source, /label="Faturáveis com desdobro"/);
-  assert.match(source, /value=\{brNumber\(model\.desdobroExcluded\.faturables\)\}/);
-  assert.match(source, /Valor: model\.desdobroExcluded\.faturables/);
-  assert.doesNotMatch(source, /desdobroExcluded\.implantations|implantations: implantationMeasure\(\s*activities/);
+  assert.match(source, /value=\{brNumber\(model\.faturablesWithDesdobro\)\}/);
+  assert.match(source, /Valor: model\.faturablesWithDesdobro/);
+  assert.match(source, /Indicador: "Matrículas faturáveis com desdobro \(já contadas\)"/);
+  // A conta: venda 313001 ou Forms Faturável de matrícula com desdobro.
+  const inicio = source.indexOf("const faturablesWithDesdobro = new Set(");
+  const bloco = source.slice(inicio, source.indexOf(".size;", inicio));
+  assert.match(bloco, /isVcgSale\(row\) && isDesdobroMatricula\(row\)/);
+  assert.match(bloco, /isFaturableForm\(row\) &&\s*desdobroConnections\.has\(formMatricula\(row\)\)/);
 });
 
 test("the conferences check that the three stages add up to the Backlog of each card", () => {
   for (const [indicador, campo] of [
-    ["Venda Faturável: etapas do Backlog", "vcgSalesBacklogStages"],
-    ["Venda Faturável (Cadastro VCG): etapas do Backlog", "vcgFaturableBacklogStages"],
+    ["Base Faturável: etapas do Backlog", "vcgSalesBacklogStages"],
+    ["Base Faturável (Cadastro VCG): etapas do Backlog", "vcgFaturableBacklogStages"],
   ]) {
     const inicio = source.indexOf(`indicator: "${indicador}"`);
     assert.ok(inicio > 0, `falta a conferência "${indicador}"`);

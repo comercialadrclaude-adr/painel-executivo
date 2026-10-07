@@ -8,7 +8,7 @@ import { appRow, loadDashboardHelpers } from "./support/dashboard-helpers.mjs";
 //   do Forms;
 // - Tratativa cadastral: a resposta "Lote não cadastrado — novo cliente" do Forms,
 //   sem venda em nenhuma das duas fontes.
-// As duas somam o número grande dos cards Venda Faturável.
+// As duas somam o número grande dos cards Base Faturável.
 
 const dashboard = await readFile(new URL("../app/dashboard-client.tsx", import.meta.url), "utf8");
 const h = loadDashboardHelpers([
@@ -70,7 +70,7 @@ test("counts the faturáveis as venda plus tratativa cadastral, adding up to the
   assert.equal(contagem.sale.total + contagem.cadastral.total, todas.length);
 });
 
-test("both Venda Faturável cards and the Excel carry the split", () => {
+test("both Base Faturável cards and the Excel carry the split", () => {
   // Os dois cards (Vendas e Cadastro VCG) mostram as duas linhas, vindas do modelo.
   assert.match(dashboard, /<FaturableKinds kinds=\{model\.vcgFaturableKindBoxes\} \/>/);
   assert.match(dashboard, /<FaturableKinds kinds=\{model\.vcgSalesKindBoxes\} \/>/);

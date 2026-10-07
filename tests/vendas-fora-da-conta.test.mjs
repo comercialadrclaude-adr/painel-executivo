@@ -50,10 +50,6 @@ const extracted = [
   "activityTeam",
   "activityType",
   "isCommercialSale",
-  // isVcgSale dispensa a matrícula com desdobro; as linhas deste teste não têm a marca.
-  "DESDOBRO_MATRICULA_FLAG",
-  "isDesdobroMatricula",
-  "isVcgSaleIgnoringDesdobro",
   "isVcgSale",
 ]
   .map(declaration)

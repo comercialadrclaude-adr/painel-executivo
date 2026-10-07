@@ -169,21 +169,21 @@ test("keeps the two columns the lookup depends on, and bumps the parser", () => 
 function cardFaturavel(icone) {
   const posicoes = [];
   for (
-    let i = source.indexOf('label="Venda Faturável"');
+    let i = source.indexOf('label="Base Faturável"');
     i > 0;
-    i = source.indexOf('label="Venda Faturável"', i + 1)
+    i = source.indexOf('label="Base Faturável"', i + 1)
   ) {
     posicoes.push(i);
   }
-  assert.equal(posicoes.length, 2, "deveria haver dois cards da Venda Faturável");
+  assert.equal(posicoes.length, 2, "deveria haver dois cards da Base Faturável");
   const cards = posicoes.map((inicio) => {
     // O card seguinte, no mesmo grid de KPIs, é o fim deste.
     const fim = source.indexOf("\n                <KpiCard", inicio);
-    assert.ok(fim > inicio, "o card da Venda Faturável não tem vizinho depois");
+    assert.ok(fim > inicio, "o card da Base Faturável não tem vizinho depois");
     return source.slice(inicio, fim);
   });
   const card = cards.find((texto) => texto.includes(`icon={${icone}}`));
-  assert.ok(card, `nenhum card da Venda Faturável usa icon={${icone}}`);
+  assert.ok(card, `nenhum card da Base Faturável usa icon={${icone}}`);
   return card;
 }
 

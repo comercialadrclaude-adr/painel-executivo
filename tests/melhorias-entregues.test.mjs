@@ -376,9 +376,9 @@ const MELHORIAS = [
   },
   {
     area: "Faturamento",
-    nome: "Matrícula com desdobro não conta como venda faturável (as implantações não são tocadas)",
+    nome: "Matrícula com desdobro segue contando como venda faturável (o painel só diz quantas são)",
     porque:
-      "o desdobro (coluna Serviço adicionais resposta preenchida com alguma frase ou serviço, em qualquer O.S. da matrícula; campo vazio é sem desdobro) não conta como venda faturável; ele sai dessa conta pela marca por matrícula, e o painel diz quantas ele tirou. As implantações seguem com todas as finalizadas (pedido do usuário, 07/10/2026: não mexa nas implantações, somente nas vendas faturáveis)",
+      "o desdobro (coluna Serviço adicionais resposta preenchida com alguma frase ou serviço, em qualquer O.S. da matrícula; campo vazio é sem desdobro) chegou a tirar a matrícula das faturáveis (45), e o usuário pediu para voltar à contagem anterior (07/10/2026: volte para quando os faturáveis eram 62); hoje ela conta nas faturáveis e nas implantações, e a Auditoria e o Excel das faturáveis só dizem quantas têm desdobro",
     presente: () =>
       contem(
         dashboard,
@@ -386,8 +386,21 @@ const MELHORIAS = [
         "function markDesdobroMatriculas(",
         "function isDesdobroResponse(",
         "function connectionsWithDesdobro(",
-        "isVcgSaleIgnoringDesdobro(row) && !isDesdobroMatricula(row)",
+        "const faturablesWithDesdobro = new Set(",
         'label="Faturáveis com desdobro"',
+      ),
+  },
+  {
+    area: "Visual e navegação",
+    nome: 'Os dois cards da venda faturável se chamam "Base Faturável"',
+    porque:
+      'o usuário pediu (07/10/2026) que o card "Venda Faturável" passasse a se chamar "Base Faturável", com o mesmo resumo embaixo (Faturadas, Social, Backlog em etapas, Venda e Tratativa cadastral)',
+    presente: () =>
+      contem(
+        dashboard,
+        'label="Base Faturável"',
+        'indicator: "Base Faturável: Faturadas + Social + Backlog"',
+        'indicator: "Base Faturável (Cadastro VCG): Faturadas + Social + Backlog"',
       ),
   },
   {
@@ -434,7 +447,7 @@ const MELHORIAS = [
   },
   {
     area: "Faturamento",
-    nome: "O Social do card Venda Faturável abre em onde está (implantadas no período, ou fora), sem mudar número",
+    nome: "O Social do card Base Faturável abre em onde está (implantadas no período, ou fora), sem mudar número",
     porque:
       "o card dizia Social 37 e as Implantações da VCG só 26, e a conta 'não fechava': os dois medem universos diferentes (as 60 faturáveis, implantadas ou não, contra as implantações do período); o usuário escolheu só mostrar a divisão, não pôr o resto no Backlog (Social é cliente isento, não fila de cobrança)",
     presente: () =>
@@ -444,7 +457,7 @@ const MELHORIAS = [
         "function isSocialImplantation(",
         "socialInImplantationByConnection",
         '"Social: onde está"',
-        "Venda Faturável: divisão do Social",
+        "Base Faturável: divisão do Social",
       ),
   },
   {
@@ -459,7 +472,7 @@ const MELHORIAS = [
         "function faturableKindBoxes(",
         "function FaturableKindLine(",
         "data-faturable-boxes",
-        "Venda Faturável: caixinhas por tipo",
+        "Base Faturável: caixinhas por tipo",
         '"Cobrança — referência"',
         "Caixinha: {",
       ),

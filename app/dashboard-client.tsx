@@ -843,8 +843,8 @@ function hasAdditionalService(row: Row | null | undefined) {
 // A única exceção são as linhas cuja resposta traz algum código que o painel já
 // reconhece (os códigos de termo 110013/210013/310013, o 218003 e a equipe
 // RIOVCGEXTIN, PRESERVED_SERVICE_MARKERS): é a resposta de um termo ou de um serviço
-// do VCG, que costuma vir como "310013 - descrição", e tratá-la como desdobro tiraria
-// matrícula das vendas faturáveis por causa de um termo. A palavra "desdobro" (ou
+// do VCG, que costuma vir como "310013 - descrição", e tratá-la como desdobro marcaria
+// a matrícula por causa de um termo. A palavra "desdobro" (ou
 // "desdobramento") vale sempre, mesmo ao lado de um código.
 const DESDOBRO_FLAG = "__DESDOBRO";
 function isDesdobroResponse(value: unknown) {
@@ -856,14 +856,11 @@ function isDesdobroResponse(value: unknown) {
 function hasDesdobro(row: Row | null | undefined) {
   return row?.[DESDOBRO_FLAG] === true;
 }
-// A matrícula com desdobro em QUALQUER O.S. dela não é venda faturável (pedido do
-// usuário, 07/10/2026: "se houve desdobro nem conta como faturável"). Só as
-// vendas faturáveis: as implantações NÃO são tocadas ("não mexa nas implantações,
-// implantações vamos manter todas as finalizadas"). Esta marca, posta uma vez em
-// todas as linhas dessa matrícula (markDesdobroMatriculas), é o que faz isVcgSale
-// a dispensar; assim cada número que nasce desse predicado (cards, matriz por dia,
-// evolução mensal, rankings, PDF) sai da mesma população, sem uma segunda conta
-// paralela.
+// A matrícula com desdobro em QUALQUER O.S. dela. Ela CONTA nas vendas faturáveis e
+// nas implantações (pedido do usuário, 07/10/2026, desfazendo o "se houve desdobro
+// nem conta como faturável": "volte para quando os faturáveis eram 62"). A marca,
+// posta uma vez em todas as linhas dessa matrícula (markDesdobroMatriculas), serve
+// só para contar quantas faturáveis têm desdobro (faturablesWithDesdobro).
 const DESDOBRO_MATRICULA_FLAG = "__DESDOBRO_MATRICULA";
 function isDesdobroMatricula(row: Row | null | undefined) {
   return row?.[DESDOBRO_MATRICULA_FLAG] === true;
@@ -3111,7 +3108,10 @@ function isCommercialSale(row: Row) {
     (regularCommercial || vcgSaleOnCommercialCode)
   );
 }
-function isVcgSaleIgnoringDesdobro(row: Row) {
+// A venda faturável (O.S. 313001). A matrícula com desdobro CONTA: o usuário pediu
+// em 07/10/2026 para voltar à contagem anterior ("volte para quando os faturáveis
+// eram 62"); o desdobro só é contado à parte (faturablesWithDesdobro).
+function isVcgSale(row: Row) {
   const team = activityTeam(row),
     code = activityCode(row);
   return (
@@ -3119,10 +3119,6 @@ function isVcgSaleIgnoringDesdobro(row: Row) {
     code === "313001" &&
     activityStatus(row) === "FINALIZADA"
   );
-}
-// A venda faturável (O.S. 313001) de matrícula com desdobro não conta.
-function isVcgSale(row: Row) {
-  return isVcgSaleIgnoringDesdobro(row) && !isDesdobroMatricula(row);
 }
 // Pelo VCG, quem implanta é só a equipe RIOVCGEXTIN (Rio Bonito). As outras
 // equipes com nome de VCG (RIOVCGPOPIN, RIOVCGVENIN, RIOVCGVARTIN…) não
@@ -3300,8 +3296,8 @@ function faturableKind(hasFieldSale: boolean, formRows: Row[]): FaturableKind {
 // cadastral: Faturadas (já tem cobrança e não é Social), Social (a mesma regra das
 // Implantações) ou Backlog (o que falta faturar). Nenhum número fica solto: cada
 // uma cai em exatamente uma caixinha, e Faturadas + Social + Backlog = o total do
-// tipo. A matrícula com desdobro nem chega aqui: não conta como faturável (pedido
-// do usuário, 07/10/2026). O Backlog se abre em três etapas (BacklogStage).
+// tipo. A matrícula com desdobro conta como as outras. O Backlog se abre em três
+// etapas (BacklogStage).
 type FaturableBox = "billed" | "social" | "backlog";
 type FaturableBoxCounts = { total: number } & Record<FaturableBox, number>;
 type FaturableKindBoxes = {
@@ -3389,12 +3385,13 @@ function implantationTrailByConnection(
 // 07/10/2026), na ordem em que a matrícula caminha até a cobrança:
 //
 //   Pendente de Implantação · não houve implantação finalizada;
-//   Pendente de Tratativa   · houve implantação finalizada e sem desdobro, mas
+//   Pendente de Tratativa   · houve implantação finalizada, mas
 //                             ainda falta cadastro (nome válido), a ligação está
 //                             inativa ou está provisória;
 //   Aguardando faturamento  · tudo certo para faturar: só falta a cobrança.
 //
-// A matrícula com desdobro não aparece aqui: nem conta como faturável.
+// A matrícula com desdobro (na VCG, a implantação com serviço adicional) cai em
+// Pendente de Tratativa; em Serviços o serviço adicional segue em Aguardando faturamento.
 type BacklogStage = "pendingImplantation" | "pendingTreatment" | "awaitingBilling";
 const BACKLOG_STAGES: { key: BacklogStage; label: string }[] = [
   { key: "pendingImplantation", label: "Pendente de Implantação" },
@@ -5337,8 +5334,8 @@ export default function DashboardClient() {
     const dedupedActivities = deduplicateActivities(
       store.activities.filter((row) => isInteriorCity(activityCity(row))),
     );
-    // As matrículas com desdobro saem das vendas faturáveis (e só delas); o
-    // carimbo vai nas linhas, e o conjunto segue para os Forms.
+    // As matrículas com desdobro seguem nas vendas faturáveis; o carimbo vai nas
+    // linhas e o conjunto nos Forms, só para contar quantas são.
     const desdobroConnections = connectionsWithDesdobro(dedupedActivities);
     const scopedActivities = markDesdobroMatriculas(
       dedupedActivities,
@@ -6003,11 +6000,8 @@ export default function DashboardClient() {
       vcgDaySaleRows = vcgActivities.filter(isVcgSale);
     const commercial = commercialRows.length;
     const generalValidForms = generalForms.filter((row) => formType(row));
-    // A resposta Faturável de matrícula com desdobro não é faturável: a resposta
-    // continua nos resultados do Forms, mas não entra nas faturáveis.
-    const isFaturableForm = (row: Row) =>
-      formType(row) === "Faturável" &&
-      !desdobroConnections.has(formMatricula(row));
+    // Toda resposta Faturável do Forms é faturável, com ou sem desdobro.
+    const isFaturableForm = (row: Row) => formType(row) === "Faturável";
     const generalFaturableForms = generalValidForms.filter(isFaturableForm);
     const validForms = forms.filter((row) => formType(row));
     const faturableForms = validForms.filter(isFaturableForm);
@@ -7053,7 +7047,7 @@ export default function DashboardClient() {
 
     // O Backlog da venda faturável só aceita a matrícula com implantação
     // finalizada (Ligação de Água) que cumpre todos os requisitos do Backlog das
-    // Implantações e sem desdobro; o resto do que ainda não faturou é "Sem
+    // Implantações; o resto do que ainda não faturou é "Sem
     // Implantação", cada uma com o seu motivo. As O.S. são as de todos os meses
     // lidos, não só as do mês filtrado: a implantação de uma venda de setembro
     // pode ser de outubro.
@@ -7145,7 +7139,7 @@ export default function DashboardClient() {
     };
     // As três caixinhas (Faturadas, Social e Backlog) vêm da situação da
     // matrícula, como sempre; só o Backlog se abre nas três etapas, cada
-    // matrícula pelo seu motivo. A matrícula com desdobro nem está aqui.
+    // matrícula pelo seu motivo.
     const vcgSalesBacklogReasonList = vcgSalesItems
       .filter((item) => faturableBox(item.status) === "backlog")
       .map((item) =>
@@ -8166,8 +8160,7 @@ export default function DashboardClient() {
           monthKey(formDate(row)) === key &&
           VCG_TEAMS.includes(formTeam(row)) &&
           (formDate(row)?.getTime() ?? 0) >= VCG_START_DATE.getTime() &&
-          formType(row) === "Faturável" &&
-          !desdobroConnections.has(formMatricula(row)),
+          formType(row) === "Faturável",
       );
       const vcgSaleKeys = new Set(
         [
@@ -8395,37 +8388,22 @@ export default function DashboardClient() {
       })
       .filter((item) => item.value > 0)
       .sort((a, b) => b.value - a.value || a.name.localeCompare(b.name));
-    // O que a regra do desdobro tirou das vendas faturáveis, para dar para conferir
-    // o efeito (e ver se ela está achando alguma coisa): as respostas Faturável dos
-    // Forms e as vendas faturáveis de matrícula com desdobro.
-    const desdobroFaturableFormRecords = uniqueCount(
-      validForms.filter(
-        (row) =>
-          formType(row) === "Faturável" &&
-          desdobroConnections.has(formMatricula(row)),
-      ),
-      formId,
-    );
-    const desdobroExcluded = {
-      // Matrículas faturáveis (venda 313001 ou Forms) que ficaram de fora.
-      faturables: new Set(
-        [
-          ...vcgActivities
-            .filter(
-              (row) =>
-                isVcgSaleIgnoringDesdobro(row) && isDesdobroMatricula(row),
-            )
-            .map(activityFaturableKey),
-          ...validForms
-            .filter(
-              (row) =>
-                formType(row) === "Faturável" &&
-                desdobroConnections.has(formMatricula(row)),
-            )
-            .map(formFaturableKey),
-        ].filter(Boolean),
-      ).size,
-    };
+    // Quantas matrículas faturáveis (venda 313001 ou Forms) têm desdobro. É só um
+    // número para conferir: elas CONTAM nas faturáveis, como antes.
+    const faturablesWithDesdobro = new Set(
+      [
+        ...vcgActivities
+          .filter((row) => isVcgSale(row) && isDesdobroMatricula(row))
+          .map(activityFaturableKey),
+        ...validForms
+          .filter(
+            (row) =>
+              isFaturableForm(row) &&
+              desdobroConnections.has(formMatricula(row)),
+          )
+          .map(formFaturableKey),
+      ].filter(Boolean),
+    ).size;
     const consistencyChecks = [
       {
         indicator: "Total de vendas",
@@ -8460,10 +8438,9 @@ export default function DashboardClient() {
         indicator: "Faturáveis do Forms",
         displayed: vcgFaturableFormRecords,
         recalculated:
-          (formServices.find((item) => item.name === "Faturável")?.value ?? 0) -
-          desdobroFaturableFormRecords,
+          formServices.find((item) => item.name === "Faturável")?.value ?? 0,
         criterion:
-          "Respostas Faturável menos as de matrícula com desdobro (que não é faturável); matrículas repetidas ficam visíveis à parte",
+          "Respostas Faturável (com ou sem desdobro); matrículas repetidas ficam visíveis à parte",
       },
       {
         indicator: "Resultados por equipe",
@@ -8490,13 +8467,13 @@ export default function DashboardClient() {
       // cadastral, cai em exatamente uma caixinha (Faturadas, Social ou Backlog), e o
       // Backlog se abre em três etapas que o somam.
       {
-        indicator: "Venda Faturável: Faturadas + Social + Backlog",
+        indicator: "Base Faturável: Faturadas + Social + Backlog",
         displayed: vcgSales,
         recalculated: vcgSalesStatus["Faturada"] + vcgSalesSocial + vcgSalesBacklog,
         criterion: "Card da aba Vendas: Faturadas + Social + Backlog",
       },
       {
-        indicator: "Venda Faturável: etapas do Backlog",
+        indicator: "Base Faturável: etapas do Backlog",
         displayed: vcgSalesBacklog,
         recalculated:
           vcgSalesBacklogStages.pendingImplantation +
@@ -8506,14 +8483,14 @@ export default function DashboardClient() {
           "Card da aba Vendas: Pendente de Implantação + Pendente de Tratativa + Aguardando faturamento = Backlog",
       },
       {
-        indicator: "Venda Faturável: Venda + Tratativa cadastral",
+        indicator: "Base Faturável: Venda + Tratativa cadastral",
         displayed: vcgSales,
         recalculated:
           vcgSalesKindBoxes.sale.total + vcgSalesKindBoxes.cadastral.total,
         criterion: "Card da aba Vendas: os dois tipos somam o número grande",
       },
       {
-        indicator: "Venda Faturável: caixinhas por tipo",
+        indicator: "Base Faturável: caixinhas por tipo",
         displayed: vcgSales,
         recalculated: [vcgSalesKindBoxes.sale, vcgSalesKindBoxes.cadastral].reduce(
           (sum, boxes) => sum + boxes.billed + boxes.social + boxes.backlog,
@@ -8523,7 +8500,7 @@ export default function DashboardClient() {
           "Card da aba Vendas: Faturadas + Social + Backlog de cada tipo somam o número grande",
       },
       {
-        indicator: "Venda Faturável: divisão do Social",
+        indicator: "Base Faturável: divisão do Social",
         displayed: vcgSalesSocial,
         recalculated:
           vcgSalesSocialSplit.implantedAndSocial +
@@ -8533,7 +8510,7 @@ export default function DashboardClient() {
           "Card da aba Vendas: o Social = implantadas no período e Social lá + implantadas e não Social lá + fora das implantações do período",
       },
       {
-        indicator: "Venda Faturável (Cadastro VCG): divisão do Social",
+        indicator: "Base Faturável (Cadastro VCG): divisão do Social",
         displayed: vcgFaturableSocial,
         recalculated:
           vcgFaturableSocialSplit.implantedAndSocial +
@@ -8543,14 +8520,14 @@ export default function DashboardClient() {
           "Card da aba Cadastro VCG: o Social = implantadas no período e Social lá + implantadas e não Social lá + fora das implantações do período",
       },
       {
-        indicator: "Venda Faturável (Cadastro VCG): Faturadas + Social + Backlog",
+        indicator: "Base Faturável (Cadastro VCG): Faturadas + Social + Backlog",
         displayed: vcgFaturable,
         recalculated:
           vcgFaturableBilled + vcgFaturableSocial + vcgFaturableBacklog,
         criterion: "Card da aba Cadastro VCG: Faturadas + Social + Backlog",
       },
       {
-        indicator: "Venda Faturável (Cadastro VCG): etapas do Backlog",
+        indicator: "Base Faturável (Cadastro VCG): etapas do Backlog",
         displayed: vcgFaturableBacklog,
         recalculated:
           vcgFaturableBacklogStages.pendingImplantation +
@@ -8560,7 +8537,7 @@ export default function DashboardClient() {
           "Card da aba Cadastro VCG: Pendente de Implantação + Pendente de Tratativa + Aguardando faturamento = Backlog",
       },
       {
-        indicator: "Venda Faturável (Cadastro VCG): caixinhas por tipo",
+        indicator: "Base Faturável (Cadastro VCG): caixinhas por tipo",
         displayed: vcgFaturable,
         recalculated: [
           vcgFaturableKindBoxes.sale,
@@ -8828,7 +8805,7 @@ export default function DashboardClient() {
       serviceAvulsoSelectedRows: serviceAvulsoRows.length,
       implantationTree,
       implantationDuplicates,
-      desdobroExcluded,
+      faturablesWithDesdobro,
       billedInPeriodServices,
       billedInPeriodVcg,
       billedReconciliationServices,
@@ -10085,15 +10062,15 @@ export default function DashboardClient() {
             Valor: reason.count,
           })),
           {
-            // Quantas matrículas faturáveis a regra do desdobro tirou: é o número
-            // que mostra se a regra está achando alguma coisa nos arquivos.
-            Indicador: "Matrículas com desdobro (fora das faturáveis)",
-            Valor: model.desdobroExcluded.faturables,
+            // Quantas das faturáveis têm desdobro (contam, como antes): mostra se a
+            // coluna "Serviço adicionais resposta" está vindo preenchida nos arquivos.
+            Indicador: "Matrículas faturáveis com desdobro (já contadas)",
+            Valor: model.faturablesWithDesdobro,
           },
           {
             Indicador: "Critério do Backlog",
             Valor:
-              "O Backlog se abre em três etapas, que o somam. Pendente de Implantação: não houve implantação finalizada (O.S. de Ligação de Água finalizada em qualquer dos meses lidos); o motivo traz a última O.S. de implantação que não terminou (paralisada, encerrada com ocorrência ou cancelada) e a data de instalação do Consulta Cliente (instalada no mês da venda ou depois, ou antes dele). Pendente de Tratativa: houve implantação finalizada, mas o cliente ainda está sem cadastro (nome genérico), a ligação está inativa ou provisória no Consulta Cliente ou, na VCG, a O.S. tem serviço adicional. Aguardando faturamento: tudo certo para faturar, só falta a cobrança. A matrícula com desdobro (Serviço adicionais resposta de alguma O.S. dela) não é faturável e não entra em nenhuma etapa. A coluna Situação do Backlog, o Motivo e as colunas Implantação finalizada e Situação nas Implantações trazem isso por matrícula.",
+              "O Backlog se abre em três etapas, que o somam. Pendente de Implantação: não houve implantação finalizada (O.S. de Ligação de Água finalizada em qualquer dos meses lidos); o motivo traz a última O.S. de implantação que não terminou (paralisada, encerrada com ocorrência ou cancelada) e a data de instalação do Consulta Cliente (instalada no mês da venda ou depois, ou antes dele). Pendente de Tratativa: houve implantação finalizada, mas o cliente ainda está sem cadastro (nome genérico), a ligação está inativa ou provisória no Consulta Cliente ou, na VCG, a O.S. tem serviço adicional. Aguardando faturamento: tudo certo para faturar, só falta a cobrança. A coluna Situação do Backlog, o Motivo e as colunas Implantação finalizada e Situação nas Implantações trazem isso por matrícula.",
           },
           {
             Indicador: "Critério da situação",
@@ -11857,7 +11834,7 @@ export default function DashboardClient() {
                     Faturadas + Social + Backlog somam o número grande, e Venda
                     + Tratativa cadastral também — cada uma com a sua caixinha. */}
                 <KpiCard
-                  label="Venda Faturável"
+                  label="Base Faturável"
                   value={brNumber(model.vcgSales)}
                   detail={
                     <div className="space-y-1.5 text-xs">
@@ -14160,7 +14137,7 @@ export default function DashboardClient() {
                     Faturadas + Social + Backlog e em Venda + Tratativa
                     cadastral, cada uma com a sua caixinha. */}
                 <KpiCard
-                  label="Venda Faturável"
+                  label="Base Faturável"
                   value={brNumber(model.vcgFaturable)}
                   note={`apuradas no Forms + Field · ${periodLabel} · entra inteiro no Total de vendas`}
                   icon={CircleDollarSign}
@@ -14422,10 +14399,10 @@ export default function DashboardClient() {
                 />
                 <KpiCard
                   label="Faturáveis com desdobro"
-                  value={brNumber(model.desdobroExcluded.faturables)}
-                  note="Coluna Serviço adicionais resposta preenchida · fora das vendas faturáveis; as implantações seguem contadas"
+                  value={brNumber(model.faturablesWithDesdobro)}
+                  note="Coluna Serviço adicionais resposta preenchida · já contadas nas faturáveis e nas implantações"
                   icon={FileQuestion}
-                  tone={model.desdobroExcluded.faturables ? "yellow" : "green"}
+                  tone="green"
                 />
                 <KpiCard
                   label="Registros críticos inválidos"

@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { appRow, loadDashboardHelpers } from "./support/dashboard-helpers.mjs";
 
-// Nenhum número do card Venda Faturável fica solto. Cada matrícula faturável —
+// Nenhum número do card Base Faturável fica solto. Cada matrícula faturável —
 // venda (O.S. 313001 ou "Venda factível") ou tratativa cadastral ("Lote não
 // cadastrado — novo cliente") — cai em exatamente UMA caixinha:
 //
@@ -143,11 +143,11 @@ test("the cards write each type with its three caixinhas", () => {
 test("the Conferências tab checks that no number is left loose", () => {
   const bloco = dashboard.slice(dashboard.indexOf("const consistencyChecks = ["), dashboard.indexOf("].map((check) => ({"));
   for (const indicador of [
-    "Venda Faturável: Faturadas + Social + Backlog",
-    "Venda Faturável: Venda + Tratativa cadastral",
-    "Venda Faturável: caixinhas por tipo",
-    "Venda Faturável (Cadastro VCG): Faturadas + Social + Backlog",
-    "Venda Faturável (Cadastro VCG): caixinhas por tipo",
+    "Base Faturável: Faturadas + Social + Backlog",
+    "Base Faturável: Venda + Tratativa cadastral",
+    "Base Faturável: caixinhas por tipo",
+    "Base Faturável (Cadastro VCG): Faturadas + Social + Backlog",
+    "Base Faturável (Cadastro VCG): caixinhas por tipo",
   ])
     assert.ok(bloco.includes(`indicator: "${indicador}"`), `falta a conferência "${indicador}"`);
   // A conferência olha o número do card contra a soma das caixinhas.

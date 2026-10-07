@@ -33,7 +33,7 @@ test("Vendas, Implantação e Termos: os cards citados ficam sem legenda", () =>
   for (const label of [
     "Total de vendas",
     "Venda comercial",
-    "Venda Faturável",
+    "Base Faturável",
     "Venda Outros Canais",
   ])
     assert.doesNotMatch(card(vendas, label), /\bnote=/, `Vendas: ${label}`);
@@ -62,7 +62,7 @@ test("Vendas, Implantação e Termos: os cards citados ficam sem legenda", () =>
     "Frente pela equipe (prefixo do Recurso)",
     "Equipes que não são da frente VCG",
     "Equipes VCG (RIOVCGEXTIN",
-    // As duas frases dos cards "Venda Faturável" (aba Vendas e Implantação e aba
+    // As duas frases dos cards "Base Faturável" (aba Vendas e Implantação e aba
     // Cadastro - VCG) que o usuário mandou tirar (07/10/2026).
     "Social: a mesma regra das Implantações (Consulta Cliente, O.S. ou Cadastro).",
     "Venda: O.S. de venda VCG (313001) ou &quot;Venda factível&quot; do Forms.",
@@ -71,15 +71,15 @@ test("Vendas, Implantação e Termos: os cards citados ficam sem legenda", () =>
     assert.ok(!dashboard.includes(texto), `a legenda "${texto}" voltou`);
 });
 
-test("os dois cards Venda Faturável não explicam o Social nem a Venda × Tratativa cadastral", () => {
+test("os dois cards Base Faturável não explicam o Social nem a Venda × Tratativa cadastral", () => {
   const cards = [];
   for (
-    let i = dashboard.indexOf('label="Venda Faturável"');
+    let i = dashboard.indexOf('label="Base Faturável"');
     i > 0;
-    i = dashboard.indexOf('label="Venda Faturável"', i + 1)
+    i = dashboard.indexOf('label="Base Faturável"', i + 1)
   )
     cards.push(dashboard.slice(i, dashboard.indexOf("icon={", dashboard.indexOf("detail={", i))));
-  assert.equal(cards.length, 2, "esperados os dois cards Venda Faturável");
+  assert.equal(cards.length, 2, "esperados os dois cards Base Faturável");
   for (const card of cards) {
     assert.doesNotMatch(card, /a mesma regra das Implantações/);
     assert.doesNotMatch(card, /Consulta Cliente, O\.S\. ou Cadastro/);
