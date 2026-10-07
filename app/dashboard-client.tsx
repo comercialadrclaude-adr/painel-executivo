@@ -833,6 +833,41 @@ const ADDITIONAL_SERVICE_COLUMN_KEYS = new Set([
 function hasAdditionalService(row: Row | null | undefined) {
   return row?.[ADDITIONAL_SERVICE_FLAG] === true;
 }
+// Marca da linha cujo "Serviço adicionais resposta" traz um desdobro. Pedido do
+// usuário (07/10/2026), sobre como achar o desdobro nos arquivos: "aparece alguma
+// frase ou tipo de serviço. Se o campo estiver vazio, não houve desdobro". Não há
+// uma palavra fixa a procurar: o desdobro é a coluna PREENCHIDA, com qualquer
+// frase ou serviço. A coluna é reduzida aos códigos de termo na leitura, então o
+// texto some junto com o resto — a marca nasce em normalizedRow, antes disso.
+//
+// A única exceção são as linhas cuja resposta traz algum código que o painel já
+// reconhece (os códigos de termo 110013/210013/310013, o 218003 e a equipe
+// RIOVCGEXTIN, PRESERVED_SERVICE_MARKERS): é a resposta de um termo ou de um serviço
+// do VCG, que costuma vir como "310013 - descrição", e tratá-la como desdobro tiraria
+// matrícula das vendas faturáveis por causa de um termo. A palavra "desdobro" (ou
+// "desdobramento") vale sempre, mesmo ao lado de um código.
+const DESDOBRO_FLAG = "__DESDOBRO";
+function isDesdobroResponse(value: unknown) {
+  const response = norm(value);
+  if (!response) return false;
+  if (response.includes("DESDOBR")) return true;
+  return !response.match(PRESERVED_SERVICE_MARKERS);
+}
+function hasDesdobro(row: Row | null | undefined) {
+  return row?.[DESDOBRO_FLAG] === true;
+}
+// A matrícula com desdobro em QUALQUER O.S. dela não é venda faturável (pedido do
+// usuário, 07/10/2026: "se houve desdobro nem conta como faturável"). Só as
+// vendas faturáveis: as implantações NÃO são tocadas ("não mexa nas implantações,
+// implantações vamos manter todas as finalizadas"). Esta marca, posta uma vez em
+// todas as linhas dessa matrícula (markDesdobroMatriculas), é o que faz isVcgSale
+// a dispensar; assim cada número que nasce desse predicado (cards, matriz por dia,
+// evolução mensal, rankings, PDF) sai da mesma população, sem uma segunda conta
+// paralela.
+const DESDOBRO_MATRICULA_FLAG = "__DESDOBRO_MATRICULA";
+function isDesdobroMatricula(row: Row | null | undefined) {
+  return row?.[DESDOBRO_MATRICULA_FLAG] === true;
+}
 function normalizedRow(
   row: Record<string, unknown>,
   file: string,
@@ -849,8 +884,10 @@ function normalizedRow(
   };
   Object.entries(row).forEach(([key, value]) => {
     const normalizedKey = norm(key);
-    if (ADDITIONAL_SERVICE_COLUMN_KEYS.has(normalizedKey) && norm(value))
+    if (ADDITIONAL_SERVICE_COLUMN_KEYS.has(normalizedKey) && norm(value)) {
       output[ADDITIONAL_SERVICE_FLAG] = true;
+      if (isDesdobroResponse(value)) output[DESDOBRO_FLAG] = true;
+    }
     if (!keepAllColumns && !NORMALIZED_ROW_KEEP_KEYS.has(normalizedKey)) return;
     output[normalizedKey] = TERM_SERVICE_COLUMN_KEYS.has(normalizedKey)
       ? preservedServiceMarkers(value)
@@ -1519,7 +1556,16 @@ function resolveTermSourceKind(rows: Row[], path: string): SourceKind {
 // códigos de termo, então sem essa marca uma "VISTORIA DE IRREGULARIDADE" e
 // uma célula vazia ficavam iguais — e a implantação com serviço adicional
 // caía no Backlog.
-const PARSER_VERSION = 20;
+//
+// A versão 21 marca, já na leitura, o desdobro no "Serviço adicionais resposta"
+// (DESDOBRO_FLAG). Pelo mesmo motivo da 19, o texto da coluna não sobrevive à
+// leitura: sem reler a pasta, nenhuma matrícula com desdobro seria vista.
+//
+// A versão 22 muda o que é desdobro: deixa de ser a palavra "desdobro" e passa a
+// ser a coluna preenchida com qualquer frase ou serviço (o usuário disse que não há
+// uma palavra fixa e que campo vazio é sem desdobro), menos o texto que é só código
+// de termo ou do VCG. A marca da versão 21 era outra, então a pasta é relida.
+const PARSER_VERSION = 22;
 
 function appendRows<T>(target: T[], rows: T[]) {
   rows.forEach((row) => target.push(row));
@@ -3065,7 +3111,7 @@ function isCommercialSale(row: Row) {
     (regularCommercial || vcgSaleOnCommercialCode)
   );
 }
-function isVcgSale(row: Row) {
+function isVcgSaleIgnoringDesdobro(row: Row) {
   const team = activityTeam(row),
     code = activityCode(row);
   return (
@@ -3073,6 +3119,10 @@ function isVcgSale(row: Row) {
     code === "313001" &&
     activityStatus(row) === "FINALIZADA"
   );
+}
+// A venda faturável (O.S. 313001) de matrícula com desdobro não conta.
+function isVcgSale(row: Row) {
+  return isVcgSaleIgnoringDesdobro(row) && !isDesdobroMatricula(row);
 }
 // Pelo VCG, quem implanta é só a equipe RIOVCGEXTIN (Rio Bonito). As outras
 // equipes com nome de VCG (RIOVCGPOPIN, RIOVCGVENIN, RIOVCGVARTIN…) não
@@ -3083,6 +3133,9 @@ function isImplantationTeam(team: unknown) {
   const vcgNamed = name.startsWith("RIOVCG") || name.startsWith("VCG");
   return !vcgNamed || name.startsWith("RIOVCGEXTIN");
 }
+// Toda Ligação de Água finalizada é implantação. O desdobro NÃO tira implantação
+// (pedido do usuário, 07/10/2026: "não mexa nas implantações, somente nas vendas
+// faturáveis; implantações vamos manter todas as finalizadas").
 function isImplantation(row: Row) {
   return (
     activityType(row) === "LIGACAO DE AGUA" &&
@@ -3247,7 +3300,8 @@ function faturableKind(hasFieldSale: boolean, formRows: Row[]): FaturableKind {
 // cadastral: Faturadas (já tem cobrança e não é Social), Social (a mesma regra das
 // Implantações) ou Backlog (o que falta faturar). Nenhum número fica solto: cada
 // uma cai em exatamente uma caixinha, e Faturadas + Social + Backlog = o total do
-// tipo.
+// tipo. A matrícula com desdobro nem chega aqui: não conta como faturável (pedido
+// do usuário, 07/10/2026). O Backlog se abre em três etapas (BacklogStage).
 type FaturableBox = "billed" | "social" | "backlog";
 type FaturableBoxCounts = { total: number } & Record<FaturableBox, number>;
 type FaturableKindBoxes = {
@@ -3331,9 +3385,28 @@ function implantationTrailByConnection(
   });
   return trails;
 }
+// O Backlog da venda faturável se abre em três etapas (pedido do usuário,
+// 07/10/2026), na ordem em que a matrícula caminha até a cobrança:
+//
+//   Pendente de Implantação · não houve implantação finalizada;
+//   Pendente de Tratativa   · houve implantação finalizada e sem desdobro, mas
+//                             ainda falta cadastro (nome válido), a ligação está
+//                             inativa ou está provisória;
+//   Aguardando faturamento  · tudo certo para faturar: só falta a cobrança.
+//
+// A matrícula com desdobro não aparece aqui: nem conta como faturável.
+type BacklogStage = "pendingImplantation" | "pendingTreatment" | "awaitingBilling";
+const BACKLOG_STAGES: { key: BacklogStage; label: string }[] = [
+  { key: "pendingImplantation", label: "Pendente de Implantação" },
+  { key: "pendingTreatment", label: "Pendente de Tratativa" },
+  { key: "awaitingBilling", label: "Aguardando faturamento" },
+];
 type BacklogReasonKey =
-  | "implantedNoRegistration"
   | "implantedAwaiting"
+  | "implantedNoRegistration"
+  | "implantedInactive"
+  | "implantedProvisional"
+  | "implantedAdditionalService"
   | "installedNoOrder"
   | "attemptPaused"
   | "attemptOccurrence"
@@ -3344,41 +3417,106 @@ type BacklogReasonKey =
 type BacklogReason = {
   key: BacklogReasonKey;
   label: string;
+  stage: BacklogStage;
   detail: string;
 };
-// Os motivos na ordem em que o card os lista: primeiro quem já teve implantação
-// finalizada (e o que falta para faturar), depois quem não teve.
-const BACKLOG_REASONS: { key: BacklogReasonKey; label: string }[] = [
-  { key: "implantedAwaiting", label: "Implantada, aguardando faturamento" },
-  { key: "implantedNoRegistration", label: "Implantada, cliente sem cadastro" },
-  { key: "installedNoOrder", label: "Ligação instalada, sem O.S. finalizada" },
-  { key: "attemptPaused", label: "Implantação paralisada" },
-  { key: "attemptOccurrence", label: "Implantação encerrada com ocorrência" },
-  { key: "attemptCancelled", label: "Implantação cancelada" },
-  { key: "attemptOther", label: "Implantação não finalizada" },
-  { key: "installedBefore", label: "Ligação instalada antes do período" },
-  { key: "noImplantation", label: "Sem implantação" },
+// Os motivos na ordem em que o card os lista, cada um com a etapa a que pertence:
+// primeiro quem já teve implantação finalizada (e o que falta para faturar),
+// depois quem não teve.
+const BACKLOG_REASONS: {
+  key: BacklogReasonKey;
+  label: string;
+  stage: BacklogStage;
+}[] = [
+  {
+    key: "implantedAwaiting",
+    label: "Implantada, aguardando faturamento",
+    stage: "awaitingBilling",
+  },
+  {
+    key: "implantedNoRegistration",
+    label: "Implantada, cliente sem cadastro",
+    stage: "pendingTreatment",
+  },
+  {
+    key: "implantedInactive",
+    label: "Implantada, ligação inativa",
+    stage: "pendingTreatment",
+  },
+  {
+    key: "implantedProvisional",
+    label: "Implantada, ligação provisória",
+    stage: "pendingTreatment",
+  },
+  {
+    key: "implantedAdditionalService",
+    label: "Implantada, com serviço adicional (VCG)",
+    stage: "pendingTreatment",
+  },
+  {
+    key: "installedNoOrder",
+    label: "Ligação instalada, sem O.S. finalizada",
+    stage: "pendingImplantation",
+  },
+  {
+    key: "attemptPaused",
+    label: "Implantação paralisada",
+    stage: "pendingImplantation",
+  },
+  {
+    key: "attemptOccurrence",
+    label: "Implantação encerrada com ocorrência",
+    stage: "pendingImplantation",
+  },
+  {
+    key: "attemptCancelled",
+    label: "Implantação cancelada",
+    stage: "pendingImplantation",
+  },
+  {
+    key: "attemptOther",
+    label: "Implantação não finalizada",
+    stage: "pendingImplantation",
+  },
+  {
+    key: "installedBefore",
+    label: "Ligação instalada antes do período",
+    stage: "pendingImplantation",
+  },
+  {
+    key: "noImplantation",
+    label: "Sem implantação",
+    stage: "pendingImplantation",
+  },
 ];
-const BACKLOG_REASON_LABEL = new Map(
-  BACKLOG_REASONS.map((reason) => [reason.key, reason.label] as const),
+const BACKLOG_REASON_INFO = new Map(
+  BACKLOG_REASONS.map((reason) => [reason.key, reason] as const),
 );
-// `situation` é a situação da matrícula na aba de Implantações do mês (Faturada,
-// Não faturada — Social, Backlog, Com serviço adicional ou Clientes sem
-// cadastro), quando a implantação é desse mês; fora dele, a mesma pergunta é
-// respondida pelo Consulta Cliente (nome do cliente). A matrícula Social não é
-// Backlog (é a caixinha Social), então não há motivo "Social" aqui.
+// `situation` é a situação da implantação da matrícula (Faturada, Não faturada —
+// Social, Backlog, Com serviço adicional ou Clientes sem cadastro), com a `front`
+// do registro: a das Implantações do mês, quando a implantação é desse mês, ou a
+// mesma regra aplicada à implantação de outro mês. `null` é a matrícula sem
+// implantação finalizada; aí só o Consulta Cliente (nome do cliente) fala do
+// cadastro. A matrícula Social não é Backlog (é a caixinha Social), então não há
+// motivo "Social" aqui.
 function backlogReason(input: {
   saleMonth: string;
   trail: ImplantationTrail | undefined;
   situation: string | null;
+  front?: "Serviços" | "VCG" | null;
   consulta: ConsultaClienteRecord | undefined;
+  connection?: string;
 }): BacklogReason {
   const { saleMonth, trail, situation, consulta } = input;
-  const reason = (key: BacklogReasonKey, detail: string): BacklogReason => ({
-    key,
-    label: BACKLOG_REASON_LABEL.get(key) ?? key,
-    detail,
-  });
+  const reason = (key: BacklogReasonKey, detail: string): BacklogReason => {
+    const info = BACKLOG_REASON_INFO.get(key);
+    return {
+      key,
+      label: info?.label ?? key,
+      stage: info?.stage ?? "pendingImplantation",
+      detail,
+    };
+  };
   const finalizedAt = trail?.finalizedAt ?? null;
   if (finalizedAt) {
     const done = `Implantação finalizada em ${dateLabel(finalizedAt)}`;
@@ -3390,11 +3528,31 @@ function backlogReason(input: {
     if (noRegistration)
       return reason(
         "implantedNoRegistration",
-        `${done}; o cliente ainda está sem cadastro (nome genérico), então falta tratar o cadastro antes de faturar.`,
+        `${done}; o cliente ainda está sem cadastro (nome genérico): pendente de tratativa antes de faturar.`,
+      );
+    // Inativa, desativada ou provisória no Consulta Cliente: a ligação ainda não
+    // está pronta para cobrar.
+    if (consulta && UNTREATED_CONNECTION_STATUSES.has(consulta.connectionStatus))
+      return consulta.connectionStatus === "PROVISORIA"
+        ? reason(
+            "implantedProvisional",
+            `${done}; a ligação está provisória no Consulta Cliente: pendente de tratativa antes de faturar.`,
+          )
+        : reason(
+            "implantedInactive",
+            `${done}; a ligação está ${consulta.connectionStatus.toLowerCase()} no Consulta Cliente: pendente de tratativa antes de faturar.`,
+          );
+    // Na VCG o serviço adicional impede o faturamento da implantação e ela conta
+    // em Clientes sem cadastro (countImplantationSituations); em Serviços ele
+    // continua Backlog pronto para faturar.
+    if (situation === "Com serviço adicional" && input.front === "VCG")
+      return reason(
+        "implantedAdditionalService",
+        `${done}; a O.S. tem serviço adicional (Serviço adicionais resposta), que na VCG impede o faturamento e conta em Clientes sem cadastro: pendente de tratativa.`,
       );
     return reason(
       "implantedAwaiting",
-      `${done}; ainda sem cobrança no Serviço Avulso.`,
+      `${done}; tudo certo para faturar, ainda sem cobrança no Serviço Avulso.`,
     );
   }
   const attempt = trail?.attempt ?? null;
@@ -3421,7 +3579,7 @@ function backlogReason(input: {
       "installedNoOrder",
       `Ligação instalada em ${dateLabel(installedAt)} (Consulta Cliente), mas nenhuma O.S. de implantação finalizada nos arquivos lidos${
         attemptText ? `; a última O.S. de implantação está ${attemptText}` : ""
-      }. Ainda sem cobrança.`,
+      }. Pendente de implantação.`,
     );
   }
   if (attempt) {
@@ -3439,7 +3597,9 @@ function backlogReason(input: {
     "noImplantation",
     consulta?.connectionStatus === "PROVISORIA"
       ? "Sem O.S. de implantação nos arquivos lidos; a ligação está provisória no Consulta Cliente."
-      : "Sem O.S. de Ligação de Água nos arquivos lidos para esta matrícula.",
+      : input.connection && isProvisionalConnectionNumber(input.connection)
+        ? "Matrícula provisória (não tem 9 dígitos começando em 1): a implantação sai com a matrícula definitiva, que ainda não aparece nos arquivos lidos."
+        : "Sem O.S. de Ligação de Água nos arquivos lidos para esta matrícula.",
   );
 }
 // Quantas matrículas do Backlog caem em cada motivo, na ordem do card; só entram
@@ -3453,6 +3613,57 @@ function backlogReasonCounts(reasons: Iterable<BacklogReason>) {
     label: item.label,
     count: counts.get(item.key) ?? 0,
   }));
+}
+// Quantas matrículas do Backlog estão em cada etapa. As três somam o Backlog:
+// cada matrícula tem um motivo só, e cada motivo pertence a uma etapa só.
+function backlogStageCounts(reasons: Iterable<{ stage: BacklogStage }>) {
+  const counts: Record<BacklogStage, number> = {
+    pendingImplantation: 0,
+    pendingTreatment: 0,
+    awaitingBilling: 0,
+  };
+  for (const reason of reasons) counts[reason.stage] += 1;
+  return counts;
+}
+// As matrículas com desdobro: qualquer O.S. delas, de qualquer tipo e de qualquer
+// mês lido, que traga a marca de desdobro (DESDOBRO_FLAG).
+function connectionsWithDesdobro(rows: Row[]) {
+  const connections = new Set<string>();
+  rows.forEach((row) => {
+    if (!hasDesdobro(row)) return;
+    const connection = activityFaturableConnection(row);
+    if (connection) connections.add(connection);
+  });
+  return connections;
+}
+// Carimba, em cópias das linhas, a matrícula que tem desdobro. Só as linhas
+// dessas matrículas são copiadas; as demais seguem as mesmas do cache.
+function markDesdobroMatriculas(rows: Row[], connections: Set<string>) {
+  if (!connections.size) return rows;
+  return rows.map((row) =>
+    connections.has(activityFaturableConnection(row))
+      ? { ...row, [DESDOBRO_MATRICULA_FLAG]: true }
+      : row,
+  );
+}
+// Quando a implantação conta como Backlog nas Implantações: a "Backlog" e, só em
+// Serviços, a "Com serviço adicional" (na VCG ela é Cliente sem cadastro). É a
+// mesma regra de `countImplantationSituations`, escrita para um registro só.
+function implantationCountsAsBacklog(record: {
+  status: ImplantationBillingStatus;
+  front: "Serviços" | "VCG";
+}) {
+  return (
+    record.status === "Backlog" ||
+    (record.status === "Com serviço adicional" && record.front !== "VCG")
+  );
+}
+// A matrícula pode ter um registro de implantação por frente. Vale o que conta
+// como Backlog, se houver; senão, o primeiro.
+function pickImplantationSituation<
+  T extends { status: ImplantationBillingStatus; front: "Serviços" | "VCG" },
+>(records: T[]): T | null {
+  return records.find(implantationCountsAsBacklog) ?? records[0] ?? null;
 }
 function groupFaturableFormRows(rows: Row[]) {
   const grouped = new Map<string, Row[]>();
@@ -3948,11 +4159,6 @@ function FaturableKinds({ kinds }: { kinds: FaturableKindBoxes }) {
         counts={kinds.cadastral}
         kind="cadastral"
       />
-      <p className="text-[11px] leading-snug text-slate-500">
-        Venda: O.S. de venda VCG (313001) ou &quot;Venda factível&quot; do Forms.
-        Tratativa cadastral: &quot;Lote não cadastrado — novo cliente&quot; do
-        Forms, sem venda.
-      </p>
     </div>
   );
 }
@@ -3979,9 +4185,33 @@ function SocialSplitNote({
     </p>
   );
 }
-// Por que o Backlog da venda faturável ainda não faturou: a implantação (Ligação
-// de Água) finalizada ou não, e o que ficou faltando. Fica recolhido; cada
-// matrícula, com a data e o motivo por extenso, está no Excel das faturáveis.
+// O Backlog aberto embaixo, nas três etapas que o somam (pedido do usuário,
+// 07/10/2026): Pendente de Implantação, Pendente de Tratativa e Aguardando
+// faturamento.
+function BacklogStages({ stages }: { stages: Record<BacklogStage, number> }) {
+  return (
+    <div
+      className="space-y-1 border-l-2 border-slate-200 pl-2.5"
+      data-backlog-stages
+    >
+      {BACKLOG_STAGES.map((stage) => (
+        <div
+          key={stage.key}
+          className="flex items-baseline justify-between gap-3 text-[11px]"
+          data-backlog-stage={stage.key}
+        >
+          <span className="text-slate-500">{stage.label}</span>
+          <span className="shrink-0 font-semibold text-slate-700 tabular-nums">
+            {brNumber(stages[stage.key])}
+          </span>
+        </div>
+      ))}
+    </div>
+  );
+}
+// Por que o Backlog ainda não faturou: a implantação (Ligação de Água) finalizada
+// ou não, e o que ficou faltando. Fica recolhido; cada matrícula, com a data e o
+// motivo por extenso, está no Excel das faturáveis.
 function FaturableBacklogReasons({
   reasons,
 }: {
@@ -5104,8 +5334,15 @@ export default function DashboardClient() {
       if (key && registeredCategory)
         cadastroCategoryByConnection.set(key, registeredCategory);
     });
-    const scopedActivities = deduplicateActivities(
+    const dedupedActivities = deduplicateActivities(
       store.activities.filter((row) => isInteriorCity(activityCity(row))),
+    );
+    // As matrículas com desdobro saem das vendas faturáveis (e só delas); o
+    // carimbo vai nas linhas, e o conjunto segue para os Forms.
+    const desdobroConnections = connectionsWithDesdobro(dedupedActivities);
+    const scopedActivities = markDesdobroMatriculas(
+      dedupedActivities,
+      desdobroConnections,
     );
     const scopedForms = deduplicateForms(store.forms);
     const customerCandidatesByConnection = new Map<
@@ -5512,6 +5749,7 @@ export default function DashboardClient() {
       customerCandidatesByConnection,
       scopedActivities,
       scopedForms,
+      desdobroConnections,
       implantationFrontsByConnection,
       implantationDatesByFrontConnection,
       serviceAvulsoRows,
@@ -5615,6 +5853,7 @@ export default function DashboardClient() {
       customerCandidatesByConnection,
       scopedActivities,
       scopedForms,
+      desdobroConnections,
       implantationFrontsByConnection,
       implantationDatesByFrontConnection,
       serviceAvulsoRows,
@@ -5764,13 +6003,14 @@ export default function DashboardClient() {
       vcgDaySaleRows = vcgActivities.filter(isVcgSale);
     const commercial = commercialRows.length;
     const generalValidForms = generalForms.filter((row) => formType(row));
-    const generalFaturableForms = generalValidForms.filter(
-      (row) => formType(row) === "Faturável",
-    );
+    // A resposta Faturável de matrícula com desdobro não é faturável: a resposta
+    // continua nos resultados do Forms, mas não entra nas faturáveis.
+    const isFaturableForm = (row: Row) =>
+      formType(row) === "Faturável" &&
+      !desdobroConnections.has(formMatricula(row));
+    const generalFaturableForms = generalValidForms.filter(isFaturableForm);
     const validForms = forms.filter((row) => formType(row));
-    const faturableForms = validForms.filter(
-      (row) => formType(row) === "Faturável",
-    );
+    const faturableForms = validForms.filter(isFaturableForm);
     const faturableKeys = new Set([
       ...vcgSaleRows.map(activityFaturableKey),
       ...generalFaturableForms.map(formFaturableKey),
@@ -6142,9 +6382,9 @@ export default function DashboardClient() {
     const vcgFaturableKindBoxes = faturableKindBoxes(vcgFaturableRecords);
     // As três caixinhas da venda faturável: Faturadas (já tem cobrança e não é
     // Social), Social (a mesma regra das Implantações: Consulta Cliente, O.S. ou
-    // Cadastro) e Backlog (o que ainda não faturou: a faturável confirmada, a
-    // provisória e a que ainda não tem base de consulta).
-    // Faturadas + Social + Backlog = total.
+    // Cadastro) e Backlog (o que ainda não faturou). Faturadas + Social + Backlog =
+    // total. O Backlog se abre em três etapas, mais abaixo, pelo motivo de cada
+    // matrícula.
     const vcgFaturableBacklog =
       vcgFaturableConfirmed + vcgFaturableProvisional + vcgFaturableNoLookup;
     const vcgSalesSocial = vcgSalesStatus.Social;
@@ -6811,11 +7051,12 @@ export default function DashboardClient() {
             a.connection.localeCompare(b.connection),
         );
 
-    // Por que o Backlog da venda faturável ainda não faturou: houve implantação
-    // finalizada (Ligação de Água)? Em que situação ela ficou nas Implantações? Se
-    // não houve, o que aconteceu com a O.S. e o que o Consulta Cliente diz da
-    // ligação. As O.S. são as de todos os meses lidos, não só as do mês filtrado:
-    // a implantação de uma venda de setembro pode ser de outubro.
+    // O Backlog da venda faturável só aceita a matrícula com implantação
+    // finalizada (Ligação de Água) que cumpre todos os requisitos do Backlog das
+    // Implantações e sem desdobro; o resto do que ainda não faturou é "Sem
+    // Implantação", cada uma com o seu motivo. As O.S. são as de todos os meses
+    // lidos, não só as do mês filtrado: a implantação de uma venda de setembro
+    // pode ser de outubro.
     const connectionOfKey = (key: string) =>
       key.includes("|MAT|") ? key.split("|MAT|")[1] : "";
     const backlogReasonConnections = new Set<string>();
@@ -6833,6 +7074,39 @@ export default function DashboardClient() {
     const implantationSituationByConnection = new Map<string, string>(
       realizedBillingRecords.map((record) => [record.connection, record.status]),
     );
+    // A situação da implantação de cada matrícula para o Backlog: o registro das
+    // Implantações quando a implantação é do período (o mesmo que a aba mostra,
+    // inclusive a coorte guardada de um mês encerrado) e, quando é de outro mês,
+    // a mesma regra aplicada às O.S. de implantação da matrícula (nome válido,
+    // serviço adicional, cobrança), para venda e implantação dizerem a mesma coisa.
+    const implantationRecordsByConnection = new Map<
+      string,
+      { status: ImplantationBillingStatus; front: "Serviços" | "VCG" }[]
+    >();
+    const addImplantationRecord = (record: {
+      connection: string;
+      status: ImplantationBillingStatus;
+      front: "Serviços" | "VCG";
+    }) =>
+      implantationRecordsByConnection.set(record.connection, [
+        ...(implantationRecordsByConnection.get(record.connection) ?? []),
+        { status: record.status, front: record.front },
+      ]);
+    realizedBillingRecords.forEach(addImplantationRecord);
+    buildRealizedImplantationRecords(
+      scopedActivities.filter(
+        (row) =>
+          isImplantation(row) &&
+          backlogReasonConnections.has(implantationMatricula(row)) &&
+          !implantationRecordsByConnection.has(implantationMatricula(row)),
+      ),
+      billingByFrontConnection,
+      serviceAvulsoByConnection,
+      customerCandidatesByConnection,
+      cadastroCategoryByConnection,
+      cadastroCityByConnection,
+      consultaClienteByConnection,
+    ).forEach(addImplantationRecord);
     // Onde estão as faturáveis Social: as implantadas no período (e se a
     // Implantação também as conta como Social) e as que estão fora delas. Só
     // divide o Social dos cards; nenhum número deles muda.
@@ -6856,20 +7130,31 @@ export default function DashboardClient() {
         .map((record) => record.connection),
       socialInImplantationByConnection,
     );
-    const backlogReasonOf = (connection: string, saleMonth: string) =>
-      backlogReason({
+    const backlogReasonOf = (connection: string, saleMonth: string) => {
+      const implantation = pickImplantationSituation(
+        implantationRecordsByConnection.get(connection) ?? [],
+      );
+      return backlogReason({
         saleMonth,
         trail: backlogTrails.get(connection),
-        situation: implantationSituationByConnection.get(connection) ?? null,
+        situation: implantation?.status ?? null,
+        front: implantation?.front ?? null,
         consulta: consultaClienteByConnection.get(connection),
+        connection,
       });
+    };
+    // As três caixinhas (Faturadas, Social e Backlog) vêm da situação da
+    // matrícula, como sempre; só o Backlog se abre nas três etapas, cada
+    // matrícula pelo seu motivo. A matrícula com desdobro nem está aqui.
+    const vcgSalesBacklogReasonList = vcgSalesItems
+      .filter((item) => faturableBox(item.status) === "backlog")
+      .map((item) =>
+        backlogReasonOf(connectionOfKey(item.key), item.key.split("|")[0]),
+      );
     const vcgSalesBacklogReasons = backlogReasonCounts(
-      vcgSalesItems
-        .filter((item) => faturableBox(item.status) === "backlog")
-        .map((item) =>
-          backlogReasonOf(connectionOfKey(item.key), item.key.split("|")[0]),
-        ),
+      vcgSalesBacklogReasonList,
     );
+    const vcgSalesBacklogStages = backlogStageCounts(vcgSalesBacklogReasonList);
     const vcgFaturableRecordsWithReason = vcgFaturableRecords.map((record) => {
       const implantation = backlogTrails.get(record.connection);
       return {
@@ -6883,18 +7168,22 @@ export default function DashboardClient() {
           record.box === "social"
             ? socialPlace(record.connection, socialInImplantationByConnection)
             : null,
-        // O motivo só existe para o Backlog; as outras caixinhas dizem o porquê
-        // pela própria situação.
+        // O motivo (e com ele a etapa) só existe para o Backlog; as outras
+        // caixinhas dizem o porquê pela própria situação.
         reason:
           record.box === "backlog"
             ? backlogReasonOf(record.connection, record.month)
             : null,
       };
     });
+    const vcgFaturableBacklogReasonList = vcgFaturableRecordsWithReason.flatMap(
+      (record) => (record.reason ? [record.reason] : []),
+    );
     const vcgFaturableBacklogReasons = backlogReasonCounts(
-      vcgFaturableRecordsWithReason.flatMap((record) =>
-        record.reason ? [record.reason] : [],
-      ),
+      vcgFaturableBacklogReasonList,
+    );
+    const vcgFaturableBacklogStages = backlogStageCounts(
+      vcgFaturableBacklogReasonList,
     );
     // A árvore das implantações (aba "Árvore"): LNA → Serviços e VCG → a
     // situação de cada matrícula. Só reúne os números acima.
@@ -7877,7 +8166,8 @@ export default function DashboardClient() {
           monthKey(formDate(row)) === key &&
           VCG_TEAMS.includes(formTeam(row)) &&
           (formDate(row)?.getTime() ?? 0) >= VCG_START_DATE.getTime() &&
-          formType(row) === "Faturável",
+          formType(row) === "Faturável" &&
+          !desdobroConnections.has(formMatricula(row)),
       );
       const vcgSaleKeys = new Set(
         [
@@ -8105,6 +8395,37 @@ export default function DashboardClient() {
       })
       .filter((item) => item.value > 0)
       .sort((a, b) => b.value - a.value || a.name.localeCompare(b.name));
+    // O que a regra do desdobro tirou das vendas faturáveis, para dar para conferir
+    // o efeito (e ver se ela está achando alguma coisa): as respostas Faturável dos
+    // Forms e as vendas faturáveis de matrícula com desdobro.
+    const desdobroFaturableFormRecords = uniqueCount(
+      validForms.filter(
+        (row) =>
+          formType(row) === "Faturável" &&
+          desdobroConnections.has(formMatricula(row)),
+      ),
+      formId,
+    );
+    const desdobroExcluded = {
+      // Matrículas faturáveis (venda 313001 ou Forms) que ficaram de fora.
+      faturables: new Set(
+        [
+          ...vcgActivities
+            .filter(
+              (row) =>
+                isVcgSaleIgnoringDesdobro(row) && isDesdobroMatricula(row),
+            )
+            .map(activityFaturableKey),
+          ...validForms
+            .filter(
+              (row) =>
+                formType(row) === "Faturável" &&
+                desdobroConnections.has(formMatricula(row)),
+            )
+            .map(formFaturableKey),
+        ].filter(Boolean),
+      ).size,
+    };
     const consistencyChecks = [
       {
         indicator: "Total de vendas",
@@ -8139,8 +8460,10 @@ export default function DashboardClient() {
         indicator: "Faturáveis do Forms",
         displayed: vcgFaturableFormRecords,
         recalculated:
-          formServices.find((item) => item.name === "Faturável")?.value ?? 0,
-        criterion: "Respostas Faturável; matrículas repetidas ficam visíveis à parte",
+          (formServices.find((item) => item.name === "Faturável")?.value ?? 0) -
+          desdobroFaturableFormRecords,
+        criterion:
+          "Respostas Faturável menos as de matrícula com desdobro (que não é faturável); matrículas repetidas ficam visíveis à parte",
       },
       {
         indicator: "Resultados por equipe",
@@ -8164,14 +8487,23 @@ export default function DashboardClient() {
         criterion: "Forms + Base Interior − matrículas presentes nas duas",
       },
       // Nenhum número fica solto: cada matrícula faturável, venda ou tratativa
-      // cadastral, cai em exatamente uma caixinha (Faturadas, Social ou Backlog).
+      // cadastral, cai em exatamente uma caixinha (Faturadas, Social ou Backlog), e o
+      // Backlog se abre em três etapas que o somam.
       {
         indicator: "Venda Faturável: Faturadas + Social + Backlog",
         displayed: vcgSales,
+        recalculated: vcgSalesStatus["Faturada"] + vcgSalesSocial + vcgSalesBacklog,
+        criterion: "Card da aba Vendas: Faturadas + Social + Backlog",
+      },
+      {
+        indicator: "Venda Faturável: etapas do Backlog",
+        displayed: vcgSalesBacklog,
         recalculated:
-          vcgSalesStatus["Faturada"] + vcgSalesSocial + vcgSalesBacklog,
+          vcgSalesBacklogStages.pendingImplantation +
+          vcgSalesBacklogStages.pendingTreatment +
+          vcgSalesBacklogStages.awaitingBilling,
         criterion:
-          "Card da aba Vendas: Faturadas + Social + Backlog",
+          "Card da aba Vendas: Pendente de Implantação + Pendente de Tratativa + Aguardando faturamento = Backlog",
       },
       {
         indicator: "Venda Faturável: Venda + Tratativa cadastral",
@@ -8215,8 +8547,17 @@ export default function DashboardClient() {
         displayed: vcgFaturable,
         recalculated:
           vcgFaturableBilled + vcgFaturableSocial + vcgFaturableBacklog,
+        criterion: "Card da aba Cadastro VCG: Faturadas + Social + Backlog",
+      },
+      {
+        indicator: "Venda Faturável (Cadastro VCG): etapas do Backlog",
+        displayed: vcgFaturableBacklog,
+        recalculated:
+          vcgFaturableBacklogStages.pendingImplantation +
+          vcgFaturableBacklogStages.pendingTreatment +
+          vcgFaturableBacklogStages.awaitingBilling,
         criterion:
-          "Card da aba Cadastro VCG: Faturadas + Social + Backlog",
+          "Card da aba Cadastro VCG: Pendente de Implantação + Pendente de Tratativa + Aguardando faturamento = Backlog",
       },
       {
         indicator: "Venda Faturável (Cadastro VCG): caixinhas por tipo",
@@ -8435,6 +8776,8 @@ export default function DashboardClient() {
       vcgSalesKindBoxes,
       vcgFaturableBacklogReasons,
       vcgSalesBacklogReasons,
+      vcgFaturableBacklogStages,
+      vcgSalesBacklogStages,
       vcgFaturableSocialSplit,
       vcgSalesSocialSplit,
       vcgFaturableBacklog,
@@ -8485,6 +8828,7 @@ export default function DashboardClient() {
       serviceAvulsoSelectedRows: serviceAvulsoRows.length,
       implantationTree,
       implantationDuplicates,
+      desdobroExcluded,
       billedInPeriodServices,
       billedInPeriodVcg,
       billedReconciliationServices,
@@ -9723,6 +10067,10 @@ export default function DashboardClient() {
             Indicador: "Backlog",
             Valor: model.vcgFaturableBacklog,
           },
+          ...BACKLOG_STAGES.map((stage) => ({
+            Indicador: `Etapa do Backlog — ${stage.label}`,
+            Valor: model.vcgFaturableBacklogStages[stage.key],
+          })),
           { Indicador: "Faturável confirmado", Valor: model.vcgFaturableConfirmed },
           {
             Indicador: "Provisória — a tratar",
@@ -9737,14 +10085,20 @@ export default function DashboardClient() {
             Valor: reason.count,
           })),
           {
-            Indicador: "Critério do motivo do Backlog",
+            // Quantas matrículas faturáveis a regra do desdobro tirou: é o número
+            // que mostra se a regra está achando alguma coisa nos arquivos.
+            Indicador: "Matrículas com desdobro (fora das faturáveis)",
+            Valor: model.desdobroExcluded.faturables,
+          },
+          {
+            Indicador: "Critério do Backlog",
             Valor:
-              "Para cada matrícula do Backlog: houve implantação finalizada (O.S. de Ligação de Água finalizada em qualquer dos meses lidos)? Se sim, a situação dela nas Implantações (aguardando faturamento ou cliente sem cadastro; a matrícula Social não é Backlog). Se não, a última O.S. de implantação que não terminou (paralisada, encerrada com ocorrência ou cancelada) e a data de instalação do Consulta Cliente (instalada no mês da venda ou depois, ou antes dele). Sem nenhuma dessas, não há O.S. de Ligação de Água nos arquivos lidos. As colunas Implantação finalizada, Situação nas Implantações, Ligação instalada em e Motivo trazem isso por matrícula.",
+              "O Backlog se abre em três etapas, que o somam. Pendente de Implantação: não houve implantação finalizada (O.S. de Ligação de Água finalizada em qualquer dos meses lidos); o motivo traz a última O.S. de implantação que não terminou (paralisada, encerrada com ocorrência ou cancelada) e a data de instalação do Consulta Cliente (instalada no mês da venda ou depois, ou antes dele). Pendente de Tratativa: houve implantação finalizada, mas o cliente ainda está sem cadastro (nome genérico), a ligação está inativa ou provisória no Consulta Cliente ou, na VCG, a O.S. tem serviço adicional. Aguardando faturamento: tudo certo para faturar, só falta a cobrança. A matrícula com desdobro (Serviço adicionais resposta de alguma O.S. dela) não é faturável e não entra em nenhuma etapa. A coluna Situação do Backlog, o Motivo e as colunas Implantação finalizada e Situação nas Implantações trazem isso por matrícula.",
           },
           {
             Indicador: "Critério da situação",
             Valor:
-              "Social (a mesma regra das Implantações: sub-categoria do Consulta Cliente SOCIAL, CAD UNICO, PROJETOS ou BAIXA RENDA, ou categoria Social da O.S. ou do Cadastro) > Já faturada (parcela no Serviço Avulso ou lançamento no Faturamento Implantação — a mesma regra da aba de Implantações) > Provisória de venda (matrícula que não é 9 dígitos começando em 1) > Sem base de consulta > Ligação provisória > Faturável. A matrícula Social que já tem cobrança conta só como Social. As situações são exclusivas e somam as apuradas. O Backlog é Faturável confirmado + Provisória + Sem base de consulta. Faturadas + Social + Backlog = total.",
+              "Social (a mesma regra das Implantações: sub-categoria do Consulta Cliente SOCIAL, CAD UNICO, PROJETOS ou BAIXA RENDA, ou categoria Social da O.S. ou do Cadastro) > Já faturada (parcela no Serviço Avulso ou lançamento no Faturamento Implantação — a mesma regra da aba de Implantações) > Provisória de venda (matrícula que não é 9 dígitos começando em 1) > Sem base de consulta > Ligação provisória > Faturável. A matrícula Social que já tem cobrança conta só como Social. As situações são exclusivas e somam as apuradas. Faturadas + Social + Backlog = total; o Backlog se abre em três etapas (ver o critério do Backlog).",
           },
           {
             Indicador: "Venda",
@@ -9803,6 +10157,11 @@ export default function DashboardClient() {
             social: "Social",
             backlog: "Backlog",
           }[record.box],
+          // A etapa do Backlog (vazia nas outras caixinhas).
+          "Situação do Backlog": record.reason
+            ? (BACKLOG_STAGES.find((stage) => stage.key === record.reason?.stage)
+                ?.label ?? "")
+            : "",
           Situação: record.status,
           "Implantação finalizada": record.implantationFinalizedAt ? "Sim" : "Não",
           "Data da implantação finalizada": record.implantationFinalizedAt,
@@ -11520,9 +11879,7 @@ export default function DashboardClient() {
                           {brNumber(model.vcgSalesBacklog)}
                         </span>
                       </div>
-                      <p className="text-[11px] leading-snug text-slate-500">
-                        Social: a mesma regra das Implantações (Consulta Cliente, O.S. ou Cadastro).
-                      </p>
+                      <BacklogStages stages={model.vcgSalesBacklogStages} />
                       <SocialSplitNote
                         split={model.vcgSalesSocialSplit}
                         periodLabel={periodLabel}
@@ -13828,9 +14185,7 @@ export default function DashboardClient() {
                           {brNumber(model.vcgFaturableBacklog)}
                         </span>
                       </div>
-                      <p className="text-[11px] leading-snug text-slate-500">
-                        Social: a mesma regra das Implantações (Consulta Cliente, O.S. ou Cadastro).
-                      </p>
+                      <BacklogStages stages={model.vcgFaturableBacklogStages} />
                       <SocialSplitNote
                         split={model.vcgFaturableSocialSplit}
                         periodLabel={periodLabel}
@@ -14064,6 +14419,13 @@ export default function DashboardClient() {
                   note="Ignoradas pela chave da atividade/protocolo"
                   icon={FileQuestion}
                   tone="yellow"
+                />
+                <KpiCard
+                  label="Faturáveis com desdobro"
+                  value={brNumber(model.desdobroExcluded.faturables)}
+                  note="Coluna Serviço adicionais resposta preenchida · fora das vendas faturáveis; as implantações seguem contadas"
+                  icon={FileQuestion}
+                  tone={model.desdobroExcluded.faturables ? "yellow" : "green"}
                 />
                 <KpiCard
                   label="Registros críticos inválidos"

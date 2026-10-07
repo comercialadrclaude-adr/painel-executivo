@@ -88,12 +88,14 @@ test("only ever promotes — never invents a cadastro that is missing", () => {
 
 test("passes the lookup into both places that build the records", () => {
   // Uma é a coorte do mês corrente, a outra congela os meses fechados. Se só
-  // uma recebesse o cruzamento, o mesmo mês mudaria de número ao fechar.
+  // uma recebesse o cruzamento, o mesmo mês mudaria de número ao fechar. A
+  // terceira lê as implantações de outro mês para o Backlog da venda faturável,
+  // pela mesma regra, e também recebe o cruzamento.
   const chamadas = source.split("buildRealizedImplantationRecords(").length - 1;
-  assert.equal(chamadas, 3, "esperadas a definição e duas chamadas");
+  assert.equal(chamadas, 4, "esperadas a definição e três chamadas");
   assert.equal(
-    source.split("consultaClienteByConnection,\n").length - 1 >= 2,
+    source.split("consultaClienteByConnection,\n").length - 1 >= 3,
     true,
-    "o índice precisa ser passado nas duas chamadas",
+    "o índice precisa ser passado nas três chamadas",
   );
 });

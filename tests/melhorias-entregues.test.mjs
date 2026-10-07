@@ -358,6 +358,39 @@ const MELHORIAS = [
       ),
   },
   {
+    area: "Faturamento",
+    nome: "O Backlog da venda faturável abre em Pendente de Implantação, Pendente de Tratativa e Aguardando faturamento",
+    porque:
+      "o Backlog era um número só, e matrícula sem implantação finalizada aparecia nele como se estivesse pronta para faturar; agora cada matrícula cai numa etapa (sem implantação finalizada; implantada mas sem nome válido, inativa ou provisória; ou tudo certo) e as três somam o Backlog (pedido do usuário, 07/10/2026)",
+    presente: () =>
+      contem(
+        dashboard,
+        "function backlogStageCounts(",
+        "function BacklogStages(",
+        '{ key: "pendingImplantation", label: "Pendente de Implantação" }',
+        '{ key: "pendingTreatment", label: "Pendente de Tratativa" }',
+        '{ key: "awaitingBilling", label: "Aguardando faturamento" }',
+        '"Situação do Backlog"',
+        "etapas do Backlog",
+      ),
+  },
+  {
+    area: "Faturamento",
+    nome: "Matrícula com desdobro não conta como venda faturável (as implantações não são tocadas)",
+    porque:
+      "o desdobro (coluna Serviço adicionais resposta preenchida com alguma frase ou serviço, em qualquer O.S. da matrícula; campo vazio é sem desdobro) não conta como venda faturável; ele sai dessa conta pela marca por matrícula, e o painel diz quantas ele tirou. As implantações seguem com todas as finalizadas (pedido do usuário, 07/10/2026: não mexa nas implantações, somente nas vendas faturáveis)",
+    presente: () =>
+      contem(
+        dashboard,
+        'const DESDOBRO_MATRICULA_FLAG = "__DESDOBRO_MATRICULA";',
+        "function markDesdobroMatriculas(",
+        "function isDesdobroResponse(",
+        "function connectionsWithDesdobro(",
+        "isVcgSaleIgnoringDesdobro(row) && !isDesdobroMatricula(row)",
+        'label="Faturáveis com desdobro"',
+      ),
+  },
+  {
     area: "Visual e navegação",
     nome: "Árvore dos termos, no desenho da das implantações, logo abaixo dela",
     porque:

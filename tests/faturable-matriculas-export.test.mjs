@@ -37,7 +37,15 @@ const caixinhas = (registros) => ({
   backlog: registros.filter((r) => r.box === "backlog").length,
 });
 
-async function rodar(records) {
+// As três etapas do Backlog, contadas dos próprios registros (o motivo de cada
+// matrícula do Backlog já traz a etapa dele).
+const etapas = (registros) => ({
+  pendingImplantation: registros.filter((r) => r.reason?.stage === "pendingImplantation").length,
+  pendingTreatment: registros.filter((r) => r.reason?.stage === "pendingTreatment").length,
+  awaitingBilling: registros.filter((r) => r.reason?.stage === "awaitingBilling").length,
+});
+
+async function rodar(records, { desdobro = 0 } = {}) {
   const mensagens = [];
   let arquivo = null,
     bytes = null;
@@ -64,6 +72,9 @@ async function rodar(records) {
         sale: caixinhas(records.filter((r) => r.kind === "Venda")),
         cadastral: caixinhas(records.filter((r) => r.kind === "Tratativa cadastral")),
       },
+      vcgFaturableBacklogStages: etapas(records),
+      // O que a regra do desdobro tirou das faturáveis.
+      desdobroExcluded: { faturables: desdobro },
       // Os motivos do Backlog, contados dos próprios registros.
       vcgFaturableBacklogReasons: Object.entries(
         records.reduce((conta, r) => {
@@ -80,6 +91,12 @@ async function rodar(records) {
       },
       exportData: { vcgFaturableRecords: records },
     },
+    // As etapas do Backlog, na ordem do card.
+    BACKLOG_STAGES: [
+      { key: "pendingImplantation", label: "Pendente de Implantação" },
+      { key: "pendingTreatment", label: "Pendente de Tratativa" },
+      { key: "awaitingBilling", label: "Aguardando faturamento" },
+    ],
     // Os rótulos da divisão do Social (vêm de lib/faturable-social-split.ts).
     SOCIAL_PLACE_LABEL: {
       implantedAndSocial: "Implantada no período e Social nas Implantações",
@@ -142,6 +159,7 @@ const REGISTROS = [
     reason: {
       key: "implantedNoRegistration",
       label: "Implantada, cliente sem cadastro",
+      stage: "pendingTreatment",
       detail: "Implantação finalizada em 21/09/2026; o cliente ainda está sem cadastro (nome genérico), então falta tratar o cadastro antes de faturar.",
     },
     date: new Date(2026, 8, 5), city: "Cordeiro", team: "RIOVCGVENIN-002" },
@@ -407,5 +425,67 @@ test("brings the implantation and the reason why each Backlog matrícula has not
   assert.equal(valor("Backlog — Implantada, cliente sem cadastro"), 1);
   const motivos = resumo.filter((l) => String(l.Indicador).startsWith("Backlog — "));
   assert.equal(motivos.reduce((soma, l) => soma + l.Valor, 0), valor("Backlog"));
-  assert.match(valor("Critério do motivo do Backlog"), /implantação finalizada/);
+  const criterio = valor("Critério do Backlog");
+  assert.match(criterio, /implantação finalizada/);
+  // O critério diz as três etapas e que o desdobro não é faturável.
+  for (const etapa of ["Pendente de Implantação", "Pendente de Tratativa", "Aguardando faturamento"])
+    assert.ok(criterio.includes(etapa), `o critério não cita "${etapa}"`);
+  assert.match(criterio, /desdobro/);
+});
+
+// Uma matrícula em cada etapa do Backlog, mais uma Faturada e uma Social.
+const ETAPAS = [
+  { key: "2026-09|MAT|201", connection: "201", source: "Só Field", month: "2026-09", status: "Faturável",
+    box: "backlog", kind: "Venda", reason: { key: "noImplantation", label: "Sem implantação", stage: "pendingImplantation", detail: "Sem O.S." } },
+  { key: "2026-09|MAT|202", connection: "202", source: "Só Field", month: "2026-09", status: "Provisória",
+    box: "backlog", kind: "Venda", reason: { key: "attemptPaused", label: "Implantação paralisada", stage: "pendingImplantation", detail: "Paralisada" } },
+  { key: "2026-09|MAT|203", connection: "203", source: "Só Forms", month: "2026-09", status: "Faturável",
+    box: "backlog", kind: "Tratativa cadastral", reason: { key: "implantedInactive", label: "Implantada, ligação inativa", stage: "pendingTreatment", detail: "Inativa" } },
+  { key: "2026-09|MAT|204", connection: "204", source: "Só Field", month: "2026-09", status: "Faturável",
+    box: "backlog", kind: "Venda", reason: { key: "implantedAwaiting", label: "Implantada, aguardando faturamento", stage: "awaitingBilling", detail: "Tudo certo" } },
+  { key: "2026-09|MAT|205", connection: "205", source: "Só Field", month: "2026-09", status: "Faturada",
+    box: "billed", kind: "Venda", reason: null },
+  { key: "2026-09|MAT|206", connection: "206", source: "Só Field", month: "2026-09", status: "Social",
+    box: "social", kind: "Venda", reason: null, socialPlace: "outside" },
+];
+
+test("opens the Backlog in its three stages, in the Resumo and in a column of the detail", async () => {
+  const resultado = await rodar(ETAPAS, { desdobro: 3 });
+  const resumo = resultado.linhas(resultado.book, "Resumo");
+  const valor = (i) => resumo.find((l) => l.Indicador === i)?.Valor;
+  const linhas = resultado.linhas(resultado.book, "Matriculas_Faturaveis");
+
+  assert.equal(valor("Backlog"), 4);
+  assert.equal(valor("Etapa do Backlog — Pendente de Implantação"), 2);
+  assert.equal(valor("Etapa do Backlog — Pendente de Tratativa"), 1);
+  assert.equal(valor("Etapa do Backlog — Aguardando faturamento"), 1);
+  // As três etapas somam o Backlog.
+  assert.equal(
+    valor("Etapa do Backlog — Pendente de Implantação") +
+      valor("Etapa do Backlog — Pendente de Tratativa") +
+      valor("Etapa do Backlog — Aguardando faturamento"),
+    valor("Backlog"),
+  );
+  // Só o Backlog tem etapa; filtrar a coluna devolve o número do Resumo.
+  assert.deepEqual(
+    Array.from(linhas, (l) => l["Situação do Backlog"] ?? ""),
+    ["Pendente de Implantação", "Pendente de Implantação", "Pendente de Tratativa", "Aguardando faturamento", "", ""],
+  );
+  assert.equal(
+    linhas.filter((l) => l["Situação do Backlog"] === "Pendente de Implantação").length,
+    valor("Etapa do Backlog — Pendente de Implantação"),
+  );
+  // A coluna Caixinha continua com as três de sempre.
+  assert.deepEqual(Array.from(new Set(linhas.map((l) => l.Caixinha))).sort(), ["Backlog", "Faturada", "Social"]);
+});
+
+test("says how many matrículas the desdobro took out of the faturáveis", async () => {
+  const resultado = await rodar(ETAPAS, { desdobro: 3 });
+  const resumo = resultado.linhas(resultado.book, "Resumo");
+  const valor = (i) => resumo.find((l) => l.Indicador === i)?.Valor;
+  // A matrícula com desdobro nem está na lista: o Resumo só diz quantas saíram.
+  assert.equal(valor("Matrículas com desdobro (fora das faturáveis)"), 3);
+  const linhas = resultado.linhas(resultado.book, "Matriculas_Faturaveis");
+  assert.equal(linhas.length, valor("Apuradas no Forms + Field"));
+  assert.ok(!("Desdobro" in linhas[0]), "a coluna Desdobro não faz sentido: a matrícula com desdobro nem entra");
 });

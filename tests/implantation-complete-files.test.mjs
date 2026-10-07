@@ -91,7 +91,8 @@ test("the same activity in two files keeps the row of the file modified last", (
   const b = { id: "C3", status: "y", __FILE_MODIFIED: 10 };
   assert.equal(plain(deduplicateActivities([a, b]))[0].status, "y");
   // O dedupe da lista de atividades continua sendo o da base inteira.
-  assert.match(source, /const scopedActivities = deduplicateActivities\(/);
+  assert.match(source, /const dedupedActivities = deduplicateActivities\(/);
+  assert.match(source, /const scopedActivities = markDesdobroMatriculas\(\s*dedupedActivities,\s*desdobroConnections,\s*\);/);
 });
 
 const closed = (key, status, { value = 0, team = "RIOVCGEXTIN-001", front = "VCG" } = {}) => ({

@@ -62,8 +62,37 @@ test("Vendas, Implantação e Termos: os cards citados ficam sem legenda", () =>
     "Frente pela equipe (prefixo do Recurso)",
     "Equipes que não são da frente VCG",
     "Equipes VCG (RIOVCGEXTIN",
+    // As duas frases dos cards "Venda Faturável" (aba Vendas e Implantação e aba
+    // Cadastro - VCG) que o usuário mandou tirar (07/10/2026).
+    "Social: a mesma regra das Implantações (Consulta Cliente, O.S. ou Cadastro).",
+    "Venda: O.S. de venda VCG (313001) ou &quot;Venda factível&quot; do Forms.",
+    "Tratativa cadastral: &quot;Lote não cadastrado — novo cliente&quot; do",
   ])
     assert.ok(!dashboard.includes(texto), `a legenda "${texto}" voltou`);
+});
+
+test("os dois cards Venda Faturável não explicam o Social nem a Venda × Tratativa cadastral", () => {
+  const cards = [];
+  for (
+    let i = dashboard.indexOf('label="Venda Faturável"');
+    i > 0;
+    i = dashboard.indexOf('label="Venda Faturável"', i + 1)
+  )
+    cards.push(dashboard.slice(i, dashboard.indexOf("icon={", dashboard.indexOf("detail={", i))));
+  assert.equal(cards.length, 2, "esperados os dois cards Venda Faturável");
+  for (const card of cards) {
+    assert.doesNotMatch(card, /a mesma regra das Implantações/);
+    assert.doesNotMatch(card, /Consulta Cliente, O\.S\. ou Cadastro/);
+    assert.match(card, /<FaturableKinds /);
+    assert.match(card, /<BacklogStages /);
+  }
+  // O componente que desenha Venda e Tratativa cadastral só traz os números.
+  const kinds = dashboard.slice(
+    dashboard.indexOf("function FaturableKinds("),
+    dashboard.indexOf("function SocialSplitNote("),
+  );
+  assert.doesNotMatch(kinds, /313001|Venda factível|Lote não cadastrado/);
+  assert.doesNotMatch(kinds, /<p /);
 });
 
 test("a legenda do Social das Implantações, que não foi citada, continua", () => {

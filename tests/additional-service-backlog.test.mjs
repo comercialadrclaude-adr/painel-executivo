@@ -21,6 +21,10 @@ const trecho = source.slice(
 );
 const context = vm.createContext({
   Set,
+  // isDesdobroResponse (no mesmo trecho) poupa o texto que é só código reconhecido.
+  PRESERVED_SERVICE_MARKERS: vm.runInNewContext(
+    source.match(/const PRESERVED_SERVICE_MARKERS =\s*(\/.+\/g);/)[1],
+  ),
   norm: (value) =>
     String(value ?? "")
       .normalize("NFD")

@@ -172,18 +172,62 @@ sai da máquina. O site fica hospedado na Cloudflare Workers.
   dizer coisas diferentes). A matrícula Social que já tem cobrança conta só como Social,
   não em Faturadas. As caixinhas são três: **Faturadas, Social e Backlog**
   (Backlog = faturável + provisória + sem base), e Faturadas + Social + Backlog =
-  total, nos cards, no PDF, no texto, no Excel e na aba Conferências.
-- **Motivo do Backlog da venda faturável** (`backlogReason`): para cada matrícula do
-  Backlog, o painel cruza com as O.S. de Ligação de Água de **todos os meses lidos** e
-  diz por que ela ainda não faturou — houve implantação finalizada? Se sim, a situação
-  dela nas Implantações (aguardando faturamento ou cliente sem cadastro; a matrícula
-  Social não é Backlog, é a caixinha Social). Se não, a última O.S. de implantação que não terminou
-  (paralisada, encerrada com ocorrência, cancelada) e a data de instalação do Consulta
-  Cliente ("Instalado em", coluna guardada por `PARSER_VERSION` 20): instalada no mês da
-  venda ou depois, ou antes dele. Os dois cards têm a lista recolhida "Por que o Backlog
+  total, nos cards, no PDF, no texto, no Excel e na aba Conferências. **O Backlog se
+  abre em três etapas** (veja logo abaixo).
+- **Backlog em etapas** (`backlogReason`, `backlogStageCounts`, `BacklogStages`; pedido
+  do usuário, 07/10/2026: "no backlog se não houver implantação, abra embaixo por
+  exemplo: Pendente de Implantação: 02"). Cada matrícula do Backlog tem um motivo, e cada
+  motivo pertence a uma etapa; as três somam o Backlog (a aba Conferências confere):
+  - **Pendente de Implantação**: não houve implantação finalizada (Ligação de Água
+    finalizada em qualquer dos meses lidos). Inclui a matrícula provisória (926…), que não
+    cruza com a implantação porque esta sai com a matrícula definitiva.
+  - **Pendente de Tratativa**: houve implantação finalizada, sem desdobro, mas **ainda
+    falta nome válido, ou a ligação está inativa/desativada, ou está provisória** no
+    Consulta Cliente (`UNTREATED_CONNECTION_STATUSES`). Na VCG, a implantação com serviço
+    adicional também (nas Implantações ela conta em Clientes sem cadastro).
+  - **Aguardando faturamento**: tudo certo para faturar, só falta a cobrança (em Serviços o
+    serviço adicional continua aqui, como nas Implantações).
+  A situação da implantação é a do registro das Implantações quando ela é do período
+  (inclusive a coorte guardada de um mês encerrado) e, quando é de outro mês, a mesma regra
+  lida das O.S. da matrícula (`buildRealizedImplantationRecords`), para venda e implantação
+  dizerem a mesma coisa. Sem registro no Consulta Cliente nada prova que esteja inativa, então
+  a matrícula com nome válido segue em Aguardando faturamento. Sem implantação, o motivo traz a
+  última O.S. de implantação que não terminou (paralisada, encerrada com ocorrência,
+  cancelada) e a data de instalação do Consulta Cliente ("Instalado em", `PARSER_VERSION`
+  20). Os cards abrem o Backlog nas três etapas e têm a lista recolhida "Por que o Backlog
   ainda não faturou" (contagem por motivo); o Excel das faturáveis traz, por matrícula,
-  `Implantação finalizada`, `Situação nas Implantações`, `Ligação instalada em` e
-  `Motivo de ainda não ter faturado`. O PDF não leva os motivos.
+  `Situação do Backlog`, `Implantação finalizada`, `Situação nas Implantações`, `Ligação
+  instalada em` e `Motivo de ainda não ter faturado`. O PDF e o texto não levam as etapas
+  nem os motivos. **Sem frases explicativas nos cards** (o usuário mandou tirar a do Social e
+  a de Venda × Tratativa cadastral, 07/10/2026): não recoloque.
+- **Desdobro** (pedido do usuário, 07/10/2026: "se houve desdobro nem conta como
+  faturável"; e depois, sobre as implantações: **"Não mexa nas implantações. Somente nas
+  vendas faturáveis. Implantações vamos manter todas as finalizadas"**). **O desdobro só
+  tira matrícula das vendas faturáveis. As implantações não são tocadas**: continuam todas
+  as Ligações de Água finalizadas, com o status "Com serviço adicional" de sempre. **Como
+  achar o desdobro** (resposta do usuário): na coluna "Serviço adicionais resposta"
+  "aparece alguma frase ou tipo de serviço. Se o campo estiver vazio, não houve desdobro",
+  e "toda frase na coluna serviços adicionais resposta é desdobro". **Não há palavra
+  fixa**: o desdobro é a coluna **preenchida**, com qualquer frase ou serviço (inclusive
+  "Pós Varredura" e "Substituição de HD"). A única exceção é a resposta que traz algum
+  código que o painel já reconhece (110013/210013/310013, 218003, RIOVCGEXTIN:
+  `PRESERVED_SERVICE_MARKERS`), que é a de um termo ou de um serviço do VCG
+  (`isDesdobroResponse`); a palavra "desdobro" vale sempre. A matrícula com desdobro em
+  **qualquer O.S. dela** **não é venda faturável**. A marca `__DESDOBRO` nasce em
+  `normalizedRow` (`PARSER_VERSION` 22, a pasta em cache é relida uma vez, porque o texto da
+  coluna não sobrevive à leitura); `connectionsWithDesdobro` junta as matrículas e
+  `markDesdobroMatriculas` carimba, em cópias, todas as linhas delas
+  (`__DESDOBRO_MATRICULA`). **`isVcgSale` dispensa as linhas carimbadas**, e é isso que
+  tira a matrícula de tudo que nasce desse predicado (cards, matriz por dia, evolução
+  mensal, rankings, PDF) sem uma segunda conta; `isVcgSaleIgnoringDesdobro` é o mesmo
+  predicado sem a exceção, só para contar quantas o desdobro tirou. **`isImplantation` não
+  conhece o desdobro.** Também sai das faturáveis a resposta Faturável do Forms
+  (`isFaturableForm`; ela continua nos resultados do Forms, e a conferência "Faturáveis do
+  Forms" desconta essas respostas). **Não saem**: as implantações, as O.S. percorridas e a
+  efetividade do VCG, a venda comercial, os termos e **a cobrança**. O painel diz quantas
+  faturáveis o desdobro tirou: cartão "Faturáveis com desdobro" na Auditoria (no filtro
+  atual) e linha no Resumo do Excel das faturáveis. Se a contagem fica em zero, a coluna
+  não está vindo preenchida nos arquivos.
 - **Social da venda faturável não soma com o Social das implantações, e os dois
   números não precisam ser iguais**: são etapas diferentes (a venda vira implantação)
   e somar contaria duas vezes. O card "Venda Faturável" conta o Social das 60
@@ -213,8 +257,8 @@ sai da máquina. O site fica hospedado na Cloudflare Workers.
   (`faturableBox`, `faturableKindBoxes`). O card mostra cada tipo com a sua conta
   ("Faturadas 14 · Social 1 · Backlog 30"), o Excel traz a coluna `Caixinha`, a prova
   da cobrança (referência, valor e origem) e a cobrança de outro serviço do Serviço
-  Avulso, e a aba Conferências confere Faturadas + Social + Backlog, Venda + Tratativa
-  e as caixinhas por tipo contra o número grande.
+  Avulso, e a aba Conferências confere Faturadas + Social + Backlog, as etapas do
+  Backlog, Venda + Tratativa e as caixinhas por tipo contra o número grande.
 - **Implantação**:
   - É uma Ligação de Água finalizada, contada por matrícula distinta. **A matrícula
     duplicada com o mesmo serviço é desconsiderada** (a 103491697, executada em 21/09

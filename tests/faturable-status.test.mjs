@@ -228,7 +228,16 @@ test("both faturável cards split the total into Faturadas, Social and Backlog",
     const social = card.indexOf(">Social<");
     const backlog = card.indexOf(">Backlog<");
     assert.ok(faturadas > 0 && social > faturadas && backlog > social, `${icone}: ordem do detalhe`);
-    assert.match(card, /a mesma regra das Implantações/, icone);
+    // A frase "Social: a mesma regra das Implantações (...)" saiu dos dois cards
+    // a pedido do usuário (07/10/2026); o Backlog passou a abrir nas três etapas.
+    assert.doesNotMatch(card, /a mesma regra das Implantações/, icone);
+    assert.match(
+      card,
+      icone === "Users"
+        ? /<BacklogStages stages=\{model\.vcgSalesBacklogStages\} \/>/
+        : /<BacklogStages stages=\{model\.vcgFaturableBacklogStages\} \/>/,
+      `${icone}: o Backlog não abre nas etapas`,
+    );
     // Nada de "inclui N Social": o Social não está mais dentro do Backlog.
     assert.doesNotMatch(card, /Social, até serem tratadas|inclui/, icone);
     assert.doesNotMatch(card, /Social · não fatura|Backlog · a faturar/);
