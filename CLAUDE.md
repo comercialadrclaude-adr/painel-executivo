@@ -75,6 +75,19 @@ sai da máquina. O site fica hospedado na Cloudflare Workers.
   (prefixo do `Recurso`, o mais longo vence). Equipe sem prefixo fica em
   "Não mapeada".
 - **Gráficos do painel**: Recharts (os "por dia" viraram matriz).
+- **Cards sem legenda e sem "Vendas por origem"** (pedido do usuário, 07/10/2026): os
+  cards de Vendas (Total de vendas, Venda comercial, Venda Faturável, Venda Outros
+  Canais), de Implantação (Implantações, Serviços, VCG, Faturadas) e de Termos (Termos
+  aplicados, Serviços, VCG) **não têm a legenda abaixo do número** (`note` do `KpiCard`
+  é opcional), e o gráfico "Vendas por origem" saiu. **Não recoloque** sem o usuário
+  pedir; as legendas dos outros cards (Social, Backlog…) ficam como estavam.
+- **Termos: duas tabelas "mês de aplicação × faturamento"** (aba Termos, uma abaixo da
+  outra, as duas de `TermBillingMatrixPanel`): a do **ciclo 21 a 20** e a do **mês
+  inteiro** (dia 1 ao último dia; pedido do usuário, 07/10/2026). Só as colunas dos
+  meses de faturamento mudam (`termCycleColumns` × `termMonthColumns`); as colunas de
+  situação e os totais são os do ciclo (`termCycleTotals`), então as duas fecham nos
+  mesmos números. O Excel tem uma aba para cada (`Matriz_Termos_21a20` e
+  `Matriz_Termos_MesInteiro`).
 - **SheetJS**: vendorizado em `public/vendor/xlsx.full.min.js`.
 
 ## Regras permanentes do usuário

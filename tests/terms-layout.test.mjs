@@ -5,6 +5,20 @@ import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 
+// As duas tabelas "mês de aplicação × faturamento" (ciclo 21 a 20 e mês
+// inteiro) saem do mesmo componente: o desenho é um só, e muda apenas de onde
+// vêm as colunas dos meses de faturamento.
+function matrixComponent(dashboard) {
+  const start = dashboard.indexOf("function TermBillingMatrixPanel(");
+  assert.ok(start > 0, "componente TermBillingMatrixPanel não encontrado");
+  return dashboard.slice(start, dashboard.indexOf("\nfunction ChartTip(", start));
+}
+function matrixUsage(dashboard, title) {
+  const start = dashboard.indexOf(`title="${title}"`);
+  assert.ok(start > 0, `painel "${title}" não encontrado`);
+  return dashboard.slice(start, dashboard.indexOf("/>", start));
+}
+
 test("renders the term cycle as a scalable table with Excel downloads", async () => {
   const dashboard = await readFile(
     `${root}/app/dashboard-client.tsx`,
@@ -14,16 +28,16 @@ test("renders the term cycle as a scalable table with Excel downloads", async ()
   // "Destino dos termos por mês de aplicação" (cartões) foi substituído por
   // esta tabela ("de 21 a 20"), única para qualquer tamanho de tela — ver
   // "renders the same term cycle table regardless of viewport width".
-  const panelStart = dashboard.indexOf(
-    'title="Mês de aplicação × ciclo de faturamento (21 a 20)"',
+  const usage = matrixUsage(
+    dashboard,
+    "Mês de aplicação × ciclo de faturamento (21 a 20)",
   );
-  const panel = dashboard.slice(
-    panelStart,
-    dashboard.indexOf("</Panel>", panelStart),
-  );
+  assert.match(usage, /respeitando os 10 dias para comparecimento do cliente/);
+  assert.match(usage, /columns: model\.termCycleColumns/);
+  assert.match(usage, /rows: model\.termCycleRows/);
+  assert.match(usage, /onExport=\{\(bucket\) => void exportTermCycleExcel\(bucket\)\}/);
 
-  assert.ok(panelStart > 0);
-  assert.match(panel, /respeitando os 10 dias para comparecimento do cliente/);
+  const panel = matrixComponent(dashboard);
   assert.match(panel, /bg-\[#123F69\] text-white/);
   assert.match(panel, /monthStartLabel\(row\.applicationMonth\)/);
   assert.match(panel, /<Table/);
@@ -35,7 +49,7 @@ test("renders the term cycle as a scalable table with Excel downloads", async ()
     "waiting",
     "total",
   ]) {
-    assert.match(panel, new RegExp(`exportTermCycleExcel\\(\\"${bucket}\\"\\)`));
+    assert.match(panel, new RegExp(`onExport\\(\\"${bucket}\\"\\)`));
   }
 });
 
@@ -44,13 +58,7 @@ test("renders the same term cycle table regardless of viewport width", async () 
     `${root}/app/dashboard-client.tsx`,
     "utf8",
   );
-  const panelStart = dashboard.indexOf(
-    'title="Mês de aplicação × ciclo de faturamento (21 a 20)"',
-  );
-  const panel = dashboard.slice(
-    panelStart,
-    dashboard.indexOf("</Panel>", panelStart),
-  );
+  const panel = matrixComponent(dashboard);
 
   // Antes a tabela só aparecia em telas largas (xl:table) e virava um
   // layout de cartões diferente (xl:hidden) em telas estreitas — por isso

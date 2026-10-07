@@ -259,8 +259,8 @@ test("stops deducing on its own when a second city appears", () => {
 
 test("says on screen how many cities it deduced", () => {
   // Uma cidade deduzida que não se anuncia é uma cidade inventada.
-  // "Vendas por origem" vem antes dos rankings desde a revisão das abas, por
-  // isso o fim do recorte é procurado a partir do início do painel.
+  // O fim do recorte é procurado a partir do início do painel do ranking por
+  // cidade, e não do início da seção.
   const inicio = source.indexOf('title="Ranking de vendas por cidade"');
   assert.ok(inicio > 0, "o painel do ranking por cidade sumiu");
   const rodape = source.slice(inicio, source.indexOf("</Panel>", inicio));

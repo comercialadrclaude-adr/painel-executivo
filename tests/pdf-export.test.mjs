@@ -468,6 +468,8 @@ test("round-trips the Excel export with every tab and numeric matrix totals", as
     termMatrixColumns: ["2026-01", "Sem faturamento"], termMatrixColumnTotals: { "2026-01": 3, "Sem faturamento": 5 }, termMatrixTotal: 8,
     termCycleColumns: ["2026-01"], termCycleRows: [{ applicationMonth: "2026-01", values: { "2026-01": 3 }, billed: 3, cancelled: 1, exempt: 0, noStatus: 2, waiting: 2, total: 8 }],
     termCycleColumnTotals: { "2026-01": 3 }, termCycleTotals: { billed: 3, cancelled: 1, exempt: 0, noStatus: 2, waiting: 2, total: 8 },
+    termMonthColumns: ["2026-01"], termMonthRows: [{ applicationMonth: "2026-01", values: { "2026-01": 3 }, billed: 3, cancelled: 1, exempt: 0, noStatus: 2, waiting: 2, total: 8 }],
+    termMonthColumnTotals: { "2026-01": 3 },
   }, { get: (target, key) => target[key] ?? 0 });
   const messages = [];
   const context = vm.createContext({ console, setTimeout, Uint8Array, ArrayBuffer, Date,
@@ -490,7 +492,7 @@ test("round-trips the Excel export with every tab and numeric matrix totals", as
   assert.deepEqual(messages, []);
   assert.ok(bytes, "export did not write an Excel workbook");
   const book = context.XLSX.read(bytes, { type: "array" });
-  const expected = ["Resumo", "Insights", "Vendas_Implantacao", "Termos_Resumo", "Cadastro_VCG", "Atividades", "Forms_VCG", "Faturamento_Mes", "Faturamento_Por_Mes_Implantacao", "Faturamento_Consolidado", "Situacao_Implantacoes", "Termos", "Matriz_Termos", "Matriz_Termos_21a20", "Faturamento_Termos", "Outros_Canais", "VCG_Atividades", "VCG_Equipes", "Conciliacao_Faturamento", "Conferencias", "Auditoria"];
+  const expected = ["Resumo", "Insights", "Vendas_Implantacao", "Termos_Resumo", "Cadastro_VCG", "Atividades", "Forms_VCG", "Faturamento_Mes", "Faturamento_Por_Mes_Implantacao", "Faturamento_Consolidado", "Situacao_Implantacoes", "Termos", "Matriz_Termos", "Matriz_Termos_21a20", "Matriz_Termos_MesInteiro", "Faturamento_Termos", "Outros_Canais", "VCG_Atividades", "VCG_Equipes", "Conciliacao_Faturamento", "Conferencias", "Auditoria"];
   assert.deepEqual(Array.from(book.SheetNames), expected);
   const rows = (sheet) => context.XLSX.utils.sheet_to_json(book.Sheets[sheet]);
   assert.equal(rows("Resumo").find((row) => row.Indicador === "Total de vendas").Valor, 37);
@@ -498,4 +500,8 @@ test("round-trips the Excel export with every tab and numeric matrix totals", as
   assert.equal(rows("Matriz_Termos_21a20").at(-1)["Total faturado"], 3);
   assert.equal(rows("Matriz_Termos_21a20").at(-1).Total, 8);
   assert.equal(book.Sheets.Matriz_Termos_21a20.C2.t, "n");
+  // A matriz do mês inteiro fecha nos mesmos totais por situação do ciclo.
+  assert.equal(rows("Matriz_Termos_MesInteiro").at(-1)["Total faturado"], 3);
+  assert.equal(rows("Matriz_Termos_MesInteiro").at(-1).Total, 8);
+  assert.equal(book.Sheets.Matriz_Termos_MesInteiro.C2.t, "n");
 });

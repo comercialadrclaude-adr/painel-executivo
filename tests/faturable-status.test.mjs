@@ -215,11 +215,15 @@ test("both faturável cards split the total into Faturadas, Social and Backlog",
   // (a mesma regra das Implantações) e o Backlog — tudo o que ainda não faturou.
   for (const icone of ["Users", "CircleDollarSign"]) {
     const card = cardFaturavel(icone);
-    assert.match(
-      card,
-      /entra inteiro no Total de vendas/,
-      `${icone}: o card não diz que o número grande entra no total`,
-    );
+    // O card da aba Vendas ficou sem legenda (pedido do usuário, 07/10/2026);
+    // o da aba Cadastro - VCG continua dizendo que o número entra no total.
+    if (icone === "CircleDollarSign")
+      assert.match(
+        card,
+        /entra inteiro no Total de vendas/,
+        `${icone}: o card não diz que o número grande entra no total`,
+      );
+    else assert.doesNotMatch(card, /\bnote=/, `${icone}: o card não tem mais legenda`);
     const faturadas = card.indexOf(">Faturadas<");
     const social = card.indexOf(">Social<");
     const backlog = card.indexOf(">Backlog<");
@@ -269,14 +273,14 @@ test("the sales card shows the same figure the total adds up", () => {
   const card = cardFaturavel("Users");
   assert.match(card, /value=\{brNumber\(model\.vcgSales\)\}/);
 
-  // E o card do total abre a soma em vez de só nomear as parcelas.
+  // O card do total mostra essa soma. A legenda que abria a conta ("54
+  // Comercial + 7 Faturável") saiu a pedido do usuário (07/10/2026): o número
+  // grande segue sendo o total, e Comercial e Faturável têm card próprio.
   const total = source.slice(
     source.indexOf('label="Total de vendas"\n                  value='),
   );
-  assert.match(
-    total.slice(0, 400),
-    /\$\{brNumber\(model\.commercial\)\} Comercial \+ \$\{brNumber\(model\.vcgSales\)\} Faturável/,
-  );
+  assert.match(total.slice(0, 120), /value=\{brNumber\(model\.salesTotal\)\}/);
+  assert.doesNotMatch(total.slice(0, 400), /\bnote=/);
 });
 
 // Encontramos matrícula que já tinha parcela lançada no Serviço Avulso

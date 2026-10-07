@@ -84,7 +84,9 @@ test("frente do termo (Serviços/VCG) vem da equipe, igual à tabela por frente 
   // Nenhuma nota de card diz que a frente vem do código.
   assert.doesNotMatch(dashboard, /note="Código 310013"/);
   assert.doesNotMatch(dashboard, /Serviços 110013\/210013 · VCG 310013/);
-  assert.match(dashboard, /note="Equipes VCG \(RIOVCGEXTIN, RIOVCGVARTIN\)"/);
+  // E os três cards (Termos aplicados, Serviços, VCG) ficam sem legenda: o
+  // usuário pediu para tirá-las (07/10/2026).
+  assert.doesNotMatch(dashboard, /Equipes VCG \(RIOVCGEXTIN, RIOVCGVARTIN\)/);
 });
 
 test("resposta vazia em coluna ativa não libera fallback, preservando arquivos antigos", () => {

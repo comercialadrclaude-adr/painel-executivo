@@ -71,23 +71,15 @@ test("renders social implantations as a grouped column chart", async () => {
   assert.match(panel, /position="top"/);
 });
 
-test("renders sales origins as a column chart", async () => {
+test("no longer draws the sales-by-origin chart", async () => {
+  // O usuário pediu para tirar o gráfico "Vendas por origem" (07/10/2026). Os
+  // cards do topo já dizem quanto é Comercial, Faturável e Outros Canais.
   const dashboard = await readFile(
     `${root}/app/dashboard-client.tsx`,
     "utf8",
   );
-  const panelStart = dashboard.indexOf('title="Vendas por origem"');
-  const panel = dashboard.slice(
-    panelStart,
-    dashboard.indexOf("</Panel>", panelStart),
-  );
-
-  assert.match(panel, /data=\{model\.salesByFront\}/);
-  assert.doesNotMatch(panel, /layout="vertical"/);
-  assert.match(panel, /<XAxis[\s\S]*dataKey="name"[\s\S]*type="category"/);
-  assert.match(panel, /<YAxis type="number"/);
-  assert.match(panel, /radius=\{\[8, 8, 0, 0\]\}/);
-  assert.match(panel, /position="top"/);
+  assert.doesNotMatch(dashboard, /Vendas por origem/);
+  assert.doesNotMatch(dashboard, /salesByFront/);
 });
 
 test("uses fluid card grids without squeezing status labels", async () => {
@@ -303,7 +295,7 @@ test("names the reading step of every implantation panel", async () => {
   assert.ok(!/step="Passo \d/.test(secao), "numeração fixa quebra com painel condicional");
 });
 
-test("shows what makes up the sales total before ranking who sold it", async () => {
+test("keeps the sales rankings in order: by team, then by city", async () => {
   const dashboard = await readFile(
     `${root}/app/dashboard-client.tsx`,
     "utf8",
@@ -315,17 +307,14 @@ test("shows what makes up the sales total before ranking who sold it", async () 
   );
   const posicao = (titulo) => secao.indexOf(`title="${titulo}"`);
 
-  // "Vendas por origem" decompõe o número do card do topo. Vinha depois dos
-  // dois rankings, ou seja: o leitor via o recorte por equipe e por cidade
-  // antes de saber de que partes o total era feito.
-  assert.ok(posicao("Vendas por origem") > 0);
-  assert.ok(
-    posicao("Vendas por origem") < posicao("Ranking de vendas por equipe"),
-  );
+  // O gráfico "Vendas por origem" saiu a pedido do usuário; sobram os dois
+  // rankings, primeiro por equipe e depois por cidade.
+  assert.ok(posicao("Ranking de vendas por equipe") > 0);
   assert.ok(
     posicao("Ranking de vendas por equipe") <
       posicao("Ranking de vendas por cidade"),
   );
+  assert.equal(posicao("Vendas por origem"), -1);
 });
 
 test("keeps the terms status chart inside the terms status section", async () => {

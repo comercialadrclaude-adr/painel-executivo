@@ -4029,7 +4029,9 @@ function KpiCard({
 }: {
   label: string;
   value: string;
-  note: string;
+  // Legenda opcional abaixo do número. Vários cards (Vendas, Implantação e
+  // Termos) ficam sem ela a pedido do usuário; sem legenda, nada é desenhado.
+  note?: string;
   detail?: React.ReactNode;
   // Ação do próprio card (hoje, baixar a lista por trás do número). Fica
   // depois do detalhe e fora do fluxo de impressão: no PDF um botão é só
@@ -4066,9 +4068,11 @@ function KpiCard({
           >
             {value}
           </p>
-          <p className="dashboard-kpi-note mt-1 break-words text-xs leading-[1.45] text-slate-500">
-            {note}
-          </p>
+          {note ? (
+            <p className="dashboard-kpi-note mt-1 break-words text-xs leading-[1.45] text-slate-500">
+              {note}
+            </p>
+          ) : null}
           {detail ? (
             <div className="mt-4 border-t border-slate-200/80 pt-3">
               {detail}
@@ -4343,6 +4347,242 @@ function Panel({
         {children}
       </CardContent>
     </Card>
+  );
+}
+// Tabela "mês de aplicação × faturamento" da aba Termos. As duas visões — o
+// ciclo 21 a 20 e o mês de calendário inteiro — saem DESTE componente, só com
+// colunas de faturamento diferentes: assim nunca deixam de ser o mesmo desenho
+// e têm sempre os mesmos totais por situação.
+type TermBillingBucket = TermCycleBucket | "total";
+type TermBillingMatrix = {
+  columns: string[];
+  rows: Array<{
+    applicationMonth: string;
+    values: Record<string, number>;
+    billed: number;
+    cancelled: number;
+    exempt: number;
+    noStatus: number;
+    waiting: number;
+    total: number;
+  }>;
+  columnTotals: Record<string, number>;
+  totals: Record<TermBillingBucket, number>;
+};
+function TermBillingMatrixPanel({
+  title,
+  subtitle,
+  heading,
+  example,
+  matrix,
+  exporting,
+  onExport,
+}: {
+  title: string;
+  subtitle: string;
+  heading: string;
+  example: string;
+  matrix: TermBillingMatrix;
+  exporting: boolean;
+  onExport: (bucket: TermBillingBucket) => void;
+}) {
+  const { columns, rows, columnTotals, totals } = matrix;
+  return (
+    <Panel title={title} subtitle={subtitle}>
+      <div className="mb-4 flex flex-wrap gap-2" data-no-print>
+        <Button
+          size="sm"
+          variant="outline"
+          className="border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100"
+          onClick={() => onExport("billed")}
+          disabled={exporting || !totals.billed}
+          aria-label="Baixar Excel do total faturado"
+        >
+          <FileSpreadsheet />
+          Total faturado · {brNumber(totals.billed)}
+        </Button>
+        <Button
+          size="sm"
+          variant="outline"
+          className="border-red-200 bg-red-50 text-red-800 hover:bg-red-100"
+          onClick={() => onExport("cancelled")}
+          disabled={exporting || !totals.cancelled}
+          aria-label="Baixar Excel dos termos cancelados"
+        >
+          <FileSpreadsheet />
+          Cancelado · {brNumber(totals.cancelled)}
+        </Button>
+        <Button
+          size="sm"
+          variant="outline"
+          className="border-violet-200 bg-violet-50 text-violet-800 hover:bg-violet-100"
+          onClick={() => onExport("exempt")}
+          disabled={exporting || !totals.exempt}
+          aria-label="Baixar Excel dos termos isentos"
+        >
+          <FileSpreadsheet />
+          Isento · {brNumber(totals.exempt)}
+        </Button>
+        <Button
+          size="sm"
+          variant="outline"
+          className="border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100"
+          onClick={() => onExport("noStatus")}
+          disabled={exporting || !totals.noStatus}
+          aria-label="Baixar Excel dos termos sem status"
+        >
+          <FileSpreadsheet />
+          Sem status · {brNumber(totals.noStatus)}
+        </Button>
+        <Button
+          size="sm"
+          variant="outline"
+          className="border-sky-200 bg-sky-50 text-sky-800 hover:bg-sky-100"
+          onClick={() => onExport("waiting")}
+          disabled={exporting || !totals.waiting}
+          aria-label="Baixar Excel dos termos aguardando comparecimento"
+        >
+          <FileSpreadsheet />
+          Aguardando comp. · {brNumber(totals.waiting)}
+        </Button>
+        <Button
+          size="sm"
+          className="bg-[#123F69] text-white hover:bg-[#0B355B]"
+          onClick={() => onExport("total")}
+          disabled={exporting || !totals.total}
+          aria-label="Baixar Excel de todos os termos"
+        >
+          {exporting ? <RefreshCw className="animate-spin" /> : <Download />}
+          Total · {brNumber(totals.total)}
+        </Button>
+      </div>
+      {rows.length && columns.length ? (
+        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+          <div className="bg-slate-100 px-3 py-2 text-center text-[10px] font-bold uppercase tracking-[0.06em] text-[#0B3B66] sm:text-[11px]">
+            {heading}
+          </div>
+          {/* Mesma tabela para todo mundo, em qualquer tamanho de
+          janela: em telas estreitas ela rola na horizontal em vez
+          de trocar para um layout diferente, para que o link
+          aberto por qualquer pessoa mostre sempre a mesma visão. */}
+          <div className="overflow-x-auto">
+            <Table className="w-full min-w-[920px] table-fixed text-[11px]">
+              <TableHeader className="bg-[#123F69] text-white">
+                <TableRow className="border-[#123F69] hover:bg-[#123F69]">
+                  <TableHead className="w-[10%] whitespace-normal px-1.5 font-bold text-white">
+                    Mês de aplicação
+                  </TableHead>
+                  {columns.map((column) => (
+                    <TableHead
+                      key={column}
+                      className="px-1 text-center font-bold text-white"
+                    >
+                      {monthLabel(column)}
+                    </TableHead>
+                  ))}
+                  <TableHead className="w-[8%] bg-emerald-600 px-1 text-center font-bold text-white">
+                    Total faturado
+                  </TableHead>
+                  <TableHead className="w-[6%] px-1 text-center font-bold text-white">
+                    Cancelado
+                  </TableHead>
+                  <TableHead className="w-[5%] px-1 text-center font-bold text-white">
+                    Isento
+                  </TableHead>
+                  <TableHead className="w-[6%] px-1 text-center font-bold text-white">
+                    Sem Status
+                  </TableHead>
+                  <TableHead className="w-[8%] whitespace-normal px-1 text-center font-bold text-white">
+                    Aguardando comp.
+                  </TableHead>
+                  <TableHead className="w-[6%] px-1 text-center font-bold text-white">
+                    Total
+                  </TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {rows.map((row) => (
+                  <TableRow
+                    key={row.applicationMonth}
+                    className="even:bg-slate-50/70"
+                  >
+                    <TableCell className="font-semibold text-[#0B3B66]">
+                      {monthStartLabel(row.applicationMonth)}
+                    </TableCell>
+                    {columns.map((column) => (
+                      <TableCell
+                        key={column}
+                        className="text-center tabular-nums"
+                      >
+                        {Number(row.values[column] ?? 0)
+                          ? brNumber(Number(row.values[column]))
+                          : ""}
+                      </TableCell>
+                    ))}
+                    <TableCell className="bg-emerald-50 text-center font-bold text-emerald-800 tabular-nums">
+                      {brNumber(row.billed)}
+                    </TableCell>
+                    <TableCell className="text-center tabular-nums">
+                      {brNumber(row.cancelled)}
+                    </TableCell>
+                    <TableCell className="text-center tabular-nums">
+                      {brNumber(row.exempt)}
+                    </TableCell>
+                    <TableCell className="text-center tabular-nums">
+                      {brNumber(row.noStatus)}
+                    </TableCell>
+                    <TableCell className="text-center tabular-nums">
+                      {brNumber(row.waiting)}
+                    </TableCell>
+                    <TableCell className="bg-slate-100 text-center font-bold tabular-nums">
+                      {brNumber(row.total)}
+                    </TableCell>
+                  </TableRow>
+                ))}
+                <TableRow className="border-[#123F69] bg-[#123F69] font-bold text-white hover:bg-[#123F69]">
+                  <TableCell className="text-center text-white">Total</TableCell>
+                  {columns.map((column) => (
+                    <TableCell
+                      key={column}
+                      className="text-center text-white tabular-nums"
+                    >
+                      {brNumber(Number(columnTotals[column] ?? 0))}
+                    </TableCell>
+                  ))}
+                  <TableCell className="bg-emerald-600 text-center text-white tabular-nums">
+                    {brNumber(totals.billed)}
+                  </TableCell>
+                  <TableCell className="text-center text-white tabular-nums">
+                    {brNumber(totals.cancelled)}
+                  </TableCell>
+                  <TableCell className="text-center text-white tabular-nums">
+                    {brNumber(totals.exempt)}
+                  </TableCell>
+                  <TableCell className="text-center text-white tabular-nums">
+                    {brNumber(totals.noStatus)}
+                  </TableCell>
+                  <TableCell className="text-center text-white tabular-nums">
+                    {brNumber(totals.waiting)}
+                  </TableCell>
+                  <TableCell className="text-center text-white tabular-nums">
+                    {brNumber(totals.total)}
+                  </TableCell>
+                </TableRow>
+              </TableBody>
+            </Table>
+          </div>
+        </div>
+      ) : (
+        <p className="py-10 text-center text-sm text-slate-500">
+          Nenhum termo com data de faturamento foi encontrado.
+        </p>
+      )}
+      <p className="mt-3 text-xs leading-relaxed text-slate-500">
+        {example} O total da linha soma faturados, cancelados ou isentos, sem
+        status e aguardando comparecimento.
+        Atualização totalmente dinâmica, sem valores fixos.
+      </p>
+    </Panel>
   );
 }
 function ChartTip({
@@ -6038,40 +6278,13 @@ export default function DashboardClient() {
       city: soleFaturableCity,
       deduced: salesCityFromSingleVcgCity,
     } = resolveCityFromSingleOperatingCity(faturableSalesRecords);
-    const otherSalesRecords: SalesRecord[] = otherRows.map((row, index) => {
-      const connection = connectionKey(
-        val(row, "Nº LIGAÇÃO", "Numero Ligacao", "NUM_LIGACAO"),
-      );
-      return {
-        key: `OUTROS|${attendanceKey(row) || index}`,
-        channel: "Outros canais",
-        team: "Outros canais",
-        city: cityFromRowOrBases(
-          interiorCityFromRow(
-            row,
-            "LOCALIDADE",
-            "Localidade",
-            "CIDADE",
-            "Cidade",
-          ),
-          connection,
-          cadastroCityByConnection,
-          consultaClienteByConnection,
-        ),
-        category: rowCategory(row, connection),
-      };
-    });
     const countedSalesRecords = [
       ...commercialSalesRecords,
       ...resolvedFaturableSalesRecords,
     ];
-    const salesRecords = [
-      ...countedSalesRecords,
-      ...otherSalesRecords,
-    ];
     const rankedSales = (
       records: SalesRecord[],
-      field: "team" | "city" | "channel",
+      field: "team" | "city",
     ) => {
       // Rede de segurança do agrupamento de cidade: `city` já chega canônico
       // por cityFromRowOrBases, mas um município fora da lista do interior
@@ -6091,7 +6304,6 @@ export default function DashboardClient() {
     };
     const salesByTeam = rankedSales(countedSalesRecords, "team").slice(0, 10);
     const salesByCity = rankedSales(countedSalesRecords, "city").slice(0, 10);
-    const salesByFront = rankedSales(salesRecords, "channel");
     const currentImplRows = activities.filter(
         (row) =>
           isImplantation(row) &&
@@ -7536,6 +7748,49 @@ export default function DashboardClient() {
         total: 0,
       },
     );
+    // A mesma tabela pelo mês de calendário inteiro (do dia 1 ao último dia),
+    // em vez do ciclo 21 a 20 (pedido do usuário, 07/10/2026: "quero do mês
+    // inteiro para vermos tudo dentro do mês"). Só as colunas dos meses de
+    // faturamento mudam: o rateio por situação (faturado, cancelado, isento,
+    // sem status, aguardando) e o total de cada linha são os mesmos do ciclo,
+    // então as duas tabelas fecham nos mesmos totais (termCycleTotals).
+    const termMonthColumns = [
+      ...new Set(
+        termCasesAllPeriods
+          .filter((row) => row.billed && row.negotiation)
+          .map((row) => monthKey(row.negotiation))
+          .filter(Boolean),
+      ),
+    ].sort();
+    const termMonthRows = termCycleRows.map((cycleRow) => {
+      const monthBilledRows = termCasesAllPeriods.filter(
+        (row) =>
+          row.billed &&
+          row.negotiation &&
+          monthKey(row.application ?? row.notification) ===
+            cycleRow.applicationMonth,
+      );
+      return {
+        ...cycleRow,
+        values: Object.fromEntries(
+          termMonthColumns.map((billingMonth) => [
+            billingMonth,
+            monthBilledRows.filter(
+              (row) => monthKey(row.negotiation) === billingMonth,
+            ).length,
+          ]),
+        ),
+      };
+    });
+    const termMonthColumnTotals = Object.fromEntries(
+      termMonthColumns.map((billingMonth) => [
+        billingMonth,
+        termMonthRows.reduce(
+          (sum, row) => sum + Number(row.values[billingMonth] ?? 0),
+          0,
+        ),
+      ]),
+    );
     // O card "Faturamento ocorrido no período" conta mês de calendário
     // (01 a 30/09, por exemplo) e a matriz conta o ciclo 21 a 20 (21/08 a
     // 20/09). As duas janelas só têm em comum os dias 01 a 20: tudo que foi
@@ -8192,7 +8447,6 @@ export default function DashboardClient() {
       salesByCity,
       salesCityFromSingleVcgCity,
       soleFaturableCity,
-      salesByFront,
       implServices,
       implVcg,
       implantationTotal,
@@ -8314,6 +8568,9 @@ export default function DashboardClient() {
       termCycleRows,
       termCycleColumnTotals,
       termCycleTotals,
+      termMonthColumns,
+      termMonthRows,
+      termMonthColumnTotals,
       termCycleBilledInPeriod,
       termCycleBilledAppliedSameMonth,
       termCycleBilledAppliedOtherMonths,
@@ -9011,6 +9268,35 @@ export default function DashboardClient() {
         {
           "Mês de aplicação": "TOTAL",
           ...model.termCycleColumnTotals,
+          "Total faturado": model.termCycleTotals.billed,
+          Cancelado: model.termCycleTotals.cancelled,
+          Isento: model.termCycleTotals.exempt,
+          "Sem Status": model.termCycleTotals.noStatus,
+          "Aguardando comparecimento": model.termCycleTotals.waiting,
+          Total: model.termCycleTotals.total,
+        },
+      ]);
+      // A mesma matriz pelo mês de calendário inteiro; as colunas de situação
+      // e os totais são os do ciclo (a mesma conta, só os meses mudam).
+      appendSheet("Matriz_Termos_MesInteiro", [
+        ...model.termMonthRows.map((row) => ({
+          "Mês de aplicação": row.applicationMonth,
+          ...Object.fromEntries(
+            model.termMonthColumns.map((column) => [
+              column,
+              row.values[column] ?? 0,
+            ]),
+          ),
+          "Total faturado": row.billed,
+          Cancelado: row.cancelled,
+          Isento: row.exempt,
+          "Sem Status": row.noStatus,
+          "Aguardando comparecimento": row.waiting,
+          Total: row.total,
+        })),
+        {
+          "Mês de aplicação": "TOTAL",
+          ...model.termMonthColumnTotals,
           "Total faturado": model.termCycleTotals.billed,
           Cancelado: model.termCycleTotals.cancelled,
           Isento: model.termCycleTotals.exempt,
@@ -11199,13 +11485,11 @@ export default function DashboardClient() {
                 <KpiCard
                   label="Total de vendas"
                   value={brNumber(model.salesTotal)}
-                  note={`${brNumber(model.commercial)} Comercial + ${brNumber(model.vcgSales)} Faturável · Outros Canais fica fora`}
                   icon={Target}
                 />
                 <KpiCard
                   label="Venda comercial"
                   value={brNumber(model.commercial)}
-                  note={`${periodLabel} · Finalizada`}
                   icon={TrendingUp}
                 />
                 {/* O número grande aqui é o mesmo que o Total de vendas soma:
@@ -11216,7 +11500,6 @@ export default function DashboardClient() {
                 <KpiCard
                   label="Venda Faturável"
                   value={brNumber(model.vcgSales)}
-                  note={`${periodLabel} · 313001 + Forms · matrícula única · entra inteiro no Total de vendas`}
                   detail={
                     <div className="space-y-1.5 text-xs">
                       <div className="flex items-baseline justify-between gap-3">
@@ -11255,7 +11538,6 @@ export default function DashboardClient() {
                 <KpiCard
                   label="Venda Outros Canais"
                   value={brNumber(model.otherSales)}
-                  note={`${periodLabel} · separado do Total de vendas`}
                   icon={Target}
                 />
               </div>
@@ -11265,54 +11547,6 @@ export default function DashboardClient() {
               >
                 <DailyGoalMatrix chart={model.dailyCharts.sales} />
               </Panel>
-
-              <div className="grid gap-5">
-                <Panel
-                  title="Vendas por origem"
-                  subtitle="Comercial e Faturável compõem o total; Outros Canais aparece separado"
-                >
-                  <div className="h-[280px] sm:h-[320px]">
-                    <ResponsiveContainer width="100%" height="100%">
-                      <BarChart
-                        data={model.salesByFront}
-                        margin={{ top: 28, right: 18, bottom: 12, left: -10 }}
-                      >
-                        <CartesianGrid strokeDasharray="3 3" vertical={false} />
-                        <XAxis
-                          dataKey="name"
-                          type="category"
-                          interval={0}
-                          tick={{ fontSize: 12, fill: "#475569" }}
-                        />
-                        <YAxis type="number" allowDecimals={false} width={40} />
-                        <Tooltip content={<ChartTip />} />
-                        <Bar isAnimationActive={false}
-                          dataKey="value"
-                          name="Vendas"
-                          radius={[8, 8, 0, 0]}
-                          maxBarSize={130}
-                        >
-                          {model.salesByFront.map((item, index) => (
-                            <Cell
-                              key={item.name}
-                              fill={
-                                [COLORS.blue, COLORS.cyan, COLORS.gray][
-                                  index % 3
-                                ]
-                              }
-                            />
-                          ))}
-                          <LabelList
-                            dataKey="value"
-                            position="top"
-                            className="fill-slate-700 text-[11px] font-semibold"
-                          />
-                        </Bar>
-                      </BarChart>
-                    </ResponsiveContainer>
-                  </div>
-                </Panel>
-              </div>
 
               <div className="grid gap-5 xl:grid-cols-2">
                 <Panel
@@ -11412,14 +11646,12 @@ export default function DashboardClient() {
                 <KpiCard
                   label="Implantações"
                   value={brNumber(model.implantationTotal)}
-                  note={`${brNumber(model.implServices)} Serviços · ${brNumber(model.implVcg)} VCG`}
                   icon={Building2}
                   tone="green"
                 />
                 <KpiCard
                   label="Implantação Serviços"
                   value={brNumber(model.implServices)}
-                  note="Matrícula distinta"
                   icon={Building2}
                   tone="green"
                   surface="services"
@@ -11427,7 +11659,6 @@ export default function DashboardClient() {
                 <KpiCard
                   label="Implantação VCG"
                   value={brNumber(model.implVcg)}
-                  note="Matrícula distinta"
                   icon={Gauge}
                   tone="green"
                   surface="vcg"
@@ -11435,7 +11666,6 @@ export default function DashboardClient() {
                 <KpiCard
                   label="Faturadas"
                   value={brNumber(model.realizedBilled)}
-                  note="Finalizadas e localizadas com valor · não Social"
                   icon={CheckCircle2}
                   tone="green"
                   detail={
@@ -12605,20 +12835,17 @@ export default function DashboardClient() {
                   <KpiCard
                     label="Termos aplicados"
                     value={brNumber(model.termsProduced)}
-                    note={model.adjustedAppliedEnabled ? "Histórico ajustado: Comercial por saldo; VCG conferido por O.S." : "Frente pela equipe (prefixo do Recurso)"}
                     icon={ClipboardCheck}
                   />
                   <KpiCard
                     label="Serviços"
                     value={brNumber(model.termServices)}
-                    note={model.adjustedAppliedEnabled ? "Total ajustado menos VCG confirmado" : "Equipes que não são da frente VCG"}
                     icon={Building2}
                     surface="services"
                   />
                   <KpiCard
                     label="VCG"
                     value={brNumber(model.termVcg)}
-                    note="Equipes VCG (RIOVCGEXTIN, RIOVCGVARTIN)"
                     icon={Users}
                     tone="green"
                     surface="vcg"
@@ -13311,216 +13538,34 @@ export default function DashboardClient() {
                   </Panel>
                 ) : null}
               </section>
-              <Panel
+              <TermBillingMatrixPanel
                 title="Mês de aplicação × ciclo de faturamento (21 a 20)"
                 subtitle="Visão complementar: cada mês de faturamento considera do dia 21 do mês anterior ao dia 20 do mês indicado, respeitando os 10 dias para comparecimento do cliente"
-              >
-                <div className="mb-4 flex flex-wrap gap-2" data-no-print>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100"
-                    onClick={() => void exportTermCycleExcel("billed")}
-                    disabled={exportingExcel || !model.termCycleTotals.billed}
-                    aria-label="Baixar Excel do total faturado"
-                  >
-                    <FileSpreadsheet />
-                    Total faturado · {brNumber(model.termCycleTotals.billed)}
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="border-red-200 bg-red-50 text-red-800 hover:bg-red-100"
-                    onClick={() => void exportTermCycleExcel("cancelled")}
-                    disabled={exportingExcel || !model.termCycleTotals.cancelled}
-                    aria-label="Baixar Excel dos termos cancelados"
-                  >
-                    <FileSpreadsheet />
-                    Cancelado · {brNumber(model.termCycleTotals.cancelled)}
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="border-violet-200 bg-violet-50 text-violet-800 hover:bg-violet-100"
-                    onClick={() => void exportTermCycleExcel("exempt")}
-                    disabled={exportingExcel || !model.termCycleTotals.exempt}
-                    aria-label="Baixar Excel dos termos isentos"
-                  >
-                    <FileSpreadsheet />
-                    Isento · {brNumber(model.termCycleTotals.exempt)}
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100"
-                    onClick={() => void exportTermCycleExcel("noStatus")}
-                    disabled={exportingExcel || !model.termCycleTotals.noStatus}
-                    aria-label="Baixar Excel dos termos sem status"
-                  >
-                    <FileSpreadsheet />
-                    Sem status · {brNumber(model.termCycleTotals.noStatus)}
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="border-sky-200 bg-sky-50 text-sky-800 hover:bg-sky-100"
-                    onClick={() => void exportTermCycleExcel("waiting")}
-                    disabled={exportingExcel || !model.termCycleTotals.waiting}
-                    aria-label="Baixar Excel dos termos aguardando comparecimento"
-                  >
-                    <FileSpreadsheet />
-                    Aguardando comp. · {brNumber(model.termCycleTotals.waiting)}
-                  </Button>
-                  <Button
-                    size="sm"
-                    className="bg-[#123F69] text-white hover:bg-[#0B355B]"
-                    onClick={() => void exportTermCycleExcel("total")}
-                    disabled={exportingExcel || !model.termCycleTotals.total}
-                    aria-label="Baixar Excel de todos os termos"
-                  >
-                    {exportingExcel ? (
-                      <RefreshCw className="animate-spin" />
-                    ) : (
-                      <Download />
-                    )}
-                    Total · {brNumber(model.termCycleTotals.total)}
-                  </Button>
-                </div>
-                {model.termCycleRows.length &&
-                model.termCycleColumns.length ? (
-                  <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
-                    <div className="bg-slate-100 px-3 py-2 text-center text-[10px] font-bold uppercase tracking-[0.06em] text-[#0B3B66] sm:text-[11px]">
-                      Mês de aplicação / ciclo de faturamento — de 21 a 20
-                    </div>
-                    {/* Mesma tabela para todo mundo, em qualquer tamanho de
-                    janela: em telas estreitas ela rola na horizontal em vez
-                    de trocar para um layout diferente, para que o link
-                    aberto por qualquer pessoa mostre sempre a mesma visão. */}
-                    <div className="overflow-x-auto">
-                    <Table className="w-full min-w-[920px] table-fixed text-[11px]">
-                      <TableHeader className="bg-[#123F69] text-white">
-                        <TableRow className="border-[#123F69] hover:bg-[#123F69]">
-                          <TableHead className="w-[10%] whitespace-normal px-1.5 font-bold text-white">
-                            Mês de aplicação
-                          </TableHead>
-                          {model.termCycleColumns.map((column) => (
-                            <TableHead
-                              key={column}
-                              className="px-1 text-center font-bold text-white"
-                            >
-                              {monthLabel(column)}
-                            </TableHead>
-                          ))}
-                          <TableHead className="w-[8%] bg-emerald-600 px-1 text-center font-bold text-white">
-                            Total faturado
-                          </TableHead>
-                          <TableHead className="w-[6%] px-1 text-center font-bold text-white">
-                            Cancelado
-                          </TableHead>
-                          <TableHead className="w-[5%] px-1 text-center font-bold text-white">
-                            Isento
-                          </TableHead>
-                          <TableHead className="w-[6%] px-1 text-center font-bold text-white">
-                            Sem Status
-                          </TableHead>
-                          <TableHead className="w-[8%] whitespace-normal px-1 text-center font-bold text-white">
-                            Aguardando comp.
-                          </TableHead>
-                          <TableHead className="w-[6%] px-1 text-center font-bold text-white">
-                            Total
-                          </TableHead>
-                        </TableRow>
-                      </TableHeader>
-                      <TableBody>
-                        {model.termCycleRows.map((row) => (
-                          <TableRow
-                            key={row.applicationMonth}
-                            className="even:bg-slate-50/70"
-                          >
-                            <TableCell className="font-semibold text-[#0B3B66]">
-                              {monthStartLabel(row.applicationMonth)}
-                            </TableCell>
-                            {model.termCycleColumns.map((column) => (
-                              <TableCell
-                                key={column}
-                                className="text-center tabular-nums"
-                              >
-                                {Number(row.values[column] ?? 0)
-                                  ? brNumber(Number(row.values[column]))
-                                  : ""}
-                              </TableCell>
-                            ))}
-                            <TableCell className="bg-emerald-50 text-center font-bold text-emerald-800 tabular-nums">
-                              {brNumber(row.billed)}
-                            </TableCell>
-                            <TableCell className="text-center tabular-nums">
-                              {brNumber(row.cancelled)}
-                            </TableCell>
-                            <TableCell className="text-center tabular-nums">
-                              {brNumber(row.exempt)}
-                            </TableCell>
-                            <TableCell className="text-center tabular-nums">
-                              {brNumber(row.noStatus)}
-                            </TableCell>
-                            <TableCell className="text-center tabular-nums">
-                              {brNumber(row.waiting)}
-                            </TableCell>
-                            <TableCell className="bg-slate-100 text-center font-bold tabular-nums">
-                              {brNumber(row.total)}
-                            </TableCell>
-                          </TableRow>
-                        ))}
-                        <TableRow className="border-[#123F69] bg-[#123F69] font-bold text-white hover:bg-[#123F69]">
-                          <TableCell className="text-center text-white">
-                            Total
-                          </TableCell>
-                          {model.termCycleColumns.map((column) => (
-                            <TableCell
-                              key={column}
-                              className="text-center text-white tabular-nums"
-                            >
-                              {brNumber(
-                                Number(
-                                  model.termCycleColumnTotals[column] ?? 0,
-                                ),
-                              )}
-                            </TableCell>
-                          ))}
-                          <TableCell className="bg-emerald-600 text-center text-white tabular-nums">
-                            {brNumber(model.termCycleTotals.billed)}
-                          </TableCell>
-                          <TableCell className="text-center text-white tabular-nums">
-                            {brNumber(model.termCycleTotals.cancelled)}
-                          </TableCell>
-                          <TableCell className="text-center text-white tabular-nums">
-                            {brNumber(model.termCycleTotals.exempt)}
-                          </TableCell>
-                          <TableCell className="text-center text-white tabular-nums">
-                            {brNumber(model.termCycleTotals.noStatus)}
-                          </TableCell>
-                          <TableCell className="text-center text-white tabular-nums">
-                            {brNumber(model.termCycleTotals.waiting)}
-                          </TableCell>
-                          <TableCell className="text-center text-white tabular-nums">
-                            {brNumber(model.termCycleTotals.total)}
-                          </TableCell>
-                        </TableRow>
-                      </TableBody>
-                    </Table>
-                    </div>
-                  </div>
-                ) : (
-                  <p className="py-10 text-center text-sm text-slate-500">
-                    Nenhum termo com data de faturamento foi encontrado.
-                  </p>
-                )}
-                <p className="mt-3 text-xs leading-relaxed text-slate-500">
-                  Exemplo: fev/26 considera faturamentos de 21/01/2026 a
-                  20/02/2026. O total da linha soma faturados, cancelados ou
-                  isentos, sem status e aguardando comparecimento.
-                  Atualização totalmente dinâmica, sem valores fixos.
-                </p>
-              </Panel>
+                heading="Mês de aplicação / ciclo de faturamento — de 21 a 20"
+                example="Exemplo: fev/26 considera faturamentos de 21/01/2026 a 20/02/2026."
+                matrix={{
+                  columns: model.termCycleColumns,
+                  rows: model.termCycleRows,
+                  columnTotals: model.termCycleColumnTotals,
+                  totals: model.termCycleTotals,
+                }}
+                exporting={exportingExcel}
+                onExport={(bucket) => void exportTermCycleExcel(bucket)}
+              />
+              <TermBillingMatrixPanel
+                title="Mês de aplicação × mês de faturamento (mês inteiro)"
+                subtitle="Visão complementar: cada mês de faturamento considera o mês de calendário inteiro, do dia 1 ao último dia do mês indicado"
+                heading="Mês de aplicação / mês de faturamento — mês inteiro"
+                example="Exemplo: fev/26 considera faturamentos de 01/02/2026 a 28/02/2026."
+                matrix={{
+                  columns: model.termMonthColumns,
+                  rows: model.termMonthRows,
+                  columnTotals: model.termMonthColumnTotals,
+                  totals: model.termCycleTotals,
+                }}
+                exporting={exportingExcel}
+                onExport={(bucket) => void exportTermCycleExcel(bucket)}
+              />
               <div className="grid gap-5">
                 <Panel
                   title="Motivos de Isenção"
