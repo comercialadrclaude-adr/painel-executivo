@@ -2828,6 +2828,20 @@ function billedPeriodBreakdownText(parts: {
     : "";
   return `= ${items.join(" + ")}${tail}`;
 }
+// De que é feita a linha "faturado neste mês" de uma frente: as Faturadas e a Social
+// que foi cobrada no mês (a matrícula Social que já tem cobrança conta só em Social, mas o
+// valor dela está no valor da linha). Pedido do usuário, 08/10/2026: "Mantém as 20 e
+// especifica que uma foi Social". Sem Social cobrada, a linha é só as Faturadas e não
+// precisa de explicação.
+function billedThisMonthBreakdownText(parts: {
+  billed: number;
+  charged: number;
+}) {
+  const socialCharged = parts.charged - parts.billed;
+  if (socialCharged <= 0) return "";
+  const n = (value: number) => value.toLocaleString("pt-BR");
+  return `= ${n(parts.billed)} Faturadas + ${n(socialCharged)} Social (cobrada${socialCharged === 1 ? "" : "s"} no mês)`;
+}
 function billedReconciliationText(rec: BilledReconciliation) {
   const n = (value: number) => value.toLocaleString("pt-BR");
   const parts = [`${n(rec.table)} nesta tabela`];
@@ -12820,6 +12834,20 @@ export default function DashboardClient() {
                           {model.realizedBillingServices.installmentValue
                             ? ` · ${brCurrency(model.realizedBillingServices.installmentValue)} em parcelas de 48x`
                             : ""}
+                          {billedThisMonthBreakdownText({
+                            billed: model.realizedBillingServices.billed,
+                            charged: model.realizedBillingServices.charged,
+                          }) ? (
+                            <span
+                              className="mt-0.5 block text-[11px] text-slate-500"
+                              data-billed-month-breakdown
+                            >
+                              {billedThisMonthBreakdownText({
+                                billed: model.realizedBillingServices.billed,
+                                charged: model.realizedBillingServices.charged,
+                              })}
+                            </span>
+                          ) : null}
                         </span>
                         <span className="col-span-full min-w-0 border-t border-sky-100 pt-3">
                           <strong className="block max-w-full break-words text-base leading-tight tabular-nums sm:text-lg">
@@ -12900,6 +12928,20 @@ export default function DashboardClient() {
                           {model.realizedBillingVcg.installmentValue
                             ? ` · ${brCurrency(model.realizedBillingVcg.installmentValue)} em parcelas de 48x`
                             : ""}
+                          {billedThisMonthBreakdownText({
+                            billed: model.realizedBillingVcg.billed,
+                            charged: model.realizedBillingVcg.charged,
+                          }) ? (
+                            <span
+                              className="mt-0.5 block text-[11px] text-slate-500"
+                              data-billed-month-breakdown
+                            >
+                              {billedThisMonthBreakdownText({
+                                billed: model.realizedBillingVcg.billed,
+                                charged: model.realizedBillingVcg.charged,
+                              })}
+                            </span>
+                          ) : null}
                         </span>
                         <span className="col-span-full min-w-0 border-t border-emerald-100 pt-3">
                           <strong className="block max-w-full break-words text-base leading-tight tabular-nums sm:text-lg">

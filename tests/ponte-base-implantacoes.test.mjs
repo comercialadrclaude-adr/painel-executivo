@@ -46,6 +46,7 @@ const h = loadDashboardHelpers([
   "buildRealizedImplantationRecords",
   "countImplantationSituations",
   "implantationSituationKey",
+  "billedThisMonthBreakdownText",
 ]);
 const ler = (registro) => h.normalizedRow(registro, "a.xlsx", "s", "p", 0);
 
@@ -438,4 +439,30 @@ test("the middle block, billed in the month, shows the count before the value: 1
   }
   // O valor continua o mesmo de antes: só ganhou a quantidade.
   assert.equal(dashboard.match(/model\.realizedBilling(?:Services|Vcg)\.value/g)?.length, 2);
+});
+
+test("the billed-in-the-month line says how many of its implantations were Social", () => {
+  // Pedido do usuário (08/10/2026): "Mantém as 20 e especifica que uma foi Social". A VCG de
+  // set/26: 20 implantações com cobrança = 19 Faturadas + 1 Social cobrada no mês.
+  assert.equal(
+    h.billedThisMonthBreakdownText({ billed: 19, charged: 20 }),
+    "= 19 Faturadas + 1 Social (cobrada no mês)",
+  );
+  assert.equal(
+    h.billedThisMonthBreakdownText({ billed: 17, charged: 20 }),
+    "= 17 Faturadas + 3 Social (cobradas no mês)",
+  );
+  // Sem Social cobrada (Serviços de set/26: 117 e 117), não há o que explicar.
+  assert.equal(h.billedThisMonthBreakdownText({ billed: 117, charged: 117 }), "");
+  // A linha continua mostrando a quantidade e o valor de antes, e ganha a explicação abaixo.
+  for (const frente of ["Services", "Vcg"]) {
+    assert.match(
+      dashboard,
+      new RegExp(
+        `billedThisMonthBreakdownText\\(\\{\\s*billed: model\\.realizedBilling${frente}\\.billed,\\s*charged: model\\.realizedBilling${frente}\\.charged,`,
+      ),
+      frente,
+    );
+  }
+  assert.equal(dashboard.match(/data-billed-month-breakdown/g)?.length, 2);
 });
