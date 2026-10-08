@@ -106,6 +106,8 @@ Antes de alterar qualquer cálculo:
   O painel só diz quantas faturáveis têm desdobro (Auditoria e Excel). A cobrança não é tocada.
 - O card da venda faturável se chama **Base Faturável** (pedido do usuário, 07/10/2026), com o
   mesmo resumo embaixo; o PDF e o texto do WhatsApp seguem com "Venda faturável VCG".
+- A Base Faturável de set/26 tem **60** matrículas únicas (o usuário falou em 62 e depois mandou
+  "Mantém 60 mesmo", 08/10/2026): não procure o 62 nem mude a contagem por matrícula única.
 - **Ponte Base Faturável × Implantações da VCG** (pedido do usuário, 08/10/2026, "os números devem
   conversar entre si"; nenhum número mudou, só ganharam abertura que soma o card): as Faturadas da Base
   abrem por onde está a implantação (no período faturada ou não nas Implantações, antes, depois, sem

@@ -201,6 +201,11 @@ sai da máquina. O site fica hospedado na Cloudflare Workers.
   instalada em` e `Motivo de ainda não ter faturado`. O PDF e o texto não levam as etapas
   nem os motivos. **Sem frases explicativas nos cards** (o usuário mandou tirar a do Social e
   a de Venda × Tratativa cadastral, 07/10/2026): não recoloque.
+- **62 × 60 faturáveis** (decisão do usuário, 08/10/2026: "Mantém 60 mesmo"). O usuário falou em
+  "voltar para 62", mas o painel e o Excel de set/26 mostram **60** matrículas únicas (45 sem
+  desdobro + 15 com desdobro), e ele mandou manter. Minha hipótese é que o 62 vinha de contar
+  respostas do Forms em vez de matrículas únicas (58 respostas + 4 só do Field). **Não procure o
+  62 nem mude a chave por matrícula única** sem o usuário pedir.
 - **Ponte Base Faturável × Implantações da VCG** (pedido do usuário, 08/10/2026: "os números
   devem conversar entre si"; resposta "Pode fazer" à proposta). **Nenhum número mudou**: a Base e
   as Implantações medem universos diferentes (a venda vira implantação; a faturável de um mês pode
