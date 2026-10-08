@@ -237,7 +237,11 @@ sai da máquina. O site fica hospedado na Cloudflare Workers.
   de `countImplantationSituations`); a Conferências confere que as linhas somam o card. Em "todos os
   meses" uma matrícula em dois meses é duas chaves da Base, então as células contam chaves.
   **Ordem dos blocos de faturado** (pedido do usuário, 08/10/2026, "do maior para o menor"), nos
-  blocos Serviços e VCG: **total do período** → **neste mês** → **de outros meses**.
+  blocos Serviços e VCG: **total do período** → **neste mês** → **de outros meses**, cada linha com
+  a **quantidade antes do valor** ("119 · R$ …", "117 · R$ …", "2 · R$ …"; pedido do usuário: "Tem
+  que ser 119, 117 e 2. Nessa ordem."). A quantidade do "neste mês" é a das implantações com
+  cobrança (`charged`, as que somam o valor): em Serviços é igual às Faturadas (117); na VCG inclui
+  a Social cobrada no mês (20 = 19 Faturadas + 1 Social), como diz a linha de baixo do total.
 - **Desdobro** (pedido do usuário, 07/10/2026). A história: de manhã ele pediu "se houve
   desdobro nem conta como faturável" e a "Venda Faturável" caiu de 62 para 45 (#102); depois
   mandou **desfazer: "Preciso que volte para quando os faturáveis eram 62"**. **Hoje o desdobro

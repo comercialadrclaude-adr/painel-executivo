@@ -422,3 +422,20 @@ test("the three billed blocks of each front go from the biggest to the smallest:
   assert.match(dashboard, /model\.billedInPeriodServices\.connections/);
   assert.match(dashboard, /model\.billingFromOtherMonthsVcg\.connections/);
 });
+
+test("the middle block, billed in the month, shows the count before the value: 119, 117 and 2", () => {
+  // Pedido do usuário (08/10/2026): "Tem que ser 119, 117 e 2. Nessa ordem." A linha do meio
+  // só mostrava o valor; agora traz a quantidade das implantações com cobrança (as que somam
+  // o valor), como as outras duas linhas.
+  for (const frente of ["Services", "Vcg"]) {
+    assert.match(
+      dashboard,
+      new RegExp(
+        `\\{brNumber\\(model\\.realizedBilling${frente}\\.charged\\)\\}\\s*\\{" · "\\}\\s*\\{brCurrency\\(model\\.realizedBilling${frente}\\.value\\)\\}`,
+      ),
+      frente,
+    );
+  }
+  // O valor continua o mesmo de antes: só ganhou a quantidade.
+  assert.equal(dashboard.match(/model\.realizedBilling(?:Services|Vcg)\.value/g)?.length, 2);
+});

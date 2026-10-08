@@ -12799,6 +12799,8 @@ export default function DashboardClient() {
                         </span>
                         <span className="col-span-full min-w-0 border-t border-sky-100 pt-3">
                           <strong className="block max-w-full break-words text-base leading-tight tabular-nums sm:text-lg">
+                            {brNumber(model.realizedBillingServices.charged)}
+                            {" · "}
                             {brCurrency(model.realizedBillingServices.value)}
                           </strong>
                           {billedThisPeriodLabel}
@@ -12877,6 +12879,8 @@ export default function DashboardClient() {
                         </span>
                         <span className="col-span-full min-w-0 border-t border-emerald-100 pt-3">
                           <strong className="block max-w-full break-words text-base leading-tight tabular-nums sm:text-lg">
+                            {brNumber(model.realizedBillingVcg.charged)}
+                            {" · "}
                             {brCurrency(model.realizedBillingVcg.value)}
                           </strong>
                           {billedThisPeriodLabel}
