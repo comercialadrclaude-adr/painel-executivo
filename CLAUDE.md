@@ -256,7 +256,12 @@ sai da máquina. O site fica hospedado na Cloudflare Workers.
   "Pós Varredura" e "Substituição de HD"). A única exceção é a resposta que traz algum
   código que o painel já reconhece (110013/210013/310013, 218003, RIOVCGEXTIN:
   `PRESERVED_SERVICE_MARKERS`), que é a de um termo ou de um serviço do VCG
-  (`isDesdobroResponse`); a palavra "desdobro" vale sempre. A marca `__DESDOBRO` nasce em
+  (`isDesdobroResponse`); a palavra "desdobro" vale sempre. **A exceção não vale na O.S. de
+  implantação (Ligação de Água)**: ali a coluna preenchida conta como desdobro mesmo com só
+  código de termo ("310013 - IRREGULARIDADE IDENTIFICADA", com ou sem a vistoria 310031) — pedido
+  do usuário, 08/10/2026, "Pode contar", sobre as 8 O.S. da VCG de set/26 (3 na Base). É decidido
+  em `hasDesdobro` pela marca `__SERVICO_ADICIONAL` + tipo "Ligação de Água", sem novo
+  `PARSER_VERSION`; só muda a contagem informativa. A marca `__DESDOBRO` nasce em
   `normalizedRow` (`PARSER_VERSION` 22); `connectionsWithDesdobro` junta as matrículas e
   `markDesdobroMatriculas` carimba, em cópias, as linhas delas (`__DESDOBRO_MATRICULA`),
   **só para contar** quantas faturáveis têm desdobro (`faturablesWithDesdobro`): cartão

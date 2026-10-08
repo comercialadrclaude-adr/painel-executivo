@@ -109,7 +109,7 @@ Auditoria e linha "Matrículas faturáveis com desdobro (já contadas)" no Resum
 faturáveis (se a contagem fica em zero, a coluna não está vindo preenchida nos arquivos).
 Na VCG, a implantação com a coluna preenchida segue como "Com serviço adicional" (Clientes
 sem cadastro) e, no Backlog da faturável, cai em Pendente de Tratativa; em Serviços ela segue
-em Aguardando faturamento. A leitura do desdobro subiu o `PARSER_VERSION` para 22.
+em Aguardando faturamento. A leitura do desdobro subiu o `PARSER_VERSION` para 22. Na O.S. de implantação (Ligação de Água) a coluna preenchida conta como desdobro mesmo com só código de termo, como o 310013 (pedido de 08/10/2026, "Pode contar"); o código de termo continua não marcando a O.S. que não é de implantação.
 
 **Venda × tratativa cadastral.** Os dois cards "Base Faturável" (antes "Venda Faturável"; aba Vendas e aba
 Cadastro VCG) e o Excel das matrículas faturáveis separam o número grande em duas

@@ -863,6 +863,14 @@ function hasAdditionalService(row: Row | null | undefined) {
 // do VCG, que costuma vir como "310013 - descrição", e tratá-la como desdobro marcaria
 // a matrícula por causa de um termo. A palavra "desdobro" (ou
 // "desdobramento") vale sempre, mesmo ao lado de um código.
+//
+// A exceção NÃO vale para a O.S. de implantação (Ligação de Água): a resposta ali, mesmo
+// só com código de termo ("310013 - IRREGULARIDADE IDENTIFICADA", com ou sem a vistoria
+// pós-varredura 310031), é um serviço adicional feito junto da implantação, e conta como
+// desdobro (pedido do usuário, 08/10/2026: "Pode contar", sobre as 8 O.S. da VCG de
+// set/26 que o painel deixava de fora). Isso é decidido na hora de usar a linha
+// (hasDesdobro), pela marca de serviço adicional que já está gravada, então não precisa
+// reler a pasta. Só muda a contagem informativa "Faturáveis com desdobro".
 const DESDOBRO_FLAG = "__DESDOBRO";
 function isDesdobroResponse(value: unknown) {
   const response = norm(value);
@@ -871,7 +879,12 @@ function isDesdobroResponse(value: unknown) {
   return !response.match(PRESERVED_SERVICE_MARKERS);
 }
 function hasDesdobro(row: Row | null | undefined) {
-  return row?.[DESDOBRO_FLAG] === true;
+  if (row?.[DESDOBRO_FLAG] === true) return true;
+  // Na implantação, a coluna preenchida conta mesmo com só código de termo.
+  return (
+    row?.[ADDITIONAL_SERVICE_FLAG] === true &&
+    activityType(row as Row) === "LIGACAO DE AGUA"
+  );
 }
 // Duas marcas novas da O.S. de implantação, gravadas na leitura (PARSER_VERSION 23)
 // para abrir os "Clientes sem cadastro" da VCG (pedido do usuário, 08/10/2026):

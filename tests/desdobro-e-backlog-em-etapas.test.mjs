@@ -57,7 +57,8 @@ const leitura = vm.createContext({
   PRESERVED_SERVICE_MARKERS: vm.runInNewContext(
     source.match(/const PRESERVED_SERVICE_MARKERS =\s*(\/.+\/g);/)[1],
   ),
-  NORMALIZED_ROW_KEEP_KEYS: new Set(["SERVICO ADICIONAIS RESPOSTA", "MATRICULA", "OBSERVACAO"]),
+  NORMALIZED_ROW_KEEP_KEYS: new Set(["SERVICO ADICIONAIS RESPOSTA", "MATRICULA", "OBSERVACAO", "TIPO DE ATIVIDADE"]),
+  activityType: h.activityType,
   TERM_SERVICE_COLUMN_KEYS: new Set(["SERVICO ADICIONAIS RESPOSTA"]),
   preservedServiceMarkers: (value) => (String(value ?? "").trim() ? "SEM CODIGO DE TERMO" : null),
 });
@@ -378,4 +379,39 @@ test("the conferences check that the three stages add up to the Backlog of each 
     for (const etapa of ["pendingImplantation", "pendingTreatment", "awaitingBilling"])
       assert.ok(bloco.includes(`${campo}.${etapa}`), `${indicador}: falta ${etapa}`);
   }
+});
+
+// Pedido do usuário (08/10/2026), sobre as 8 O.S. da VCG de set/26 cuja resposta trazia só
+// código de termo (310013 "IRREGULARIDADE IDENTIFICADA", com ou sem a vistoria 310031) e que
+// o painel deixava de fora do desdobro: "Pode contar".
+test("an implantation O.S. with only a termo code in the answer counts as desdobro", () => {
+  const resposta = "310031 - VISTORIA DE IRREGULARIDADE - PÓS VARREDURA;310013 - IRREGULARIDADE IDENTIFICADA;";
+  const implantacao = ler({ Matrícula: "103283491", "Tipo de Atividade": "Ligação de Água", "Serviço adicionais resposta": resposta });
+  // A resposta, sozinha, continua sendo "de termo" (a exceção vale para o texto)...
+  assert.equal(isDesdobroResponse(resposta), false);
+  // ...mas na O.S. de Ligação de Água ela conta como desdobro.
+  assert.equal(lerDesdobro(implantacao), true);
+  assert.equal(
+    lerDesdobro(ler({ Matrícula: "2", "Tipo de Atividade": "Ligação de Água", "Serviço adicionais resposta": "310013 - IRREGULARIDADE IDENTIFICADA;" })),
+    true,
+  );
+  // Fora da implantação (a O.S. do próprio termo, sem ser Ligação de Água), o código de termo
+  // segue não marcando a matrícula.
+  assert.equal(lerDesdobro(ler({ Matrícula: "3", "Tipo de Atividade": "Irregularidade", "Serviço adicionais resposta": "310013" })), false);
+  assert.equal(lerDesdobro(ler({ Matrícula: "4", "Serviço adicionais resposta": "310013" })), false);
+  // A coluna vazia na implantação continua sem desdobro.
+  assert.equal(lerDesdobro(ler({ Matrícula: "5", "Tipo de Atividade": "Ligação de Água", "Serviço adicionais resposta": "" })), false);
+});
+
+test("the matrícula of such an implantation O.S. is counted with desdobro, and nothing else changes", () => {
+  const comCodigo = { ...os("103123137"), __SERVICO_ADICIONAL: true }; // só o código de termo, sem __DESDOBRO
+  const semResposta = os("103000009");
+  const termo = { ...venda("103000008"), __SERVICO_ADICIONAL: true }; // O.S. que não é Ligação de Água
+  const conjunto = h.connectionsWithDesdobro([comCodigo, semResposta, termo]);
+  assert.deepEqual([...conjunto], ["103123137"]);
+  assert.equal(h.hasDesdobro(comCodigo), true);
+  assert.equal(h.hasDesdobro(semResposta), false);
+  assert.equal(h.hasDesdobro(termo), false);
+  // A regra é só da contagem: a leitura da pasta não mudou, então não há novo PARSER_VERSION.
+  assert.match(source, /const PARSER_VERSION = 23;/);
 });

@@ -103,7 +103,7 @@ Antes de alterar qualquer cálculo:
   fixa; exceto resposta com código de termo/VCG que o painel já reconhece). **A matrícula com
   desdobro CONTA nas vendas faturáveis e nas implantações** (o usuário pediu para voltar à
   contagem de 62: "volte para quando os faturáveis eram 62"; uma versão a tirava e dava 45).
-  O painel só diz quantas faturáveis têm desdobro (Auditoria e Excel). A cobrança não é tocada.
+  O painel só diz quantas faturáveis têm desdobro (Auditoria e Excel). A cobrança não é tocada. Na O.S. de implantação (Ligação de Água) a coluna preenchida conta como desdobro mesmo com só código de termo (310013…), pedido do usuário em 08/10/2026 ("Pode contar").
 - O card da venda faturável se chama **Base Faturável** (pedido do usuário, 07/10/2026), com o
   mesmo resumo embaixo; o PDF e o texto do WhatsApp seguem com "Venda faturável VCG".
 - A Base Faturável de set/26 tem **60** matrículas únicas (o usuário falou em 62 e depois mandou
