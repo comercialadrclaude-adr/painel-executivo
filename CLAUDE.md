@@ -239,11 +239,12 @@ sai da máquina. O site fica hospedado na Cloudflare Workers.
   **Ordem dos blocos de faturado** (pedido do usuário, 08/10/2026, "do maior para o menor"), nos
   blocos Serviços e VCG: **total do período** → **neste mês** → **de outros meses**, cada linha com
   a **quantidade antes do valor** ("119 · R$ …", "117 · R$ …", "2 · R$ …"; pedido do usuário: "Tem
-  que ser 119, 117 e 2. Nessa ordem."). A quantidade do "neste mês" é a das implantações com
-  cobrança (`charged`, as que somam o valor): em Serviços é igual às Faturadas (117); na VCG inclui
-  a Social cobrada no mês (20 = 19 Faturadas + 1 Social). O usuário mandou **manter o 20 e
-  especificar que uma foi Social** (08/10/2026): a linha ganha, embaixo, "= 19 Faturadas + 1 Social
-  (cobrada no mês)" (`billedThisMonthBreakdownText`), só quando há Social cobrada.
+  que ser 119, 117 e 2. Nessa ordem."). **A conta tem de fechar: total = neste mês + outros meses**,
+  na quantidade e no valor (VCG 28 = 19 + 9; Serviços 119 = 117 + 2; pedido do usuário,
+  08/10/2026, depois de ele rejeitar o 20 com a nota da Social: "Não é assim! A conta não fecha").
+  Por isso a linha "neste mês" é **só as Faturadas** (`billed`) com o valor delas
+  (`billedValueOf`: Faturada e não Social); a Social já cobrada conta só em Social e fica fora
+  dessa linha. **Não volte a pôr o 20 nem a nota "19 Faturadas + 1 Social" nessa linha.**
 - **Desdobro** (pedido do usuário, 07/10/2026). A história: de manhã ele pediu "se houve
   desdobro nem conta como faturável" e a "Venda Faturável" caiu de 62 para 45 (#102); depois
   mandou **desfazer: "Preciso que volte para quando os faturáveis eram 62"**. **Hoje o desdobro

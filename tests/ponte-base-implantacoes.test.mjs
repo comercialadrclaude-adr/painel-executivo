@@ -46,7 +46,7 @@ const h = loadDashboardHelpers([
   "buildRealizedImplantationRecords",
   "countImplantationSituations",
   "implantationSituationKey",
-  "billedThisMonthBreakdownText",
+  "billedValueOf",
 ]);
 const ler = (registro) => h.normalizedRow(registro, "a.xlsx", "s", "p", 0);
 
@@ -424,45 +424,40 @@ test("the three billed blocks of each front go from the biggest to the smallest:
   assert.match(dashboard, /model\.billingFromOtherMonthsVcg\.connections/);
 });
 
-test("the middle block, billed in the month, shows the count before the value: 119, 117 and 2", () => {
-  // Pedido do usuário (08/10/2026): "Tem que ser 119, 117 e 2. Nessa ordem." A linha do meio
-  // só mostrava o valor; agora traz a quantidade das implantações com cobrança (as que somam
-  // o valor), como as outras duas linhas.
+test("the three billed lines of each front close: total = this month + other months, in count and in value", () => {
+  // Pedido do usuário (08/10/2026): "A conta não fecha. É em cima: 28, 19, 9" na VCG e
+  // "119, 117, 2" em Serviços. A linha do meio é só as Faturadas (a quantidade e o valor
+  // delas); a Social que já tem cobrança conta só em Social e não entra nessa linha.
   for (const frente of ["Services", "Vcg"]) {
     assert.match(
       dashboard,
       new RegExp(
-        `\\{brNumber\\(model\\.realizedBilling${frente}\\.charged\\)\\}\\s*\\{" · "\\}\\s*\\{brCurrency\\(model\\.realizedBilling${frente}\\.value\\)\\}`,
+        `\\{brNumber\\(model\\.realizedBilling${frente}\\.billed\\)\\}\\s*\\{" · "\\}\\s*\\{brCurrency\\(model\\.realizedBilling${frente}\\.billedValue\\)\\}`,
       ),
       frente,
     );
   }
-  // O valor continua o mesmo de antes: só ganhou a quantidade.
-  assert.equal(dashboard.match(/model\.realizedBilling(?:Services|Vcg)\.value/g)?.length, 2);
+  // A explicação da Social que eu tinha posto embaixo da linha do meio saiu: a conta fecha sozinha.
+  assert.ok(!dashboard.includes("data-billed-month-breakdown"));
+  assert.ok(!dashboard.includes("billedThisMonthBreakdownText"));
+  // O valor da frente (com a Social cobrada) segue existindo para os outros cards.
+  assert.match(dashboard, /billedValue: billedValueOf\(records\)/);
+  assert.match(dashboard, /model\.realizedBilledValue|realizedBilledValue = realizedBillingTotal\.value/);
 });
 
-test("the billed-in-the-month line says how many of its implantations were Social", () => {
-  // Pedido do usuário (08/10/2026): "Mantém as 20 e especifica que uma foi Social". A VCG de
-  // set/26: 20 implantações com cobrança = 19 Faturadas + 1 Social cobrada no mês.
-  assert.equal(
-    h.billedThisMonthBreakdownText({ billed: 19, charged: 20 }),
-    "= 19 Faturadas + 1 Social (cobrada no mês)",
-  );
-  assert.equal(
-    h.billedThisMonthBreakdownText({ billed: 17, charged: 20 }),
-    "= 17 Faturadas + 3 Social (cobradas no mês)",
-  );
-  // Sem Social cobrada (Serviços de set/26: 117 e 117), não há o que explicar.
-  assert.equal(h.billedThisMonthBreakdownText({ billed: 117, charged: 117 }), "");
-  // A linha continua mostrando a quantidade e o valor de antes, e ganha a explicação abaixo.
-  for (const frente of ["Services", "Vcg"]) {
-    assert.match(
-      dashboard,
-      new RegExp(
-        `billedThisMonthBreakdownText\\(\\{\\s*billed: model\\.realizedBilling${frente}\\.billed,\\s*charged: model\\.realizedBilling${frente}\\.charged,`,
-      ),
-      frente,
-    );
-  }
-  assert.equal(dashboard.match(/data-billed-month-breakdown/g)?.length, 2);
+test("the value of the billed line leaves the Social that was charged out of it", () => {
+  const registro = (status, social, value) => ({ status, social, value });
+  const registros = [
+    registro("Faturada", false, 100),
+    registro("Faturada", false, 200),
+    registro("Faturada", true, 50), // Social já cobrada: conta só em Social
+    registro("Backlog", false, 0),
+    registro("Não faturada — Social", true, 0),
+  ];
+  assert.equal(h.billedValueOf(registros), 300);
+  // A quantidade da linha é a das Faturadas, a mesma conta dos cards.
+  assert.equal(h.countImplantationSituations(registros.map((r) => ({ ...r, front: "VCG" }))).billed, 2);
+  assert.equal(h.billedValueOf([]), 0);
+  // Sem Social cobrada (Serviços de set/26), o valor é o mesmo de antes.
+  assert.equal(h.billedValueOf([registro("Faturada", false, 168609.6)]), 168609.6);
 });

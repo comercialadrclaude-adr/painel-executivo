@@ -2828,19 +2828,19 @@ function billedPeriodBreakdownText(parts: {
     : "";
   return `= ${items.join(" + ")}${tail}`;
 }
-// De que é feita a linha "faturado neste mês" de uma frente: as Faturadas e a Social
-// que foi cobrada no mês (a matrícula Social que já tem cobrança conta só em Social, mas o
-// valor dela está no valor da linha). Pedido do usuário, 08/10/2026: "Mantém as 20 e
-// especifica que uma foi Social". Sem Social cobrada, a linha é só as Faturadas e não
-// precisa de explicação.
-function billedThisMonthBreakdownText(parts: {
-  billed: number;
-  charged: number;
-}) {
-  const socialCharged = parts.charged - parts.billed;
-  if (socialCharged <= 0) return "";
-  const n = (value: number) => value.toLocaleString("pt-BR");
-  return `= ${n(parts.billed)} Faturadas + ${n(socialCharged)} Social (cobrada${socialCharged === 1 ? "" : "s"} no mês)`;
+// O valor das Faturadas de uma frente, a linha "faturado neste mês": só as implantações que
+// contam como Faturadas (cobrança lançada e não Social), o mesmo critério da quantidade. A
+// matrícula Social que já tem cobrança conta só em Social, então o valor dela fica de fora
+// desta linha. Pedido do usuário, 08/10/2026: a conta tem de fechar, total = neste mês +
+// outros meses (28 = 19 + 9 na VCG; 119 = 117 + 2 em Serviços), com a quantidade e o valor.
+function billedValueOf(
+  records: Pick<RealizedImplantationRecord, "status" | "social" | "value">[],
+) {
+  return records.reduce(
+    (sum, record) =>
+      sum + (record.status === "Faturada" && !record.social ? record.value : 0),
+    0,
+  );
 }
 function billedReconciliationText(rec: BilledReconciliation) {
   const n = (value: number) => value.toLocaleString("pt-BR");
@@ -7370,6 +7370,8 @@ export default function DashboardClient() {
             sum + (record.status === "Faturada" ? record.value : 0),
           0,
         ),
+        // O valor só das Faturadas (sem a Social cobrada), para a linha "neste mês".
+        billedValue: billedValueOf(records),
         // Uma implantação faturada só por parcela conta como faturada — ela
         // ESTÁ sendo cobrada, em 48x, e mandá-la de volta ao Backlog faria o
         // VCG inteiro parecer não faturado outra vez. O que ela não pode é
@@ -12826,28 +12828,14 @@ export default function DashboardClient() {
                         </span>
                         <span className="col-span-full min-w-0 border-t border-sky-100 pt-3">
                           <strong className="block max-w-full break-words text-base leading-tight tabular-nums sm:text-lg">
-                            {brNumber(model.realizedBillingServices.charged)}
+                            {brNumber(model.realizedBillingServices.billed)}
                             {" · "}
-                            {brCurrency(model.realizedBillingServices.value)}
+                            {brCurrency(model.realizedBillingServices.billedValue)}
                           </strong>
                           {billedThisPeriodLabel}
                           {model.realizedBillingServices.installmentValue
                             ? ` · ${brCurrency(model.realizedBillingServices.installmentValue)} em parcelas de 48x`
                             : ""}
-                          {billedThisMonthBreakdownText({
-                            billed: model.realizedBillingServices.billed,
-                            charged: model.realizedBillingServices.charged,
-                          }) ? (
-                            <span
-                              className="mt-0.5 block text-[11px] text-slate-500"
-                              data-billed-month-breakdown
-                            >
-                              {billedThisMonthBreakdownText({
-                                billed: model.realizedBillingServices.billed,
-                                charged: model.realizedBillingServices.charged,
-                              })}
-                            </span>
-                          ) : null}
                         </span>
                         <span className="col-span-full min-w-0 border-t border-sky-100 pt-3">
                           <strong className="block max-w-full break-words text-base leading-tight tabular-nums sm:text-lg">
@@ -12920,28 +12908,14 @@ export default function DashboardClient() {
                         </span>
                         <span className="col-span-full min-w-0 border-t border-emerald-100 pt-3">
                           <strong className="block max-w-full break-words text-base leading-tight tabular-nums sm:text-lg">
-                            {brNumber(model.realizedBillingVcg.charged)}
+                            {brNumber(model.realizedBillingVcg.billed)}
                             {" · "}
-                            {brCurrency(model.realizedBillingVcg.value)}
+                            {brCurrency(model.realizedBillingVcg.billedValue)}
                           </strong>
                           {billedThisPeriodLabel}
                           {model.realizedBillingVcg.installmentValue
                             ? ` · ${brCurrency(model.realizedBillingVcg.installmentValue)} em parcelas de 48x`
                             : ""}
-                          {billedThisMonthBreakdownText({
-                            billed: model.realizedBillingVcg.billed,
-                            charged: model.realizedBillingVcg.charged,
-                          }) ? (
-                            <span
-                              className="mt-0.5 block text-[11px] text-slate-500"
-                              data-billed-month-breakdown
-                            >
-                              {billedThisMonthBreakdownText({
-                                billed: model.realizedBillingVcg.billed,
-                                charged: model.realizedBillingVcg.charged,
-                              })}
-                            </span>
-                          ) : null}
                         </span>
                         <span className="col-span-full min-w-0 border-t border-emerald-100 pt-3">
                           <strong className="block max-w-full break-words text-base leading-tight tabular-nums sm:text-lg">
