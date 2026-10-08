@@ -132,6 +132,29 @@ número grande. O card de Base Faturável olha a cobrança de qualquer referênc
 implantações só até o mês selecionado — por isso as Faturadas dos dois não são a mesma
 conta (uma é venda, a outra é implantação).
 
+**A ponte entre a Base Faturável e as Implantações da VCG** (pedido do usuário, 08/10/2026:
+"os números devem conversar entre si"). Os dois lados medem universos diferentes (a venda vira
+implantação, e a faturável de um mês pode ser implantada em outro), então **nenhum número
+mudou**: cada lado ganhou a abertura do que o outro conta, e as partes somam o número do card
+(a aba Conferências confere).
+- **Faturadas da Base** (nos dois cards): implantadas no período e faturadas nas Implantações ·
+  implantadas no período, mas não faturadas lá (a cobrança é de um mês posterior, que as
+  Implantações não olham) · implantadas antes · implantadas depois · sem implantação finalizada
+  (`lib/base-implantation-bridge.ts`, `BilledSplitNote`). O Excel das faturáveis traz a coluna
+  `Faturada: onde está` e as linhas do Resumo.
+- **Implantações da VCG** (cards Faturadas, Social, Backlog e Clientes sem cadastro): cada situação
+  abre em "N na Base Faturável · M fora da Base", a Base do mês (`BaseBridgeNote`). A conta é a
+  mesma dos cards (`countImplantationSituations`), então dentro + fora = o card.
+- **Clientes sem cadastro da VCG** abrem pela origem da O.S., cada matrícula numa origem só:
+  **Com conta mensal já emitida** (o XML de "Dados dos Débitos" tem NOTA FISCAL MENSAL: a matrícula
+  já foi faturada antes, mesmo sem titular válido; mostra valor e a referência mais antiga) →
+  **Projeto VCG, aguardando tratativa** (a "Observação" da O.S. começa com "FAVOR EXECUTAR
+  IMPLANTAÇÃO - CLIENTE ACEITA") → **Outras origens**. As duas marcas nascem em `normalizedRow`
+  (`PARSER_VERSION` 23: a pasta é relida uma vez). Os Excel de situação das implantações trazem
+  `Na Base Faturável?`, `Origem da O.S.`, `Sem cadastro: origem` e as notas mensais.
+- A coluna **Nome válido** dos Excel de implantações passou a dizer o que a coluna `Cliente` mostra:
+  "Sim" também quando o nome de verdade vem do Consulta Cliente. A situação não mudou.
+
 ## Bases reconhecidas pelas colunas
 
 - **Atividades**: Tipo de Atividade, Status da Atividade e Recurso.

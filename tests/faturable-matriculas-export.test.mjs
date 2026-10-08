@@ -89,6 +89,15 @@ async function rodar(records, { desdobro = 0 } = {}) {
         implantedNotSocial: records.filter((r) => r.socialPlace === "implantedNotSocial").length,
         outside: records.filter((r) => r.socialPlace === "outside").length,
       },
+      // A divisão das Faturadas por onde está a implantação, contada dos próprios
+      // registros (a coluna `billedPlace` de cada Faturada).
+      vcgFaturableBilledSplit: {
+        inPeriodBilled: records.filter((r) => r.billedPlace === "inPeriodBilled").length,
+        inPeriodOther: records.filter((r) => r.billedPlace === "inPeriodOther").length,
+        before: records.filter((r) => r.billedPlace === "before").length,
+        after: records.filter((r) => r.billedPlace === "after").length,
+        none: records.filter((r) => r.billedPlace === "none").length,
+      },
       exportData: { vcgFaturableRecords: records },
     },
     // As etapas do Backlog, na ordem do card.
@@ -97,6 +106,14 @@ async function rodar(records, { desdobro = 0 } = {}) {
       { key: "pendingTreatment", label: "Pendente de Tratativa" },
       { key: "awaitingBilling", label: "Aguardando faturamento" },
     ],
+    // Os rótulos da divisão das Faturadas (vêm de lib/base-implantation-bridge.ts).
+    BILLED_PLACE_LABEL: {
+      inPeriodBilled: "Implantada no período e Faturada nas Implantações",
+      inPeriodOther: "Implantada no período, mas não Faturada nas Implantações",
+      before: "Implantada antes do período",
+      after: "Implantada depois do período",
+      none: "Sem implantação finalizada",
+    },
     // Os rótulos da divisão do Social (vêm de lib/faturable-social-split.ts).
     SOCIAL_PLACE_LABEL: {
       implantedAndSocial: "Implantada no período e Social nas Implantações",
@@ -143,6 +160,7 @@ const REGISTROS = [
     consultaConnectionStatus: "ATIVA", billingReference: "09/2026", billingValue: 1272.96,
     billingSource: "Serviço Avulso", otherCharges: "",
     implantationFinalizedAt: new Date(2026, 8, 2), implantationSituation: "Faturada",
+    billedPlace: "inPeriodBilled",
     consultaInstalledAt: new Date(2026, 8, 2), reason: null,
     date: new Date(2026, 8, 3), city: "", team: "EQUIPE A" },
   { key: "2026-09|MAT|102", connection: "102", source: "Só Field", month: "2026-09",

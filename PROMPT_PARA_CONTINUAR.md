@@ -106,6 +106,14 @@ Antes de alterar qualquer cálculo:
   O painel só diz quantas faturáveis têm desdobro (Auditoria e Excel). A cobrança não é tocada.
 - O card da venda faturável se chama **Base Faturável** (pedido do usuário, 07/10/2026), com o
   mesmo resumo embaixo; o PDF e o texto do WhatsApp seguem com "Venda faturável VCG".
+- **Ponte Base Faturável × Implantações da VCG** (pedido do usuário, 08/10/2026, "os números devem
+  conversar entre si"; nenhum número mudou, só ganharam abertura que soma o card): as Faturadas da Base
+  abrem por onde está a implantação (no período faturada ou não nas Implantações, antes, depois, sem
+  implantação); as situações das Implantações da VCG abrem em na Base / fora da Base; os Clientes sem
+  cadastro da VCG abrem em Com conta mensal já emitida (XML "Dados dos Débitos", NOTA FISCAL MENSAL) →
+  Projeto VCG aguardando tratativa (Observação "FAVOR EXECUTAR IMPLANTAÇÃO - CLIENTE ACEITA") → Outras
+  (`lib/base-implantation-bridge.ts`, `PARSER_VERSION` 23). A coluna "Nome válido" dos Excel diz o que a
+  coluna "Cliente" mostra (inclui o nome vindo do Consulta Cliente).
 - Pelo VCG, quem implanta é só a equipe RIOVCGEXTIN. Outras equipes com nome de
   VCG não implantam e suas Ligações de Água não contam em nenhuma frente.
 - A mesma atividade em mais de um arquivo vale pelo arquivo modificado por último.

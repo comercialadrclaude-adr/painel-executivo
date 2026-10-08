@@ -1,0 +1,154 @@
+// A ponte entre a Base Faturável e as Implantações (pedido do usuário, 08/10/2026:
+// "os números devem conversar entre si"). Os dois lados medem universos diferentes,
+// então nenhum número muda: cada lado só ganha uma abertura que mostra onde está
+// o que o outro conta, e as partes somam o número do card.
+//
+// 1. Faturadas da Base, por onde está a implantação da matrícula (BilledPlace):
+//
+//      inPeriodBilled  implantada no período e Faturada nas Implantações
+//      inPeriodOther   implantada no período, mas NÃO Faturada nas Implantações (a
+//                      cobrança é de um mês posterior ao selecionado, que as
+//                      Implantações não olham, ou a evidência de Social difere)
+//      before          implantação finalizada antes do período
+//      after           implantação finalizada depois do período
+//      none            sem implantação finalizada nos meses lidos
+//
+// 2. Clientes sem cadastro da VCG, pela origem da O.S. (WithoutRegistrationOrigin):
+//
+//      monthlyBills    já tem nota fiscal mensal emitida (a matrícula já foi
+//                      faturada antes, mesmo sem titular válido)
+//      projectVcg      O.S. do Projeto VCG, aguardando a tratativa cadastral
+//      other           o resto
+//
+// 3. Cada situação das Implantações da VCG, dentro e fora da Base Faturável
+//    (a conta é feita no painel com countImplantationSituations, a mesma dos cards).
+export type BilledPlace =
+  | "inPeriodBilled"
+  | "inPeriodOther"
+  | "before"
+  | "after"
+  | "none";
+
+export type BilledSplit = Record<BilledPlace, number> & { total: number };
+
+export const BILLED_PLACE_LABEL: Record<BilledPlace, string> = {
+  inPeriodBilled: "Implantada no período e Faturada nas Implantações",
+  inPeriodOther: "Implantada no período, mas não Faturada nas Implantações",
+  before: "Implantada antes do período",
+  after: "Implantada depois do período",
+  none: "Sem implantação finalizada",
+};
+
+// `implantedInPeriod` tem uma entrada por matrícula implantada no período: verdadeira
+// quando as Implantações a contam como Faturada (e não Social). `finalizedMonth` é o
+// mês (AAAA-MM) da última Ligação de Água finalizada da matrícula, ou vazio quando
+// não houve. `month` é o mês selecionado ("all" = todos os meses lidos).
+export function billedPlace(
+  connection: string,
+  implantedInPeriod: ReadonlyMap<string, boolean>,
+  finalizedMonth: string,
+  month: string,
+): BilledPlace {
+  if (connection && implantedInPeriod.has(connection))
+    return implantedInPeriod.get(connection) ? "inPeriodBilled" : "inPeriodOther";
+  if (!finalizedMonth) return "none";
+  if (month === "all") return "inPeriodOther";
+  if (finalizedMonth < month) return "before";
+  if (finalizedMonth > month) return "after";
+  // Implantada no mês, mas fora das Implantações do painel (outra frente/equipe).
+  return "inPeriodOther";
+}
+
+export function splitBilledFaturables(
+  records: Iterable<{ connection: string; finalizedMonth: string }>,
+  implantedInPeriod: ReadonlyMap<string, boolean>,
+  month: string,
+): BilledSplit {
+  const split: BilledSplit = {
+    inPeriodBilled: 0,
+    inPeriodOther: 0,
+    before: 0,
+    after: 0,
+    none: 0,
+    total: 0,
+  };
+  for (const record of records) {
+    split[
+      billedPlace(
+        record.connection,
+        implantedInPeriod,
+        record.finalizedMonth,
+        month,
+      )
+    ] += 1;
+    split.total += 1;
+  }
+  return split;
+}
+
+export type WithoutRegistrationOrigin = "monthlyBills" | "projectVcg" | "other";
+
+export type WithoutRegistrationSplit = Record<WithoutRegistrationOrigin, number> & {
+  total: number;
+  // As notas mensais em aberto das matrículas de `monthlyBills`.
+  monthlyBillsValue: number;
+  monthlyBillsOldest: string;
+};
+
+export const WITHOUT_REGISTRATION_LABEL: Record<WithoutRegistrationOrigin, string> = {
+  monthlyBills: "Com conta mensal já emitida",
+  projectVcg: "Projeto VCG, aguardando tratativa",
+  other: "Outras origens",
+};
+
+export type ImplantationMarks = {
+  projectVcg: boolean;
+  bills: { count: number; value: number; oldest: string } | null;
+};
+
+// Cada matrícula cai numa origem só: a conta mensal já emitida vem primeiro (é a
+// prova de que a matrícula já foi faturada), depois o Projeto VCG.
+export function withoutRegistrationOrigin(
+  marks: ImplantationMarks | undefined,
+): WithoutRegistrationOrigin {
+  if (marks?.bills) return "monthlyBills";
+  if (marks?.projectVcg) return "projectVcg";
+  return "other";
+}
+
+export function splitWithoutRegistration(
+  connections: Iterable<string>,
+  marksByConnection: ReadonlyMap<string, ImplantationMarks>,
+): WithoutRegistrationSplit {
+  const split: WithoutRegistrationSplit = {
+    monthlyBills: 0,
+    projectVcg: 0,
+    other: 0,
+    total: 0,
+    monthlyBillsValue: 0,
+    monthlyBillsOldest: "",
+  };
+  for (const connection of connections) {
+    const marks = marksByConnection.get(connection);
+    const origin = withoutRegistrationOrigin(marks);
+    split[origin] += 1;
+    split.total += 1;
+    if (origin === "monthlyBills" && marks?.bills) {
+      split.monthlyBillsValue = Number(
+        (split.monthlyBillsValue + marks.bills.value).toFixed(2),
+      );
+      if (
+        marks.bills.oldest &&
+        (!split.monthlyBillsOldest || marks.bills.oldest < split.monthlyBillsOldest)
+      )
+        split.monthlyBillsOldest = marks.bills.oldest;
+    }
+  }
+  return split;
+}
+
+// "2024-03" → "03/2024".
+export function monthReferenceLabel(reference: string) {
+  const match = /^(\d{4})-(\d{2})$/.exec(reference);
+  return match ? `${match[2]}/${match[1]}` : reference;
+}

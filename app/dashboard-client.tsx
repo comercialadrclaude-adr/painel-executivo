@@ -89,6 +89,18 @@ import {
   splitSocialFaturables,
   type SocialSplit,
 } from "@/lib/faturable-social-split";
+import {
+  BILLED_PLACE_LABEL,
+  WITHOUT_REGISTRATION_LABEL,
+  billedPlace,
+  monthReferenceLabel,
+  splitBilledFaturables,
+  splitWithoutRegistration,
+  withoutRegistrationOrigin,
+  type BilledSplit,
+  type ImplantationMarks,
+  type WithoutRegistrationSplit,
+} from "@/lib/base-implantation-bridge";
 import { groupTermsByServiceFront, termFrontForTeam } from "@/lib/service-fronts";
 import {
   buildSummaryReportHtml,
@@ -856,6 +868,70 @@ function isDesdobroResponse(value: unknown) {
 function hasDesdobro(row: Row | null | undefined) {
   return row?.[DESDOBRO_FLAG] === true;
 }
+// Duas marcas novas da O.S. de implantação, gravadas na leitura (PARSER_VERSION 23)
+// para abrir os "Clientes sem cadastro" da VCG (pedido do usuário, 08/10/2026):
+//
+// - Projeto VCG: a "Observação" da O.S. começa com "FAVOR EXECUTAR IMPLANTAÇÃO -
+//   CLIENTE ACEITA…". É a implantação que o projeto VCG manda executar, com a
+//   matrícula ainda aguardando a tratativa cadastral. Nas 134 implantações da VCG
+//   de set/26, 115 tinham essa observação.
+// - Notas mensais em aberto: o XML da coluna "Dados dos Débitos" lista as faturas
+//   ("NOTA FISCAL MENSAL", valor, referência MM/AAAA). A matrícula que já tem
+//   conta mensal emitida já foi faturada alguma vez, mesmo sem titular válido.
+//
+// As duas colunas somem na leitura (não estão em NORMALIZED_ROW_KEEP_KEYS: o XML
+// é grande), então as marcas nascem em normalizedRow, como a do serviço adicional.
+const PROJECT_VCG_FLAG = "__PROJETO_VCG";
+const MONTHLY_BILLS_COUNT_FLAG = "__NOTAS_MENSAIS_N";
+const MONTHLY_BILLS_VALUE_FLAG = "__NOTAS_MENSAIS_VALOR";
+const MONTHLY_BILLS_OLDEST_FLAG = "__NOTAS_MENSAIS_REF";
+const OBSERVATION_COLUMN_KEY = "OBSERVACAO";
+const DEBTS_COLUMN_KEY = "DADOS DOS DEBITOS";
+function isProjectVcgObservation(value: unknown) {
+  return norm(value).startsWith("FAVOR EXECUTAR IMPLANTACAO CLIENTE ACEITA");
+}
+// As notas fiscais mensais do XML dos débitos: quantas, o valor somado e a
+// referência mais antiga (AAAA-MM, para ordenar).
+function parseMonthlyBills(value: unknown) {
+  const xml = String(value ?? "");
+  const bills = [
+    ...xml.matchAll(
+      /<debito>\s*<tipofatura>([^<]*)<\/tipofatura>\s*<valor>([^<]*)<\/valor>\s*<referencia>([^<]*)<\/referencia>/gi,
+    ),
+  ]
+    .filter((match) => norm(match[1]).includes("NOTA FISCAL MENSAL"))
+    .map((match) => {
+      const reference = /(\d{1,2})\/(\d{4})/.exec(match[3]);
+      return {
+        value: numeric(match[2]),
+        reference: reference
+          ? `${reference[2]}-${reference[1].padStart(2, "0")}`
+          : "",
+      };
+    });
+  if (!bills.length) return null;
+  return {
+    count: bills.length,
+    value: Number(bills.reduce((sum, bill) => sum + bill.value, 0).toFixed(2)),
+    oldest:
+      bills
+        .map((bill) => bill.reference)
+        .filter(Boolean)
+        .sort()[0] ?? "",
+  };
+}
+function isProjectVcgRow(row: Row | null | undefined) {
+  return row?.[PROJECT_VCG_FLAG] === true;
+}
+function monthlyBillsOfRow(row: Row | null | undefined) {
+  const count = Number(row?.[MONTHLY_BILLS_COUNT_FLAG] ?? 0);
+  if (!count) return null;
+  return {
+    count,
+    value: Number(row?.[MONTHLY_BILLS_VALUE_FLAG] ?? 0),
+    oldest: String(row?.[MONTHLY_BILLS_OLDEST_FLAG] ?? ""),
+  };
+}
 // A matrícula com desdobro em QUALQUER O.S. dela. Ela CONTA nas vendas faturáveis e
 // nas implantações (pedido do usuário, 07/10/2026, desfazendo o "se houve desdobro
 // nem conta como faturável": "volte para quando os faturáveis eram 62"). A marca,
@@ -884,6 +960,16 @@ function normalizedRow(
     if (ADDITIONAL_SERVICE_COLUMN_KEYS.has(normalizedKey) && norm(value)) {
       output[ADDITIONAL_SERVICE_FLAG] = true;
       if (isDesdobroResponse(value)) output[DESDOBRO_FLAG] = true;
+    }
+    if (normalizedKey === OBSERVATION_COLUMN_KEY && isProjectVcgObservation(value))
+      output[PROJECT_VCG_FLAG] = true;
+    if (normalizedKey === DEBTS_COLUMN_KEY && value) {
+      const bills = parseMonthlyBills(value);
+      if (bills) {
+        output[MONTHLY_BILLS_COUNT_FLAG] = bills.count;
+        output[MONTHLY_BILLS_VALUE_FLAG] = bills.value;
+        output[MONTHLY_BILLS_OLDEST_FLAG] = bills.oldest;
+      }
     }
     if (!keepAllColumns && !NORMALIZED_ROW_KEEP_KEYS.has(normalizedKey)) return;
     output[normalizedKey] = TERM_SERVICE_COLUMN_KEYS.has(normalizedKey)
@@ -1562,7 +1648,13 @@ function resolveTermSourceKind(rows: Row[], path: string): SourceKind {
 // ser a coluna preenchida com qualquer frase ou serviço (o usuário disse que não há
 // uma palavra fixa e que campo vazio é sem desdobro), menos o texto que é só código
 // de termo ou do VCG. A marca da versão 21 era outra, então a pasta é relida.
-const PARSER_VERSION = 22;
+//
+// A versão 23 marca, já na leitura, a O.S. de Projeto VCG (a "Observação" começa com
+// "FAVOR EXECUTAR IMPLANTAÇÃO - CLIENTE ACEITA", PROJECT_VCG_FLAG) e as notas fiscais
+// mensais em aberto do XML de "Dados dos Débitos" (quantas, valor e referência mais
+// antiga). As duas colunas não sobrevivem à leitura, então sem reler a pasta o
+// "Clientes sem cadastro" da VCG não conseguiria se abrir.
+const PARSER_VERSION = 23;
 
 function appendRows<T>(target: T[], rows: T[]) {
   rows.forEach((row) => target.push(row));
@@ -2581,7 +2673,13 @@ function buildRealizedImplantationRecords(
       category,
       customerName: customer.name,
       customerNameSource: customer.source,
-      hasValidCustomerName: Boolean(validCustomer),
+      // "Nome válido" diz o que a coluna "Cliente" mostra: o nome das O.S. ou, na
+      // falta dele, o do Consulta Cliente. Antes só olhava as O.S. e marcava
+      // "Não" ao lado de um nome de verdade vindo do Consulta Cliente. A
+      // situação (status) não muda: ela já usava o Consulta Cliente.
+      hasValidCustomerName:
+        Boolean(validCustomer) ||
+        isValidImplantationCustomerName(consulta?.customerName),
       status,
       social,
       value: billedByServiceAvulso
@@ -4182,6 +4280,97 @@ function SocialSplitNote({
     </p>
   );
 }
+// Onde estão as Faturadas da Base: o card conta a cobrança em qualquer referência e
+// a matrícula em qualquer mês de implantação, e as Implantações só as implantadas
+// no período, cobradas até o mês. A nota abre as Faturadas em partes que somam o
+// número delas (pedido do usuário, 08/10/2026: "os números devem conversar").
+function BilledSplitNote({
+  split,
+  periodLabel,
+}: {
+  split: BilledSplit;
+  periodLabel: string;
+}) {
+  if (!split.total) return null;
+  const parts = [
+    `${brNumber(split.inPeriodBilled)} implantadas em ${periodLabel} e faturadas nas Implantações`,
+    split.inPeriodOther
+      ? `${brNumber(split.inPeriodOther)} implantadas em ${periodLabel}, mas não faturadas lá`
+      : "",
+    split.before ? `${brNumber(split.before)} implantadas antes` : "",
+    split.after ? `${brNumber(split.after)} implantadas depois` : "",
+    split.none ? `${brNumber(split.none)} sem implantação finalizada` : "",
+  ].filter(Boolean);
+  return (
+    <p className="text-[11px] leading-snug text-slate-500" data-billed-split>
+      Das {brNumber(split.total)} Faturadas: {parts.join(" · ")}.
+    </p>
+  );
+}
+// Cada situação das Implantações da VCG, dentro e fora da Base Faturável do mês: as
+// duas partes somam o número do card (pedido do usuário, 08/10/2026).
+function BaseBridgeNote({
+  inBase,
+  outside,
+}: {
+  inBase: number;
+  outside: number;
+}) {
+  return (
+    <p
+      className="mt-1.5 text-[11px] leading-snug text-slate-500"
+      data-base-bridge
+    >
+      VCG: {brNumber(inBase)} na Base Faturável · {brNumber(outside)} fora da Base
+    </p>
+  );
+}
+// Os Clientes sem cadastro da VCG abertos pela origem da O.S.; as três linhas somam
+// o número do card (pedido do usuário, 08/10/2026).
+function WithoutRegistrationOrigins({
+  split,
+}: {
+  split: WithoutRegistrationSplit;
+}) {
+  if (!split.total) return null;
+  const rows = [
+    {
+      key: "monthlyBills" as const,
+      detail: split.monthlyBills
+        ? ` (${brCurrency(split.monthlyBillsValue)}${
+            split.monthlyBillsOldest
+              ? ` · desde ${monthReferenceLabel(split.monthlyBillsOldest)}`
+              : ""
+          })`
+        : "",
+    },
+    { key: "projectVcg" as const, detail: "" },
+    { key: "other" as const, detail: "" },
+  ];
+  return (
+    <div
+      className="mt-1.5 space-y-1 border-l-2 border-slate-200 pl-2.5"
+      data-without-registration-origins
+    >
+      <p className="text-[11px] font-medium text-slate-600">VCG</p>
+      {rows.map(({ key, detail }) => (
+        <div
+          key={key}
+          className="flex items-baseline justify-between gap-3 text-[11px]"
+          data-without-registration-origin={key}
+        >
+          <span className="text-slate-500">
+            {WITHOUT_REGISTRATION_LABEL[key]}
+            {detail}
+          </span>
+          <span className="shrink-0 font-semibold text-slate-700 tabular-nums">
+            {brNumber(split[key])}
+          </span>
+        </div>
+      ))}
+    </div>
+  );
+}
 // O Backlog aberto embaixo, nas três etapas que o somam (pedido do usuário,
 // 07/10/2026): Pendente de Implantação, Pendente de Tratativa e Aguardando
 // faturamento.
@@ -4319,6 +4508,33 @@ function KpiCard({
       </CardContent>
     </Card>
   );
+}
+// As colunas da ponte com a Base Faturável, nos Excel de situação das implantações:
+// se a matrícula está na Base do mês (só VCG) e a origem da O.S. de implantação.
+function implantationBridgeColumns(
+  record: Pick<RealizedImplantationRecord, "front" | "status" | "connection">,
+  bridge:
+    | { inBase: boolean; marks: ImplantationMarks | undefined }
+    | undefined,
+) {
+  const marks = bridge?.marks;
+  const withoutRegistration =
+    record.front === "VCG" &&
+    (record.status === "Clientes sem cadastro" ||
+      record.status === "Com serviço adicional");
+  return {
+    "Na Base Faturável?":
+      record.front === "VCG" ? (bridge?.inBase ? "Sim" : "Não") : "",
+    "Origem da O.S.": marks?.projectVcg ? "Projeto VCG" : "",
+    "Sem cadastro: origem": withoutRegistration
+      ? WITHOUT_REGISTRATION_LABEL[withoutRegistrationOrigin(marks)]
+      : "",
+    "Notas mensais emitidas": marks?.bills?.count ?? "",
+    "Valor das notas mensais (R$)": marks?.bills?.value ?? "",
+    "Nota mensal mais antiga": marks?.bills?.oldest
+      ? monthReferenceLabel(marks.bills.oldest)
+      : "",
+  };
 }
 // A repartição por frente dos cards de implantação. Serviços e VCG são os
 // dois únicos valores possíveis de `front`, então as duas linhas sempre somam
@@ -7124,6 +7340,94 @@ export default function DashboardClient() {
         .map((record) => record.connection),
       socialInImplantationByConnection,
     );
+    // A ponte com as Implantações (pedido do usuário, 08/10/2026: "os números devem
+    // conversar entre si"). Nenhum número dos cards muda; cada lado ganha a abertura
+    // do que o outro conta.
+    //
+    // 1) As Faturadas da Base, por onde está a implantação de cada matrícula: no
+    //    período (e se as Implantações também a contam como Faturada), antes, depois
+    //    ou sem implantação finalizada.
+    const billedInImplantationByConnection = new Map<string, boolean>();
+    realizedBillingRecords.forEach((record) =>
+      billedInImplantationByConnection.set(
+        record.connection,
+        (billedInImplantationByConnection.get(record.connection) ?? false) ||
+          (record.status === "Faturada" && !record.social),
+      ),
+    );
+    const finalizedMonthOf = (connection: string) =>
+      monthKey(backlogTrails.get(connection)?.finalizedAt ?? null);
+    const vcgSalesBilledSplit: BilledSplit = splitBilledFaturables(
+      vcgSalesItems
+        .filter((item) => faturableBox(item.status) === "billed")
+        .map((item) => {
+          const connection = connectionOfKey(item.key);
+          return { connection, finalizedMonth: finalizedMonthOf(connection) };
+        }),
+      billedInImplantationByConnection,
+      month,
+    );
+    const vcgFaturableBilledSplit: BilledSplit = splitBilledFaturables(
+      vcgFaturableRecords
+        .filter((record) => record.box === "billed")
+        .map((record) => ({
+          connection: record.connection,
+          finalizedMonth: finalizedMonthOf(record.connection),
+        })),
+      billedInImplantationByConnection,
+      month,
+    );
+    // 2) As marcas da O.S. de implantação (Projeto VCG e notas mensais em aberto)
+    //    de cada matrícula, lidas das O.S. de todos os meses, e a abertura dos
+    //    Clientes sem cadastro da VCG por origem.
+    const implantationMarksByConnection = new Map<string, ImplantationMarks>();
+    scopedActivities.forEach((row) => {
+      if (!isImplantation(row)) return;
+      const connection = implantationMatricula(row);
+      if (!connection) return;
+      const current = implantationMarksByConnection.get(connection) ?? {
+        projectVcg: false,
+        bills: null,
+      };
+      const bills = monthlyBillsOfRow(row);
+      implantationMarksByConnection.set(connection, {
+        projectVcg: current.projectVcg || isProjectVcgRow(row),
+        bills:
+          bills && (!current.bills || bills.count > current.bills.count)
+            ? bills
+            : current.bills,
+      });
+    });
+    const withoutRegistrationVcgRecords = realizedBillingRecords.filter(
+      (record) =>
+        record.front === "VCG" &&
+        (record.status === "Clientes sem cadastro" ||
+          record.status === "Com serviço adicional"),
+    );
+    const vcgWithoutRegistrationSplit: WithoutRegistrationSplit =
+      splitWithoutRegistration(
+        withoutRegistrationVcgRecords.map((record) => record.connection),
+        implantationMarksByConnection,
+      );
+    // 3) Cada situação das Implantações da VCG, dentro e fora da Base Faturável (a
+    //    Base do mês, as mesmas matrículas do card "Base Faturável"). A conta é a
+    //    dos cards (countImplantationSituations), então dentro + fora = o card.
+    const baseConnections = new Set(
+      vcgSalesItems.map((item) => connectionOfKey(item.key)).filter(Boolean),
+    );
+    const vcgImplantationRecords = realizedBillingRecords.filter(
+      (record) => record.front === "VCG",
+    );
+    const vcgInBase = countImplantationSituations(
+      vcgImplantationRecords.filter((record) =>
+        baseConnections.has(record.connection),
+      ),
+    );
+    const vcgOutsideBase = countImplantationSituations(
+      vcgImplantationRecords.filter(
+        (record) => !baseConnections.has(record.connection),
+      ),
+    );
     const backlogReasonOf = (connection: string, saleMonth: string) => {
       const implantation = pickImplantationSituation(
         implantationRecordsByConnection.get(connection) ?? [],
@@ -7161,6 +7465,16 @@ export default function DashboardClient() {
         socialPlace:
           record.box === "social"
             ? socialPlace(record.connection, socialInImplantationByConnection)
+            : null,
+        // Só a caixinha Faturadas: onde está a implantação da matrícula.
+        billedPlace:
+          record.box === "billed"
+            ? billedPlace(
+                record.connection,
+                billedInImplantationByConnection,
+                finalizedMonthOf(record.connection),
+                month,
+              )
             : null,
         // O motivo (e com ele a etapa) só existe para o Backlog; as outras
         // caixinhas dizem o porquê pela própria situação.
@@ -8519,6 +8833,58 @@ export default function DashboardClient() {
         criterion:
           "Card da aba Cadastro VCG: o Social = implantadas no período e Social lá + implantadas e não Social lá + fora das implantações do período",
       },
+      // A ponte com as Implantações: as Faturadas da Base abertas por onde está a
+      // implantação, e as situações das Implantações da VCG abertas em dentro e fora da
+      // Base. Nenhum número dos cards muda; as partes somam o número deles.
+      {
+        indicator: "Base Faturável: Faturadas por implantação",
+        displayed: vcgSalesStatus["Faturada"],
+        recalculated:
+          vcgSalesBilledSplit.inPeriodBilled +
+          vcgSalesBilledSplit.inPeriodOther +
+          vcgSalesBilledSplit.before +
+          vcgSalesBilledSplit.after +
+          vcgSalesBilledSplit.none,
+        criterion:
+          "Card da aba Vendas: as Faturadas = implantadas no período (faturadas ou não nas Implantações) + antes + depois + sem implantação finalizada",
+      },
+      {
+        indicator: "Base Faturável (Cadastro VCG): Faturadas por implantação",
+        displayed: vcgFaturableBilled,
+        recalculated:
+          vcgFaturableBilledSplit.inPeriodBilled +
+          vcgFaturableBilledSplit.inPeriodOther +
+          vcgFaturableBilledSplit.before +
+          vcgFaturableBilledSplit.after +
+          vcgFaturableBilledSplit.none,
+        criterion:
+          "Card da aba Cadastro VCG: as Faturadas = implantadas no período (faturadas ou não nas Implantações) + antes + depois + sem implantação finalizada",
+      },
+      {
+        indicator: "Implantações VCG: dentro + fora da Base Faturável",
+        displayed: implVcg,
+        recalculated: [vcgInBase, vcgOutsideBase].reduce(
+          (sum, counts) =>
+            sum +
+            counts.billed +
+            counts.social +
+            counts.backlog +
+            counts.withoutRegistration,
+          0,
+        ),
+        criterion:
+          "Aba Implantações: Faturadas + Social + Backlog + Sem cadastro, dentro e fora da Base Faturável, somam as implantações da VCG",
+      },
+      {
+        indicator: "Implantações VCG: Clientes sem cadastro por origem",
+        displayed: realizedBillingVcg.withoutRegistration,
+        recalculated:
+          vcgWithoutRegistrationSplit.monthlyBills +
+          vcgWithoutRegistrationSplit.projectVcg +
+          vcgWithoutRegistrationSplit.other,
+        criterion:
+          "Aba Implantações: Com conta mensal já emitida + Projeto VCG aguardando tratativa + Outras origens = Clientes sem cadastro da VCG",
+      },
       {
         indicator: "Base Faturável (Cadastro VCG): Faturadas + Social + Backlog",
         displayed: vcgFaturable,
@@ -8757,6 +9123,11 @@ export default function DashboardClient() {
       vcgSalesBacklogStages,
       vcgFaturableSocialSplit,
       vcgSalesSocialSplit,
+      vcgFaturableBilledSplit,
+      vcgSalesBilledSplit,
+      vcgWithoutRegistrationSplit,
+      vcgInBase,
+      vcgOutsideBase,
       vcgFaturableBacklog,
       vcgSalesBacklog,
       vcgSalesSocial,
@@ -8937,6 +9308,17 @@ export default function DashboardClient() {
         serviceAvulsoBillingRows,
         consolidatedBilling,
         realizedBillingRecords,
+        // Por matrícula: se está na Base Faturável do mês e as marcas da O.S. de
+        // implantação (Projeto VCG, notas mensais), para o Excel.
+        implantationBridgeByConnection: new Map(
+          realizedBillingRecords.map((record) => [
+            record.connection,
+            {
+              inBase: baseConnections.has(record.connection),
+              marks: implantationMarksByConnection.get(record.connection),
+            },
+          ]),
+        ),
         termCases,
         termBillableQueue: termDashboardBillableQueue,
         termBillableReleasedQueue: termBillableReleased,
@@ -9541,6 +9923,12 @@ export default function DashboardClient() {
           "Nome válido": record.hasValidCustomerName ? "Sim" : "Não",
           Categoria: record.category,
           Social: record.social ? "Sim" : "Não",
+          ...implantationBridgeColumns(
+            record,
+            model.exportData.implantationBridgeByConnection.get(
+              record.connection,
+            ),
+          ),
           Valor: record.value,
           "Cobrança parcelada":
             record.status === "Faturada" &&
@@ -10040,6 +10428,18 @@ export default function DashboardClient() {
             Indicador: `Social — ${SOCIAL_PLACE_LABEL.outside}`,
             Valor: model.vcgFaturableSocialSplit.outside,
           },
+          ...(
+            [
+              "inPeriodBilled",
+              "inPeriodOther",
+              "before",
+              "after",
+              "none",
+            ] as const
+          ).map((place) => ({
+            Indicador: `Faturadas — ${BILLED_PLACE_LABEL[place]}`,
+            Valor: model.vcgFaturableBilledSplit[place],
+          })),
           {
             Indicador: "Backlog",
             Valor: model.vcgFaturableBacklog,
@@ -10145,6 +10545,9 @@ export default function DashboardClient() {
           "Situação nas Implantações": record.implantationSituation,
           "Social: onde está": record.socialPlace
             ? SOCIAL_PLACE_LABEL[record.socialPlace]
+            : "",
+          "Faturada: onde está": record.billedPlace
+            ? BILLED_PLACE_LABEL[record.billedPlace]
             : "",
           "Ligação instalada em (Consulta Cliente)": record.consultaInstalledAt,
           "Motivo de ainda não ter faturado": record.reason
@@ -10654,6 +11057,12 @@ export default function DashboardClient() {
             "Nome válido": record.hasValidCustomerName ? "Sim" : "Não",
             Categoria: record.category,
             Social: record.social ? "Sim" : "Não",
+            ...implantationBridgeColumns(
+              record,
+              model.exportData.implantationBridgeByConnection.get(
+                record.connection,
+              ),
+            ),
             "Motivo da não conciliação": reconciliation?.reason ?? "",
             "Matrícula no Faturamento": reconciliation?.match ?? "",
             "Linhas encontradas": reconciliation?.billingRows ?? 0,
@@ -11861,6 +12270,10 @@ export default function DashboardClient() {
                         split={model.vcgSalesSocialSplit}
                         periodLabel={periodLabel}
                       />
+                      <BilledSplitNote
+                        split={model.vcgSalesBilledSplit}
+                        periodLabel={periodLabel}
+                      />
                       <FaturableKinds kinds={model.vcgSalesKindBoxes} />
                       <FaturableBacklogReasons
                         reasons={model.vcgSalesBacklogReasons}
@@ -12003,10 +12416,16 @@ export default function DashboardClient() {
                   icon={CheckCircle2}
                   tone="green"
                   detail={
-                    <FrontSplit
-                      services={model.realizedBillingServices.billed}
-                      vcg={model.realizedBillingVcg.billed}
-                    />
+                    <>
+                      <FrontSplit
+                        services={model.realizedBillingServices.billed}
+                        vcg={model.realizedBillingVcg.billed}
+                      />
+                      <BaseBridgeNote
+                        inBase={model.vcgInBase.billed}
+                        outside={model.vcgOutsideBase.billed}
+                      />
+                    </>
                   }
                 />
                 <KpiCard
@@ -12016,10 +12435,16 @@ export default function DashboardClient() {
                   icon={FileCheck2}
                   tone="yellow"
                   detail={
-                    <FrontSplit
-                      services={model.realizedBillingServices.social}
-                      vcg={model.realizedBillingVcg.social}
-                    />
+                    <>
+                      <FrontSplit
+                        services={model.realizedBillingServices.social}
+                        vcg={model.realizedBillingVcg.social}
+                      />
+                      <BaseBridgeNote
+                        inBase={model.vcgInBase.social}
+                        outside={model.vcgOutsideBase.social}
+                      />
+                    </>
                   }
                 />
                 <KpiCard
@@ -12033,10 +12458,16 @@ export default function DashboardClient() {
                   icon={AlertTriangle}
                   tone="red"
                   detail={
-                    <FrontSplit
-                      services={model.realizedBillingServices.backlog}
-                      vcg={model.realizedBillingVcg.backlog}
-                    />
+                    <>
+                      <FrontSplit
+                        services={model.realizedBillingServices.backlog}
+                        vcg={model.realizedBillingVcg.backlog}
+                      />
+                      <BaseBridgeNote
+                        inBase={model.vcgInBase.backlog}
+                        outside={model.vcgOutsideBase.backlog}
+                      />
+                    </>
                   }
                   action={
                     <Button
@@ -12059,10 +12490,19 @@ export default function DashboardClient() {
                   icon={Users}
                   tone="yellow"
                   detail={
-                    <FrontSplit
-                      services={model.realizedBillingServices.withoutRegistration}
-                      vcg={model.realizedBillingVcg.withoutRegistration}
-                    />
+                    <>
+                      <FrontSplit
+                        services={model.realizedBillingServices.withoutRegistration}
+                        vcg={model.realizedBillingVcg.withoutRegistration}
+                      />
+                      <BaseBridgeNote
+                        inBase={model.vcgInBase.withoutRegistration}
+                        outside={model.vcgOutsideBase.withoutRegistration}
+                      />
+                      <WithoutRegistrationOrigins
+                        split={model.vcgWithoutRegistrationSplit}
+                      />
+                    </>
                   }
                   action={
                     <Button
@@ -14165,6 +14605,10 @@ export default function DashboardClient() {
                       <BacklogStages stages={model.vcgFaturableBacklogStages} />
                       <SocialSplitNote
                         split={model.vcgFaturableSocialSplit}
+                        periodLabel={periodLabel}
+                      />
+                      <BilledSplitNote
+                        split={model.vcgFaturableBilledSplit}
                         periodLabel={periodLabel}
                       />
                       <FaturableKinds kinds={model.vcgFaturableKindBoxes} />

@@ -23,6 +23,17 @@ assert.ok(
   "trecho da função não encontrado",
 );
 
+// As colunas da ponte com a Base Faturável (função do módulo) e a lib que ela usa.
+const colunasPonte = source.slice(
+  source.indexOf("function implantationBridgeColumns("),
+  source.indexOf("// A repartição por frente dos cards de implantação."),
+);
+assert.ok(colunasPonte.includes("Na Base Faturável?"), "colunas da ponte não encontradas");
+const libPonte = await readFile(
+  new URL("../lib/base-implantation-bridge.ts", import.meta.url),
+  "utf8",
+);
+
 function registro(connection, status, city, front = "Serviços") {
   return {
     connection,
@@ -37,7 +48,7 @@ function registro(connection, status, city, front = "Serviços") {
   };
 }
 
-async function rodar(status, { records, reconciliation = [] } = {}) {
+async function rodar(status, { records, reconciliation = [], bridge = new Map() } = {}) {
   const mensagens = [];
   let arquivo = null,
     bytes = null,
@@ -51,6 +62,7 @@ async function rodar(status, { records, reconciliation = [] } = {}) {
       exportData: {
         realizedBillingRecords: records,
         billingReconciliation: reconciliation,
+        implantationBridgeByConnection: bridge,
       },
     },
     month: "2026-09",
@@ -76,6 +88,21 @@ async function rodar(status, { records, reconciliation = [] } = {}) {
     bytes = context.XLSX.write(book, { type: "array", bookType: "xlsx" });
   };
   context.window = { XLSX: context.XLSX, setTimeout };
+  // A lib da ponte (rótulos e origem) e a função que monta as colunas dela.
+  context.exports = {};
+  vm.runInContext(
+    ts.transpileModule(libPonte, {
+      compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
+    }).outputText,
+    context,
+  );
+  Object.assign(context, context.exports);
+  vm.runInContext(
+    ts.transpileModule(colunasPonte, {
+      compilerOptions: { target: ts.ScriptTarget.ES2022 },
+    }).outputText,
+    context,
+  );
   vm.runInContext(
     ts.transpileModule(funcao, {
       compilerOptions: { target: ts.ScriptTarget.ES2022 },
@@ -211,4 +238,40 @@ test("puts the button on both cards, out of the printed report", async () => {
   // No PDF um botão é só um retângulo sem função.
   assert.match(source, /\{action\}/);
   assert.match(source, /<div className="mt-3" data-no-print>/);
+});
+
+test("carries the Base Faturável bridge columns for the VCG, blank for Serviços", async () => {
+  const resultado = await rodar("Clientes sem cadastro", {
+    records: [
+      registro("201", "Clientes sem cadastro", "Rio Bonito", "VCG"),
+      registro("202", "Clientes sem cadastro", "Rio Bonito", "VCG"),
+      registro("203", "Clientes sem cadastro", "Rio Bonito", "VCG"),
+      registro("204", "Clientes sem cadastro", "Itaocara", "Serviços"),
+    ],
+    bridge: new Map([
+      // Projeto VCG com conta mensal já emitida, e na Base.
+      ["201", { inBase: true, marks: { projectVcg: true, bills: { count: 3, value: 466.22, oldest: "2024-03" } } }],
+      // Só Projeto VCG, fora da Base.
+      ["202", { inBase: false, marks: { projectVcg: true, bills: null } }],
+      // Sem nenhuma marca.
+      ["203", { inBase: false, marks: undefined }],
+      ["204", { inBase: false, marks: undefined }],
+    ]),
+  });
+  assert.deepEqual(resultado.mensagens, []);
+  const linhas = resultado.linhas(resultado.book, "Implantacoes");
+  const por = (matricula) => linhas.find((linha) => String(linha["Matrícula"]) === matricula);
+  assert.equal(por("201")["Na Base Faturável?"], "Sim");
+  assert.equal(por("201")["Origem da O.S."], "Projeto VCG");
+  assert.equal(por("201")["Sem cadastro: origem"], "Com conta mensal já emitida");
+  assert.equal(por("201")["Notas mensais emitidas"], 3);
+  assert.equal(por("201")["Valor das notas mensais (R$)"], 466.22);
+  assert.equal(por("201")["Nota mensal mais antiga"], "03/2024");
+  assert.equal(por("202")["Na Base Faturável?"], "Não");
+  assert.equal(por("202")["Sem cadastro: origem"], "Projeto VCG, aguardando tratativa");
+  assert.equal(por("202")["Notas mensais emitidas"] ?? "", "");
+  assert.equal(por("203")["Sem cadastro: origem"], "Outras origens");
+  // Serviços não tem Base Faturável: a coluna fica em branco.
+  assert.equal(por("204")["Na Base Faturável?"] ?? "", "");
+  assert.equal(por("204")["Sem cadastro: origem"] ?? "", "");
 });

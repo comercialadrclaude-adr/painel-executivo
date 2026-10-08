@@ -201,6 +201,26 @@ sai da máquina. O site fica hospedado na Cloudflare Workers.
   instalada em` e `Motivo de ainda não ter faturado`. O PDF e o texto não levam as etapas
   nem os motivos. **Sem frases explicativas nos cards** (o usuário mandou tirar a do Social e
   a de Venda × Tratativa cadastral, 07/10/2026): não recoloque.
+- **Ponte Base Faturável × Implantações da VCG** (pedido do usuário, 08/10/2026: "os números
+  devem conversar entre si"; resposta "Pode fazer" à proposta). **Nenhum número mudou**: a Base e
+  as Implantações medem universos diferentes (a venda vira implantação; a faturável de um mês pode
+  ser implantada em outro; a Base olha a cobrança de qualquer referência e as Implantações só até o
+  mês), então cada lado ganhou a abertura do que o outro conta, e as partes somam o número do card
+  (`lib/base-implantation-bridge.ts`; a aba Conferências confere). (a) **Faturadas da Base**, nos
+  dois cards (`BilledSplitNote`, coluna `Faturada: onde está` do Excel): implantadas no período e
+  faturadas nas Implantações · implantadas no período mas não faturadas lá · antes · depois · sem
+  implantação finalizada. (b) **Implantações da VCG** (cards Faturadas, Social, Backlog e Clientes
+  sem cadastro, `BaseBridgeNote`): "N na Base Faturável · M fora da Base" (a conta é
+  `countImplantationSituations` sobre as matrículas dentro/fora da Base do mês). (c) **Clientes sem
+  cadastro da VCG** (`WithoutRegistrationOrigins`), cada matrícula numa origem só, nesta ordem: **Com
+  conta mensal já emitida** (o XML de "Dados dos Débitos" tem NOTA FISCAL MENSAL: já foi faturada
+  antes, mesmo sem titular válido) → **Projeto VCG, aguardando tratativa** (a "Observação" da O.S.
+  começa com "FAVOR EXECUTAR IMPLANTAÇÃO - CLIENTE ACEITA") → **Outras origens**. As duas marcas
+  (`__PROJETO_VCG`, `__NOTAS_MENSAIS_*`) nascem em `normalizedRow` (`PARSER_VERSION` 23). Em set/26,
+  das 89 sem cadastro, 85 eram Projeto VCG e 26 tinham conta mensal (25 nas duas). **Cuidado com
+  uma conclusão errada que já tive**: CORTE PEDIDO/CORTADA não prova faturamento (a VCG deixa o
+  ramal cortado por procedimento). (d) A coluna **Nome válido** dos Excel de implantações passou a
+  dizer o que a coluna "Cliente" mostra (inclui o nome do Consulta Cliente); a situação não mudou.
 - **Desdobro** (pedido do usuário, 07/10/2026). A história: de manhã ele pediu "se houve
   desdobro nem conta como faturável" e a "Venda Faturável" caiu de 62 para 45 (#102); depois
   mandou **desfazer: "Preciso que volte para quando os faturáveis eram 62"**. **Hoje o desdobro
