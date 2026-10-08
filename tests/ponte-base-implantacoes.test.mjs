@@ -45,6 +45,7 @@ const h = loadDashboardHelpers([
   "implantationMatricula",
   "buildRealizedImplantationRecords",
   "countImplantationSituations",
+  "implantationSituationKey",
 ]);
 const ler = (registro) => h.normalizedRow(registro, "a.xlsx", "s", "p", 0);
 
@@ -321,4 +322,103 @@ test("the Base cards keep their big numbers: the bridge only opens them", () => 
   // Nenhuma regra mudou: a precedência da Base e a contagem das Implantações seguem iguais.
   assert.match(dashboard, /const vcgSales = faturableKeys\.size;/);
   assert.match(dashboard, /recalculated: vcgSalesStatus\["Faturada"\] \+ vcgSalesSocial \+ vcgSalesBacklog/);
+});
+
+// ---------------------------------------------------------------------------
+// O quadro único "Base Faturável × Implantações da VCG" e a ordem dos blocos de faturado
+// (pedido do usuário, 08/10/2026: "não estou vendo a conexão entre os faturáveis e as
+// implantações" e "essa ordem deveria ser do maior para o menor").
+
+test("the situation of one implantation is the same the cards count", () => {
+  const registro = (status, social = false, front = "VCG") => ({ status, social, front });
+  assert.equal(h.implantationSituationKey(registro("Faturada")), "billed");
+  // A Social que faturou conta só em Social.
+  assert.equal(h.implantationSituationKey(registro("Faturada", true)), "social");
+  assert.equal(h.implantationSituationKey(registro("Não faturada — Social")), "social");
+  assert.equal(h.implantationSituationKey(registro("Backlog")), "backlog");
+  assert.equal(h.implantationSituationKey(registro("Clientes sem cadastro")), "withoutRegistration");
+  // O serviço adicional: na VCG vai para Clientes sem cadastro e em Serviços para o Backlog.
+  assert.equal(h.implantationSituationKey(registro("Com serviço adicional", false, "VCG")), "withoutRegistration");
+  assert.equal(h.implantationSituationKey(registro("Com serviço adicional", false, "Serviços")), "backlog");
+});
+
+test("reads each matrícula of the Base by its box and by its situation in the VCG implantations", () => {
+  const situacao = new Map([
+    ["1", "billed"],
+    ["2", "billed"],
+    ["3", "social"],
+    ["4", "backlog"],
+    ["5", "withoutRegistration"],
+  ]);
+  const quadro = lib.buildBaseImplantationBridge(
+    [
+      { connection: "1", box: "billed" },
+      { connection: "2", box: "billed" },
+      { connection: "3", box: "social" },
+      { connection: "5", box: "backlog" }, // faturável que é "sem cadastro" nas Implantações
+      { connection: "9", box: "billed" }, // não é implantação da VCG no período
+      { connection: "10", box: "backlog" },
+      { connection: "", box: "backlog" }, // chave sem matrícula
+    ],
+    situacao,
+  );
+  assert.deepEqual(plain(quadro.rows.billed), {
+    billed: 2, social: 0, backlog: 0, withoutRegistration: 0, outside: 1, total: 3,
+  });
+  assert.deepEqual(plain(quadro.rows.social), {
+    billed: 0, social: 1, backlog: 0, withoutRegistration: 0, outside: 0, total: 1,
+  });
+  assert.deepEqual(plain(quadro.rows.backlog), {
+    billed: 0, social: 0, backlog: 0, withoutRegistration: 1, outside: 2, total: 3,
+  });
+  assert.deepEqual(plain(quadro.baseTotal), {
+    billed: 2, social: 1, backlog: 0, withoutRegistration: 1, outside: 3, total: 7,
+  });
+  // As linhas somam o total da Base, e as colunas somam o total de cada linha.
+  const linhas = Object.values(quadro.rows);
+  assert.equal(linhas.reduce((soma, linha) => soma + linha.total, 0), quadro.baseTotal.total);
+  for (const linha of [...linhas, quadro.baseTotal])
+    assert.equal(
+      linha.billed + linha.social + linha.backlog + linha.withoutRegistration + linha.outside,
+      linha.total,
+    );
+  assert.deepEqual(plain(lib.BASE_BOXES.map((caixa) => caixa.key)), ["billed", "social", "backlog"]);
+  assert.deepEqual(plain(lib.IMPLANTATION_SITUATIONS.map((item) => item.key)), [
+    "billed",
+    "social",
+    "backlog",
+    "withoutRegistration",
+  ]);
+});
+
+test("the Implantações tab shows the Base × VCG table and the Conferências checks it", () => {
+  assert.match(
+    dashboard,
+    /<BaseImplantationBridgeTable\s+bridge=\{model\.baseImplantationBridge\}\s+outsideBase=\{model\.vcgOutsideBase\}\s+implantations=\{model\.realizedBillingVcg\}/,
+  );
+  // O quadro fica na aba Implantações, antes do percentual por frente.
+  assert.ok(
+    dashboard.indexOf("<BaseImplantationBridgeTable") < dashboard.indexOf("Percentual faturado por frente"),
+  );
+  assert.ok(dashboard.includes('indicator: "Ponte: Base Faturável por situação nas Implantações da VCG"'));
+  // O quadro usa as mesmas matrículas e a mesma Base do card (vcgSalesItems), sem número novo.
+  assert.match(dashboard, /buildBaseImplantationBridge\(\s*vcgSalesItems\.map\(/);
+});
+
+test("the three billed blocks of each front go from the biggest to the smallest: total, this month, other months", () => {
+  const totalServicos = dashboard.indexOf('data-billed-total="services"');
+  const totalVcg = dashboard.indexOf('data-billed-total="vcg"');
+  const neste = [...dashboard.matchAll(/\{billedThisPeriodLabel\}/g)].map((m) => m.index);
+  const outros = [...dashboard.matchAll(/\{billedOtherPeriodLabel\}/g)].map((m) => m.index);
+  assert.equal(neste.length, 2);
+  assert.equal(outros.length, 2);
+  // Serviços e depois VCG, cada um com o total primeiro.
+  assert.ok(totalServicos > 0 && totalServicos < neste[0], "Serviços: o total vem antes do mês");
+  assert.ok(neste[0] < outros[0], "Serviços: o mês vem antes dos outros meses");
+  assert.ok(outros[0] < totalVcg, "VCG começa depois dos três blocos de Serviços");
+  assert.ok(totalVcg < neste[1], "VCG: o total vem antes do mês");
+  assert.ok(neste[1] < outros[1], "VCG: o mês vem antes dos outros meses");
+  // Os números continuam os mesmos: só a ordem mudou.
+  assert.match(dashboard, /model\.billedInPeriodServices\.connections/);
+  assert.match(dashboard, /model\.billingFromOtherMonthsVcg\.connections/);
 });

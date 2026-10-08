@@ -92,13 +92,18 @@ import {
 import {
   BILLED_PLACE_LABEL,
   WITHOUT_REGISTRATION_LABEL,
+  BASE_BOXES,
+  IMPLANTATION_SITUATIONS,
   billedPlace,
+  buildBaseImplantationBridge,
   monthReferenceLabel,
   splitBilledFaturables,
   splitWithoutRegistration,
   withoutRegistrationOrigin,
+  type BaseImplantationBridge,
   type BilledSplit,
   type ImplantationMarks,
+  type ImplantationSituation,
   type WithoutRegistrationSplit,
 } from "@/lib/base-implantation-bridge";
 import { groupTermsByServiceFront, termFrontForTeam } from "@/lib/service-fronts";
@@ -2726,6 +2731,17 @@ function countImplantationSituations(
     ),
   };
 }
+// A situação de UMA implantação, a mesma que countImplantationSituations conta nos
+// cards (cada implantação cai numa só): usada pelo quadro da ponte com a Base.
+function implantationSituationKey(
+  record: Pick<RealizedImplantationRecord, "status" | "social" | "front">,
+): ImplantationSituation {
+  const counts = countImplantationSituations([record]);
+  if (counts.billed) return "billed";
+  if (counts.social) return "social";
+  if (counts.backlog) return "backlog";
+  return "withoutRegistration";
+}
 // Como a tabela "Faturamento do período por mês de implantação" fecha com as
 // Faturadas de uma frente. A tabela traz as matrículas cobradas na referência do
 // período; as Faturadas são as implantações do mês já cobradas em qualquer
@@ -4368,6 +4384,123 @@ function WithoutRegistrationOrigins({
           </span>
         </div>
       ))}
+    </div>
+  );
+}
+// O quadro único da ponte entre a Base Faturável e as Implantações da VCG (pedido do
+// usuário, 08/10/2026: "não estou vendo a conexão entre os faturáveis e as
+// implantações"). As linhas são a caixinha de cada matrícula na Base; as colunas, a
+// situação dela nas Implantações da VCG do período (ou fora delas). Embaixo, o que as
+// Implantações da VCG têm fora da Base completa cada coluna.
+function BaseImplantationBridgeTable({
+  bridge,
+  outsideBase,
+  implantations,
+  periodLabel,
+}: {
+  bridge: BaseImplantationBridge;
+  outsideBase: Record<ImplantationSituation, number>;
+  implantations: Record<ImplantationSituation, number>;
+  periodLabel: string;
+}) {
+  const sumOf = (counts: Record<ImplantationSituation, number>) =>
+    IMPLANTATION_SITUATIONS.reduce((sum, item) => sum + counts[item.key], 0);
+  const cell = "px-2.5 py-1.5 text-right tabular-nums";
+  const head = "px-2.5 py-1.5 text-right font-semibold text-slate-600";
+  return (
+    <div className="mt-5 border-t border-slate-100 pt-4" data-base-implantation-bridge>
+      <div className="mb-3">
+        <p className="text-sm font-bold text-[#0B3B66]">
+          Base Faturável × Implantações da VCG
+        </p>
+        <p className="mt-0.5 text-xs text-slate-500">
+          As mesmas matrículas lidas pelos dois lados · {periodLabel}
+        </p>
+      </div>
+      <div className="overflow-x-auto rounded-xl border border-emerald-200 bg-white/80">
+        <table className="w-full min-w-[640px] border-collapse text-xs">
+          <thead>
+            <tr className="border-b border-emerald-100 bg-emerald-50/60">
+              <th className="px-2.5 py-1.5 text-left font-semibold text-slate-600">
+                Na Base Faturável
+              </th>
+              {IMPLANTATION_SITUATIONS.map((item) => (
+                <th key={item.key} className={head}>
+                  {item.label}
+                </th>
+              ))}
+              <th className={head}>Fora das implantações da VCG</th>
+              <th className={head}>Total</th>
+            </tr>
+          </thead>
+          <tbody>
+            {BASE_BOXES.map((box) => (
+              <tr
+                key={box.key}
+                className="border-b border-slate-100"
+                data-bridge-row={box.key}
+              >
+                <td className="px-2.5 py-1.5 text-left text-slate-700">
+                  {box.label}
+                </td>
+                {IMPLANTATION_SITUATIONS.map((item) => (
+                  <td key={item.key} className={cell}>
+                    {brNumber(bridge.rows[box.key][item.key])}
+                  </td>
+                ))}
+                <td className={cell}>{brNumber(bridge.rows[box.key].outside)}</td>
+                <td className={`${cell} font-semibold`}>
+                  {brNumber(bridge.rows[box.key].total)}
+                </td>
+              </tr>
+            ))}
+            <tr
+              className="border-b border-slate-200 bg-slate-50 font-semibold"
+              data-bridge-row="baseTotal"
+            >
+              <td className="px-2.5 py-1.5 text-left text-slate-800">
+                Total da Base
+              </td>
+              {IMPLANTATION_SITUATIONS.map((item) => (
+                <td key={item.key} className={cell}>
+                  {brNumber(bridge.baseTotal[item.key])}
+                </td>
+              ))}
+              <td className={cell}>{brNumber(bridge.baseTotal.outside)}</td>
+              <td className={cell}>{brNumber(bridge.baseTotal.total)}</td>
+            </tr>
+            <tr className="border-b border-slate-100" data-bridge-row="outsideBase">
+              <td className="px-2.5 py-1.5 text-left text-slate-700">
+                Implantações da VCG fora da Base
+              </td>
+              {IMPLANTATION_SITUATIONS.map((item) => (
+                <td key={item.key} className={cell}>
+                  {brNumber(outsideBase[item.key])}
+                </td>
+              ))}
+              <td className={`${cell} text-slate-400`}>—</td>
+              <td className={`${cell} font-semibold`}>
+                {brNumber(sumOf(outsideBase))}
+              </td>
+            </tr>
+            <tr
+              className="bg-emerald-50/60 font-semibold"
+              data-bridge-row="implantations"
+            >
+              <td className="px-2.5 py-1.5 text-left text-emerald-900">
+                Implantações da VCG
+              </td>
+              {IMPLANTATION_SITUATIONS.map((item) => (
+                <td key={item.key} className={cell}>
+                  {brNumber(implantations[item.key])}
+                </td>
+              ))}
+              <td className={`${cell} text-slate-400`}>—</td>
+              <td className={cell}>{brNumber(sumOf(implantations))}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }
@@ -7428,6 +7561,23 @@ export default function DashboardClient() {
         (record) => !baseConnections.has(record.connection),
       ),
     );
+    // 4) O quadro único da ponte: cada matrícula da Base lida pelos dois lados, a
+    //    caixinha dela na Base (linhas) e a situação dela nas Implantações da VCG do
+    //    período (colunas).
+    const vcgSituationByConnection = new Map<string, ImplantationSituation>(
+      vcgImplantationRecords.map((record) => [
+        record.connection,
+        implantationSituationKey(record),
+      ]),
+    );
+    const baseImplantationBridge: BaseImplantationBridge =
+      buildBaseImplantationBridge(
+        vcgSalesItems.map((item) => ({
+          connection: connectionOfKey(item.key),
+          box: faturableBox(item.status),
+        })),
+        vcgSituationByConnection,
+      );
     const backlogReasonOf = (connection: string, saleMonth: string) => {
       const implantation = pickImplantationSituation(
         implantationRecordsByConnection.get(connection) ?? [],
@@ -8876,6 +9026,16 @@ export default function DashboardClient() {
           "Aba Implantações: Faturadas + Social + Backlog + Sem cadastro, dentro e fora da Base Faturável, somam as implantações da VCG",
       },
       {
+        indicator: "Ponte: Base Faturável por situação nas Implantações da VCG",
+        displayed: vcgSales,
+        recalculated: BASE_BOXES.reduce(
+          (sum, box) => sum + baseImplantationBridge.rows[box.key].total,
+          0,
+        ),
+        criterion:
+          "Quadro da aba Implantações: cada matrícula da Base (Faturadas + Social + Backlog) cai numa situação das Implantações da VCG ou fora delas, e as linhas somam o card da Base",
+      },
+      {
         indicator: "Implantações VCG: Clientes sem cadastro por origem",
         displayed: realizedBillingVcg.withoutRegistration,
         recalculated:
@@ -9128,6 +9288,7 @@ export default function DashboardClient() {
       vcgWithoutRegistrationSplit,
       vcgInBase,
       vcgOutsideBase,
+      baseImplantationBridge,
       vcgFaturableBacklog,
       vcgSalesBacklog,
       vcgSalesSocial,
@@ -12614,26 +12775,6 @@ export default function DashboardClient() {
                           </strong>
                           Sem cadastro
                         </span>
-                        <span className="col-span-full min-w-0 border-t border-sky-100 pt-3">
-                          <strong className="block max-w-full break-words text-base leading-tight tabular-nums sm:text-lg">
-                            {brCurrency(model.realizedBillingServices.value)}
-                          </strong>
-                          {billedThisPeriodLabel}
-                          {model.realizedBillingServices.installmentValue
-                            ? ` · ${brCurrency(model.realizedBillingServices.installmentValue)} em parcelas de 48x`
-                            : ""}
-                        </span>
-                        <span className="col-span-full min-w-0 border-t border-sky-100 pt-3">
-                          <strong className="block max-w-full break-words text-base leading-tight tabular-nums sm:text-lg">
-                            {brNumber(model.billingFromOtherMonthsServices.connections)}
-                            {" · "}
-                            {brCurrency(model.billingFromOtherMonthsServices.value)}
-                          </strong>
-                          {billedOtherPeriodLabel}
-                          {model.billingFromOtherMonthsServices.installments
-                            ? ` · ${brNumber(model.billingFromOtherMonthsServices.installments)} parcela(s)`
-                            : ""}
-                        </span>
                         <span
                           className="col-span-full min-w-0 border-t border-sky-100 pt-3"
                           data-billed-total="services"
@@ -12655,6 +12796,26 @@ export default function DashboardClient() {
                               others: model.billedInPeriodServices.others,
                             })}
                           </span>
+                        </span>
+                        <span className="col-span-full min-w-0 border-t border-sky-100 pt-3">
+                          <strong className="block max-w-full break-words text-base leading-tight tabular-nums sm:text-lg">
+                            {brCurrency(model.realizedBillingServices.value)}
+                          </strong>
+                          {billedThisPeriodLabel}
+                          {model.realizedBillingServices.installmentValue
+                            ? ` · ${brCurrency(model.realizedBillingServices.installmentValue)} em parcelas de 48x`
+                            : ""}
+                        </span>
+                        <span className="col-span-full min-w-0 border-t border-sky-100 pt-3">
+                          <strong className="block max-w-full break-words text-base leading-tight tabular-nums sm:text-lg">
+                            {brNumber(model.billingFromOtherMonthsServices.connections)}
+                            {" · "}
+                            {brCurrency(model.billingFromOtherMonthsServices.value)}
+                          </strong>
+                          {billedOtherPeriodLabel}
+                          {model.billingFromOtherMonthsServices.installments
+                            ? ` · ${brNumber(model.billingFromOtherMonthsServices.installments)} parcela(s)`
+                            : ""}
                         </span>
                       </div>
                     </div>
@@ -12692,26 +12853,6 @@ export default function DashboardClient() {
                           </strong>
                           Sem cadastro
                         </span>
-                        <span className="col-span-full min-w-0 border-t border-emerald-100 pt-3">
-                          <strong className="block max-w-full break-words text-base leading-tight tabular-nums sm:text-lg">
-                            {brCurrency(model.realizedBillingVcg.value)}
-                          </strong>
-                          {billedThisPeriodLabel}
-                          {model.realizedBillingVcg.installmentValue
-                            ? ` · ${brCurrency(model.realizedBillingVcg.installmentValue)} em parcelas de 48x`
-                            : ""}
-                        </span>
-                        <span className="col-span-full min-w-0 border-t border-emerald-100 pt-3">
-                          <strong className="block max-w-full break-words text-base leading-tight tabular-nums sm:text-lg">
-                            {brNumber(model.billingFromOtherMonthsVcg.connections)}
-                            {" · "}
-                            {brCurrency(model.billingFromOtherMonthsVcg.value)}
-                          </strong>
-                          {billedOtherPeriodLabel}
-                          {model.billingFromOtherMonthsVcg.installments
-                            ? ` · ${brNumber(model.billingFromOtherMonthsVcg.installments)} parcela(s)`
-                            : ""}
-                        </span>
                         <span
                           className="col-span-full min-w-0 border-t border-emerald-100 pt-3"
                           data-billed-total="vcg"
@@ -12734,9 +12875,35 @@ export default function DashboardClient() {
                             })}
                           </span>
                         </span>
+                        <span className="col-span-full min-w-0 border-t border-emerald-100 pt-3">
+                          <strong className="block max-w-full break-words text-base leading-tight tabular-nums sm:text-lg">
+                            {brCurrency(model.realizedBillingVcg.value)}
+                          </strong>
+                          {billedThisPeriodLabel}
+                          {model.realizedBillingVcg.installmentValue
+                            ? ` · ${brCurrency(model.realizedBillingVcg.installmentValue)} em parcelas de 48x`
+                            : ""}
+                        </span>
+                        <span className="col-span-full min-w-0 border-t border-emerald-100 pt-3">
+                          <strong className="block max-w-full break-words text-base leading-tight tabular-nums sm:text-lg">
+                            {brNumber(model.billingFromOtherMonthsVcg.connections)}
+                            {" · "}
+                            {brCurrency(model.billingFromOtherMonthsVcg.value)}
+                          </strong>
+                          {billedOtherPeriodLabel}
+                          {model.billingFromOtherMonthsVcg.installments
+                            ? ` · ${brNumber(model.billingFromOtherMonthsVcg.installments)} parcela(s)`
+                            : ""}
+                        </span>
                       </div>
                     </div>
                   </div>
+                  <BaseImplantationBridgeTable
+                    bridge={model.baseImplantationBridge}
+                    outsideBase={model.vcgOutsideBase}
+                    implantations={model.realizedBillingVcg}
+                    periodLabel={periodLabel}
+                  />
                   <div className="mt-5 border-t border-slate-100 pt-4">
                     <div className="mb-3">
                       <p className="text-sm font-bold text-[#0B3B66]">

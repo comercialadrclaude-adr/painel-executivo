@@ -152,3 +152,77 @@ export function monthReferenceLabel(reference: string) {
   const match = /^(\d{4})-(\d{2})$/.exec(reference);
   return match ? `${match[2]}/${match[1]}` : reference;
 }
+
+// O quadro único da ponte (pedido do usuário, 08/10/2026: "não estou vendo a conexão
+// entre os faturáveis e as implantações"). Cada matrícula da Base Faturável é lida
+// pelos dois lados: a caixinha em que ela está na Base (linhas) e a situação dela nas
+// Implantações da VCG do período (colunas). A matrícula que não é implantação da VCG no
+// período fica na coluna `outside`. As linhas somam as caixinhas da Base, e o que as
+// Implantações da VCG têm fora da Base completa as colunas.
+export type ImplantationSituation =
+  | "billed"
+  | "social"
+  | "backlog"
+  | "withoutRegistration";
+
+export type BaseBox = "billed" | "social" | "backlog";
+
+export const IMPLANTATION_SITUATIONS: {
+  key: ImplantationSituation;
+  label: string;
+}[] = [
+  { key: "billed", label: "Faturadas" },
+  { key: "social", label: "Social" },
+  { key: "backlog", label: "Backlog" },
+  { key: "withoutRegistration", label: "Sem cadastro" },
+];
+
+export const BASE_BOXES: { key: BaseBox; label: string }[] = [
+  { key: "billed", label: "Faturadas" },
+  { key: "social", label: "Social" },
+  { key: "backlog", label: "Backlog" },
+];
+
+export type BridgeRow = Record<ImplantationSituation | "outside", number> & {
+  total: number;
+};
+
+export type BaseImplantationBridge = {
+  rows: Record<BaseBox, BridgeRow>;
+  baseTotal: BridgeRow;
+};
+
+const emptyBridgeRow = (): BridgeRow => ({
+  billed: 0,
+  social: 0,
+  backlog: 0,
+  withoutRegistration: 0,
+  outside: 0,
+  total: 0,
+});
+
+// `situationByConnection` tem uma entrada por matrícula implantada pela VCG no período,
+// com a situação dela nas Implantações (a mesma conta dos cards).
+export function buildBaseImplantationBridge(
+  items: Iterable<{ connection: string; box: BaseBox }>,
+  situationByConnection: ReadonlyMap<string, ImplantationSituation>,
+): BaseImplantationBridge {
+  const bridge: BaseImplantationBridge = {
+    rows: {
+      billed: emptyBridgeRow(),
+      social: emptyBridgeRow(),
+      backlog: emptyBridgeRow(),
+    },
+    baseTotal: emptyBridgeRow(),
+  };
+  for (const item of items) {
+    const column: ImplantationSituation | "outside" = item.connection
+      ? (situationByConnection.get(item.connection) ?? "outside")
+      : "outside";
+    bridge.rows[item.box][column] += 1;
+    bridge.rows[item.box].total += 1;
+    bridge.baseTotal[column] += 1;
+    bridge.baseTotal.total += 1;
+  }
+  return bridge;
+}

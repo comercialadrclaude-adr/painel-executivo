@@ -226,6 +226,18 @@ sai da máquina. O site fica hospedado na Cloudflare Workers.
   uma conclusão errada que já tive**: CORTE PEDIDO/CORTADA não prova faturamento (a VCG deixa o
   ramal cortado por procedimento). (d) A coluna **Nome válido** dos Excel de implantações passou a
   dizer o que a coluna "Cliente" mostra (inclui o nome do Consulta Cliente); a situação não mudou.
+  (e) **Quadro único "Base Faturável × Implantações da VCG"** (aba Implantações, dentro de "Situação
+  das implantações finalizadas", antes do "Percentual faturado por frente"; pedido do usuário,
+  08/10/2026: "não estou vendo a conexão entre os faturáveis e as implantações" — as notas dos
+  cards (a, b, c) ficavam espalhadas): as **linhas** são a caixinha de cada matrícula na Base
+  (Faturadas, Social, Backlog; a mesma Base do card, `vcgSalesItems`) e as **colunas** a situação
+  dela nas Implantações da VCG do período (Faturadas, Social, Backlog, Sem cadastro) ou "Fora das
+  implantações da VCG"; embaixo, "Implantações da VCG fora da Base" e "Implantações da VCG" (o que
+  completa cada coluna). `buildBaseImplantationBridge` + `implantationSituationKey` (a mesma conta
+  de `countImplantationSituations`); a Conferências confere que as linhas somam o card. Em "todos os
+  meses" uma matrícula em dois meses é duas chaves da Base, então as células contam chaves.
+  **Ordem dos blocos de faturado** (pedido do usuário, 08/10/2026, "do maior para o menor"), nos
+  blocos Serviços e VCG: **total do período** → **neste mês** → **de outros meses**.
 - **Desdobro** (pedido do usuário, 07/10/2026). A história: de manhã ele pediu "se houve
   desdobro nem conta como faturável" e a "Venda Faturável" caiu de 62 para 45 (#102); depois
   mandou **desfazer: "Preciso que volte para quando os faturáveis eram 62"**. **Hoje o desdobro
