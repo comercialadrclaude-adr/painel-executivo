@@ -245,6 +245,9 @@ sai da máquina. O site fica hospedado na Cloudflare Workers.
   Por isso a linha "neste mês" é **só as Faturadas** (`billed`) com o valor delas
   (`billedValueOf`: Faturada e não Social); a Social já cobrada conta só em Social e fica fora
   dessa linha. **Não volte a pôr o 20 nem a nota "19 Faturadas + 1 Social" nessa linha.**
+  **Sem nota cinza embaixo do total** (a "= 19 Faturadas + 1 Social (cobrada no mês) + 9 de outros
+  meses − 1 sem implantação faturada no painel"): o usuário disse "Pode" à proposta de tirá-la
+  (08/10/2026). Ficam só as três linhas, que fecham sozinhas. **Não recoloque.**
 - **Desdobro** (pedido do usuário, 07/10/2026). A história: de manhã ele pediu "se houve
   desdobro nem conta como faturável" e a "Venda Faturável" caiu de 62 para 45 (#102); depois
   mandou **desfazer: "Preciso que volte para quando os faturáveis eram 62"**. **Hoje o desdobro

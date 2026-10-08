@@ -2805,29 +2805,6 @@ function reconcileBilledWithPeriod(
     billed: billedSet.size,
   };
 }
-// De que é feito o total faturado de uma frente no período: as Faturadas do mês,
-// a Social que faturou (que conta em Social e não nas Faturadas) e as
-// implantações de outros meses cobradas agora. Se sobrar ou faltar alguma, a
-// diferença aparece em vez de ficar escondida.
-function billedPeriodBreakdownText(parts: {
-  total: number;
-  billed: number;
-  socialCharged: number;
-  others: number;
-}) {
-  const n = (value: number) => value.toLocaleString("pt-BR");
-  const items = [`${n(parts.billed)} Faturadas`];
-  if (parts.socialCharged)
-    items.push(
-      `${n(parts.socialCharged)} Social (cobrada${parts.socialCharged === 1 ? "" : "s"} no mês)`,
-    );
-  items.push(`${n(parts.others)} de outros meses`);
-  const rest = parts.total - parts.billed - parts.socialCharged - parts.others;
-  const tail = rest
-    ? ` ${rest > 0 ? "+" : "−"} ${n(Math.abs(rest))} sem implantação faturada no painel`
-    : "";
-  return `= ${items.join(" + ")}${tail}`;
-}
 // O valor das Faturadas de uma frente, a linha "faturado neste mês": só as implantações que
 // contam como Faturadas (cobrança lançada e não Social), o mesmo critério da quantidade. A
 // matrícula Social que já tem cobrança conta só em Social, então o valor dela fica de fora
@@ -12814,17 +12791,6 @@ export default function DashboardClient() {
                             {brCurrency(model.billedInPeriodServices.value)}
                           </strong>
                           {billedTotalPeriodLabel}
-                          <span
-                            className="mt-0.5 block text-[11px] text-slate-500"
-                            data-billed-breakdown
-                          >
-                            {billedPeriodBreakdownText({
-                              total: model.billedInPeriodServices.connections,
-                              billed: model.billedInPeriodServices.billed,
-                              socialCharged: model.billedInPeriodServices.socialCharged,
-                              others: model.billedInPeriodServices.others,
-                            })}
-                          </span>
                         </span>
                         <span className="col-span-full min-w-0 border-t border-sky-100 pt-3">
                           <strong className="block max-w-full break-words text-base leading-tight tabular-nums sm:text-lg">
@@ -12894,17 +12860,6 @@ export default function DashboardClient() {
                             {brCurrency(model.billedInPeriodVcg.value)}
                           </strong>
                           {billedTotalPeriodLabel}
-                          <span
-                            className="mt-0.5 block text-[11px] text-slate-500"
-                            data-billed-breakdown
-                          >
-                            {billedPeriodBreakdownText({
-                              total: model.billedInPeriodVcg.connections,
-                              billed: model.billedInPeriodVcg.billed,
-                              socialCharged: model.billedInPeriodVcg.socialCharged,
-                              others: model.billedInPeriodVcg.others,
-                            })}
-                          </span>
                         </span>
                         <span className="col-span-full min-w-0 border-t border-emerald-100 pt-3">
                           <strong className="block max-w-full break-words text-base leading-tight tabular-nums sm:text-lg">

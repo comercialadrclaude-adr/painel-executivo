@@ -13,7 +13,7 @@ import { loadDashboardHelpers } from "./support/dashboard-helpers.mjs";
 // Faturadas, em vez de deixar dois números sem explicação.
 
 const dashboard = await readFile(new URL("../app/dashboard-client.tsx", import.meta.url), "utf8");
-const h = loadDashboardHelpers(["reconcileBilledWithPeriod", "billedReconciliationText", "billedPeriodBreakdownText"]);
+const h = loadDashboardHelpers(["reconcileBilledWithPeriod", "billedReconciliationText"]);
 const plain = (value) => JSON.parse(JSON.stringify(value));
 
 const ids = (prefix, n) => Array.from({ length: n }, (_, i) => `${prefix}${String(i).padStart(3, "0")}`);
@@ -94,27 +94,14 @@ test("says so when the numbers already match, and counts a billed matrícula wit
   assert.equal(h.reconcileBilledWithPeriod(entradas, registros, "VCG", "all"), null);
 });
 
-test("says what the total billed in the period of each front is made of", () => {
-  // Serviços em set/26: 117 Faturadas + 2 de meses anteriores = 119 (a cobrança de out/26 não entra).
-  assert.equal(
-    h.billedPeriodBreakdownText({ total: 119, billed: 117, socialCharged: 0, others: 2 }),
-    "= 117 Faturadas + 2 de outros meses",
-  );
-  // VCG: 18 Faturadas + 1 Social que faturou (conta em Social) + 9 de meses anteriores = 28.
-  assert.equal(
-    h.billedPeriodBreakdownText({ total: 28, billed: 18, socialCharged: 1, others: 9 }),
-    "= 18 Faturadas + 1 Social (cobrada no mês) + 9 de outros meses",
-  );
-  assert.equal(
-    h.billedPeriodBreakdownText({ total: 30, billed: 18, socialCharged: 2, others: 9 }),
-    "= 18 Faturadas + 2 Social (cobradas no mês) + 9 de outros meses + 1 sem implantação faturada no painel",
-  );
-  // Se sobrar ou faltar alguma, a diferença aparece.
-  assert.equal(
-    h.billedPeriodBreakdownText({ total: 27, billed: 18, socialCharged: 0, others: 10 }),
-    "= 18 Faturadas + 10 de outros meses − 1 sem implantação faturada no painel",
-  );
-  assert.equal((dashboard.match(/data-billed-breakdown/g) ?? []).length, 2);
+test("the total billed in the period of each front shows only the three lines, without the gray note", () => {
+  // Pedido do usuário (08/10/2026), "Pode", sobre a nota cinza "= 19 Faturadas + 1 Social (cobrada
+  // no mês) + 9 de outros meses − 1 sem implantação faturada no painel" embaixo do total: sai.
+  // Ficam só o total, o faturado neste mês e o de outros meses, que fecham sozinhos
+  // (28 = 19 + 9 na VCG; 119 = 117 + 2 em Serviços).
+  assert.ok(!dashboard.includes("data-billed-breakdown"));
+  assert.ok(!dashboard.includes("billedPeriodBreakdownText"));
+  assert.equal((dashboard.match(/data-billed-total=/g) ?? []).length, 2);
 });
 
 test("shows the total billed in the period of each front and the reconciliation under the table", () => {
