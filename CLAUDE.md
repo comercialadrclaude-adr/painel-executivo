@@ -278,6 +278,14 @@ sai da máquina. O site fica hospedado na Cloudflare Workers.
   Implantação". **Não volte a esconder a nota quando não há diferença.** A aba Conferências tem
   "Faturadas × linha neste mês". Mudar a regra do card (a implantação cobrada só antes do mês deixar de
   ser Faturada e ir para o Backlog) é decisão do usuário, e ele disse para **não mexer na regra**.
+  **Etiqueta "· N parcela(s)" do bloco "implantações de outros meses"** (pedido do usuário, 09/10/2026,
+  com "15 · R$ 429,85 · 4 parcela(s)" na VCG de out/26: "Essas 15 são todas parcelas, certo?" e "Pode
+  mudar a etiqueta para contar todas"): conta as **matrículas com cobrança de valor de parcela** (menos
+  da metade da cobrança cheia), **tenham ou não a implantação localizada nos arquivos**. Antes só contava
+  as sem implantação localizada (4), embora as 15 tivessem valor de parcela (R$ 429,85 ÷ 15 ≈ R$ 28,66,
+  perto de 1/48 de R$ 1.356). Só a VCG tem parcela (Serviços fica sem a etiqueta); nenhum valor nem a
+  frente de nenhuma cobrança mudou. É a mesma conta por valor que a linha "neste mês" já usava
+  (`billedThisMonthFrom`).
   **Sem nota cinza embaixo do total** (a "= 19 Faturadas + 1 Social (cobrada no mês) + 9 de outros
   meses − 1 sem implantação faturada no painel"): o usuário disse "Pode" à proposta de tirá-la
   (08/10/2026). Ficam só as três linhas, que fecham sozinhas. **Não recoloque.**

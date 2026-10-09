@@ -175,7 +175,10 @@ test("reports what each front billed from other months", () => {
 
   assert.match(block, /item\.fromOtherMonth && item\.front === target/);
   assert.match(block, /connections: new Set\(/);
-  assert.match(block, /installments: rows\.filter\(\(item\) => item\.installment\)/);
+  assert.match(
+    block,
+    /installments: new Set\(\s*rows\.filter\(\(item\) => item\.installment\)\.map\(\(item\) => item\.connection\),?\s*\)\.size/,
+  );
   assert.match(block, /value: rows\.reduce/);
   assert.match(source, /const billingFromOtherMonthsServices = otherMonthsFrontMetrics\("Serviços"\)/);
   assert.match(source, /const billingFromOtherMonthsVcg = otherMonthsFrontMetrics\("VCG"\)/);
@@ -249,3 +252,63 @@ test("counts an installment as billed, but never as a full charge", () => {
   assert.equal(source.match(/em parcelas de 48x/g)?.length, 2);
   assert.match(source, /"Cobrança parcelada":/);
 });
+
+test("the parcela label of the other-months block counts every matrícula with a parcela value, not only the unmatched ones", () => {
+  // Out/26 (print do usuário, 09/10/2026): VCG "15 · R$ 429,85 · 4 parcela(s)". Média de R$ 28,66 por
+  // matrícula, perto de 1/48 de uma ligação cheia; as 4 eram só as sem implantação localizada, as outras 11
+  // tinham a implantação achada (outro mês) e não eram marcadas. Pedido: "Pode mudar a etiqueta para contar todas".
+  const cohort = source.slice(
+    source.indexOf("const billingCohortEntries = billingCohortRows.map((item) => {"),
+    source.indexOf("const billingByImplantationMonth = ["),
+  );
+  const metrics = source.slice(
+    source.indexOf("const otherMonthsFrontMetrics = ("),
+    source.indexOf("const billingFromOtherMonthsServices ="),
+  );
+  assert.ok(cohort.includes("installment:") && metrics.includes("installments:"), "trechos não encontrados");
+  const fullCharge = 1356;
+  const fronts = new Map([
+    ["VCG-ACHADA-1", new Set(["VCG"])],
+    ["VCG-ACHADA-2", new Set(["VCG"])],
+    ["VCG-ACHADA-CHEIA", new Set(["VCG"])],
+    ["SERV-ACHADA-PEQUENA", new Set(["Serviços"])],
+  ]);
+  const context = vm.createContext({ Set, Map });
+  context.billingCohortRows = [
+    // Parcelas com a implantação localizada (VCG, de outro mês): contam.
+    { connection: "VCG-ACHADA-1", value: 28.25, period: "2026-10" },
+    { connection: "VCG-ACHADA-2", value: 28.25, period: "2026-10" },
+    // Parcela sem implantação nos arquivos: conta (já contava).
+    { connection: "VCG-SEM-IMPLANTACAO", value: 28.25, period: "2026-10" },
+    // Cobrança cheia da VCG de outro mês: não é parcela.
+    { connection: "VCG-ACHADA-CHEIA", value: fullCharge, period: "2026-10" },
+    // Serviços com valor pequeno: não é parcela da VCG, a etiqueta de Serviços não muda.
+    { connection: "SERV-ACHADA-PEQUENA", value: 28.25, period: "2026-10" },
+    // A mesma matrícula com duas cobranças pequenas conta uma vez, como o número grande.
+    { connection: "VCG-ACHADA-1", value: 28.25, period: "2026-10" },
+  ];
+  context.latestImplantationBeforeBilling = (connection) =>
+    connection === "VCG-SEM-IMPLANTACAO" ? null : new Date(2026, 8, 15);
+  context.monthKey = (date) => (date ? "2026-09" : "");
+  context.implantationFrontsByConnection = fronts;
+  context.isServiceAvulsoInstallment = (value) => value < fullCharge / 2;
+  vm.runInContext(
+    ts.transpileModule(
+      `${cohort}\n${metrics}\nglobalThis.__out = { vcg: otherMonthsFrontMetrics("VCG"), services: otherMonthsFrontMetrics("Serviços") };`,
+      { compilerOptions: { target: ts.ScriptTarget.ES2022 } },
+    ).outputText,
+    context,
+  );
+  const { vcg, services } = context.__out;
+  // 4 matrículas da VCG de outros meses (a de valor cheio entra no número, mas não é parcela).
+  assert.equal(vcg.connections, 4);
+  // 3 são parcelas: as duas com implantação localizada e a sem implantação. Antes dava 1.
+  assert.equal(vcg.installments, 3);
+  // Serviços segue sem etiqueta de parcela.
+  assert.equal(services.connections, 1);
+  assert.equal(services.installments, 0);
+  // O valor e a atribuição de frente não mudaram.
+  assert.equal(Math.round(vcg.value * 100) / 100, 28.25 * 4 + fullCharge);
+  assert.doesNotMatch(cohort, /installment: !executedFront/);
+});
+

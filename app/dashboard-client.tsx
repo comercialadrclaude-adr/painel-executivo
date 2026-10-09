@@ -7366,7 +7366,12 @@ export default function DashboardClient() {
         ...item,
         implantationMonth,
         front,
-        installment: !executedFront && isServiceAvulsoInstallment(item.value),
+        // Parcela do VCG pelo VALOR (menos da metade da cobrança cheia), tenha ou não a
+        // implantação localizada nos arquivos: a etiqueta "N parcela(s)" do bloco de
+        // outros meses conta todas (pedido do usuário, 09/10/2026: "Pode mudar a
+        // etiqueta para contar todas"). Antes só contava as sem implantação localizada
+        // (4 de 15 em out/26), embora as 15 tivessem valor de parcela.
+        installment: front === "VCG" && isServiceAvulsoInstallment(item.value),
         fromOtherMonth: implantationMonth !== item.period,
       };
     });
@@ -7436,7 +7441,10 @@ export default function DashboardClient() {
       return {
         connections: new Set(rows.map((item) => item.connection).filter(Boolean))
           .size,
-        installments: rows.filter((item) => item.installment).length,
+        // Matrículas (como o número grande ao lado) com cobrança de valor de parcela.
+        installments: new Set(
+          rows.filter((item) => item.installment).map((item) => item.connection),
+        ).size,
         value: rows.reduce((sum, item) => sum + item.value, 0),
       };
     };
