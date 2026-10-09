@@ -9928,8 +9928,10 @@ export default function DashboardClient() {
     URL.revokeObjectURL(url);
   }
 
-  // O PDF é um resumo de números: os mesmos campos da tela, uma vez cada,
-  // em tabelas, sem gráficos e sem as listas de casos (essas ficam no Excel).
+  // O PDF é um resumo de números para a diretoria: os mesmos campos da tela, uma
+  // vez cada, só o principal (o resultado de cada serviço contra a meta e o valor
+  // faturado). Sem gráficos, sem as matrizes por dia e sem as listas de casos;
+  // o detalhe fica no painel e no Excel.
   function summaryReportData(): SummaryReportData {
     const includesFront = (name: "Serviços" | "VCG") =>
       front === "all" || (name === "VCG") === front.includes("VCG");
@@ -9970,21 +9972,11 @@ export default function DashboardClient() {
           terms: model.goalReferenceTotals.termos,
         },
       },
-      // As mesmas matrizes "por dia" das abas: a produção dos dias com
-      // serviço, a meta diária e a meta do mês com os dias úteis dele.
-      daily: {
-        sales: model.dailyCharts.sales,
-        implantation: model.dailyCharts.implantation,
-        terms: model.dailyCharts.terms,
-      },
+      // O valor TOTAL faturado de cada serviço, o mesmo dos cards.
       billing: {
         implantationValue: model.billedValue,
-        implantationLaunches: model.billed,
         termsValue: model.termDashboardNegotiatedValue,
-        termsCount: model.termDashboardBilledInPeriod,
       },
-      termsByFront: model.termsByServiceFront,
-      termsUnmappedTeams: model.termsUnmappedTeams,
       implantationFronts: [
         {
           name: "Serviços" as const,
@@ -10011,10 +10003,6 @@ export default function DashboardClient() {
         visited: model.visited,
         results: model.results,
         effectiveness: model.effectiveness,
-        faturable: model.vcgFaturable,
-        billed: model.vcgFaturableBilled,
-        social: model.vcgFaturableSocial,
-        backlog: model.vcgFaturableBacklog,
       },
     };
   }

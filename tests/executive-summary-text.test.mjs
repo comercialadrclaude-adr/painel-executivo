@@ -50,7 +50,7 @@ test("follows the PDF: the same blocks, in the same order", () => {
   assert.match(generated, /^_Gerado em 01\/10\/2026.* · 22 dias úteis restantes no mês_$/);
 });
 
-test("Vendas: result against the goal, other channels apart from the total, and the goal per business day", () => {
+test("Vendas: result against the goal, and the other channels apart from the total only when there are any", () => {
   const sales = lines(block(buildSummaryText(reportData()), "VENDAS"));
   assert.deepEqual(sales, [
     "*VENDAS*",
@@ -61,13 +61,14 @@ test("Vendas: result against the goal, other channels apart from the total, and 
     "*A Realizar:* 0 (Meta atingida)",
     // Outros canais não somam: o total continua 215 + 62.
     "*Outros canais (fora do total):* 17",
-    "*Meta por dia útil:* 11,5 (set/26: 253 ÷ 22 dias úteis)",
-    // Só a frente com meta ganha linha (a de venda VCG está zerada no Metas.xlsx).
-    "_Por frente: Comercial 11,5_",
   ]);
+  // Sem vendas de outros canais, a linha não aparece (zero é só ruído para a diretoria).
+  const zero = reportData();
+  zero.production.otherChannelSales = 0;
+  assert.doesNotMatch(buildSummaryText(zero), /Outros canais/);
 });
 
-test("Implantações: result, total billed value and the situation of each front", () => {
+test("Implantações: result, total billed value and the situation of the total", () => {
   const impl = lines(block(buildSummaryText(reportData()), "IMPLANTAÇÕES"));
   assert.deepEqual(impl, [
     "*IMPLANTAÇÕES*",
@@ -76,18 +77,14 @@ test("Implantações: result, total billed value and the situation of each front
     "*Total:* 355",
     "*Meta:* 543",
     "*A Realizar:* 188 (34,6%)",
-    "*Meta por dia útil:* 24,7 (set/26: 543 ÷ 22 dias úteis)",
-    "_Por frente: Serviços 13,6 · VCG 11,0_",
-    // O faturamento é o valor TOTAL faturado, o mesmo cartão do PDF.
-    "*Valor total faturado:* R$ 204.061,90 (147 lançamentos)",
-    "_Situação das implantações finalizadas_",
-    "Serviços: 204 implantadas · 115 faturadas (56,4%) · 78 Social (38,2%) · 0 sem cadastro",
-    "VCG: 123 implantadas · 20 faturadas (16,3%) · 15 Social (12,2%) · 82 sem cadastro",
-    "Total: 327 implantadas · 135 faturadas (41,3%) · 93 Social (28,4%) · 82 sem cadastro",
+    // O faturamento é o valor TOTAL faturado, o mesmo cartão do PDF, sem a quantidade de lançamentos.
+    "*Valor total faturado:* R$ 204.061,90",
+    // Só o total das frentes: 135 de 327 faturadas, 93 de 327 Social.
+    "*Situação das implantações:* 135 faturadas (41,3%) · 93 Social (28,4%) · 82 sem cadastro",
   ]);
 });
 
-test("Termos: result, terms by service front (adding up to the total) and total billed value", () => {
+test("Termos: result and total billed value", () => {
   const terms = lines(block(buildSummaryText(reportData()), "TERMOS"));
   assert.deepEqual(terms, [
     "*TERMOS*",
@@ -96,20 +93,7 @@ test("Termos: result, terms by service front (adding up to the total) and total 
     "*Total:* 384",
     "*Meta:* 354",
     "*A Realizar:* 0 (Meta atingida)",
-    // A planilha só tem a meta total: nenhuma frente ganha linha.
-    "*Meta por dia útil:* 16,1 (set/26: 354 ÷ 22 dias úteis)",
-    "_Termos aplicados por frente de serviço_",
-    "Fiscalização: 196 (51,0%)",
-    "Corte - Religa: 57 (14,8%)",
-    "Pós Corte: 47 (12,2%)",
-    "VCG Rio Bonito: 46 (12,0%)",
-    "Recuperação de Cortados: 25 (6,5%)",
-    "Serviços - Comerciais: 7 (1,8%)",
-    "Cobrança: 2 (0,5%)",
-    "Não mapeada: 4 (1,0%)",
-    "Total: 384",
-    "_Sem frente cadastrada: RIOVCGVENIN-001_",
-    "*Valor total faturado:* R$ 533.997,84 (180 termos faturados)",
+    "*Valor total faturado:* R$ 533.997,84",
   ]);
 });
 
@@ -120,13 +104,26 @@ test("the VCG block and the money values carry the same numbers as the PDF", () 
     "*O.S. percorridas:* 1.069",
     "*Resultado:* 171",
     "*Efetividade:* 16,0%",
-    // O texto segue o PDF: Faturadas e Backlog, sem o "dos quais Social".
-    "*Venda faturável VCG:* 62 · 14 faturadas · 1 social · 47 backlog",
   ]);
   // O PDF diz exatamente o mesmo (valores e quantidades).
   const html = buildSummaryReportHtml(reportData(), "t").replace(/<[^>]+>/g, " ");
-  for (const value of ["R$ 204.061,90", "R$ 533.997,84", "1.069", "188", "34,6%", "51,0%"])
-    assert.ok(html.replace(/ /g, " ").includes(value.replace(/ /g, " ")), `${value} deveria estar no PDF`);
+  for (const value of ["R$ 204.061,90", "R$ 533.997,84", "1.069", "188", "34,6%", "41,3%", "28,4%"])
+    assert.ok(html.replace(/\u00a0/g, " ").includes(value), `${value} deveria estar no PDF`);
+});
+
+test("is short: only the main, with none of the analyst's detail", () => {
+  // Pedido do usuário (09/10/2026): "Coloque no resumo e no pdf somente o principal de forma que meu
+  // Diretor entenda e não perca tempo com informações sem serventia para ele."
+  const text = buildSummaryText(reportData());
+  // Antes eram cerca de 50 linhas com os mesmos dados; agora são 29 (3 do cabeçalho e 26 dos blocos).
+  assert.ok(lines(text).filter(Boolean).length <= 30, "o resumo deveria ser curto");
+  // A meta por dia útil, os termos por frente de serviço, a situação de cada frente, a quantidade de
+  // lançamentos e de termos faturados, e a venda faturável aberta em caixinhas ficam no painel.
+  assert.doesNotMatch(text, /Meta por dia útil|Por frente|dias úteis\)/);
+  assert.doesNotMatch(text, /Termos aplicados por frente|Fiscalização|Sem frente cadastrada/);
+  assert.doesNotMatch(text, /^(Serviços|VCG): \d+ implantadas/m);
+  assert.doesNotMatch(text, /lançamentos?|termos? faturados?/);
+  assert.doesNotMatch(text, /Venda faturável VCG|backlog/i);
 });
 
 test("uses 'A Realizar', has no Equipes and none of the old lines the PDF dropped", () => {
@@ -139,38 +136,32 @@ test("uses 'A Realizar', has no Equipes and none of the old lines the PDF droppe
   assert.doesNotMatch(text, /OPORTUNIDADES|Receita destravável|Resultados VCG a mais/);
 });
 
-test("handles no goal, a reached goal, no terms and a single front without breaking", () => {
+test("handles no goal, a reached goal and a single front without breaking", () => {
   const sem = reportData();
   sem.production.goals.implantation = null;
-  sem.daily.implantation.monthGoal = null;
-  sem.termsByFront = [];
-  sem.termsUnmappedTeams = [];
   sem.implantationFronts = [sem.implantationFronts[0]];
   const text = buildSummaryText(sem);
   const impl = block(text, "IMPLANTAÇÕES");
-  // Sem meta no Metas.xlsx não há "A Realizar" nem meta por dia útil.
+  // Sem meta no Metas.xlsx não há "A Realizar".
   assert.match(impl, /\*Meta:\* Sem meta/);
-  assert.doesNotMatch(impl, /A Realizar|Meta por dia útil/);
-  // Uma frente só: sem linha de Total na situação.
-  assert.doesNotMatch(impl, /^Total:/m);
-  const terms = block(text, "TERMOS");
-  assert.match(terms, /Sem termos aplicados no período\./);
-  assert.doesNotMatch(terms, /Sem frente cadastrada/);
-  // Singular do faturamento.
-  const um = reportData();
-  um.billing.implantationLaunches = 1;
-  um.billing.termsCount = 1;
-  assert.match(buildSummaryText(um), /\(1 lançamento\)/);
-  assert.match(buildSummaryText(um), /\(1 termo faturado\)/);
+  assert.doesNotMatch(impl, /A Realizar/);
+  // Uma frente só: a situação é a dela (115 de 204 = 56,4%; 78 de 204 = 38,2%).
+  assert.match(impl, /\*Situação das implantações:\* 115 faturadas \(56,4%\) · 78 Social \(38,2%\) · 0 sem cadastro/);
+  // Sem nenhuma frente (nada implantado), a linha de situação some.
+  const nenhuma = reportData();
+  nenhuma.implantationFronts = [];
+  assert.doesNotMatch(buildSummaryText(nenhuma), /Situação das implantações/);
+  // Sem implantação, a porcentagem não vira divisão por zero.
+  const zero = reportData();
+  zero.implantationFronts = [{ name: "Serviços", implanted: 0, billed: 0, social: 0, withoutRegistration: 0 }];
+  assert.match(buildSummaryText(zero), /\*Situação das implantações:\* 0 faturadas · 0 Social · 0 sem cadastro/);
 });
 
 test("spreadsheet names never break the text into extra lines", () => {
   const data = reportData();
-  data.termsByFront = [{ name: "Fiscalização\nNoturna", count: 5 }];
-  data.termsUnmappedTeams = ["RIO  X\n01"];
+  data.filters = ["Período: set/26", "Cidade: Rio\nBonito  e   Região"];
   const text = buildSummaryText(data);
-  assert.match(text, /^Fiscalização Noturna: 5 \(100,0%\)$/m);
-  assert.match(text, /_Sem frente cadastrada: RIO X 01_/);
+  assert.match(text, /^_Período: set\/26 · Cidade: Rio Bonito e Região_$/m);
 });
 
 test("shares the PDF's number formats and goal rule instead of its own copy", () => {
@@ -178,8 +169,10 @@ test("shares the PDF's number formats and goal rule instead of its own copy", ()
   assert.match(textModule, /from "\.\/summary-format"/);
   assert.match(reportModule, /from "\.\/summary-format"/);
   assert.match(textModule, /missingToGoal/);
-  assert.match(textModule, /goalPerBusinessDay/);
   assert.doesNotMatch(textModule, /toLocaleString\("pt-BR", \{/);
+  // A meta por dia útil e a matriz por dia ficam no painel: nem o texto nem o PDF as leem.
+  assert.doesNotMatch(textModule, /goalPerBusinessDay|daily-matrix/);
+  assert.doesNotMatch(reportModule, /goalPerBusinessDay|daily-matrix|buildDailyMatrix/);
 });
 
 test("feeds the summary from the same data as the PDF", () => {

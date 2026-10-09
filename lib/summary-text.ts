@@ -5,48 +5,32 @@
 // Ele é montado a partir dos MESMOS dados do PDF (`SummaryReportData`), com os
 // mesmos blocos na mesma ordem — Vendas, Implantações, Termos, Cadastro e Venda
 // VCG — e os mesmos formatos de número, então o texto, o PDF e os cards da tela
-// sempre batem. A produção por dia (a matriz) só existe no PDF
-// e na tela: em texto, cada bloco leva a meta por dia útil.
+// sempre batem.
+//
+// É um resumo para a diretoria (pedido do usuário, 09/10/2026: "somente o
+// principal de forma que meu Diretor entenda"): o resultado de cada serviço
+// contra a meta, o valor faturado e a situação das implantações numa linha. O
+// detalhe (produção por dia, meta por dia útil, termos por frente de serviço,
+// situação de cada frente) fica no painel e no Excel, para o analista.
 
-import { goalPerBusinessDay } from "./daily-matrix";
-import { currency, decimal, missingToGoal, number, percent } from "./summary-format";
-import type { SummaryDailyChart, SummaryFrontSplit, SummaryReportData } from "./summary-report";
-
-// Nomes de cidade, equipe e ação vêm das planilhas: espaços e quebras de linha
-// são colapsados para um nome nunca quebrar o texto em duas linhas.
-const clean = (value: unknown) => String(value ?? "").replace(/\s+/g, " ").trim();
+import { currency, missingToGoal, number, percent } from "./summary-format";
+import type { SummaryFrontSplit, SummaryReportData } from "./summary-report";
 
 const line = (label: string, value: string) => `*${label}:* ${value}`;
 const title = (name: string) => `*${name.toUpperCase()}*`;
 const subtitle = (name: string) => `_${name}_`;
 
-// A meta por dia útil: a do total e, abaixo, a de cada frente que tem meta no
-// Metas.xlsx (a frente sem meta não ganha linha).
-function dailyGoalLines(chart: SummaryDailyChart) {
-  const goal = goalPerBusinessDay(chart);
-  if (!goal) return [];
-  const fronts = [
-    { label: chart.servicesLabel, value: goal.services },
-    { label: chart.vcgLabel, value: goal.vcg },
-  ]
-    .filter((front): front is { label: string; value: number } => front.value !== null && front.value > 0)
-    .map((front) => `${clean(front.label)} ${decimal(front.value)}`);
-  return [
-    line(
-      "Meta por dia útil",
-      `${decimal(goal.total)} (${clean(chart.goalMonthLabel)}: ${number(goal.monthGoal)} ÷ ${number(goal.businessDays)} dias úteis)`,
-    ),
-    ...(fronts.length ? [subtitle(`Por frente: ${fronts.join(" · ")}`)] : []),
-  ];
-}
+// Nomes de cidade e de filtro vêm das planilhas: espaços e quebras de linha são
+// colapsados para um nome nunca quebrar o texto em duas linhas.
+const clean = (value: unknown) => String(value ?? "").replace(/\s+/g, " ").trim();
 
 // O quadro Resultado: realizado por frente, total, meta e o que falta realizar.
-// `other` é um número que NÃO entra no total (vendas de outros canais).
+// `other` é um número que NÃO entra no total (vendas de outros canais) e só
+// aparece quando existe.
 function resultLines(
   labels: [string, string],
   split: SummaryFrontSplit,
   goal: number | null,
-  chart: SummaryDailyChart,
   other?: { label: string; value: number },
 ) {
   const missing = missingToGoal(split.total, goal);
@@ -64,94 +48,49 @@ function resultLines(
             split.total >= goal ? "0 (Meta atingida)" : `${missing.missing} (${missing.share})`,
           ),
         ]),
-    ...(other ? [line(`${other.label} (fora do total)`, number(other.value))] : []),
-    ...dailyGoalLines(chart),
+    ...(other && other.value > 0
+      ? [line(`${other.label} (fora do total)`, number(other.value))]
+      : []),
   ];
 }
 
 function salesBlock(data: SummaryReportData) {
-  const { production, daily } = data;
+  const { production } = data;
   return [
     title("Vendas"),
-    ...resultLines(
-      ["Comercial", "Faturável (VCG)"],
-      production.sales,
-      production.goals.sales,
-      daily.sales,
-      { label: "Outros canais", value: production.otherChannelSales },
-    ),
+    ...resultLines(["Comercial", "Faturável (VCG)"], production.sales, production.goals.sales, {
+      label: "Outros canais",
+      value: production.otherChannelSales,
+    }),
   ];
 }
 
 function implantationBlock(data: SummaryReportData) {
-  const { production, daily, billing, implantationFronts: fronts } = data;
-  const sum = (
-    key: "implanted" | "billed" | "social" | "withoutRegistration",
-  ) =>
+  const { production, billing, implantationFronts: fronts } = data;
+  const sum = (key: "implanted" | "billed" | "social" | "withoutRegistration") =>
     fronts.reduce((total, front) => total + front[key], 0);
-  const row = (
-    name: string,
-    front: {
-      implanted: number;
-      billed: number;
-      social: number;
-      withoutRegistration: number;
-    },
-  ) =>
-    `${clean(name)}: ${number(front.implanted)} implantadas · ${number(front.billed)} faturadas${
-      front.implanted ? ` (${percent(front.billed / front.implanted)})` : ""
-    } · ${number(front.social)} Social${
-      front.implanted ? ` (${percent(front.social / front.implanted)})` : ""
-    } · ${number(front.withoutRegistration)} sem cadastro`;
+  const implanted = sum("implanted");
+  // A situação do total implantado, as duas % sobre o que foi implantado.
+  const situation = `${number(sum("billed"))} faturadas${
+    implanted ? ` (${percent(sum("billed") / implanted)})` : ""
+  } · ${number(sum("social"))} Social${
+    implanted ? ` (${percent(sum("social") / implanted)})` : ""
+  } · ${number(sum("withoutRegistration"))} sem cadastro`;
   return [
     title("Implantações"),
-    ...resultLines(["Serviços", "VCG"], production.implantation, production.goals.implantation, daily.implantation),
-    line(
-      "Valor total faturado",
-      `${currency(billing.implantationValue)} (${number(billing.implantationLaunches)} ${
-        billing.implantationLaunches === 1 ? "lançamento" : "lançamentos"
-      })`,
-    ),
-    subtitle("Situação das implantações finalizadas"),
-    ...fronts.map((front) => row(front.name, front)),
-    ...(fronts.length > 1
-      ? [
-          row("Total", {
-            implanted: sum("implanted"),
-            billed: sum("billed"),
-            social: sum("social"),
-            withoutRegistration: sum("withoutRegistration"),
-          }),
-        ]
-      : []),
+    ...resultLines(["Serviços", "VCG"], production.implantation, production.goals.implantation),
+    // O faturamento é o valor TOTAL faturado, o mesmo cartão do PDF.
+    line("Valor total faturado", currency(billing.implantationValue)),
+    ...(fronts.length ? [line("Situação das implantações", situation)] : []),
   ];
 }
 
 function termsBlock(data: SummaryReportData) {
-  const { production, daily, billing, termsByFront, termsUnmappedTeams } = data;
-  const total = termsByFront.reduce((sum, item) => sum + item.count, 0);
+  const { production, billing } = data;
   return [
     title("Termos"),
-    ...resultLines(["Serviços", "VCG"], production.terms, production.goals.terms, daily.terms),
-    subtitle("Termos aplicados por frente de serviço"),
-    ...(termsByFront.length
-      ? [
-          ...termsByFront.map(
-            (item) =>
-              `${clean(item.name)}: ${number(item.count)} (${percent(total ? item.count / total : 0)})`,
-          ),
-          `Total: ${number(total)}`,
-        ]
-      : ["Sem termos aplicados no período."]),
-    ...(termsUnmappedTeams.length
-      ? [subtitle(`Sem frente cadastrada: ${termsUnmappedTeams.map(clean).join(", ")}`)]
-      : []),
-    line(
-      "Valor total faturado",
-      `${currency(billing.termsValue)} (${number(billing.termsCount)} ${
-        billing.termsCount === 1 ? "termo faturado" : "termos faturados"
-      })`,
-    ),
+    ...resultLines(["Serviços", "VCG"], production.terms, production.goals.terms),
+    line("Valor total faturado", currency(billing.termsValue)),
   ];
 }
 
@@ -161,10 +100,6 @@ function vcgBlock(vcg: SummaryReportData["vcg"]) {
     line("O.S. percorridas", number(vcg.visited)),
     line("Resultado", number(vcg.results)),
     line("Efetividade", percent(vcg.effectiveness)),
-    line(
-      "Venda faturável VCG",
-      `${number(vcg.faturable)} · ${number(vcg.billed)} faturadas · ${number(vcg.social)} social · ${number(vcg.backlog)} backlog`,
-    ),
   ];
 }
 

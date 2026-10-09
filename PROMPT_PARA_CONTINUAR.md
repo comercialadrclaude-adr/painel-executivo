@@ -78,7 +78,7 @@ Antes de alterar qualquer cálculo:
   sem cadastro da VCG). Cada número tem um "+" que abre a contagem por cidade.
 - Venda faturável do VCG: Social é a mesma regra das Implantações (Consulta Cliente, O.S.
   ou Cadastro; decisão do usuário, 05/10/2026, para as árvores baterem). A Social que já
-  faturou conta só como Social. Os cards, o PDF e o texto mostram as três caixinhas,
+  faturou conta só como Social. Os cards mostram as três caixinhas (o PDF e o texto não: resumo curto para a diretoria, 09/10/2026),
   Faturadas + Social + Backlog = total. O card abre o Social em onde ele está (implantadas
   no período e Social lá, implantadas mas não Social lá, fora das implantações do período;
   decisão do usuário, 05/10/2026): o Social do card e o das Implantações são universos
@@ -105,7 +105,7 @@ Antes de alterar qualquer cálculo:
   contagem de 62: "volte para quando os faturáveis eram 62"; uma versão a tirava e dava 45).
   O painel só diz quantas faturáveis têm desdobro (Auditoria e Excel). A cobrança não é tocada. Na O.S. de implantação (Ligação de Água) a coluna preenchida conta como desdobro mesmo com só código de termo (310013…), pedido do usuário em 08/10/2026 ("Pode contar").
 - O card da venda faturável se chama **Base Faturável** (pedido do usuário, 07/10/2026), com o
-  mesmo resumo embaixo; o PDF e o texto do WhatsApp seguem com "Venda faturável VCG".
+  mesmo resumo embaixo; o PDF e o texto do WhatsApp não têm mais o bloco "Venda faturável VCG" (só "Faturável (VCG)" em Vendas, o mesmo número; resumo curto, 09/10/2026).
 - A Base Faturável de set/26 tem **60** matrículas únicas (o usuário falou em 62 e depois mandou
   "Mantém 60 mesmo", 08/10/2026): não procure o 62 nem mude a contagem por matrícula única.
 - **Ponte Base Faturável × Implantações da VCG** (pedido do usuário, 08/10/2026, "os números devem
