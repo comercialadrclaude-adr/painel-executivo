@@ -17,11 +17,12 @@ import { fileURLToPath } from "node:url";
 // registro de quais decisões foram tomadas, e mexer nela deve ser deliberado.
 
 const root = fileURLToPath(new URL("..", import.meta.url));
-const [dashboard, css, wrangler, page] = await Promise.all([
+const [dashboard, css, wrangler, page, billingTreeModel] = await Promise.all([
   readFile(`${root}/app/dashboard-client.tsx`, "utf8"),
   readFile(`${root}/app/globals.css`, "utf8"),
   readFile(`${root}/wrangler.jsonc`, "utf8"),
   readFile(`${root}/app/page.tsx`, "utf8"),
+  readFile(`${root}/lib/billing-tree.ts`, "utf8"),
 ]);
 
 const contem = (texto, ...partes) => partes.every((parte) => texto.includes(parte));
@@ -190,15 +191,39 @@ const MELHORIAS = [
         dashboard,
         "billedByInstallment",
         "installmentValue",
-        "em parcelas de 48x",
         '"Cobrança parcelada"',
       ),
   },
   {
-    area: "Faturamento",
-    nome: "Rótulos dizendo de qual mês é cada faturamento",
+    area: "Implantação",
+    nome: "Mini árvore das implantações no lugar dos três cards (Total → Serviços e VCG → Faturadas, Social, Backlog, Sem cadastro)",
+    porque:
+      "os cards Implantações, Implantação Serviços e Implantação VCG repetiam números que a soma de Serviços + VCG já mostrava, e os quatro números de cada frente ficavam em outro bloco: o usuário pediu uma árvore só (09/10/2026)",
     presente: () =>
-      contem(dashboard, "billedThisPeriodLabel", "billedOtherPeriodLabel"),
+      contem(dashboard, "data-implantation-summary-tree", "buildImplantationSummaryTree(implantationTree)"),
+  },
+  {
+    area: "Faturamento",
+    nome: "Árvore do faturamento por frente: total, neste mês e meses anteriores, cada um com o valor",
+    porque:
+      "os números dos cards de Serviços e VCG ainda confundiam pela soma (Social, Backlog e Sem cadastro misturados com o faturado): o usuário pediu uma árvore só do faturamento (09/10/2026)",
+    presente: () =>
+      contem(dashboard, "<BillingTreeView tree={model.billingTree} />", "buildBillingTree({"),
+  },
+  {
+    area: "Visual e navegação",
+    nome: "Data e hora da última atualização no cabeçalho",
+    porque:
+      "o cabeçalho só mostrava a hora; sem a data não dá para saber se a atualização é de hoje (09/10/2026)",
+    presente: () =>
+      contem(dashboard, "function dateTimeLabel(", "Atualizado em {dateTimeLabel(store.loadedAt)}"),
+  },
+  {
+    area: "Faturamento",
+    nome: "Rótulos dizendo de qual mês é cada faturamento (árvore: Neste mês e Meses anteriores)",
+    presente: () =>
+      contem(dashboard, "<BillingTreeView", "buildBillingTree({") &&
+      contem(billingTreeModel, '"Neste mês"', '"Meses anteriores"'),
   },
   {
     area: "Faturamento",

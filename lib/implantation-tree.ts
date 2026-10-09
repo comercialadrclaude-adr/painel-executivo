@@ -170,3 +170,42 @@ export function buildImplantationTree(input: ImplantationTreeInput): Implantatio
     consistent: citiesAddUp && branches.every((branch) => branch.consistent),
   };
 }
+
+// A mini árvore da aba Vendas e Implantação (pedido do usuário, 09/10/2026): o mesmo
+// modelo da árvore acima, com os rótulos dos cards que ela substitui e as quatro folhas
+// (Faturadas, Social, Backlog de faturamento e Sem cadastro) em Serviços e na VCG,
+// mesmo quando valem zero. Não calcula nada: só reordena e renomeia o que a árvore já
+// traz, então os números são os mesmos dos cards e da aba Árvore.
+export type ImplantationSummaryTree = Omit<ImplantationTree, "label"> & {
+  label: string;
+};
+
+const SUMMARY_LEAVES: { key: TreeLeaf["key"]; label: string; tone: TreeTone }[] = [
+  { key: "billed", label: "Faturadas", tone: "green" },
+  { key: "social", label: "Social", tone: "amber" },
+  { key: "backlog", label: "Backlog de faturamento", tone: "blue" },
+  { key: "withoutRegistration", label: "Sem cadastro", tone: "rose" },
+];
+
+export function buildImplantationSummaryTree(
+  tree: ImplantationTree,
+): ImplantationSummaryTree {
+  return {
+    ...tree,
+    label: "IMPLANTAÇÕES TOTAL",
+    branches: tree.branches.map((branch) => ({
+      ...branch,
+      leaves: SUMMARY_LEAVES.map(({ key, label, tone }) => {
+        const leaf = branch.leaves.find((item) => item.key === key);
+        return {
+          key,
+          label,
+          tone,
+          value: leaf?.value ?? 0,
+          cities: leaf?.cities ?? [],
+        };
+      }),
+    })),
+  };
+}
+

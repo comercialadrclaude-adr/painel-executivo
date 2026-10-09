@@ -266,10 +266,6 @@ button {
   word-break: normal;
 }
 
-.implantation-summary-metrics {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr));
-}
-
 @container (max-width: 285px) {
   .front-status-metrics {
     grid-template-columns: 1fr;

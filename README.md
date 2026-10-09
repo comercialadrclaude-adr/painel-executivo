@@ -155,11 +155,12 @@ mudou**: cada lado ganhou a abertura do que o outro conta, e as partes somam o n
   `Na Base Faturável?`, `Origem da O.S.`, `Sem cadastro: origem` e as notas mensais.
 - A coluna **Nome válido** dos Excel de implantações passou a dizer o que a coluna `Cliente` mostra:
   "Sim" também quando o nome de verdade vem do Consulta Cliente. A situação não mudou.
-- **Quadro único** na aba Implantações ("Base Faturável × Implantações da VCG", antes do "Percentual
-  faturado por frente"): as linhas são a caixinha da matrícula na Base (Faturadas, Social, Backlog) e
-  as colunas a situação dela nas Implantações da VCG do período (ou fora delas); embaixo entram as
-  implantações da VCG fora da Base, que completam cada coluna. Nos blocos Serviços e VCG, o faturado
-  aparece do maior para o menor: total do período, neste mês e de outros meses.
+- O **quadro** "Base Faturável × Implantações da VCG" saiu da tela em 09/10/2026 (pedido do usuário); a
+  conta segue no modelo e na aba Conferências. O faturado de Serviços e da VCG aparece numa **árvore
+  do faturamento** por frente (total do período → neste mês e meses anteriores, cada um com o valor), e
+  Faturadas, Social, Backlog e Sem cadastro ficam numa **mini árvore das implantações** no topo da aba
+  (IMPLANTAÇÕES TOTAL → Serviços e VCG → as quatro folhas). O cabeçalho mostra a data e a hora da
+  última atualização, e "Vendas por dia" chama a segunda linha de VCG.
 
 ## Bases reconhecidas pelas colunas
 

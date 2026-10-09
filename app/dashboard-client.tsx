@@ -79,9 +79,14 @@ import {
   NON_BUSINESS_COLORS,
   type DailyMatrixInput,
 } from "@/lib/daily-matrix";
-import { ImplantationTreeView } from "@/components/implantation-tree";
+import { BillingTreeView } from "@/components/billing-tree";
+import { ImplantationTreeView, TreeView } from "@/components/implantation-tree";
 import { TermTreeView } from "@/components/term-tree";
-import { buildImplantationTree } from "@/lib/implantation-tree";
+import { buildBillingTree } from "@/lib/billing-tree";
+import {
+  buildImplantationSummaryTree,
+  buildImplantationTree,
+} from "@/lib/implantation-tree";
 import { buildTermTree, type TermFrontInput } from "@/lib/term-tree";
 import {
   SOCIAL_PLACE_LABEL,
@@ -93,7 +98,6 @@ import {
   BILLED_PLACE_LABEL,
   WITHOUT_REGISTRATION_LABEL,
   BASE_BOXES,
-  IMPLANTATION_SITUATIONS,
   billedPlace,
   buildBaseImplantationBridge,
   monthReferenceLabel,
@@ -1359,6 +1363,14 @@ function monthStartLabel(key: string) {
 }
 function dateLabel(date: Date | null) {
   return date ? date.toLocaleDateString("pt-BR") : "—";
+}
+// A data e a hora de um instante real (a última atualização do painel): "09/10/2026 às
+// 11:17", no horário do computador. Não serve para célula de planilha, que não tem fuso.
+function dateTimeLabel(date: Date) {
+  return `${date.toLocaleDateString("pt-BR")} às ${date.toLocaleTimeString(
+    "pt-BR",
+    { hour: "2-digit", minute: "2-digit" },
+  )}`;
 }
 const CLOSED_IMPLANTATION_STORAGE_VERSION = 1;
 const CLOSED_IMPLANTATION_STORAGE_PREFIX =
@@ -4524,123 +4536,6 @@ function WithoutRegistrationOrigins({
           </span>
         </div>
       ))}
-    </div>
-  );
-}
-// O quadro único da ponte entre a Base Faturável e as Implantações da VCG (pedido do
-// usuário, 08/10/2026: "não estou vendo a conexão entre os faturáveis e as
-// implantações"). As linhas são a caixinha de cada matrícula na Base; as colunas, a
-// situação dela nas Implantações da VCG do período (ou fora delas). Embaixo, o que as
-// Implantações da VCG têm fora da Base completa cada coluna.
-function BaseImplantationBridgeTable({
-  bridge,
-  outsideBase,
-  implantations,
-  periodLabel,
-}: {
-  bridge: BaseImplantationBridge;
-  outsideBase: Record<ImplantationSituation, number>;
-  implantations: Record<ImplantationSituation, number>;
-  periodLabel: string;
-}) {
-  const sumOf = (counts: Record<ImplantationSituation, number>) =>
-    IMPLANTATION_SITUATIONS.reduce((sum, item) => sum + counts[item.key], 0);
-  const cell = "px-2.5 py-1.5 text-right tabular-nums";
-  const head = "px-2.5 py-1.5 text-right font-semibold text-slate-600";
-  return (
-    <div className="mt-5 border-t border-slate-100 pt-4" data-base-implantation-bridge>
-      <div className="mb-3">
-        <p className="text-sm font-bold text-[#0B3B66]">
-          Base Faturável × Implantações da VCG
-        </p>
-        <p className="mt-0.5 text-xs text-slate-500">
-          As mesmas matrículas lidas pelos dois lados · {periodLabel}
-        </p>
-      </div>
-      <div className="overflow-x-auto rounded-xl border border-emerald-200 bg-white/80">
-        <table className="w-full min-w-[640px] border-collapse text-xs">
-          <thead>
-            <tr className="border-b border-emerald-100 bg-emerald-50/60">
-              <th className="px-2.5 py-1.5 text-left font-semibold text-slate-600">
-                Na Base Faturável
-              </th>
-              {IMPLANTATION_SITUATIONS.map((item) => (
-                <th key={item.key} className={head}>
-                  {item.label}
-                </th>
-              ))}
-              <th className={head}>Fora das implantações da VCG</th>
-              <th className={head}>Total</th>
-            </tr>
-          </thead>
-          <tbody>
-            {BASE_BOXES.map((box) => (
-              <tr
-                key={box.key}
-                className="border-b border-slate-100"
-                data-bridge-row={box.key}
-              >
-                <td className="px-2.5 py-1.5 text-left text-slate-700">
-                  {box.label}
-                </td>
-                {IMPLANTATION_SITUATIONS.map((item) => (
-                  <td key={item.key} className={cell}>
-                    {brNumber(bridge.rows[box.key][item.key])}
-                  </td>
-                ))}
-                <td className={cell}>{brNumber(bridge.rows[box.key].outside)}</td>
-                <td className={`${cell} font-semibold`}>
-                  {brNumber(bridge.rows[box.key].total)}
-                </td>
-              </tr>
-            ))}
-            <tr
-              className="border-b border-slate-200 bg-slate-50 font-semibold"
-              data-bridge-row="baseTotal"
-            >
-              <td className="px-2.5 py-1.5 text-left text-slate-800">
-                Total da Base
-              </td>
-              {IMPLANTATION_SITUATIONS.map((item) => (
-                <td key={item.key} className={cell}>
-                  {brNumber(bridge.baseTotal[item.key])}
-                </td>
-              ))}
-              <td className={cell}>{brNumber(bridge.baseTotal.outside)}</td>
-              <td className={cell}>{brNumber(bridge.baseTotal.total)}</td>
-            </tr>
-            <tr className="border-b border-slate-100" data-bridge-row="outsideBase">
-              <td className="px-2.5 py-1.5 text-left text-slate-700">
-                Implantações da VCG fora da Base
-              </td>
-              {IMPLANTATION_SITUATIONS.map((item) => (
-                <td key={item.key} className={cell}>
-                  {brNumber(outsideBase[item.key])}
-                </td>
-              ))}
-              <td className={`${cell} text-slate-400`}>—</td>
-              <td className={`${cell} font-semibold`}>
-                {brNumber(sumOf(outsideBase))}
-              </td>
-            </tr>
-            <tr
-              className="bg-emerald-50/60 font-semibold"
-              data-bridge-row="implantations"
-            >
-              <td className="px-2.5 py-1.5 text-left text-emerald-900">
-                Implantações da VCG
-              </td>
-              {IMPLANTATION_SITUATIONS.map((item) => (
-                <td key={item.key} className={cell}>
-                  {brNumber(implantations[item.key])}
-                </td>
-              ))}
-              <td className={`${cell} text-slate-400`}>—</td>
-              <td className={cell}>{brNumber(sumOf(implantations))}</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
     </div>
   );
 }
@@ -7905,6 +7800,24 @@ export default function DashboardClient() {
       socialCharged: realizedBillingVcg.charged - realizedBillingVcg.billed,
       others: billingFromOtherMonthsVcg.connections,
     };
+    // As árvores da aba Vendas e Implantação: a mini árvore das implantações (os
+    // mesmos números da árvore da aba Árvore, com as quatro folhas de sempre) e a do
+    // faturamento de cada frente (total = neste mês + meses anteriores).
+    const implantationSummaryTree =
+      buildImplantationSummaryTree(implantationTree);
+    const billingTree = buildBillingTree({
+      services: {
+        total: billedInPeriodServices,
+        thisMonth: billedThisMonthServices,
+        otherMonths: billingFromOtherMonthsServices,
+      },
+      vcg: {
+        total: billedInPeriodVcg,
+        thisMonth: billedThisMonthVcg,
+        otherMonths: billingFromOtherMonthsVcg,
+      },
+      allMonths: month === "all",
+    });
     // E a conta que fecha a linha do mês dessa tabela com as Faturadas.
     const billedReconciliationServices = reconcileBilledWithPeriod(
       billingCohortEntries,
@@ -9429,7 +9342,7 @@ export default function DashboardClient() {
     const dailyCharts = {
       sales: dailyChart(
         "Comercial",
-        "Faturável",
+        "VCG",
         salesDailyProduction,
         dailyGoals.venda,
         goalReferenceTotals.venda,
@@ -9586,6 +9499,8 @@ export default function DashboardClient() {
       serviceAvulsoIgnoredRows,
       serviceAvulsoSelectedRows: serviceAvulsoRows.length,
       implantationTree,
+      implantationSummaryTree,
+      billingTree,
       implantationDuplicates,
       faturablesWithDesdobro,
       billedInPeriodServices,
@@ -9851,26 +9766,6 @@ export default function DashboardClient() {
   }, [model]);
   const periodLabel =
     month === "all" ? "todos os meses" : monthLabel(month);
-  // "Faturadas" e "Valor" nos blocos de frente sempre foram a coorte do mês
-  // selecionado, mas o rótulo não dizia — ao lado da linha de outros meses,
-  // ficava ambíguo qual das duas era qual. Em "todos os meses" não existe um
-  // mês de referência único, então a comparação se dá contra a referência de
-  // cada cobrança.
-  const billedThisPeriodLabel =
-    month === "all"
-      ? "Faturado · implantação no mês da própria cobrança"
-      : `Faturado · implantações de ${periodLabel}`;
-  const billedOtherPeriodLabel =
-    month === "all"
-      ? "Faturado · implantação em mês anterior ao da cobrança"
-      : "Faturado · implantações de outros meses";
-  // O total faturado da frente no período: as implantações do mês mais as de
-  // meses anteriores cuja cobrança saiu agora (o total da coluna da tabela por
-  // mês de implantação).
-  const billedTotalPeriodLabel =
-    month === "all"
-      ? "Faturado · total de todas as referências carregadas"
-      : `Faturado · total de ${periodLabel}, com as implantações de outros meses`;
   const activeTabLabel =
     {
       resumo: "Resumo executivo",
@@ -11577,21 +11472,17 @@ export default function DashboardClient() {
           <div className="grid w-full min-w-0 grid-cols-1 gap-2 sm:grid-cols-2 xl:flex xl:w-auto xl:flex-wrap xl:items-center">
             <div className="mr-2 min-w-0 text-xs text-white/60">
               {store.loadedAt ? (
-                <p>
-                  Atualizado às{" "}
-                  {store.loadedAt.toLocaleTimeString("pt-BR", {
-                    hour: "2-digit",
-                    minute: "2-digit",
-                  })}
+                <p data-last-update>
+                  Atualizado em {dateTimeLabel(store.loadedAt)}
                 </p>
               ) : null}
               {lastSharedUpdate ? (
-                <p className="max-w-[300px] truncate text-[11px] text-white/55">
-                  Última atualização compartilhada às{" "}
-                  {new Date(lastSharedUpdate.updatedAt).toLocaleTimeString(
-                    "pt-BR",
-                    { hour: "2-digit", minute: "2-digit" },
-                  )}
+                <p
+                  className="max-w-[300px] truncate text-[11px] text-white/55"
+                  data-last-shared-update
+                >
+                  Última atualização compartilhada em{" "}
+                  {dateTimeLabel(new Date(lastSharedUpdate.updatedAt))}
                 </p>
               ) : null}
               <p className="max-w-[280px] truncate text-[11px] text-white/45">
@@ -12699,7 +12590,7 @@ export default function DashboardClient() {
               </div>
               <Panel
                 title="Vendas por dia"
-                subtitle="Venda Comercial + Faturável realizada em cada dia · meta diária de cada frente (meta do mês ÷ dias úteis)"
+                subtitle="Venda Comercial + VCG realizada em cada dia · meta diária de cada frente (meta do mês ÷ dias úteis)"
               >
                 <DailyGoalMatrix chart={model.dailyCharts.sales} />
               </Panel>
@@ -12799,26 +12690,23 @@ export default function DashboardClient() {
                   ) : null}
                 </div>
               <div className="dashboard-kpi-grid-quad grid gap-3">
-                <KpiCard
-                  label="Implantações"
-                  value={brNumber(model.implantationTotal)}
-                  icon={Building2}
-                  tone="green"
-                />
-                <KpiCard
-                  label="Implantação Serviços"
-                  value={brNumber(model.implServices)}
-                  icon={Building2}
-                  tone="green"
-                  surface="services"
-                />
-                <KpiCard
-                  label="Implantação VCG"
-                  value={brNumber(model.implVcg)}
-                  icon={Gauge}
-                  tone="green"
-                  surface="vcg"
-                />
+                <div
+                  className="col-span-full min-w-0 rounded-2xl border border-emerald-200 bg-white p-4 shadow-sm"
+                  data-implantation-summary-tree
+                >
+                  <TreeView
+                    tree={model.implantationSummaryTree}
+                    ariaLabel="Mini árvore das implantações"
+                    noCitiesText="Nenhuma implantação por cidade."
+                    idPrefix="resumo-"
+                  />
+                  {model.implantationSummaryTree.consistent ? null : (
+                    <p className="mt-3 text-xs font-medium text-red-700">
+                      Atenção: as situações não fecham com o total de implantações.
+                      Avise quem mantém o painel.
+                    </p>
+                  )}
+                </div>
                 <KpiCard
                   label="Faturadas"
                   value={brNumber(model.realizedBilled)}
@@ -12967,7 +12855,7 @@ export default function DashboardClient() {
                 <Panel
                   step="O que foi implantado"
                   title="Situação das implantações finalizadas"
-                  subtitle={`Implantações finalizadas em ${periodLabel} · cruzamento pela matrícula e pela frente. Os cards no topo da aba já abrem a contagem em Serviços e VCG — aqui entra o dinheiro de cada frente: valores, parcelas de 48x e o que foi cobrado de implantações de outros meses.`}
+                  subtitle={`Implantações finalizadas em ${periodLabel} · cruzamento pela matrícula e pela frente. A árvore no topo da aba traz a contagem em Serviços e VCG — aqui entra só o faturamento de cada frente: neste mês e em meses anteriores, com o valor.`}
                 >
                   <div className="min-w-0 rounded-2xl border border-sky-200 bg-gradient-to-br from-[#EAF2F8] to-white p-4 shadow-sm">
                     <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -13001,152 +12889,23 @@ export default function DashboardClient() {
                       </p>
                     </div>
                   </div>
-                  <div className="mt-4 grid gap-3 md:grid-cols-2">
-                    <div className="min-w-0 rounded-2xl border border-sky-200 bg-gradient-to-br from-sky-50/80 to-white p-4 shadow-sm">
-                      <p className="text-xs font-bold uppercase text-[#0B3B66]">
-                        Serviços
-                      </p>
-                      <div className="implantation-summary-metrics mt-3 grid gap-3 text-sm">
-                        <span>
-                          <strong className="block text-lg">
-                            {brNumber(model.realizedBillingServices.billed)}
-                          </strong>
-                          Faturadas
-                          {model.realizedBillingServices.billedByInstallment
-                            ? ` · ${brNumber(model.realizedBillingServices.billedByInstallment)} em parcela`
-                            : ""}
-                        </span>
-                        <span>
-                          <strong className="block text-lg">
-                            {brNumber(model.realizedBillingServices.social)}
-                          </strong>
-                          Social
-                        </span>
-                        <span>
-                          <strong className="block text-lg">
-                            {brNumber(model.realizedBillingServices.backlog)}
-                          </strong>
-                          Backlog de faturamento
-                        </span>
-                        <span>
-                          <strong className="block text-lg">
-                            {brNumber(
-                              model.realizedBillingServices.withoutRegistration,
-                            )}
-                          </strong>
-                          Sem cadastro
-                        </span>
-                        <span
-                          className="col-span-full min-w-0 border-t border-sky-100 pt-3"
-                          data-billed-total="services"
-                        >
-                          <strong className="block max-w-full break-words text-base leading-tight tabular-nums sm:text-lg">
-                            {brNumber(model.billedInPeriodServices.connections)}
-                            {" · "}
-                            {brCurrency(model.billedInPeriodServices.value)}
-                          </strong>
-                          {billedTotalPeriodLabel}
-                        </span>
-                        <span className="col-span-full min-w-0 border-t border-sky-100 pt-3">
-                          <strong className="block max-w-full break-words text-base leading-tight tabular-nums sm:text-lg">
-                            {brNumber(model.billedThisMonthServices.connections)}
-                            {" · "}
-                            {brCurrency(model.billedThisMonthServices.value)}
-                          </strong>
-                          {billedThisPeriodLabel}
-                          {model.billedThisMonthServices.installmentValue
-                            ? ` · ${brCurrency(model.billedThisMonthServices.installmentValue)} em parcelas de 48x`
-                            : ""}
-                        </span>
-                        <span className="col-span-full min-w-0 border-t border-sky-100 pt-3">
-                          <strong className="block max-w-full break-words text-base leading-tight tabular-nums sm:text-lg">
-                            {brNumber(model.billingFromOtherMonthsServices.connections)}
-                            {" · "}
-                            {brCurrency(model.billingFromOtherMonthsServices.value)}
-                          </strong>
-                          {billedOtherPeriodLabel}
-                          {model.billingFromOtherMonthsServices.installments
-                            ? ` · ${brNumber(model.billingFromOtherMonthsServices.installments)} parcela(s)`
-                            : ""}
-                        </span>
-                      </div>
-                    </div>
-                    <div className="min-w-0 rounded-2xl border border-emerald-200 bg-gradient-to-br from-emerald-50/80 to-white p-4 shadow-sm">
-                      <p className="text-xs font-bold uppercase text-emerald-800">
-                        VCG
-                      </p>
-                      <div className="implantation-summary-metrics mt-3 grid gap-3 text-sm">
-                        <span>
-                          <strong className="block text-lg">
-                            {brNumber(model.realizedBillingVcg.billed)}
-                          </strong>
-                          Faturadas
-                          {model.realizedBillingVcg.billedByInstallment
-                            ? ` · ${brNumber(model.realizedBillingVcg.billedByInstallment)} em parcela`
-                            : ""}
-                        </span>
-                        <span>
-                          <strong className="block text-lg">
-                            {brNumber(model.realizedBillingVcg.social)}
-                          </strong>
-                          Social
-                        </span>
-                        <span>
-                          <strong className="block text-lg">
-                            {brNumber(model.realizedBillingVcg.backlog)}
-                          </strong>
-                          Backlog de faturamento
-                        </span>
-                        <span>
-                          <strong className="block text-lg">
-                            {brNumber(
-                              model.realizedBillingVcg.withoutRegistration,
-                            )}
-                          </strong>
-                          Sem cadastro
-                        </span>
-                        <span
-                          className="col-span-full min-w-0 border-t border-emerald-100 pt-3"
-                          data-billed-total="vcg"
-                        >
-                          <strong className="block max-w-full break-words text-base leading-tight tabular-nums sm:text-lg">
-                            {brNumber(model.billedInPeriodVcg.connections)}
-                            {" · "}
-                            {brCurrency(model.billedInPeriodVcg.value)}
-                          </strong>
-                          {billedTotalPeriodLabel}
-                        </span>
-                        <span className="col-span-full min-w-0 border-t border-emerald-100 pt-3">
-                          <strong className="block max-w-full break-words text-base leading-tight tabular-nums sm:text-lg">
-                            {brNumber(model.billedThisMonthVcg.connections)}
-                            {" · "}
-                            {brCurrency(model.billedThisMonthVcg.value)}
-                          </strong>
-                          {billedThisPeriodLabel}
-                          {model.billedThisMonthVcg.installmentValue
-                            ? ` · ${brCurrency(model.billedThisMonthVcg.installmentValue)} em parcelas de 48x`
-                            : ""}
-                        </span>
-                        <span className="col-span-full min-w-0 border-t border-emerald-100 pt-3">
-                          <strong className="block max-w-full break-words text-base leading-tight tabular-nums sm:text-lg">
-                            {brNumber(model.billingFromOtherMonthsVcg.connections)}
-                            {" · "}
-                            {brCurrency(model.billingFromOtherMonthsVcg.value)}
-                          </strong>
-                          {billedOtherPeriodLabel}
-                          {model.billingFromOtherMonthsVcg.installments
-                            ? ` · ${brNumber(model.billingFromOtherMonthsVcg.installments)} parcela(s)`
-                            : ""}
-                        </span>
-                      </div>
-                    </div>
+                  <div className="mt-4" data-billing-trees-section>
+                    <BillingTreeView tree={model.billingTree} />
+                    <p
+                      className={`mt-4 text-xs font-medium ${
+                        model.billingTree.consistent
+                          ? "text-emerald-700"
+                          : "text-red-700"
+                      }`}
+                      data-billing-tree-check
+                    >
+                      {model.billingTree.consistent
+                        ? month === "all"
+                          ? "Em todos os meses uma matrícula pode ter cobrança no próprio mês e em outro, por isso as partes não precisam somar o total."
+                          : "Neste mês + meses anteriores = total faturado de cada frente, em quantidade e em valor."
+                        : "Atenção: neste mês + meses anteriores não fecham com o total faturado. Avise quem mantém o painel."}
+                    </p>
                   </div>
-                  <BaseImplantationBridgeTable
-                    bridge={model.baseImplantationBridge}
-                    outsideBase={model.vcgOutsideBase}
-                    implantations={model.realizedBillingVcg}
-                    periodLabel={periodLabel}
-                  />
                   <div className="mt-5 border-t border-slate-100 pt-4">
                     <div className="mb-3">
                       <p className="text-sm font-bold text-[#0B3B66]">

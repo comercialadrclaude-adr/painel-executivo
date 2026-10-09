@@ -116,9 +116,12 @@ Antes de alterar qualquer cálculo:
   Projeto VCG aguardando tratativa (Observação "FAVOR EXECUTAR IMPLANTAÇÃO - CLIENTE ACEITA") → Outras
   (`lib/base-implantation-bridge.ts`, `PARSER_VERSION` 23). A coluna "Nome válido" dos Excel diz o que a
   coluna "Cliente" mostra (inclui o nome vindo do Consulta Cliente).
-  Quadro único na aba Implantações (Base Faturável × Implantações da VCG: linhas = caixinha na Base,
-  colunas = situação nas Implantações da VCG ou fora delas). Blocos de faturado de Serviços e VCG:
-  total do período → neste mês → de outros meses (do maior para o menor, pedido de 08/10/2026).
+  O quadro "Base Faturável × Implantações da VCG" **saiu da tela** (09/10/2026; o modelo e a
+  Conferências ficam). Aba Vendas e Implantação (09/10/2026): uma **mini árvore das implantações**
+  (IMPLANTAÇÕES TOTAL → Serviços e VCG → Faturadas, Social, Backlog de faturamento, Sem cadastro) no
+  lugar dos três cards, e uma **árvore do faturamento** por frente (total → neste mês e meses
+  anteriores, com o valor; só faturamento, sem Social/Backlog/Sem cadastro). O cabeçalho mostra data e
+  hora da última atualização; "Vendas por dia" chama a segunda linha de VCG.
 - Pelo VCG, quem implanta é só a equipe RIOVCGEXTIN. Outras equipes com nome de
   VCG não implantam e suas Ligações de Água não contam em nenhuma frente.
 - A mesma atividade em mais de um arquivo vale pelo arquivo modificado por último.

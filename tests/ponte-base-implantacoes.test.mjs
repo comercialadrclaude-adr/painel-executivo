@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import vm from "node:vm";
@@ -393,36 +394,27 @@ test("reads each matrícula of the Base by its box and by its situation in the V
   ]);
 });
 
-test("the Implantações tab shows the Base × VCG table and the Conferências checks it", () => {
-  assert.match(
-    dashboard,
-    /<BaseImplantationBridgeTable\s+bridge=\{model\.baseImplantationBridge\}\s+outsideBase=\{model\.vcgOutsideBase\}\s+implantations=\{model\.realizedBillingVcg\}/,
-  );
-  // O quadro fica na aba Implantações, antes do percentual por frente.
-  assert.ok(
-    dashboard.indexOf("<BaseImplantationBridgeTable") < dashboard.indexOf("Percentual faturado por frente"),
-  );
+test("the Implantações tab no longer shows the Base × VCG table, but the Conferências still checks it", () => {
+  // Pedido do usuário (09/10/2026): "O card do terceiro print pode remover do painel".
+  assert.ok(!dashboard.includes("<BaseImplantationBridgeTable"));
+  assert.ok(!dashboard.includes("function BaseImplantationBridgeTable"));
+  assert.ok(!dashboard.includes("data-base-implantation-bridge"));
+  // A conta segue no modelo e na aba Conferências: a ponte não perdeu nenhuma verificação.
   assert.ok(dashboard.includes('indicator: "Ponte: Base Faturável por situação nas Implantações da VCG"'));
-  // O quadro usa as mesmas matrículas e a mesma Base do card (vcgSalesItems), sem número novo.
+  // A conta usa as mesmas matrículas e a mesma Base do card (vcgSalesItems), sem número novo.
   assert.match(dashboard, /buildBaseImplantationBridge\(\s*vcgSalesItems\.map\(/);
 });
 
-test("the three billed blocks of each front go from the biggest to the smallest: total, this month, other months", () => {
-  const totalServicos = dashboard.indexOf('data-billed-total="services"');
-  const totalVcg = dashboard.indexOf('data-billed-total="vcg"');
-  const neste = [...dashboard.matchAll(/\{billedThisPeriodLabel\}/g)].map((m) => m.index);
-  const outros = [...dashboard.matchAll(/\{billedOtherPeriodLabel\}/g)].map((m) => m.index);
-  assert.equal(neste.length, 2);
-  assert.equal(outros.length, 2);
-  // Serviços e depois VCG, cada um com o total primeiro.
-  assert.ok(totalServicos > 0 && totalServicos < neste[0], "Serviços: o total vem antes do mês");
-  assert.ok(neste[0] < outros[0], "Serviços: o mês vem antes dos outros meses");
-  assert.ok(outros[0] < totalVcg, "VCG começa depois dos três blocos de Serviços");
-  assert.ok(totalVcg < neste[1], "VCG: o total vem antes do mês");
-  assert.ok(neste[1] < outros[1], "VCG: o mês vem antes dos outros meses");
-  // Os números continuam os mesmos: só a ordem mudou.
-  assert.match(dashboard, /model\.billedInPeriodServices\.connections/);
-  assert.match(dashboard, /model\.billingFromOtherMonthsVcg\.connections/);
+test("the billing tree of each front goes from the biggest to the smallest: total, this month, other months", () => {
+  const modelo = readFileSync(new URL("../lib/billing-tree.ts", import.meta.url), "utf8");
+  const tela = readFileSync(new URL("../components/billing-tree.tsx", import.meta.url), "utf8");
+  // Serviços e depois VCG, cada um com o total primeiro (nó da esquerda) e depois as duas partes.
+  assert.ok(modelo.indexOf('key: "services"') < modelo.indexOf('key: "vcg"'));
+  assert.ok(modelo.indexOf('key: "thisMonth"') < modelo.indexOf('key: "otherMonths"'));
+  assert.ok(tela.indexOf("data-billed-total") < tela.indexOf("front.branches.map"));
+  // Os números continuam os mesmos: só o desenho mudou.
+  assert.match(dashboard, /total: billedInPeriodServices,/);
+  assert.match(dashboard, /otherMonths: billingFromOtherMonthsVcg,/);
 });
 
 // Pedido do usuário (08/10/2026), vendo out/26: "Essa conta não fecha!" — total 20 · R$ 7.208,67,
@@ -433,15 +425,9 @@ const entrada = (connection, value, front, fromOtherMonth) => ({ connection, val
 const parcela = (valor) => valor < 100;
 
 test("the billed-in-the-month line comes from the same base as the total and the other months", () => {
-  for (const frente of ["Services", "Vcg"]) {
-    assert.match(
-      dashboard,
-      new RegExp(
-        `\\{brNumber\\(model\\.billedThisMonth${frente}\\.connections\\)\\}\\s*\\{" · "\\}\\s*\\{brCurrency\\(model\\.billedThisMonth${frente}\\.value\\)\\}`,
-      ),
-      frente,
-    );
-  }
+  // A parte "Neste mês" de cada frente da árvore do faturamento (quantidade e valor).
+  for (const frente of ["Services", "Vcg"])
+    assert.match(dashboard, new RegExp(`thisMonth: billedThisMonth${frente},`), frente);
   assert.match(dashboard, /billedThisMonthFrom\(\s*billingCohortEntries,\s*"Serviços",/);
   assert.match(dashboard, /billedThisMonthFrom\(\s*billingCohortEntries,\s*"VCG",/);
   // A linha antiga (implantações já faturadas até o mês) saiu: não há mais `billedValue`.

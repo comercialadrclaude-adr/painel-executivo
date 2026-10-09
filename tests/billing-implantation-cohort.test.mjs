@@ -183,43 +183,25 @@ test("reports what each front billed from other months", () => {
   assert.match(source, /const billingFromOtherMonthsServices = otherMonthsFrontMetrics\("Serviços"\)/);
   assert.match(source, /const billingFromOtherMonthsVcg = otherMonthsFrontMetrics\("VCG"\)/);
 
-  // A linha aparece nos dois blocos do painel de situação, sem substituir o
-  // contador "Faturadas", que segue sendo a coorte do próprio mês.
-  assert.match(source, /model\.billingFromOtherMonthsServices\.connections/);
-  assert.match(source, /model\.billingFromOtherMonthsVcg\.connections/);
-  assert.match(source, /brNumber\(model\.realizedBillingVcg\.billed\)/);
+  // A árvore do faturamento de cada frente mostra "Meses anteriores" com esses números, sem
+  // substituir o card "Faturadas", que segue sendo a coorte do próprio mês.
+  assert.match(source, /otherMonths: billingFromOtherMonthsServices,/);
+  assert.match(source, /otherMonths: billingFromOtherMonthsVcg,/);
+  assert.match(source, /label="Faturadas"\s+value=\{brNumber\(model\.realizedBilled\)\}/);
 });
 
-test("says in the legend which billing belongs to the selected period", () => {
-  // Os dois valores ficam um embaixo do outro no mesmo bloco; sem rótulo
-  // explícito não dá para saber qual é a coorte do mês e qual é a anterior.
-  assert.match(
-    source,
-    /billedThisPeriodLabel =[\s\S]*?`Faturado · implantações de \$\{periodLabel\}`/,
-  );
-  assert.match(
-    source,
-    /billedOtherPeriodLabel =[\s\S]*?"Faturado · implantações de outros meses"/,
-  );
-  // Em "todos os meses" não existe um mês único de referência: a comparação
-  // passa a ser contra a referência de cada cobrança.
-  assert.match(source, /"Faturado · implantação no mês da própria cobrança"/);
-  assert.match(
-    source,
-    /"Faturado · implantação em mês anterior ao da cobrança"/,
-  );
-
-  // Cada rótulo é usado uma vez por frente.
-  assert.equal(source.match(/\{billedThisPeriodLabel\}/g)?.length, 2);
-  assert.equal(source.match(/\{billedOtherPeriodLabel\}/g)?.length, 2);
-  assert.doesNotMatch(source, /^\s*Valor$/m);
-
-  // E a nota do painel diz que os quatro contadores são só a coorte do mês.
-  assert.match(
-    source,
-    /<strong>Faturadas<\/strong> e o valor logo abaixo contam/,
-  );
-  assert.match(source, /não\s*\n?\s*entra nesses quatro contadores/);
+test("says in the tree which billing belongs to the selected period", async () => {
+  // Os dois valores ficam um embaixo do outro; sem rótulo explícito não dá para saber qual é a
+  // coorte do mês e qual é a anterior. A árvore do faturamento diz "Neste mês" e "Meses anteriores".
+  const tree = await readFile(new URL("../lib/billing-tree.ts", import.meta.url), "utf8");
+  assert.match(tree, /input\.allMonths \? "No mês da própria cobrança" : "Neste mês"/);
+  assert.match(tree, /"Meses anteriores"/);
+  // Em "todos os meses" não existe um mês único de referência: a comparação passa a ser contra a
+  // referência de cada cobrança.
+  assert.match(tree, /"Em mês anterior ao da cobrança"/);
+  // A tela usa a árvore, uma por frente, e os rótulos antigos de linha saíram.
+  assert.match(source, /<BillingTreeView tree=\{model\.billingTree\} \/>/);
+  assert.doesNotMatch(source, /billedThisPeriodLabel|billedOtherPeriodLabel|billedTotalPeriodLabel/);
 });
 
 test("counts an installment as billed, but never as a full charge", () => {
@@ -247,9 +229,8 @@ test("counts an installment as billed, but never as a full charge", () => {
     /installmentValue: records\.reduce\([\s\S]*?isServiceAvulsoInstallment\(record\.value\)/,
   );
 
-  // E aparece nos dois blocos de frente e no Excel.
-  assert.equal(source.match(/\.billedByInstallment\s*\n?\s*\?/g)?.length, 2);
-  assert.equal(source.match(/em parcelas de 48x/g)?.length, 2);
+  // E aparece no Excel (a árvore do faturamento da tela só traz o total, neste mês e meses
+  // anteriores, com o valor: pedido do usuário, 09/10/2026).
   assert.match(source, /"Cobrança parcelada":/);
 });
 

@@ -42,6 +42,25 @@ sai da máquina. O site fica hospedado na Cloudflare Workers.
   **prévia feita com a planilha exportada não é a tela do usuário** (os números diferem:
   o Social vem do Consulta Cliente, que a planilha não traz). A tentativa só das
   faturáveis ficou no PR #95 (fechado, não mesclado, `claude/beautiful-wozniak-pbzwxd`).
+- **Aba "Vendas e Implantação"** (pedido do usuário, 09/10/2026, sobre os prints de out/26):
+  - **Mini árvore das implantações** no lugar dos três cards "Implantações", "Implantação Serviços"
+    e "Implantação VCG": **IMPLANTAÇÕES TOTAL → Serviços e VCG → Faturadas, Social, Backlog de
+    faturamento e Sem cadastro** (as quatro folhas sempre, mesmo em zero). É a mesma árvore da aba
+    Árvore, só com os rótulos dos cards (`buildImplantationSummaryTree`, `lib/implantation-tree.ts`;
+    desenha com `TreeView`), então os números são os dos cards. Os cards Faturadas, Social, Backlog e
+    Clientes sem cadastro (com Excel) continuam logo abaixo.
+  - **Árvore do faturamento**, uma por frente, no lugar dos dois cards Serviços e VCG de "Situação das
+    implantações finalizadas": **Total faturada Serviços 17 (R$ 21.855,66) → Neste mês 12 → Valor
+    R$ 17.262,72 / Meses anteriores 5 → Valor R$ 4.592,94** (`lib/billing-tree.ts` monta,
+    `components/billing-tree.tsx` desenha). **Só faturamento**: Social, Backlog e Sem cadastro foram
+    para a mini árvore, e as notas "em parcelas de 48x" e "N parcela(s)" saíram da tela (seguem no
+    Excel). Num mês, neste mês + meses anteriores = total, em quantidade e em valor, e a árvore
+    diz quando não fecha; em "todos os meses" a soma não vale (os rótulos viram "No mês da própria
+    cobrança" e "Em mês anterior ao da cobrança").
+  - O cabeçalho mostra **data e hora** da última atualização ("Atualizado em 09/10/2026 às 11:17" e
+    "Última atualização compartilhada em …", `dateTimeLabel`), não só a hora.
+  - Em **Vendas por dia** a segunda linha chama **VCG**, não "Faturável" (o PDF lê o mesmo modelo,
+    `dailyCharts.sales`; o bloco Resultado e o resumo seguem "Faturável (VCG)").
 - **Aba "Árvore"** (o nome é só esse: ela tem a das implantações e a dos termos; pedido do
   usuário em 06/10/2026): a árvore das implantações é LNA → Serviços/VCG → situações, com os
   números reais do painel (`lib/implantation-tree.ts` monta, e
@@ -239,10 +258,12 @@ sai da máquina. O site fica hospedado na Cloudflare Workers.
   uma conclusão errada que já tive**: CORTE PEDIDO/CORTADA não prova faturamento (a VCG deixa o
   ramal cortado por procedimento). (d) A coluna **Nome válido** dos Excel de implantações passou a
   dizer o que a coluna "Cliente" mostra (inclui o nome do Consulta Cliente); a situação não mudou.
-  (e) **Quadro único "Base Faturável × Implantações da VCG"** (aba Implantações, dentro de "Situação
-  das implantações finalizadas", antes do "Percentual faturado por frente"; pedido do usuário,
-  08/10/2026: "não estou vendo a conexão entre os faturáveis e as implantações" — as notas dos
-  cards (a, b, c) ficavam espalhadas): as **linhas** são a caixinha de cada matrícula na Base
+  (e) **Quadro único "Base Faturável × Implantações da VCG"** (**saiu da tela em 09/10/2026**,
+  pedido do usuário: "O card do terceiro print pode remover do painel"; o modelo
+  `buildBaseImplantationBridge` e a verificação da aba Conferências continuam). Era assim (aba
+  Implantações, antes do "Percentual faturado por frente"; pedido do usuário, 08/10/2026: "não estou
+  vendo a conexão entre os faturáveis e as implantações" — as notas dos cards (a, b, c) ficavam
+  espalhadas): as **linhas** são a caixinha de cada matrícula na Base
   (Faturadas, Social, Backlog; a mesma Base do card, `vcgSalesItems`) e as **colunas** a situação
   dela nas Implantações da VCG do período (Faturadas, Social, Backlog, Sem cadastro) ou "Fora das
   implantações da VCG"; embaixo, "Implantações da VCG fora da Base" e "Implantações da VCG" (o que

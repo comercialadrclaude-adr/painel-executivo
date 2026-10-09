@@ -187,7 +187,7 @@ test("shows quantity and value billed from implantations of other months", async
   // linha por frente, e o card com detalhe deixava a segunda faixa da aba
   // 28% mais alta que a primeira. Os dois lugares que restaram precisam
   // continuar existindo.
-  assert.match(dashboard, /billedOtherPeriodLabel/);
+  assert.match(dashboard, /<BillingTreeView tree=\{model\.billingTree\} \/>/);
   assert.match(dashboard, /model\.billingByImplantationMonth\.map/);
   assert.doesNotMatch(dashboard, /detail=\{[\s\S]{0,200}Implantações de outros meses/);
 });

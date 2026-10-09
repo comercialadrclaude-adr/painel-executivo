@@ -42,8 +42,8 @@ const TreeScope = createContext({
   noCitiesText: "Nenhuma implantação por cidade.",
 });
 
-const count = (value: number) => Math.round(value).toLocaleString("pt-BR");
-const TONES: Record<TreeTone, { dot: string; value: string }> = {
+export const count = (value: number) => Math.round(value).toLocaleString("pt-BR");
+export const TONES: Record<TreeTone, { dot: string; value: string }> = {
   green: { dot: "bg-emerald-500", value: "text-emerald-700" },
   amber: { dot: "bg-amber-500", value: "text-amber-700" },
   blue: { dot: "bg-[#2F75B5]", value: "text-[#0B3B66]" },
@@ -51,7 +51,7 @@ const TONES: Record<TreeTone, { dot: string; value: string }> = {
   rose: { dot: "bg-rose-500", value: "text-rose-700" },
 };
 
-const BRANCH_STYLES = {
+export const BRANCH_STYLES = {
   services: {
     box: "border-sky-200 bg-gradient-to-br from-sky-50 to-white",
     title: "text-[#0B3B66]",
@@ -73,7 +73,7 @@ type NodeControl = {
 };
 
 // O traço que liga uma coluna à outra; some em tela estreita.
-function Link({ className = "" }: { className?: string }) {
+export function Link({ className = "" }: { className?: string }) {
   return (
     <span
       aria-hidden="true"

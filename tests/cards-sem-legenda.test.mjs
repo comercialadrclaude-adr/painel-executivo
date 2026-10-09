@@ -39,12 +39,8 @@ test("Vendas, Implantação e Termos: os cards citados ficam sem legenda", () =>
     assert.doesNotMatch(card(vendas, label), /\bnote=/, `Vendas: ${label}`);
 
   const implantacao = trecho('id="implantation-section-title"', 'label="Social"');
-  for (const label of [
-    "Implantações",
-    "Implantação Serviços",
-    "Implantação VCG",
-    "Faturadas",
-  ])
+  // Os três cards "Implantações", "Implantação Serviços" e "Implantação VCG" viraram a mini árvore.
+  for (const label of ["Faturadas"])
     assert.doesNotMatch(card(implantacao, label), /\bnote=/, `Implantação: ${label}`);
 
   const termos = trecho('id="terms-production-title"', "<Panel");

@@ -23,7 +23,9 @@ test("combines sales and implantation while preserving separate sections", async
   assert.match(combinedTab, /id="sales-section-title"/);
   assert.match(combinedTab, /id="implantation-section-title"/);
   assert.match(combinedTab, /label="Total de vendas"/);
-  assert.match(combinedTab, /label="Implantações"/);
+  // Os cards "Implantações", "Implantação Serviços" e "Implantação VCG" viraram uma mini árvore.
+  assert.match(combinedTab, /data-implantation-summary-tree/);
+  assert.match(combinedTab, /ariaLabel="Mini árvore das implantações"/);
   assert.match(combinedTab, /label="Implantações Faturadas no Mês"/);
   assert.match(combinedTab, /Faturamento deste mês/);
 });
@@ -91,11 +93,10 @@ test("uses fluid card grids without squeezing status labels", async () => {
 
   assert.match(dashboard, /front-status-layout grid gap-3/);
   assert.match(dashboard, /front-status-metrics mt-3 grid gap-2/);
-  // A aba Implantação usa sua própria grade fluida (mesma técnica auto-fit),
-  // restaurada intencionalmente ("Restaura visuais e integra metas por
-  // frente") em paralelo à grade front-status-* usada em Termos.
-  assert.match(dashboard, /implantation-summary-metrics mt-3 grid gap-3/);
-  assert.match(css, /\.implantation-summary-metrics[\s\S]*auto-fit[\s\S]*7rem/);
+  // Os quatro números de cada frente saíram dos cards e foram para a mini árvore das implantações
+  // (pedido do usuário, 09/10/2026): a grade própria deles não existe mais.
+  assert.doesNotMatch(dashboard, /implantation-summary-metrics/);
+  assert.doesNotMatch(css, /\.implantation-summary-metrics/);
   assert.match(dashboard, /dashboard-kpi-grid/);
   assert.match(css, /\.front-status-layout[\s\S]*auto-fit[\s\S]*28rem/);
   // Duas colunas fixas: os quatro indicadores de cada frente ficam 2 em cima

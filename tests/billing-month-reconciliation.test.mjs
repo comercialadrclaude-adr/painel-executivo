@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { loadDashboardHelpers } from "./support/dashboard-helpers.mjs";
@@ -101,7 +102,10 @@ test("the total billed in the period of each front shows only the three lines, w
   // (28 = 19 + 9 na VCG; 119 = 117 + 2 em Serviços).
   assert.ok(!dashboard.includes("data-billed-breakdown"));
   assert.ok(!dashboard.includes("billedPeriodBreakdownText"));
-  assert.equal((dashboard.match(/data-billed-total=/g) ?? []).length, 2);
+  // Hoje o total de cada frente é o nó da esquerda da árvore do faturamento, sem nota cinza.
+  const arvore = readFileSync(new URL("../components/billing-tree.tsx", import.meta.url), "utf8");
+  assert.equal((arvore.match(/data-billed-total=/g) ?? []).length, 1);
+  assert.ok(!arvore.includes("data-billed-breakdown"));
 });
 
 test("shows the total billed in the period of each front and the reconciliation under the table", () => {
@@ -110,10 +114,9 @@ test("shows the total billed in the period of each front and the reconciliation 
     dashboard,
     /const billedInPeriod = \(target: "Serviços" \| "VCG"\) => \(\{\s*connections: billingByImplantationMonth\.reduce\(\s*\(sum, item\) => sum \+ \(target === "VCG" \? item\.vcg : item\.services\),/,
   );
-  assert.match(dashboard, /model\.billedInPeriodServices\.connections/);
-  assert.match(dashboard, /model\.billedInPeriodVcg\.connections/);
-  assert.equal((dashboard.match(/data-billed-total="/g) ?? []).length, 2);
-  assert.match(dashboard, /Faturado · total de \$\{periodLabel\}, com as implantações de outros meses/);
+  assert.match(dashboard, /total: billedInPeriodServices,/);
+  assert.match(dashboard, /total: billedInPeriodVcg,/);
+  assert.match(dashboard, /<BillingTreeView tree=\{model\.billingTree\} \/>/);
   // A conta que fecha a linha do mês com as Faturadas, abaixo da tabela.
   assert.match(dashboard, /data-billed-reconciliation/);
   assert.match(dashboard, /Como a linha de \{periodLabel\} fecha com as Faturadas/);

@@ -1,0 +1,93 @@
+import { BRANCH_STYLES, Link, TONES, count } from "@/components/implantation-tree";
+import type { BillingFront, BillingTree } from "@/lib/billing-tree";
+
+// A árvore do faturamento, uma por frente, no mesmo desenho das outras árvores:
+// "Total faturada" à esquerda → "Neste mês" e "Meses anteriores" no meio → o valor de
+// cada um à direita, ligados por traços. Só nomes e números, como no desenho do
+// usuário. Só mostra o que o modelo (lib/billing-tree.ts) entrega.
+
+const currency = (value: number) =>
+  value.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+
+function FrontTree({ front }: { front: BillingFront }) {
+  const style = BRANCH_STYLES[front.key];
+  return (
+    <div
+      className="flex flex-col gap-4 lg:flex-row lg:items-center lg:gap-0"
+      role="group"
+      aria-label={`Árvore do faturamento ${front.label}`}
+      data-billing-tree={front.key}
+    >
+      <div
+        className={`rounded-2xl border px-6 py-5 lg:w-56 lg:shrink-0 ${style.box}`}
+        data-billed-total={front.key}
+      >
+        <p className={`text-xs font-bold tracking-[0.12em] uppercase ${style.title}`}>
+          Total faturada {front.label}
+        </p>
+        <p className={`mt-1 text-4xl leading-tight font-bold tabular-nums ${style.title}`}>
+          {count(front.total.connections)}
+        </p>
+        <p className="mt-0.5 text-sm font-semibold text-slate-700 tabular-nums">
+          {currency(front.total.value)}
+        </p>
+      </div>
+      <Link />
+      <div className="flex min-w-0 flex-1 flex-col gap-4 border-l-2 border-slate-300 pl-4 lg:gap-5 lg:pl-0">
+        {front.branches.map((branch) => (
+          <div
+            key={branch.key}
+            className="flex min-w-0 flex-col gap-3 lg:flex-row lg:items-center lg:gap-0"
+            data-branch={branch.key}
+          >
+            <Link />
+            <div className="rounded-2xl border border-slate-200 bg-white px-5 py-3 lg:w-48 lg:shrink-0">
+              <p className="text-sm font-bold text-slate-700">{branch.label}</p>
+              <p className="text-3xl leading-tight font-bold text-[#0B3B66] tabular-nums">
+                {count(branch.connections)}
+              </p>
+            </div>
+            <Link />
+            <div
+              className={`flex min-w-0 flex-1 items-start lg:items-center ${
+                branch.connections === 0 ? "opacity-55" : ""
+              }`}
+              data-leaf={`${branch.key}:value`}
+            >
+              <div className="min-w-0 flex-1 rounded-xl border border-slate-200 bg-white px-3 py-2">
+                <div className="flex items-baseline gap-2">
+                  <span
+                    aria-hidden="true"
+                    className={`size-2 shrink-0 translate-y-[-1px] rounded-full ${TONES.green.dot}`}
+                  />
+                  <span className="min-w-0 text-sm font-medium text-slate-700">
+                    Valor
+                  </span>
+                  <span
+                    aria-hidden="true"
+                    className="min-w-3 flex-1 translate-y-[-3px] border-b border-dotted border-slate-300"
+                  />
+                  <strong
+                    className={`shrink-0 text-lg leading-none tabular-nums ${TONES.green.value}`}
+                  >
+                    {currency(branch.value)}
+                  </strong>
+                </div>
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export function BillingTreeView({ tree }: { tree: BillingTree }) {
+  return (
+    <div className="space-y-5" data-billing-trees>
+      {tree.fronts.map((front) => (
+        <FrontTree key={front.key} front={front} />
+      ))}
+    </div>
+  );
+}

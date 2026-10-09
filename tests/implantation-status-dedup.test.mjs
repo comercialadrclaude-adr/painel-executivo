@@ -43,11 +43,12 @@ test("stops repeating the implantation status totals already shown in the KPI gr
   assert.doesNotMatch(panel, /brNumber\(model\.realizedBacklog\)/);
   assert.doesNotMatch(panel, /brNumber\(model\.realizedWithoutRegistration\)/);
 
-  // O card de faturamento (valor, não contagem — não duplicado no KPI
-  // grid) e o detalhamento por Serviços/VCG continuam.
+  // O card de faturamento (valor, não contagem — não duplicado no KPI grid) e a árvore do
+  // faturamento por Serviços/VCG (neste mês e meses anteriores, com o valor) continuam.
   assert.match(panel, /brCurrency\(model\.realizedBilledValue\)/);
-  assert.match(panel, /model\.realizedBillingServices\.billed/);
-  assert.match(panel, /model\.realizedBillingVcg\.billed/);
+  assert.match(panel, /<BillingTreeView tree=\{model\.billingTree\} \/>/);
+  // As situações de cada frente ficam na mini árvore das implantações, no topo da aba.
+  assert.match(kpiGrid, /tree=\{model\.implantationSummaryTree\}/);
 });
 
 test("keeps exporting the implantation status totals to Excel", async () => {
