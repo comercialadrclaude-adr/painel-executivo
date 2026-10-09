@@ -2805,19 +2805,33 @@ function reconcileBilledWithPeriod(
     billed: billedSet.size,
   };
 }
-// O valor das Faturadas de uma frente, a linha "faturado neste mês": só as implantações que
-// contam como Faturadas (cobrança lançada e não Social), o mesmo critério da quantidade. A
-// matrícula Social que já tem cobrança conta só em Social, então o valor dela fica de fora
-// desta linha. Pedido do usuário, 08/10/2026: a conta tem de fechar, total = neste mês +
-// outros meses (28 = 19 + 9 na VCG; 119 = 117 + 2 em Serviços), com a quantidade e o valor.
-function billedValueOf(
-  records: Pick<RealizedImplantationRecord, "status" | "social" | "value">[],
+// A linha "faturado neste mês" de uma frente, da MESMA base do total e do "de outros meses":
+// as cobranças lançadas no período (billingCohortEntries) cuja implantação é do próprio mês.
+// O total do período é essa base inteira e o "de outros meses" é a parte cuja implantação é
+// de outro mês, então total = neste mês + outros meses, na quantidade e no valor, em qualquer
+// mês (pedido do usuário, 08/10/2026: "Essa conta não fecha!", em out/26; em set/26 fechava
+// porque a linha vinha de outra base, as implantações já faturadas até o mês).
+function billedThisMonthFrom(
+  entries: {
+    connection: string;
+    value: number;
+    front: "Serviços" | "VCG" | null;
+    fromOtherMonth: boolean;
+  }[],
+  target: "Serviços" | "VCG",
+  isInstallment: (value: number) => boolean,
 ) {
-  return records.reduce(
-    (sum, record) =>
-      sum + (record.status === "Faturada" && !record.social ? record.value : 0),
-    0,
+  const rows = entries.filter(
+    (item) => !item.fromOtherMonth && item.front === target,
   );
+  return {
+    connections: new Set(rows.map((item) => item.connection).filter(Boolean))
+      .size,
+    value: rows.reduce((sum, item) => sum + item.value, 0),
+    installmentValue: rows
+      .filter((item) => isInstallment(item.value))
+      .reduce((sum, item) => sum + item.value, 0),
+  };
 }
 function billedReconciliationText(rec: BilledReconciliation) {
   const n = (value: number) => value.toLocaleString("pt-BR");
@@ -7347,8 +7361,6 @@ export default function DashboardClient() {
             sum + (record.status === "Faturada" ? record.value : 0),
           0,
         ),
-        // O valor só das Faturadas (sem a Social cobrada), para a linha "neste mês".
-        billedValue: billedValueOf(records),
         // Uma implantação faturada só por parcela conta como faturada — ela
         // ESTÁ sendo cobrada, em 48x, e mandá-la de volta ao Backlog faria o
         // VCG inteiro parecer não faturado outra vez. O que ela não pode é
@@ -7683,6 +7695,17 @@ export default function DashboardClient() {
         .filter((item) => item.front === target)
         .reduce((sum, item) => sum + item.value, 0),
     });
+    // A linha "neste mês" vem da mesma base do total e do "de outros meses".
+    const billedThisMonthServices = billedThisMonthFrom(
+      billingCohortEntries,
+      "Serviços",
+      isServiceAvulsoInstallment,
+    );
+    const billedThisMonthVcg = billedThisMonthFrom(
+      billingCohortEntries,
+      "VCG",
+      isServiceAvulsoInstallment,
+    );
     const billedInPeriodServices = {
       ...billedInPeriod("Serviços"),
       billed: realizedBillingServices.billed,
@@ -9041,6 +9064,26 @@ export default function DashboardClient() {
         criterion:
           "Quadro da aba Implantações: cada matrícula da Base (Faturadas + Social + Backlog) cai numa situação das Implantações da VCG ou fora delas, e as linhas somam o card da Base",
       },
+      // O faturado do período de cada frente fecha: total = neste mês + de outros meses (só num
+      // mês; em "todos os meses" uma matrícula pode ter cobrança no próprio mês e em outro).
+      ...(["Serviços", "VCG"] as const).map((target) => {
+        const total = target === "VCG" ? billedInPeriodVcg : billedInPeriodServices,
+          thisMonth = target === "VCG" ? billedThisMonthVcg : billedThisMonthServices,
+          others =
+            target === "VCG"
+              ? billingFromOtherMonthsVcg
+              : billingFromOtherMonthsServices;
+        return {
+          indicator: `Faturado do período ${target}: total = neste mês + outros meses`,
+          displayed: total.connections,
+          recalculated:
+            month === "all"
+              ? total.connections
+              : thisMonth.connections + others.connections,
+          criterion:
+            "Aba Implantações: o total faturado do período = faturado de implantações do mês + faturado de implantações de outros meses (a mesma base de cobranças lançadas no período)",
+        };
+      }),
       {
         indicator: "Implantações VCG: Clientes sem cadastro por origem",
         displayed: realizedBillingVcg.withoutRegistration,
@@ -9346,6 +9389,8 @@ export default function DashboardClient() {
       faturablesWithDesdobro,
       billedInPeriodServices,
       billedInPeriodVcg,
+      billedThisMonthServices,
+      billedThisMonthVcg,
       billedReconciliationServices,
       billedReconciliationVcg,
       realizedBilled,
@@ -12794,13 +12839,13 @@ export default function DashboardClient() {
                         </span>
                         <span className="col-span-full min-w-0 border-t border-sky-100 pt-3">
                           <strong className="block max-w-full break-words text-base leading-tight tabular-nums sm:text-lg">
-                            {brNumber(model.realizedBillingServices.billed)}
+                            {brNumber(model.billedThisMonthServices.connections)}
                             {" · "}
-                            {brCurrency(model.realizedBillingServices.billedValue)}
+                            {brCurrency(model.billedThisMonthServices.value)}
                           </strong>
                           {billedThisPeriodLabel}
-                          {model.realizedBillingServices.installmentValue
-                            ? ` · ${brCurrency(model.realizedBillingServices.installmentValue)} em parcelas de 48x`
+                          {model.billedThisMonthServices.installmentValue
+                            ? ` · ${brCurrency(model.billedThisMonthServices.installmentValue)} em parcelas de 48x`
                             : ""}
                         </span>
                         <span className="col-span-full min-w-0 border-t border-sky-100 pt-3">
@@ -12863,13 +12908,13 @@ export default function DashboardClient() {
                         </span>
                         <span className="col-span-full min-w-0 border-t border-emerald-100 pt-3">
                           <strong className="block max-w-full break-words text-base leading-tight tabular-nums sm:text-lg">
-                            {brNumber(model.realizedBillingVcg.billed)}
+                            {brNumber(model.billedThisMonthVcg.connections)}
                             {" · "}
-                            {brCurrency(model.realizedBillingVcg.billedValue)}
+                            {brCurrency(model.billedThisMonthVcg.value)}
                           </strong>
                           {billedThisPeriodLabel}
-                          {model.realizedBillingVcg.installmentValue
-                            ? ` · ${brCurrency(model.realizedBillingVcg.installmentValue)} em parcelas de 48x`
+                          {model.billedThisMonthVcg.installmentValue
+                            ? ` · ${brCurrency(model.billedThisMonthVcg.installmentValue)} em parcelas de 48x`
                             : ""}
                         </span>
                         <span className="col-span-full min-w-0 border-t border-emerald-100 pt-3">

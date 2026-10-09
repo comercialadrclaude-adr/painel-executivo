@@ -46,7 +46,7 @@ const h = loadDashboardHelpers([
   "buildRealizedImplantationRecords",
   "countImplantationSituations",
   "implantationSituationKey",
-  "billedValueOf",
+  "billedThisMonthFrom",
 ]);
 const ler = (registro) => h.normalizedRow(registro, "a.xlsx", "s", "p", 0);
 
@@ -424,40 +424,65 @@ test("the three billed blocks of each front go from the biggest to the smallest:
   assert.match(dashboard, /model\.billingFromOtherMonthsVcg\.connections/);
 });
 
-test("the three billed lines of each front close: total = this month + other months, in count and in value", () => {
-  // Pedido do usuário (08/10/2026): "A conta não fecha. É em cima: 28, 19, 9" na VCG e
-  // "119, 117, 2" em Serviços. A linha do meio é só as Faturadas (a quantidade e o valor
-  // delas); a Social que já tem cobrança conta só em Social e não entra nessa linha.
+// Pedido do usuário (08/10/2026), vendo out/26: "Essa conta não fecha!" — total 20 · R$ 7.208,67,
+// neste mês 6 · R$ 9.722,18 e de outros meses 15 · R$ 429,85. A linha do meio vinha de outra base
+// (as implantações do mês já faturadas até o mês), enquanto o total e o "de outros meses" são as
+// cobranças lançadas no período. Em set/26 as duas bases coincidiam; em out/26 não.
+const entrada = (connection, value, front, fromOtherMonth) => ({ connection, value, front, fromOtherMonth });
+const parcela = (valor) => valor < 100;
+
+test("the billed-in-the-month line comes from the same base as the total and the other months", () => {
   for (const frente of ["Services", "Vcg"]) {
     assert.match(
       dashboard,
       new RegExp(
-        `\\{brNumber\\(model\\.realizedBilling${frente}\\.billed\\)\\}\\s*\\{" · "\\}\\s*\\{brCurrency\\(model\\.realizedBilling${frente}\\.billedValue\\)\\}`,
+        `\\{brNumber\\(model\\.billedThisMonth${frente}\\.connections\\)\\}\\s*\\{" · "\\}\\s*\\{brCurrency\\(model\\.billedThisMonth${frente}\\.value\\)\\}`,
       ),
       frente,
     );
   }
-  // A explicação da Social que eu tinha posto embaixo da linha do meio saiu: a conta fecha sozinha.
-  assert.ok(!dashboard.includes("data-billed-month-breakdown"));
-  assert.ok(!dashboard.includes("billedThisMonthBreakdownText"));
-  // O valor da frente (com a Social cobrada) segue existindo para os outros cards.
-  assert.match(dashboard, /billedValue: billedValueOf\(records\)/);
-  assert.match(dashboard, /model\.realizedBilledValue|realizedBilledValue = realizedBillingTotal\.value/);
+  assert.match(dashboard, /billedThisMonthFrom\(\s*billingCohortEntries,\s*"Serviços",/);
+  assert.match(dashboard, /billedThisMonthFrom\(\s*billingCohortEntries,\s*"VCG",/);
+  // A linha antiga (implantações já faturadas até o mês) saiu: não há mais `billedValue`.
+  assert.ok(!dashboard.includes("billedValueOf"));
+  assert.ok(!dashboard.includes("billedValue:"));
 });
 
-test("the value of the billed line leaves the Social that was charged out of it", () => {
-  const registro = (status, social, value) => ({ status, social, value });
-  const registros = [
-    registro("Faturada", false, 100),
-    registro("Faturada", false, 200),
-    registro("Faturada", true, 50), // Social já cobrada: conta só em Social
-    registro("Backlog", false, 0),
-    registro("Não faturada — Social", true, 0),
+test("total = this month + other months, in count and in value, as in out/26", () => {
+  // out/26 de uma frente: 5 matrículas implantadas em out/26 e cobradas em out/26, mais 15
+  // parcelas de implantações de meses anteriores. O total é a base inteira.
+  const base = [
+    ...[1, 2, 3, 4, 5].map((n) => entrada(`10300000${n}`, 1355.76, "VCG", false)), // 6.778,80
+    ...Array.from({ length: 15 }, (_, i) => entrada(`1029000${String(i).padStart(2, "0")}`, 28.66, "VCG", true)),
+    entrada("100000001", 1471.68, "Serviços", false), // de outra frente: não entra
+    entrada("100000002", 500, null, false), // sem frente: não entra
   ];
-  assert.equal(h.billedValueOf(registros), 300);
-  // A quantidade da linha é a das Faturadas, a mesma conta dos cards.
-  assert.equal(h.countImplantationSituations(registros.map((r) => ({ ...r, front: "VCG" }))).billed, 2);
-  assert.equal(h.billedValueOf([]), 0);
-  // Sem Social cobrada (Serviços de set/26), o valor é o mesmo de antes.
-  assert.equal(h.billedValueOf([registro("Faturada", false, 168609.6)]), 168609.6);
+  const nesteMes = h.billedThisMonthFrom(base, "VCG", parcela);
+  assert.equal(nesteMes.connections, 5);
+  assert.equal(Math.round(nesteMes.value * 100) / 100, 6778.8);
+  assert.equal(nesteMes.installmentValue, 0);
+  const outros = base.filter((item) => item.front === "VCG" && item.fromOtherMonth);
+  const total = base.filter((item) => item.front === "VCG");
+  const dinheiro = (linhas) => Math.round(linhas.reduce((soma, item) => soma + item.value, 0) * 100);
+  const matriculas = (linhas) => new Set(linhas.map((item) => item.connection)).size;
+  // 20 = 5 + 15 e o valor também fecha, centavo a centavo.
+  assert.equal(matriculas(total), nesteMes.connections + matriculas(outros));
+  assert.equal(dinheiro(total), Math.round(nesteMes.value * 100) + dinheiro(outros));
+  // As parcelas de 48x do próprio mês aparecem à parte, sem mudar o valor da linha.
+  const comParcela = h.billedThisMonthFrom([...base, entrada("103000009", 30.66, "VCG", false)], "VCG", parcela);
+  assert.equal(comParcela.connections, 6);
+  assert.equal(Math.round(comParcela.installmentValue * 100) / 100, 30.66);
+  // Em set/26 (VCG): 28 = 19 + 9, e em Serviços 119 = 117 + 2.
+  const servicos = [
+    ...Array.from({ length: 117 }, (_, i) => entrada(`1031${String(i).padStart(5, "0")}`, 1440, "Serviços", false)),
+    entrada("100000010", 1471.68, "Serviços", true),
+    entrada("100000011", 1471.68, "Serviços", true),
+  ];
+  assert.equal(h.billedThisMonthFrom(servicos, "Serviços", parcela).connections, 117);
+  assert.equal(matriculas(servicos), 119);
+});
+
+test("the Conferências tab checks that the billed total of each front closes", () => {
+  assert.ok(dashboard.includes("Faturado do período ${target}: total = neste mês + outros meses"));
+  assert.match(dashboard, /thisMonth\.connections \+ others\.connections/);
 });

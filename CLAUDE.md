@@ -242,9 +242,14 @@ sai da máquina. O site fica hospedado na Cloudflare Workers.
   que ser 119, 117 e 2. Nessa ordem."). **A conta tem de fechar: total = neste mês + outros meses**,
   na quantidade e no valor (VCG 28 = 19 + 9; Serviços 119 = 117 + 2; pedido do usuário,
   08/10/2026, depois de ele rejeitar o 20 com a nota da Social: "Não é assim! A conta não fecha").
-  Por isso a linha "neste mês" é **só as Faturadas** (`billed`) com o valor delas
-  (`billedValueOf`: Faturada e não Social); a Social já cobrada conta só em Social e fica fora
-  dessa linha. **Não volte a pôr o 20 nem a nota "19 Faturadas + 1 Social" nessa linha.**
+  Por isso as três linhas vêm da **MESMA base**, as cobranças lançadas no período
+  (`billingCohortEntries`): o **total** é a base inteira da frente, o **de outros meses** é a parte
+  cuja implantação é de outro mês e o **neste mês** (`billedThisMonthFrom`) é o resto, a parte cuja
+  implantação é do próprio mês — então fecham por construção, na quantidade e no valor, em qualquer
+  mês (a Conferências confere num mês). **A linha "neste mês" NÃO é o card "Faturadas"**
+  (implantações do mês já faturadas até o mês, outra base): em set/26 as duas coincidiam e em out/26
+  não (o usuário viu 20 · 6 · 15: "Essa conta não fecha!", 08/10/2026). **Não volte a pôr o 20, a
+  quantidade/valor das implantações faturadas nem a nota "19 Faturadas + 1 Social" nessa linha.**
   **Sem nota cinza embaixo do total** (a "= 19 Faturadas + 1 Social (cobrada no mês) + 9 de outros
   meses − 1 sem implantação faturada no painel"): o usuário disse "Pode" à proposta de tirá-la
   (08/10/2026). Ficam só as três linhas, que fecham sozinhas. **Não recoloque.**
