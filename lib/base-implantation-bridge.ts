@@ -231,17 +231,35 @@ export function buildBaseImplantationBridge(
 // (a linha "faturado neste mês"): são duas bases e coincidem quando toda implantação
 // Faturada tem cobrança na referência do mês. Quando uma foi cobrada só ANTES do mês
 // (ou só no arquivo antigo de Faturamento Implantação), ela é Faturada no card e não tem
-// cobrança no mês. Em out/26 (VCG): 6 Faturadas = 5 com cobrança em out/26 + 1 sem
-// (cobrada antes). Pedido do usuário, 09/10/2026: "Pode deixar os dois iguais".
+// cobrança no mês. Em out/26 (VCG): 6 Faturadas = 5 com cobrança em out/26 + 1 cobrada
+// antes. Pedido do usuário, 09/10/2026: "Pode deixar os dois iguais" e, ao ver que o
+// número seguia estranho, "Não mexa na regra mas ... tem que está explicando sempre".
+//
+//      inMonth   tem cobrança na referência do mês (é a linha "faturado neste mês")
+//      earlier   sem cobrança no mês, mas cobrada em referência ANTERIOR (Serviço Avulso)
+//      other     sem cobrança no Serviço Avulso até o mês (só o Faturamento Implantação)
+//
+// `outside` = earlier + other, e inMonth + outside = total (o número do card).
+// `chargedThroughMonth` são as matrículas com cobrança no Serviço Avulso até o mês
+// (inclusive); sem ele, tudo o que não é do mês cai em `other`.
 export function splitBilledByMonthCharge(
   billedConnections: Iterable<string>,
   chargedInMonth: ReadonlySet<string>,
+  chargedThroughMonth: ReadonlySet<string> = new Set(),
 ) {
   let inMonth = 0;
-  let outside = 0;
+  let earlier = 0;
+  let other = 0;
   for (const connection of billedConnections) {
     if (connection && chargedInMonth.has(connection)) inMonth += 1;
-    else outside += 1;
+    else if (connection && chargedThroughMonth.has(connection)) earlier += 1;
+    else other += 1;
   }
-  return { inMonth, outside, total: inMonth + outside };
+  return {
+    inMonth,
+    earlier,
+    other,
+    outside: earlier + other,
+    total: inMonth + earlier + other,
+  };
 }

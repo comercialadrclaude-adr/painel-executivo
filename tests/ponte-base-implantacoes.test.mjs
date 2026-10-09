@@ -495,30 +495,70 @@ test("the Conferências tab compares the Faturadas card with the billed-in-the-m
   assert.match(dashboard, /displayed: card\.billed,\s*recalculated: month === "all" \? card\.billed : line\.connections,/);
 });
 
-test("opens the Faturadas of each front into charged in the month and not charged in it, as in out/26", () => {
+test("opens the Faturadas of each front into charged in the month and charged before it, as in out/26", () => {
   // Out/26 (dados do usuário): Serviços 12 Faturadas, todas com cobrança em out/26; VCG 6 Faturadas,
-  // 5 com cobrança em out/26 e 1 (a 103125035) só com cobrança de antes do mês. As duas partes somam
-  // o card, e a linha "faturado neste mês" (cobranças lançadas no mês) é a parte "cobradas em out/26".
+  // 5 com cobrança em out/26 e 1 (a 103125035) só com cobrança de ANTES do mês (R$ 1.471,68). As partes
+  // somam o card, e a linha "faturado neste mês" (cobranças lançadas no mês) é a parte "cobradas em out/26".
   const servicos = lib.splitBilledByMonthCharge(
     ["103108490", "102934031", "102747106", "102799443", "103491977", "103492010", "103492002", "103492004", "103491979", "103492017", "103491981", "103121655"],
     new Set(["103108490", "102934031", "102747106", "102799443", "103491977", "103492010", "103492002", "103492004", "103491979", "103492017", "103491981", "103121655", "100000099"]),
   );
-  assert.deepEqual(plain(servicos), { inMonth: 12, outside: 0, total: 12 });
+  assert.deepEqual(plain(servicos), { inMonth: 12, earlier: 0, other: 0, outside: 0, total: 12 });
   const vcg = lib.splitBilledByMonthCharge(
     ["102933370", "102931555", "103125062", "103125035", "103124865", "103491969"],
     new Set(["102933370", "102931555", "103125062", "103124865", "103491969"]),
+    new Set(["102933370", "102931555", "103125062", "103125035", "103124865", "103491969"]),
   );
-  assert.deepEqual(plain(vcg), { inMonth: 5, outside: 1, total: 6 });
+  assert.deepEqual(plain(vcg), { inMonth: 5, earlier: 1, other: 0, outside: 1, total: 6 });
+  // Sem cobrança no Serviço Avulso até o mês (só o arquivo antigo de Faturamento Implantação):
+  // não é "cobrada antes", é outra origem. Sem a lista "até o mês", tudo o que não é do mês é "other".
+  const antigo = lib.splitBilledByMonthCharge(["1", "2", "3"], new Set(["1"]), new Set(["1", "2"]));
+  assert.deepEqual(plain(antigo), { inMonth: 1, earlier: 1, other: 1, outside: 2, total: 3 });
+  assert.deepEqual(
+    plain(lib.splitBilledByMonthCharge(["1", "2"], new Set(["1"]))),
+    { inMonth: 1, earlier: 0, other: 1, outside: 1, total: 2 },
+  );
   // Sem matrícula não conta como cobrada no mês.
-  assert.deepEqual(plain(lib.splitBilledByMonthCharge([""], new Set([""]))), { inMonth: 0, outside: 1, total: 1 });
-  assert.deepEqual(plain(lib.splitBilledByMonthCharge([], new Set())), { inMonth: 0, outside: 0, total: 0 });
+  assert.deepEqual(plain(lib.splitBilledByMonthCharge([""], new Set([""]), new Set([""]))), { inMonth: 0, earlier: 0, other: 1, outside: 1, total: 1 });
+  assert.deepEqual(plain(lib.splitBilledByMonthCharge([], new Set())), { inMonth: 0, earlier: 0, other: 0, outside: 0, total: 0 });
 });
 
-test("the Faturadas card shows the split only when it differs, and not in all months", () => {
+test("the Faturadas card explains the difference to the month's charge ALWAYS, with the rule untouched", () => {
+  // Pedido do usuário (09/10/2026): "Não mexa na regra mas o número fica estranho e tem que está
+  // explicando sempre". A nota aparece em qualquer mês (inclusive "todos os meses"), nas duas frentes,
+  // mesmo quando as duas bases coincidem (set/26).
   assert.match(
     dashboard,
-    /\{month !== "all" \? \(\s*<BilledByMonthChargeNote\s+services=\{model\.billedByMonthChargeServices\}\s+vcg=\{model\.billedByMonthChargeVcg\}/,
+    /<BilledByMonthChargeNote\s+services=\{model\.billedByMonthChargeServices\}\s+vcg=\{model\.billedByMonthChargeVcg\}\s+periodLabel=\{periodLabel\}\s+allMonths=\{month === "all"\}/,
   );
-  // A nota some quando nenhuma frente tem Faturada sem cobrança no mês (set/26).
-  assert.match(dashboard, /\.filter\(\(row\) => row\.counts\.outside > 0\);\s*if \(!rows\.length\) return null;/);
+  assert.doesNotMatch(dashboard, /\{month !== "all" \? \(\s*<BilledByMonthChargeNote/);
+  assert.doesNotMatch(dashboard, /row\.counts\.outside > 0/);
+  assert.doesNotMatch(dashboard, /if \(!rows\.length\) return null;/);
+  // A regra do card não mudou: o corte continua sendo a cobrança até o mês.
+  assert.match(dashboard, /\.filter\(\(\[, value\]\) => value > 0\)\s*\.map\(\(\[connection\]\) => connection\)/);
+});
+
+test("the Faturadas card note reads the same in every month and front", () => {
+  const { billedByMonthChargeText: text } = loadDashboardHelpers(["billedByMonthChargeText"]);
+  // Out/26, VCG: o 6 do card = 5 da linha + 1 cobrada antes.
+  assert.equal(
+    text("VCG", { inMonth: 5, earlier: 1, other: 0, total: 6 }, "out/26", false),
+    "VCG: das 6, 5 cobradas em out/26 · 1 cobradas antes de out/26",
+  );
+  // Set/26: as duas bases coincidem e a explicação continua lá, com o zero.
+  assert.equal(
+    text("Serviços", { inMonth: 12, earlier: 0, other: 0, total: 12 }, "set/26", false),
+    "Serviços: das 12, 12 cobradas em set/26 · 0 cobradas antes de set/26",
+  );
+  // O arquivo antigo de Faturamento Implantação só aparece quando existe.
+  assert.equal(
+    text("VCG", { inMonth: 4, earlier: 1, other: 1, total: 6 }, "out/26", false),
+    "VCG: das 6, 4 cobradas em out/26 · 1 cobradas antes de out/26 · 1 só no Faturamento Implantação",
+  );
+  // Todos os meses: não há mês para comparar.
+  assert.equal(
+    text("VCG", { inMonth: 5, earlier: 0, other: 1, total: 6 }, "todos os meses", true),
+    "VCG: das 6, 5 com cobrança no Serviço Avulso · 1 só no Faturamento Implantação",
+  );
+  assert.equal(text("Serviços", { inMonth: 0, earlier: 0, other: 0, total: 0 }, "out/26", false), "Serviços: nenhuma Faturada");
 });

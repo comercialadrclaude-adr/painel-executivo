@@ -4345,32 +4345,61 @@ function BilledSplitNote({
 // As Faturadas de cada frente contra a cobrança do mês: o card conta a implantação já
 // faturada em qualquer referência até o mês e a linha "faturado neste mês" só a cobrada na
 // referência do mês. Quando uma implantação foi cobrada ANTES do mês, o card a conta e a
-// linha não, e esta nota abre a diferença: "5 cobradas em out/26 · 1 sem cobrança em
-// out/26". Só aparece quando há diferença (pedido do usuário, 09/10/2026).
+// linha não, e esta nota abre a diferença, SEMPRE (mesmo quando as duas coincidem):
+// "VCG: das 6, 5 cobradas em out/26 · 1 cobrada antes de out/26". Pedido do usuário,
+// 09/10/2026: "Não mexa na regra mas o número fica estranho e tem que está explicando
+// sempre". Em "todos os meses" não há mês para comparar: a nota diz quantas têm cobrança
+// no Serviço Avulso e quantas só no Faturamento Implantação.
+type BilledByMonthChargeCounts = {
+  inMonth: number;
+  earlier: number;
+  other: number;
+  total: number;
+};
+function billedByMonthChargeText(
+  label: string,
+  counts: BilledByMonthChargeCounts,
+  periodLabel: string,
+  allMonths: boolean,
+) {
+  if (!counts.total) return `${label}: nenhuma Faturada`;
+  const parts = allMonths
+    ? [
+        `${brNumber(counts.inMonth)} com cobrança no Serviço Avulso`,
+        `${brNumber(counts.other)} só no Faturamento Implantação`,
+      ]
+    : [
+        `${brNumber(counts.inMonth)} cobradas em ${periodLabel}`,
+        `${brNumber(counts.earlier)} cobradas antes de ${periodLabel}`,
+        ...(counts.other
+          ? [`${brNumber(counts.other)} só no Faturamento Implantação`]
+          : []),
+      ];
+  return `${label}: das ${brNumber(counts.total)}, ${parts.join(" · ")}`;
+}
 function BilledByMonthChargeNote({
   services,
   vcg,
   periodLabel,
+  allMonths,
 }: {
-  services: { inMonth: number; outside: number };
-  vcg: { inMonth: number; outside: number };
+  services: BilledByMonthChargeCounts;
+  vcg: BilledByMonthChargeCounts;
   periodLabel: string;
+  allMonths: boolean;
 }) {
-  const rows = [
-    { label: "Serviços", counts: services },
-    { label: "VCG", counts: vcg },
-  ].filter((row) => row.counts.outside > 0);
-  if (!rows.length) return null;
   return (
     <div className="mt-1.5 space-y-0.5" data-billed-by-month-charge>
-      {rows.map((row) => (
+      {[
+        { label: "Serviços", counts: services },
+        { label: "VCG", counts: vcg },
+      ].map((row) => (
         <p
           key={row.label}
           className="text-[11px] leading-snug text-slate-500"
           data-billed-by-month-charge-front={row.label}
         >
-          {row.label}: {brNumber(row.counts.inMonth)} cobradas em {periodLabel} ·{" "}
-          {brNumber(row.counts.outside)} sem cobrança em {periodLabel}
+          {billedByMonthChargeText(row.label, row.counts, periodLabel, allMonths)}
         </p>
       ))}
     </div>
@@ -7743,6 +7772,15 @@ export default function DashboardClient() {
     );
     // As Faturadas do card contra as cobranças lançadas no mês: quantas têm cobrança na
     // referência do mês e quantas só têm cobrança de antes (ou do arquivo antigo).
+    // Em "todos os meses" não há mês para comparar: "com cobrança" é qualquer referência do
+    // Serviço Avulso, e o que sobra só tem o arquivo antigo de Faturamento Implantação.
+    const chargedThroughMonth = new Set(
+      month === "all"
+        ? []
+        : [...billingOfMonth.serviceAvulso]
+            .filter(([, value]) => value > 0)
+            .map(([connection]) => connection),
+    );
     const billedByMonthCharge = (target: "Serviços" | "VCG") =>
       splitBilledByMonthCharge(
         realizedBillingRecords
@@ -7755,10 +7793,15 @@ export default function DashboardClient() {
           .map((record) => record.connection),
         new Set(
           billingCohortEntries
-            .filter((item) => !item.fromOtherMonth && item.front === target)
+            .filter(
+              (item) =>
+                (month === "all" || !item.fromOtherMonth) &&
+                item.front === target,
+            )
             .map((item) => item.connection)
             .filter(Boolean),
         ),
+        chargedThroughMonth,
       );
     const billedByMonthChargeServices = billedByMonthCharge("Serviços");
     const billedByMonthChargeVcg = billedByMonthCharge("VCG");
@@ -12710,13 +12753,12 @@ export default function DashboardClient() {
                         inBase={model.vcgInBase.billed}
                         outside={model.vcgOutsideBase.billed}
                       />
-                      {month !== "all" ? (
-                        <BilledByMonthChargeNote
-                          services={model.billedByMonthChargeServices}
-                          vcg={model.billedByMonthChargeVcg}
-                          periodLabel={periodLabel}
-                        />
-                      ) : null}
+                      <BilledByMonthChargeNote
+                        services={model.billedByMonthChargeServices}
+                        vcg={model.billedByMonthChargeVcg}
+                        periodLabel={periodLabel}
+                        allMonths={month === "all"}
+                      />
                     </>
                   }
                 />

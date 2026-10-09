@@ -259,10 +259,15 @@ sai da máquina. O site fica hospedado na Cloudflare Workers.
   posterior") conta a cobrança anterior de propósito. **Não dá para igualar o número sem mudar
   números validados**: em set/26 o valor das Faturadas do card (≈ R$ 25.250 na VCG, sem a Social) não
   é o da cobrança do mês (R$ 24.782,40), e passar a linha para a base do card muda o total de set/26.
-  Por isso o card **abre a diferença** (`BilledByMonthChargeNote`, só quando existe, e num mês):
-  "VCG: 5 cobradas em out/26 · 1 sem cobrança em out/26"; as duas partes somam o card e a primeira é
-  a linha. A aba Conferências tem "Faturadas × linha neste mês". Mudar a regra do card (a implantação
-  cobrada só antes do mês deixar de ser Faturada e ir para o Backlog) é decisão do usuário.
+  Por isso o card **abre a diferença, SEMPRE** (`BilledByMonthChargeNote`, nas duas frentes e em
+  qualquer mês, mesmo quando as bases coincidem; pedido do usuário, 09/10/2026: "Não mexa na regra mas
+  o número fica estranho e tem que está explicando sempre"): "VCG: das 6, 5 cobradas em out/26 · 1
+  cobradas antes de out/26" (`splitBilledByMonthCharge`: no mês · antes do mês, pelo Serviço Avulso até o
+  mês · "só no Faturamento Implantação", esta só quando existe); as partes somam o card e a primeira é
+  a linha. Em "todos os meses" a nota diz "N com cobrança no Serviço Avulso · M só no Faturamento
+  Implantação". **Não volte a esconder a nota quando não há diferença.** A aba Conferências tem
+  "Faturadas × linha neste mês". Mudar a regra do card (a implantação cobrada só antes do mês deixar de
+  ser Faturada e ir para o Backlog) é decisão do usuário, e ele disse para **não mexer na regra**.
   **Sem nota cinza embaixo do total** (a "= 19 Faturadas + 1 Social (cobrada no mês) + 9 de outros
   meses − 1 sem implantação faturada no painel"): o usuário disse "Pode" à proposta de tirá-la
   (08/10/2026). Ficam só as três linhas, que fecham sozinhas. **Não recoloque.**
