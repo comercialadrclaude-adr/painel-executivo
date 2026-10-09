@@ -78,3 +78,23 @@ test("points at the folder the dashboard itself names", () => {
   assert.ok(arquitetura.includes(pasta), `ARQUITETURA.md não cita "${pasta}"`);
   assert.ok(readme.includes(pasta), `README.md não cita "${pasta}"`);
 });
+
+test("records what VCG means, for every session and for non-technical readers", async () => {
+  // Pedido do usuário (09/10/2026): "Para que fique gravado aí, VCG significa 'Vem Com A Gente'.
+  // Trata-se de um projeto de varredura da Águas do Rio que visa levar saneamento básico a
+  // população do estado do Rio de Janeiro."
+  const instrucoes = await readFile(`${root}/CLAUDE.md`, "utf8");
+  for (const [nome, texto] of [
+    ["CLAUDE.md", instrucoes],
+    ["ARQUITETURA.md", arquitetura],
+  ]) {
+    assert.match(texto, /Vem Com A Gente/, nome);
+    assert.match(texto, /projeto de varredura da Águas do Rio/, nome);
+    assert.match(texto, /saneamento\s+básico/, nome);
+    assert.match(texto, /estado do Rio de Janeiro/, nome);
+  }
+  // O README não chama mais a VCG de "o programa parcelado": ela é o projeto, e a cobrança é parcelada.
+  assert.doesNotMatch(readme, /é o programa parcelado/);
+  assert.match(readme, /projeto de varredura da Águas do Rio/);
+});
+

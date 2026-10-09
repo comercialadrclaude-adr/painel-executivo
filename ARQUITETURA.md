@@ -23,6 +23,15 @@ dados, e é também por isso que só funciona no Chrome ou no Edge.
 
 ---
 
+## O que é a "VCG" que aparece no painel
+
+**VCG significa "Vem Com A Gente"**: um projeto de varredura da Águas do Rio que visa levar
+saneamento básico à população do estado do Rio de Janeiro. No painel, a VCG é a frente que
+faz as implantações desse projeto; a outra frente, "Serviços", faz as implantações de ligação
+de água comuns.
+
+---
+
 ## Perguntas frequentes
 
 ### Qual é a linguagem de programação?
@@ -152,7 +161,7 @@ O código está no GitHub. Toda mudança passa por um **Pull Request**, e todo
 Pull Request roda uma bateria automática de verificações: o código precisa
 compilar e os testes precisam passar.
 
-Hoje são **450 testes**. Eles não testam a aparência — testam as contas.
+Hoje são **451 testes**. Eles não testam a aparência — testam as contas.
 Cada regra de negócio que já causou confusão virou um teste, justamente para
 não voltar a causar.
 
@@ -179,4 +188,4 @@ levados a sério aqui.
 3. **Nenhum dado de planilha sai do seu computador.**
 4. Funciona no **Chrome e no Edge**, porque só eles têm o recurso necessário.
 5. Está hospedada na **Cloudflare** e o código vive no **GitHub**, com
-   450 testes automáticos protegendo as contas.
+   451 testes automáticos protegendo as contas.

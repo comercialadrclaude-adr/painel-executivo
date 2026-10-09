@@ -7326,9 +7326,9 @@ export default function DashboardClient() {
             period: record.period,
           }))
     ).filter((item) => item.value > 0);
-    // O "Vem Com a Gente" é o programa parcelado: a implantação é cobrada em
-    // 48x, então uma linha do Serviço Avulso com uma fração do valor cheio é
-    // parcela dele. O valor cheio é deduzido da mediana das próprias cobranças
+    // O "Vem Com a Gente" (VCG, o projeto de varredura da Águas do Rio) cobra a
+    // implantação parcelada, em 48x, então uma linha do Serviço Avulso com uma
+    // fração do valor cheio é parcela dele. O valor cheio é deduzido da mediana das próprias cobranças
     // LIG AGUA carregadas — nada fixo no código, porque o valor muda por
     // diâmetro e pavimento.
     const serviceAvulsoChargeValues = serviceAvulsoRows

@@ -90,6 +90,16 @@ sai da máquina. O site fica hospedado na Cloudflare Workers.
   `Matriz_Termos_MesInteiro`).
 - **SheetJS**: vendorizado em `public/vendor/xlsx.full.min.js`.
 
+## Siglas e nomes
+
+- **VCG = "Vem Com A Gente"**: um **projeto de varredura da Águas do Rio que visa levar saneamento
+  básico à população do estado do Rio de Janeiro** (definição do usuário, 09/10/2026: "Para que
+  fique gravado aí"). No painel, "VCG" é a frente de implantação desse projeto (a equipe que implanta é a
+  `RIOVCGEXTIN`, veja "Quem implanta pelo VCG"), ao lado de "Serviços", que é a implantação de ligação
+  de água comum (no Faturamento Implantação, `VEM COM A GENTE` = VCG e `IMPLANTAÇÃO DE LIGAÇÃO ÁGUA` =
+  Serviços). A cobrança da VCG é parcelada (em 48x). **Nunca descreva a VCG de outro jeito**; em
+  texto para quem não conhece a sigla (relatórios, explicações, documentos), escreva "Vem Com A Gente (VCG)".
+
 ## Regras permanentes do usuário
 
 1. **Metas só vêm do `Metas.xlsx`** (pasta `Metas/`). Nunca deixe uma meta
