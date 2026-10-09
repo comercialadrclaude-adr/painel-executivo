@@ -83,6 +83,22 @@ sai da máquina. O site fica hospedado na Cloudflare Workers.
   a árvore tem de bater com eles; a ordem é a da aba: Faturado > Cancelado > Isento > prazo.
   A aba Conferências tem a linha "Árvore dos termos". Se mudar uma situação dos termos,
   mude a árvore junto.
+- **Árvores do faturamento dos termos** (aba Termos, painel "Faturamento dos termos"; pedido do
+  usuário, 09/10/2026, com o print da aba: "Vamos colocar o faturamento de termos em formato de
+  árvore também"): os **dois cards** viraram duas árvores, no mesmo desenho da árvore do faturamento
+  das implantações (`BillingTreeCard`, em `components/billing-tree.tsx`; `lib/term-billing-tree.ts`
+  monta e `components/term-billing-tree.tsx` desenha). (1) **Aplicados no período e já faturados**
+  (verde; fixa o mês de APLICAÇÃO): 2 · R$ 7.143,64 → **Mesmo mês** 2 e **Outro mês** 0 (e "Sem data de
+  negociação registrada" só quando existe); só o total tem valor. (2) **Faturamento ocorrido no
+  período** (azul; fixa o mês de FATURAMENTO): 48 · R$ 56.597,39 → **Aplicados no próprio mês** 2 →
+  Valor R$ 7.143,64 e **Aplicados em meses anteriores** 46 → Valor R$ 49.453,75 (e "Sem data de
+  aplicação localizada" só quando existe). As partes somam o total, em quantidade e, no segundo, em
+  valor ao centavo; a árvore diz quando não fecha e a aba Conferências tem as linhas "Termos aplicados e
+  já faturados: mesmo mês + outro mês + sem data" e "Valor do faturamento de termos no período". **Os
+  números são os mesmos dos cards** (só reunidos; o valor do "próprio mês" e o do "sem data" são
+  somados na mesma passada do valor dos "meses anteriores"). As legendas que dizem qual eixo cada uma
+  fixa, a linha de origem ("O.S. com negociação registrada na pasta Faturamento Termos") e a linha "No
+  ciclo 21 a 20" continuam. Se mudar uma parte do faturamento dos termos, mude as duas árvores juntas.
 - **Copiar/Baixar Resumo** (texto do WhatsApp): a versão em texto do PDF, em
   `lib/summary-text.ts`. Lê os mesmos dados do PDF (`summaryReportData()`), com os
   mesmos blocos na mesma ordem, e usa os mesmos formatadores e a mesma conta da

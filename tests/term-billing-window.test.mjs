@@ -132,6 +132,9 @@ test("says which axis each of the two term cards fixes", () => {
   );
 
   // E as duas células que sustentam a leitura continuam na tela.
-  assert.match(source, /model\.termAppliedBilledOtherMonth/);
-  assert.match(source, /model\.termBilledAppliedEarlierMonths/);
+  // Os dois cards viraram árvores (09/10/2026), e as duas células que sustentam a leitura
+  // seguem nelas: "Outro mês" (aplicado agora, faturou depois) e "Aplicados em meses
+  // anteriores" (aplicado antes, faturou agora).
+  assert.match(source, /otherMonth: termAppliedBilledOtherMonth,/);
+  assert.match(source, /count: termBilledAppliedEarlierMonths,/);
 });

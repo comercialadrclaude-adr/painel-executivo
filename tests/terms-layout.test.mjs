@@ -303,9 +303,11 @@ test("shows term billing split by the month the term was applied", async () => {
   assert.match(dashboard, /const termApplicationMonthByOs = new Map<string, string>\(\)/);
   assert.match(dashboard, /applicationMonth < billingMonth/);
   assert.match(dashboard, /termBilledAppliedEarlierMonths \+= 1/);
-  assert.match(dashboard, /Aplicados no próprio mês/);
-  assert.match(dashboard, /Aplicados em meses anteriores/);
-  assert.match(dashboard, /value=\{brNumber\(model\.termBilledAppliedSameMonth\)\}|brNumber\(model\.termBilledAppliedSameMonth\)/);
+  // Os dois cards viraram árvores (09/10/2026): os rótulos moram no modelo da árvore.
+  const arvore = await readFile(`${root}/lib/term-billing-tree.ts`, "utf8");
+  assert.match(arvore, /"Aplicados no próprio mês"/);
+  assert.match(arvore, /"Aplicados em meses anteriores"/);
+  assert.match(dashboard, /count: termBilledAppliedSameMonth,/);
 });
 
 test("explains the gap between the two applied-and-billed counters", async () => {
@@ -333,7 +335,8 @@ test("explains the gap between the two applied-and-billed counters", async () =>
   assert.match(dashboard, /de que mês veio a aplicação/);
   assert.match(dashboard, /Faturamento ocorrido no período/);
   assert.doesNotMatch(dashboard, /Total dos termos faturados/);
-  assert.match(dashboard, /sem data\s+de negociação registrada/);
+  const arvore = await readFile(`${root}/lib/term-billing-tree.ts`, "utf8");
+  assert.match(arvore, /"Sem data de negociação registrada"/);
 });
 
 test("leads the executive summary with term billing instead of the alert count", async () => {

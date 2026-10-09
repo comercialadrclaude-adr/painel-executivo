@@ -81,8 +81,10 @@ import {
 } from "@/lib/daily-matrix";
 import { BillingTreeView } from "@/components/billing-tree";
 import { ImplantationTreeView, TreeView } from "@/components/implantation-tree";
+import { TermBillingTreeView } from "@/components/term-billing-tree";
 import { TermTreeView } from "@/components/term-tree";
 import { buildBillingTree } from "@/lib/billing-tree";
+import { buildTermBillingTrees } from "@/lib/term-billing-tree";
 import {
   buildImplantationSummaryTree,
   buildImplantationTree,
@@ -8354,14 +8356,17 @@ export default function DashboardClient() {
         termApplicationMonthByOs.set(os, applicationMonth);
     });
     let termBilledAppliedSameMonth = 0,
+      termBilledAppliedSameMonthValue = 0,
       termBilledAppliedEarlierMonths = 0,
       termBilledAppliedEarlierValue = 0,
-      termBilledWithoutApplication = 0;
+      termBilledWithoutApplication = 0,
+      termBilledWithoutApplicationValue = 0;
     termBillingByOs.forEach((item, os) => {
       const billingMonth = monthKey(termBillingDate(item.row)),
         applicationMonth = termApplicationMonthByOs.get(os);
       if (!applicationMonth || !billingMonth) {
         termBilledWithoutApplication += 1;
+        termBilledWithoutApplicationValue += item.value;
         return;
       }
       if (applicationMonth < billingMonth) {
@@ -8370,6 +8375,7 @@ export default function DashboardClient() {
         return;
       }
       termBilledAppliedSameMonth += 1;
+      termBilledAppliedSameMonthValue += item.value;
     });
     const termAppliedAndNegotiatedSameMonth = termCases.filter(
       (row) =>
@@ -8413,6 +8419,33 @@ export default function DashboardClient() {
     const termAppliedBilledWithoutDate = termCases.filter(
       (row) => row.billed && (!row.application || !row.negotiation),
     ).length;
+    // As árvores do faturamento dos termos (aba Termos): as mesmas contagens e os mesmos
+    // valores dos dois cards que elas substituem, só reunidos.
+    const termBillingTrees = buildTermBillingTrees({
+      appliedAndBilled: {
+        count: termDashboardNegotiated.length,
+        value: termDashboardAppliedBilledValue,
+        sameMonth: termAppliedAndNegotiatedSameMonth,
+        otherMonth: termAppliedBilledOtherMonth,
+        withoutDate: termAppliedBilledWithoutDate,
+      },
+      billedInPeriod: {
+        count: termDashboardBilledInPeriod,
+        value: termDashboardNegotiatedValue,
+        sameMonth: {
+          count: termBilledAppliedSameMonth,
+          value: termBilledAppliedSameMonthValue,
+        },
+        earlierMonths: {
+          count: termBilledAppliedEarlierMonths,
+          value: termBilledAppliedEarlierValue,
+        },
+        withoutApplication: {
+          count: termBilledWithoutApplication,
+          value: termBilledWithoutApplicationValue,
+        },
+      },
+    });
     const termNegotiationDays = termDashboardNegotiated
       .map((row) => row.days)
       .filter((days): days is number => days !== null);
@@ -9249,6 +9282,28 @@ export default function DashboardClient() {
           "Aplicados no próprio mês + aplicados antes + aplicação não localizada",
       },
       {
+        indicator: "Termos aplicados e já faturados: mesmo mês + outro mês + sem data",
+        displayed: termDashboardNegotiated.length,
+        recalculated:
+          termAppliedAndNegotiatedSameMonth +
+          termAppliedBilledOtherMonth +
+          termAppliedBilledWithoutDate,
+        criterion:
+          "Árvore do faturamento dos termos (aba Termos): os aplicados no período que já foram faturados, pelo mês em que saiu o faturamento",
+      },
+      {
+        indicator: "Valor do faturamento de termos no período (em centavos)",
+        displayed: Math.round(termDashboardNegotiatedValue * 100),
+        recalculated: Math.round(
+          (termBilledAppliedSameMonthValue +
+            termBilledAppliedEarlierValue +
+            termBilledWithoutApplicationValue) *
+            100,
+        ),
+        criterion:
+          "Árvore do faturamento dos termos (aba Termos): o valor faturado no período = aplicados no próprio mês + em meses anteriores + sem data de aplicação",
+      },
+      {
         indicator: "Situação dos termos",
         displayed: termCases.length,
         recalculated: termStatusDistribution.reduce(
@@ -9574,6 +9629,7 @@ export default function DashboardClient() {
       termBilledAppliedEarlierMonths,
       termBilledAppliedEarlierValue,
       termBilledWithoutApplication,
+      termBillingTrees,
       termAppliedBilledOtherMonth,
       termAppliedBilledWithoutDate,
       termBillingSourceFiles,
@@ -13890,133 +13946,75 @@ export default function DashboardClient() {
                 title="Faturamento dos termos"
                 subtitle={`Termos aplicados em ${periodLabel} · valores da pasta Faturamento Termos`}
               >
-                <div className="grid gap-3">
-                  <div className="rounded-2xl border border-emerald-200 bg-emerald-50/80 p-4 sm:p-5">
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="min-w-0">
-                        <p className="text-xs font-bold uppercase tracking-[0.08em] text-emerald-800">
-                          Aplicados no período e já faturados
-                        </p>
-                        <p className="mt-1 text-xs leading-relaxed text-emerald-800/80">
-                          {month === "all"
-                            ? "Aplicados no período · em que mês saiu o faturamento"
-                            : `Aplicados em ${periodLabel} · em que mês saiu o faturamento`}
-                        </p>
-                        <p className="mt-2 text-3xl font-bold leading-none text-[#072F55] sm:text-4xl">
-                          {brNumber(model.termDashboardNegotiated)}
-                        </p>
-                        <p className="mt-2 text-lg font-bold text-emerald-800">
-                          {brCurrency(model.termDashboardAppliedBilledValue)}
-                        </p>
-                      </div>
-                      <span className="grid size-11 shrink-0 place-items-center rounded-full bg-white text-emerald-700 shadow-sm">
-                        <CheckCircle2 className="size-6" />
-                      </span>
-                    </div>
-                    <div className="mt-5 grid grid-cols-2 gap-3 border-t border-emerald-200 pt-4 text-sm">
-                      <div>
-                        <p className="text-emerald-900/80">Mesmo mês</p>
-                        <p className="mt-1 text-xl font-bold text-emerald-800">
-                          {brNumber(model.termAppliedAndNegotiatedSameMonth)}
-                        </p>
-                      </div>
-                      <div className="border-l border-emerald-200 pl-3">
-                        <p className="text-emerald-900/80">Outro mês</p>
-                        <p className="mt-1 text-xl font-bold text-emerald-800">
-                          {brNumber(model.termAppliedBilledOtherMonth)}
-                        </p>
-                      </div>
-                      {model.termAppliedBilledWithoutDate ? (
-                        <p className="col-span-2 text-xs text-emerald-900/80">
-                          {brNumber(model.termAppliedBilledWithoutDate)} sem data
-                          de negociação registrada
-                        </p>
-                      ) : null}
-                    </div>
+                <div className="grid gap-6" data-term-billing-trees>
+                  <div>
+                    <p className="text-sm font-bold text-emerald-800">
+                      Aplicados no período e já faturados
+                    </p>
+                    <p className="mb-3 mt-1 text-xs leading-relaxed text-slate-500">
+                      {month === "all"
+                        ? "Aplicados no período · em que mês saiu o faturamento"
+                        : `Aplicados em ${periodLabel} · em que mês saiu o faturamento`}
+                    </p>
+                    <TermBillingTreeView
+                      tree={model.termBillingTrees.appliedAndBilled}
+                    />
                   </div>
 
-                  <div className="rounded-2xl border border-blue-200 bg-blue-50/70 p-4 sm:p-5">
-                    <div className="flex items-start justify-between gap-3">
-                      <div>
-                      <p className="text-xs font-bold uppercase tracking-[0.08em] text-blue-800">
-                        Faturamento ocorrido no período
-                      </p>
-                      <p className="mt-2 text-3xl font-bold leading-none text-[#072F55] sm:text-4xl">
-                        {brNumber(model.termDashboardBilledInPeriod)}
-                      </p>
-                      <p className="mt-2 break-words text-lg font-bold leading-tight text-blue-800">
-                        {brCurrency(model.termDashboardNegotiatedValue)}
-                      </p>
-                      </div>
-                      <span className="grid size-11 shrink-0 place-items-center rounded-full bg-white text-blue-700 shadow-sm">
-                        <CircleDollarSign className="size-6" />
-                      </span>
-                    </div>
-                      <p className="mt-2 text-sm leading-relaxed text-slate-500">
-                        {month === "all"
-                          ? "Faturado no período · de que mês veio a aplicação"
-                          : `Faturado em ${periodLabel} · de que mês veio a aplicação`}
-                      </p>
-                      <p className="mt-1 text-xs leading-relaxed text-slate-500">
-                        O.S. com negociação registrada na pasta Faturamento Termos
-                        {month === "all"
-                          ? null
-                          : " · mês de calendário, do dia 1 ao último"}
-                      </p>
-                      <div className="mt-4 space-y-2 border-t border-blue-200 pt-3">
+                  <div>
+                    <p className="text-sm font-bold text-blue-800">
+                      Faturamento ocorrido no período
+                    </p>
+                    <p className="mt-1 text-xs leading-relaxed text-slate-500">
+                      {month === "all"
+                        ? "Faturado no período · de que mês veio a aplicação"
+                        : `Faturado em ${periodLabel} · de que mês veio a aplicação`}
+                    </p>
+                    <p className="mb-3 mt-1 text-xs leading-relaxed text-slate-500">
+                      O.S. com negociação registrada na pasta Faturamento Termos
+                      {month === "all"
+                        ? null
+                        : " · mês de calendário, do dia 1 ao último"}
+                    </p>
+                    <TermBillingTreeView
+                      tree={model.termBillingTrees.billedInPeriod}
+                    />
+                    {month === "all" ? null : (
+                      <div className="mt-4 rounded-xl border border-blue-200 bg-white/70 p-3">
                         <div className="flex items-baseline justify-between gap-3">
-                          <p className="text-xs leading-snug text-slate-600">
-                            Aplicados no próprio mês
+                          <p className="text-xs font-semibold leading-snug text-blue-900">
+                            No ciclo 21 a 20 ·{" "}
+                            <span className="font-normal text-slate-600">
+                              {billingCycleRangeLabel(month)}
+                            </span>
                           </p>
                           <p className="shrink-0 text-lg font-bold text-[#072F55] tabular-nums">
-                            {brNumber(model.termBilledAppliedSameMonth)}
+                            {brNumber(model.termCycleBilledInPeriod)}
                           </p>
                         </div>
-                        <div className="flex items-baseline justify-between gap-3">
-                          <p className="text-xs leading-snug text-slate-600">
-                            Aplicados em meses anteriores
-                          </p>
-                          <p className="shrink-0 text-lg font-bold text-[#072F55] tabular-nums">
-                            {brNumber(model.termBilledAppliedEarlierMonths)}
-                          </p>
-                        </div>
-                        {model.termBilledAppliedEarlierMonths ? (
-                          <p className="text-xs leading-relaxed text-slate-500">
-                            {brCurrency(model.termBilledAppliedEarlierValue)} vindos
-                            de meses anteriores
-                          </p>
-                        ) : null}
-                        {model.termBilledWithoutApplication ? (
-                          <p className="text-xs leading-relaxed text-slate-500">
-                            {brNumber(model.termBilledWithoutApplication)} sem data
-                            de aplicação localizada
-                          </p>
-                        ) : null}
+                        <p className="mt-1 text-xs leading-relaxed text-slate-500">
+                          Mesma conta da matriz por ciclo, mais abaixo nesta aba
+                          · {brNumber(model.termCycleBilledAppliedSameMonth)}{" "}
+                          aplicados no próprio mês e{" "}
+                          {brNumber(model.termCycleBilledAppliedOtherMonths)} em
+                          outros meses. O número grande acima é mês de
+                          calendário; do dia 21 em diante a negociação já conta
+                          para o ciclo seguinte.
+                        </p>
                       </div>
-                      {month === "all" ? null : (
-                        <div className="mt-4 rounded-xl border border-blue-200 bg-white/70 p-3">
-                          <div className="flex items-baseline justify-between gap-3">
-                            <p className="text-xs font-semibold leading-snug text-blue-900">
-                              No ciclo 21 a 20 ·{" "}
-                              <span className="font-normal text-slate-600">
-                                {billingCycleRangeLabel(month)}
-                              </span>
-                            </p>
-                            <p className="shrink-0 text-lg font-bold text-[#072F55] tabular-nums">
-                              {brNumber(model.termCycleBilledInPeriod)}
-                            </p>
-                          </div>
-                          <p className="mt-1 text-xs leading-relaxed text-slate-500">
-                            Mesma conta da matriz por ciclo, mais abaixo nesta aba
-                            · {brNumber(model.termCycleBilledAppliedSameMonth)}{" "}
-                            aplicados no próprio mês e{" "}
-                            {brNumber(model.termCycleBilledAppliedOtherMonths)} em
-                            outros meses. O número grande acima é mês de
-                            calendário; do dia 21 em diante a negociação já conta
-                            para o ciclo seguinte.
-                          </p>
-                        </div>
-                      )}
+                    )}
+                    <p
+                      className={`mt-4 text-xs font-medium ${
+                        model.termBillingTrees.consistent
+                          ? "text-emerald-700"
+                          : "text-red-700"
+                      }`}
+                      data-term-billing-tree-check
+                    >
+                      {model.termBillingTrees.consistent
+                        ? "As partes de cada árvore somam o total, em quantidade e (no faturamento ocorrido) em valor."
+                        : "Atenção: as partes de uma árvore não fecham com o total. Avise quem mantém o painel."}
+                    </p>
                   </div>
                 </div>
               </Panel>

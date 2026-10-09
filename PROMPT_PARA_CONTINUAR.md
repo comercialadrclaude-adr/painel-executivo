@@ -122,6 +122,9 @@ Antes de alterar qualquer cálculo:
   lugar dos três cards, e uma **árvore do faturamento** por frente (total → neste mês e meses
   anteriores, com o valor; só faturamento, sem Social/Backlog/Sem cadastro). O cabeçalho mostra data e
   hora da última atualização; "Vendas por dia" chama a segunda linha de VCG.
+  Aba Termos (09/10/2026): o painel "Faturamento dos termos" virou duas árvores (aplicados no período e
+  já faturados: mesmo mês / outro mês; faturamento ocorrido no período: aplicados no próprio mês /
+  em meses anteriores, cada um com o valor), com os mesmos números dos dois cards que substituíram.
 - Pelo VCG, quem implanta é só a equipe RIOVCGEXTIN. Outras equipes com nome de
   VCG não implantam e suas Ligações de Água não contam em nenhuma frente.
 - A mesma atividade em mais de um arquivo vale pelo arquivo modificado por último.

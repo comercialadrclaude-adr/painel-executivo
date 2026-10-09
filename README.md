@@ -155,6 +155,11 @@ mudou**: cada lado ganhou a abertura do que o outro conta, e as partes somam o n
   `Na Base Faturável?`, `Origem da O.S.`, `Sem cadastro: origem` e as notas mensais.
 - A coluna **Nome válido** dos Excel de implantações passou a dizer o que a coluna `Cliente` mostra:
   "Sim" também quando o nome de verdade vem do Consulta Cliente. A situação não mudou.
+- O painel **"Faturamento dos termos"** (aba Termos) também é uma árvore, no mesmo desenho da do
+  faturamento das implantações: "Aplicados no período e já faturados" (2 · R$ 7.143,64 → mesmo mês 2,
+  outro mês 0) e "Faturamento ocorrido no período" (48 · R$ 56.597,39 → aplicados no próprio mês 2 · R$
+  7.143,64 e em meses anteriores 46 · R$ 49.453,75). Os números são os dos cards que as árvores
+  substituíram; a aba Conferências confere que as partes somam o total (em quantidade e em valor).
 - O **quadro** "Base Faturável × Implantações da VCG" saiu da tela em 09/10/2026 (pedido do usuário); a
   conta segue no modelo e na aba Conferências. O faturado de Serviços e da VCG aparece numa **árvore
   do faturamento** por frente (total do período → neste mês e meses anteriores, cada um com o valor), e

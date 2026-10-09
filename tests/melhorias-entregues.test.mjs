@@ -220,6 +220,19 @@ const MELHORIAS = [
   },
   {
     area: "Faturamento",
+    nome: "Faturamento dos termos em árvores: aplicados e já faturados, e faturamento ocorrido no período",
+    porque:
+      "os dois cards do painel Faturamento dos termos misturavam contagens e valores em eixos opostos (mês de aplicação × mês de faturamento): o usuário pediu o mesmo formato de árvore do faturamento das implantações (09/10/2026)",
+    presente: () =>
+      contem(
+        dashboard,
+        "<TermBillingTreeView",
+        "buildTermBillingTrees({",
+        "termBilledAppliedSameMonthValue",
+      ),
+  },
+  {
+    area: "Faturamento",
     nome: "Rótulos dizendo de qual mês é cada faturamento (árvore: Neste mês e Meses anteriores)",
     presente: () =>
       contem(dashboard, "<BillingTreeView", "buildBillingTree({") &&

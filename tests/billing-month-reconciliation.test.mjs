@@ -104,7 +104,7 @@ test("the total billed in the period of each front shows only the three lines, w
   assert.ok(!dashboard.includes("billedPeriodBreakdownText"));
   // Hoje o total de cada frente é o nó da esquerda da árvore do faturamento, sem nota cinza.
   const arvore = readFileSync(new URL("../components/billing-tree.tsx", import.meta.url), "utf8");
-  assert.equal((arvore.match(/data-billed-total=/g) ?? []).length, 1);
+  assert.equal((arvore.match(/"data-billed-total"/g) ?? []).length, 1);
   assert.ok(!arvore.includes("data-billed-breakdown"));
 });
 

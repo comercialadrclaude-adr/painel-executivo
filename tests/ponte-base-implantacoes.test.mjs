@@ -411,7 +411,9 @@ test("the billing tree of each front goes from the biggest to the smallest: tota
   // Serviços e depois VCG, cada um com o total primeiro (nó da esquerda) e depois as duas partes.
   assert.ok(modelo.indexOf('key: "services"') < modelo.indexOf('key: "vcg"'));
   assert.ok(modelo.indexOf('key: "thisMonth"') < modelo.indexOf('key: "otherMonths"'));
-  assert.ok(tela.indexOf("data-billed-total") < tela.indexOf("front.branches.map"));
+  // O nó do total vem antes das partes no desenho (BillingTreeCard), e cada frente passa o seu.
+  assert.ok(tela.indexOf("{...rootAttrs}") < tela.indexOf("branches.map(("));
+  assert.ok(tela.indexOf('"data-billed-total": front.key') > 0);
   // Os números continuam os mesmos: só o desenho mudou.
   assert.match(dashboard, /total: billedInPeriodServices,/);
   assert.match(dashboard, /otherMonths: billingFromOtherMonthsVcg,/);
