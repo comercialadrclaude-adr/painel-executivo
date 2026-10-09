@@ -2248,6 +2248,24 @@ const NON_BILLING_SUB_CATEGORIES = new Set([
   "PROJETOS",
   "BAIXA RENDA",
 ]);
+// A mesma sub-categoria escrita de outro jeito ("CadUnico", "Cad. Único", "BaixaRenda")
+// vale como a da lista: a comparação ignora os espaços. Pedido do usuário, 09/10/2026: a
+// matrícula 103122641 "é na categoria CadUnico, ou seja, Social" e aparecia no Backlog.
+// O que não está na lista segue como veio.
+function canonicalSubCategory(value: string) {
+  const compact = value.replace(/ /g, "");
+  for (const name of NON_BILLING_SUB_CATEGORIES)
+    if (name.replace(/ /g, "") === compact) return name;
+  return value;
+}
+// O que o Consulta Cliente diz da matrícula, para o cartão da revisão mostrar o motivo de
+// ela não ser Social: a sub-categoria ou "sem registro".
+function consultaSubCategoryLabel(
+  consulta: { subCategory: string } | undefined,
+) {
+  if (!consulta) return "sem registro";
+  return consulta.subCategory || "sem sub-categoria";
+}
 
 // Uma matrícula de verdade tem 9 dígitos e começa com 1. A venda de ligação
 // nova nasce com um número provisório de 11 dígitos (926...), que não existe
@@ -5708,11 +5726,23 @@ export default function DashboardClient() {
     // matrícula, ele responde as duas perguntas que o Forms e o Field não
     // sabem responder: esta ligação fatura, e ela já foi tratada.
     const consultaClienteByConnection = new Map<string, ConsultaClienteRecord>();
+    // A matrícula em mais de um arquivo vale pelo arquivo modificado por último (a mesma regra
+    // das atividades repetidas); no empate, a primeira linha, como sempre foi.
+    const consultaClienteModified = new Map<string, number>();
     store.consultaCliente.forEach((row) => {
       const key = connectionKey(val(row, "N° da Ligação", "N da Ligacao"));
-      if (!key || consultaClienteByConnection.has(key)) return;
+      if (!key) return;
+      const modified = numeric(row.__FILE_MODIFIED);
+      if (
+        consultaClienteByConnection.has(key) &&
+        (consultaClienteModified.get(key) ?? 0) >= modified
+      )
+        return;
+      consultaClienteModified.set(key, modified);
       consultaClienteByConnection.set(key, {
-        subCategory: norm(val(row, "Sub-Categoria", "Sub Categoria")),
+        subCategory: canonicalSubCategory(
+          norm(val(row, "Sub-Categoria", "Sub Categoria")),
+        ),
         connectionStatus: norm(
           val(row, "Situação da Ligação", "Situacao da Ligacao"),
         ),
@@ -7475,6 +7505,15 @@ export default function DashboardClient() {
             activityCity(a.row).localeCompare(activityCity(b.row)) ||
             a.connection.localeCompare(b.connection),
         );
+    // O que o Consulta Cliente diz de cada matrícula da revisão (o cartão mostra).
+    const vcgReviewConsultaLabels = new Map(
+      vcgUnbilledReviewRecords.map((record) => [
+        record.connection,
+        consultaSubCategoryLabel(
+          consultaClienteByConnection.get(record.connection),
+        ),
+      ]),
+    );
 
     // O Backlog da venda faturável só aceita a matrícula com implantação
     // finalizada (Ligação de Água) que cumpre todos os requisitos do Backlog das
@@ -9520,6 +9559,7 @@ export default function DashboardClient() {
       realizedBillingVcg,
       monthlyClosureApplied: Boolean(closedImplantationSnapshot),
       vcgUnbilledReviewRecords,
+      vcgReviewConsultaLabels,
       socialImplantationsByCity,
       visited,
       results,
@@ -13511,6 +13551,10 @@ export default function DashboardClient() {
                                 "Cód. Protocolo Origem",
                                 "Codigo Protocolo Origem",
                               ) || "não informada"} · nome em {record.customerNameSource}
+                              {" · "}Consulta Cliente:{" "}
+                              {model.vcgReviewConsultaLabels.get(
+                                record.connection,
+                              ) ?? "sem registro"}
                             </p>
                           </div>
                         ))}

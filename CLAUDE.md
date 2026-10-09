@@ -351,6 +351,20 @@ sai da máquina. O site fica hospedado na Cloudflare Workers.
     (vistoria pós-varredura, substituição de HD…). É o status guardado, mas não
     tem situação própria na contagem: Serviços → Backlog, VCG → Clientes sem
     cadastro. Essa marca (`__SERVICO_ADICIONAL`) é gravada em `normalizedRow`.
+  - **Sub-categoria do Consulta Cliente** (pedido do usuário, 09/10/2026, com o cartão da
+    matrícula 103122641: "Essa matricula é na categoria CadUnico ou seja (Social) e não deveria estar
+    como backlog"). Com a O.S. em "Residencial" e o Consulta Cliente em `CAD UNICO` a matrícula é Social
+    (verificado com o código real); no painel do usuário ela aparecia no Backlog, então o registro
+    lido não trazia a sub-categoria da lista. Três ajustes, **sem mudar a regra de Social**:
+    (1) `canonicalSubCategory`: a sub-categoria é comparada **sem os espaços** ("CadUnico",
+    "Cad. Único", "BaixaRenda" valem como "CAD UNICO", "BAIXA RENDA"); a que não está na lista segue como
+    veio. (2) A matrícula em **mais de um arquivo** do Consulta Cliente vale pelo **modificado por último**
+    (como as atividades repetidas; no empate, a primeira linha, como era). (3) O cartão da "Revisão dos
+    casos VCG sem faturamento" termina com **"Consulta Cliente: {sub-categoria | sem registro}"**, que
+    mostra o que o painel leu. **Não apurado**: qual dos dois motivos atingiu a 103122641 (não tenho a
+    pasta do usuário); em outubro, os 17 Social da exportação vinham todos da categoria Social da
+    O.S., nenhum só do Consulta Cliente. Se o cartão ainda disser outra coisa que não `CAD UNICO`,
+    o problema é o arquivo lido, não a regra.
   - **Ordem judicial** (matrículas de Itaocara etc. que o time anota na planilha
     deles): nenhum arquivo traz essa marca; **ficam no Backlog** (decisão do
     usuário, 05/10/2026).
