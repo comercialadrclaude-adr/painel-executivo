@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 import vm from "node:vm";
 import ts from "typescript";
+import { loadDashboardHelpers } from "./support/dashboard-helpers.mjs";
 
 // Os cards de Backlog e Clientes sem cadastro dizem quantas implantações
 // finalizadas ficaram sem faturamento. Quem vai atrás delas precisa das
@@ -13,6 +14,9 @@ const source = await readFile(
   new URL("../app/dashboard-client.tsx", import.meta.url),
   "utf8",
 );
+// A conta que decide em qual card cada implantação cai (a mesma dos números dos cards).
+const { implantationSituationKey, countImplantationSituations } =
+  loadDashboardHelpers(["implantationSituationKey", "countImplantationSituations"]);
 
 const funcao = source.slice(
   source.indexOf("  async function exportImplantationStatusExcel("),
@@ -65,6 +69,7 @@ async function rodar(status, { records, reconciliation = [], bridge = new Map() 
         implantationBridgeByConnection: bridge,
       },
     },
+    implantationSituationKey,
     month: "2026-09",
     city: "all",
     front: "all",
@@ -207,6 +212,65 @@ test("carries the reconciliation reason for each matrícula", async () => {
   );
   assert.equal(linhas[1]["Linhas encontradas"], 3);
   assert.match(resultado.arquivo, /clientes_sem_cadastro/);
+});
+
+test("the Backlog file has the same implantations the card counts, with the com serviço adicional of Serviços", async () => {
+  // Out/26 (dados do usuário, 09/10/2026): o card dizia 3 no Backlog de Serviços (103492001 e 103492143
+  // em Backlog + a 103492132 com serviço adicional) e o arquivo trazia 2. Em Serviços a com serviço
+  // adicional é Backlog; na VCG é Cliente sem cadastro (a árvore e os cards batem).
+  const records = [
+    registro("103492143", "Backlog", "Cantagalo"),
+    registro("103492001", "Backlog", "Cantagalo"),
+    registro("103492132", "Com serviço adicional", "Cantagalo"),
+    registro("103122641", "Backlog", "Rio Bonito", "VCG"),
+    registro("103125454", "Com serviço adicional", "Rio Bonito", "VCG"),
+    registro("103000001", "Clientes sem cadastro", "Rio Bonito", "VCG"),
+    registro("103000002", "Faturada", "Cantagalo"),
+    registro("103000003", "Não faturada — Social", "Cantagalo"),
+  ];
+  const resultado = await rodar("Backlog", { records });
+  const linhas = resultado.linhas(resultado.book, "Implantacoes");
+  assert.deepEqual(
+    Array.from(linhas, (linha) => linha.Matrícula),
+    ["103492001", "103492132", "103492143", "103122641"].sort((a, b) => {
+      // Ordenado por cidade e depois matrícula: Cantagalo (3 de Serviços), depois Rio Bonito (a VCG em Backlog).
+      const cidade = (m) => (m === "103122641" ? "Rio Bonito" : "Cantagalo");
+      return cidade(a).localeCompare(cidade(b)) || a.localeCompare(b);
+    }),
+  );
+  // A situação guardada segue visível: quem recebe o arquivo vê qual delas tem serviço adicional.
+  assert.equal(linhas.find((linha) => linha.Matrícula === "103492132").Situação, "Com serviço adicional");
+  // O arquivo tem tantas linhas quantas o card conta: Serviços 3 + VCG 1.
+  const contagem = countImplantationSituations(records);
+  assert.equal(linhas.length, contagem.backlog);
+  const resumo = resultado.linhas(resultado.book, "Resumo");
+  assert.equal(resumo.find((linha) => linha.Indicador === "Quantidade").Valor, contagem.backlog);
+});
+
+test("the Clientes sem cadastro file has the same implantations the card counts, with the com serviço adicional of the VCG", async () => {
+  const records = [
+    registro("103000001", "Clientes sem cadastro", "Rio Bonito", "VCG"),
+    registro("103125454", "Com serviço adicional", "Rio Bonito", "VCG"),
+    registro("103492132", "Com serviço adicional", "Cantagalo"),
+    registro("103492001", "Backlog", "Cantagalo"),
+    registro("103000003", "Não faturada — Social", "Cantagalo"),
+  ];
+  const resultado = await rodar("Clientes sem cadastro", { records });
+  const linhas = resultado.linhas(resultado.book, "Implantacoes");
+  assert.deepEqual(
+    Array.from(linhas, (linha) => linha.Matrícula),
+    ["103000001", "103125454"],
+  );
+  assert.equal(linhas.length, countImplantationSituations(records).withoutRegistration);
+  assert.match(
+    resultado.linhas(resultado.book, "Resumo").find((linha) => linha.Indicador === "Critério").Valor,
+    /na VCG, as com serviço adicional entram aqui/,
+  );
+});
+
+test("the export no longer filters by the stored status alone", () => {
+  assert.doesNotMatch(funcao, /\.filter\(\(record\) => record\.status === status\)/);
+  assert.match(funcao, /implantationSituationKey\(record\) === situation/);
 });
 
 test("says so instead of writing an empty workbook", async () => {

@@ -365,6 +365,16 @@ sai da máquina. O site fica hospedado na Cloudflare Workers.
     pasta do usuário); em outubro, os 17 Social da exportação vinham todos da categoria Social da
     O.S., nenhum só do Consulta Cliente. Se o cartão ainda disser outra coisa que não `CAD UNICO`,
     o problema é o arquivo lido, não a regra.
+  - **Excel do Backlog e de Clientes sem cadastro** (botões "Baixar Excel" dos dois cards): trazem
+    **as mesmas implantações que o número do card conta**, escolhidas por `implantationSituationKey`
+    (a conta de `countImplantationSituations`) e não pelo status guardado. Pedido do usuário,
+    09/10/2026: "Aqui está dizendo que tem três no backlog de serviços mas, no arquivo só tem duas".
+    Causa: o arquivo filtrava `status === "Backlog"` e o card conta também a **"Com serviço
+    adicional" de Serviços** (a 103492132); na VCG o mesmo vale para o "Clientes sem cadastro" (as
+    "com serviço adicional" contam lá). A coluna `Situação` continua mostrando o status guardado
+    ("Com serviço adicional"), então quem recebe o arquivo vê qual delas tem serviço adicional.
+    **Quantidade do arquivo = número do card**; um teste confere. Ao mudar a situação de uma
+    implantação, o arquivo acompanha sozinho, porque usa a mesma conta dos cards.
   - **Ordem judicial** (matrículas de Itaocara etc. que o time anota na planilha
     deles): nenhum arquivo traz essa marca; **ficam no Backlog** (decisão do
     usuário, 05/10/2026).

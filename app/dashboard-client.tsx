@@ -11355,10 +11355,15 @@ export default function DashboardClient() {
       Backlog:
         "Implantações finalizadas, com nome de cliente válido, fora da categoria Social e sem faturamento localizado (as com serviço adicional entram aqui em Serviços e em Clientes sem cadastro na VCG)",
       "Clientes sem cadastro":
-        "Implantações finalizadas e sem faturamento localizado, cujo nome de cliente não é válido",
+        "Implantações finalizadas e sem faturamento localizado, cujo nome de cliente não é válido (na VCG, as com serviço adicional entram aqui)",
     }[status];
+    // A lista é a MESMA que o card conta (`implantationSituationKey`): a implantação com
+    // serviço adicional é Backlog em Serviços e Cliente sem cadastro na VCG, então tem de estar
+    // no arquivo do card dela. Pedido do usuário, 09/10/2026: o card dizia 3 no Backlog de
+    // Serviços e o arquivo trazia 2 (faltava a com serviço adicional, a 103492132).
+    const situation = status === "Backlog" ? "backlog" : "withoutRegistration";
     const records = model.exportData.realizedBillingRecords
-      .filter((record) => record.status === status)
+      .filter((record) => implantationSituationKey(record) === situation)
       .sort(
         (a, b) =>
           activityCity(a.row).localeCompare(activityCity(b.row)) ||
