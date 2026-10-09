@@ -317,6 +317,17 @@ sai da máquina. O site fica hospedado na Cloudflare Workers.
   Cliente. Uma matrícula pode ser Social no card e não nas Implantações (aparece na
   divisão como "implantadas, mas não Social"). Alinhar as duas regras muda número já
   validado: só com o usuário pedindo.
+- **Frase do card Social das Implantações** (`SocialBaseSentence`, `socialBaseSentenceText`; pedido
+  do usuário, 09/10/2026, ao ver 11 Social nas Implantações da VCG e 8 na Base Faturável: "Pode
+  colocar a frase no card"). A ideia é uma só e **simples**: a **Base Faturável conta as VENDAS do mês e
+  as Implantações contam as LIGAÇÕES do mês**; só as Social que são as duas coisas aparecem nos dois
+  cards. A frase fica no card Social das Implantações (só com um mês selecionado) e diz: "VCG: das 11 Social
+  de out/26, só 3 também são vendas de out/26 (Base Faturável); as outras 8 não são." Ela **não afirma de
+  que mês é a venda** das outras (a Base só diz se a matrícula está ou não entre as vendas do mês; em
+  out/26, 5 das 6 conferidas eram de setembro, mas uma não estava na Base de setembro). O "8" aparece nos
+  dois cards e são matrículas diferentes (8 ligações sem venda do mês × 8 Social da Base): se o usuário
+  perguntar, a explicação curta é essa. **Explicação do usuário: simplifique**; ele rejeitou a versão com
+  tabela e jargão ("Sua explicação está muito confusa").
 - **Venda × tratativa cadastral** (dentro das faturáveis, nos dois cards "Venda
   Faturável" e no Excel das matrículas faturáveis): **Venda** = O.S. de venda VCG
   (313001) do Field ou resposta "Venda factível" do Forms; **Tratativa cadastral** =

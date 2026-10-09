@@ -47,6 +47,7 @@ const h = loadDashboardHelpers([
   "countImplantationSituations",
   "implantationSituationKey",
   "billedThisMonthFrom",
+  "socialBaseSentenceText",
 ]);
 const ler = (registro) => h.normalizedRow(registro, "a.xlsx", "s", "p", 0);
 
@@ -561,4 +562,37 @@ test("the Faturadas card note reads the same in every month and front", () => {
     "VCG: das 6, 5 com cobrança no Serviço Avulso · 1 só no Faturamento Implantação",
   );
   assert.equal(text("Serviços", { inMonth: 0, earlier: 0, other: 0, total: 0 }, "out/26", false), "Serviços: nenhuma Faturada");
+});
+
+test("the Social card of the Implantações explains why it has more than the Base Faturável card", () => {
+  // Out/26 (print do usuário, 09/10/2026): 11 Social nas Implantações da VCG e 8 na Base Faturável.
+  // A Base conta as vendas do mês e as Implantações as ligações do mês; só 3 são as duas coisas.
+  assert.equal(
+    h.socialBaseSentenceText(3, 8, "out/26"),
+    "VCG: das 11 Social de out/26, só 3 também são vendas de out/26 (Base Faturável); as outras 8 não são.",
+  );
+  // Os extremos leem bem, sem "as outras 0".
+  assert.equal(
+    h.socialBaseSentenceText(4, 0, "out/26"),
+    "VCG: todas as 4 Social de out/26 também são vendas de out/26 (Base Faturável).",
+  );
+  assert.equal(
+    h.socialBaseSentenceText(0, 5, "out/26"),
+    "VCG: nenhuma das 5 Social de out/26 é uma das vendas de out/26 (Base Faturável).",
+  );
+  // Sem Social, sem frase.
+  assert.equal(h.socialBaseSentenceText(0, 0, "out/26"), "");
+});
+
+test("the Social sentence is only on the Social card, and only when a month is selected", () => {
+  assert.match(
+    dashboard,
+    /\{month !== "all" \? \(\s*<SocialBaseSentence\s+inBase=\{model\.vcgInBase\.social\}\s+outside=\{model\.vcgOutsideBase\.social\}\s+periodLabel=\{periodLabel\}/,
+  );
+  assert.equal((dashboard.match(/<SocialBaseSentence\b/g) ?? []).length, 1);
+  // A nota numérica da ponte continua lá, ao lado da frase.
+  assert.match(
+    dashboard,
+    /<BaseBridgeNote\s+inBase=\{model\.vcgInBase\.social\}\s+outside=\{model\.vcgOutsideBase\.social\}\s*\/>\s*\{month !== "all"/,
+  );
 });

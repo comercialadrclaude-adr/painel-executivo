@@ -4441,6 +4441,46 @@ function BaseBridgeNote({
     </p>
   );
 }
+// A frase do card Social das Implantações da VCG (pedido do usuário, 09/10/2026: o card das
+// Implantações tem 11 Social e o da Base Faturável tem 8, e ele quis uma frase curta que
+// explicasse de onde vem a diferença). A Base conta as VENDAS do mês e as Implantações as
+// LIGAÇÕES do mês: só as Social que são as duas coisas aparecem nos dois cards, e as outras
+// são ligações cuja venda não é deste mês. Não afirma de que mês é a venda, porque a Base só
+// diz se a matrícula está ou não entre as vendas do mês.
+function socialBaseSentenceText(
+  inBase: number,
+  outside: number,
+  periodLabel: string,
+) {
+  const total = inBase + outside;
+  if (!total) return "";
+  const sales = `vendas de ${periodLabel} (Base Faturável)`;
+  if (!outside)
+    return `VCG: todas as ${brNumber(total)} Social de ${periodLabel} também são ${sales}.`;
+  if (!inBase)
+    return `VCG: nenhuma das ${brNumber(total)} Social de ${periodLabel} é uma das ${sales}.`;
+  return `VCG: das ${brNumber(total)} Social de ${periodLabel}, só ${brNumber(inBase)} também são ${sales}; as outras ${brNumber(outside)} não são.`;
+}
+function SocialBaseSentence({
+  inBase,
+  outside,
+  periodLabel,
+}: {
+  inBase: number;
+  outside: number;
+  periodLabel: string;
+}) {
+  const sentence = socialBaseSentenceText(inBase, outside, periodLabel);
+  if (!sentence) return null;
+  return (
+    <p
+      className="mt-1.5 text-[11px] leading-snug text-slate-500"
+      data-social-base-sentence
+    >
+      {sentence}
+    </p>
+  );
+}
 // Os Clientes sem cadastro da VCG abertos pela origem da O.S.; as três linhas somam
 // o número do card (pedido do usuário, 08/10/2026).
 function WithoutRegistrationOrigins({
@@ -12823,6 +12863,13 @@ export default function DashboardClient() {
                         inBase={model.vcgInBase.social}
                         outside={model.vcgOutsideBase.social}
                       />
+                      {month !== "all" ? (
+                        <SocialBaseSentence
+                          inBase={model.vcgInBase.social}
+                          outside={model.vcgOutsideBase.social}
+                          periodLabel={periodLabel}
+                        />
+                      ) : null}
                     </>
                   }
                 />
