@@ -486,3 +486,11 @@ test("the Conferências tab checks that the billed total of each front closes", 
   assert.ok(dashboard.includes("Faturado do período ${target}: total = neste mês + outros meses"));
   assert.match(dashboard, /thisMonth\.connections \+ others\.connections/);
 });
+
+test("the Conferências tab compares the Faturadas card with the billed-in-the-month line of each front", () => {
+  // Pedido do usuário (09/10/2026): "Pode deixar os dois iguais" (o card Faturadas e a linha
+  // "neste mês"). Em set/26 dão o mesmo número; em out/26 divergiam, e esta conferência mostra a
+  // diferença de cada frente enquanto a causa é apurada com os dados do mês.
+  assert.ok(dashboard.includes('indicator: `Faturadas × linha "neste mês" ${target}`'));
+  assert.match(dashboard, /displayed: card\.billed,\s*recalculated: month === "all" \? card\.billed : line\.connections,/);
+});

@@ -9084,6 +9084,21 @@ export default function DashboardClient() {
             "Aba Implantações: o total faturado do período = faturado de implantações do mês + faturado de implantações de outros meses (a mesma base de cobranças lançadas no período)",
         };
       }),
+      // O card "Faturadas" (implantações do mês já faturadas até o mês) e a linha "faturado
+      // neste mês" (cobranças lançadas no mês de implantações do mês) são duas bases e
+      // devem dar o mesmo número (pedido do usuário, 09/10/2026: "Pode deixar os dois
+      // iguais"). Em set/26 dão (117 e 19); se um mês divergir, esta linha mostra a diferença.
+      ...(["Serviços", "VCG"] as const).map((target) => {
+        const card = target === "VCG" ? realizedBillingVcg : realizedBillingServices,
+          line = target === "VCG" ? billedThisMonthVcg : billedThisMonthServices;
+        return {
+          indicator: `Faturadas × linha "neste mês" ${target}`,
+          displayed: card.billed,
+          recalculated: month === "all" ? card.billed : line.connections,
+          criterion:
+            "Aba Implantações: o card Faturadas deve ser igual à linha 'faturado neste mês'. Se diferirem, alguma matrícula tem cobrança em referência anterior à implantação, só no Faturamento Implantação ou em outra frente",
+        };
+      }),
       {
         indicator: "Implantações VCG: Clientes sem cadastro por origem",
         displayed: realizedBillingVcg.withoutRegistration,

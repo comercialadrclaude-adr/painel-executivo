@@ -250,6 +250,12 @@ sai da máquina. O site fica hospedado na Cloudflare Workers.
   (implantações do mês já faturadas até o mês, outra base): em set/26 as duas coincidiam e em out/26
   não (o usuário viu 20 · 6 · 15: "Essa conta não fecha!", 08/10/2026). **Não volte a pôr o 20, a
   quantidade/valor das implantações faturadas nem a nota "19 Faturadas + 1 Social" nessa linha.**
+  O usuário pediu (09/10/2026, "Pode deixar os dois iguais") que o card "Faturadas" e essa linha
+  mostrem o mesmo número. Em set/26 coincidem; em out/26 divergiam (card 6, linha 5 pelas contas),
+  provavelmente por cobrança em referência anterior à implantação, só no Faturamento Implantação ou
+  em outra frente — **causa ainda não confirmada, falta o export de out/26**. Enquanto isso a aba
+  Conferências tem "Faturadas × linha neste mês" por frente, que mostra a diferença. **Não mude a
+  regra das Faturadas (cobrança até o mês) sem apurar a causa com os dados do mês.**
   **Sem nota cinza embaixo do total** (a "= 19 Faturadas + 1 Social (cobrada no mês) + 9 de outros
   meses − 1 sem implantação faturada no painel"): o usuário disse "Pode" à proposta de tirá-la
   (08/10/2026). Ficam só as três linhas, que fecham sozinhas. **Não recoloque.**
