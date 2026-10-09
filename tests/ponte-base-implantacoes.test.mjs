@@ -494,3 +494,31 @@ test("the Conferências tab compares the Faturadas card with the billed-in-the-m
   assert.ok(dashboard.includes('indicator: `Faturadas × linha "neste mês" ${target}`'));
   assert.match(dashboard, /displayed: card\.billed,\s*recalculated: month === "all" \? card\.billed : line\.connections,/);
 });
+
+test("opens the Faturadas of each front into charged in the month and not charged in it, as in out/26", () => {
+  // Out/26 (dados do usuário): Serviços 12 Faturadas, todas com cobrança em out/26; VCG 6 Faturadas,
+  // 5 com cobrança em out/26 e 1 (a 103125035) só com cobrança de antes do mês. As duas partes somam
+  // o card, e a linha "faturado neste mês" (cobranças lançadas no mês) é a parte "cobradas em out/26".
+  const servicos = lib.splitBilledByMonthCharge(
+    ["103108490", "102934031", "102747106", "102799443", "103491977", "103492010", "103492002", "103492004", "103491979", "103492017", "103491981", "103121655"],
+    new Set(["103108490", "102934031", "102747106", "102799443", "103491977", "103492010", "103492002", "103492004", "103491979", "103492017", "103491981", "103121655", "100000099"]),
+  );
+  assert.deepEqual(plain(servicos), { inMonth: 12, outside: 0, total: 12 });
+  const vcg = lib.splitBilledByMonthCharge(
+    ["102933370", "102931555", "103125062", "103125035", "103124865", "103491969"],
+    new Set(["102933370", "102931555", "103125062", "103124865", "103491969"]),
+  );
+  assert.deepEqual(plain(vcg), { inMonth: 5, outside: 1, total: 6 });
+  // Sem matrícula não conta como cobrada no mês.
+  assert.deepEqual(plain(lib.splitBilledByMonthCharge([""], new Set([""]))), { inMonth: 0, outside: 1, total: 1 });
+  assert.deepEqual(plain(lib.splitBilledByMonthCharge([], new Set())), { inMonth: 0, outside: 0, total: 0 });
+});
+
+test("the Faturadas card shows the split only when it differs, and not in all months", () => {
+  assert.match(
+    dashboard,
+    /\{month !== "all" \? \(\s*<BilledByMonthChargeNote\s+services=\{model\.billedByMonthChargeServices\}\s+vcg=\{model\.billedByMonthChargeVcg\}/,
+  );
+  // A nota some quando nenhuma frente tem Faturada sem cobrança no mês (set/26).
+  assert.match(dashboard, /\.filter\(\(row\) => row\.counts\.outside > 0\);\s*if \(!rows\.length\) return null;/);
+});

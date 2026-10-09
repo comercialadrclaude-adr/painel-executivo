@@ -226,3 +226,22 @@ export function buildBaseImplantationBridge(
   }
   return bridge;
 }
+
+// As Faturadas de uma frente (o card das Implantações) contra as cobranças lançadas no mês
+// (a linha "faturado neste mês"): são duas bases e coincidem quando toda implantação
+// Faturada tem cobrança na referência do mês. Quando uma foi cobrada só ANTES do mês
+// (ou só no arquivo antigo de Faturamento Implantação), ela é Faturada no card e não tem
+// cobrança no mês. Em out/26 (VCG): 6 Faturadas = 5 com cobrança em out/26 + 1 sem
+// (cobrada antes). Pedido do usuário, 09/10/2026: "Pode deixar os dois iguais".
+export function splitBilledByMonthCharge(
+  billedConnections: Iterable<string>,
+  chargedInMonth: ReadonlySet<string>,
+) {
+  let inMonth = 0;
+  let outside = 0;
+  for (const connection of billedConnections) {
+    if (connection && chargedInMonth.has(connection)) inMonth += 1;
+    else outside += 1;
+  }
+  return { inMonth, outside, total: inMonth + outside };
+}

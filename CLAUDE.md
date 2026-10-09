@@ -251,11 +251,18 @@ sai da máquina. O site fica hospedado na Cloudflare Workers.
   não (o usuário viu 20 · 6 · 15: "Essa conta não fecha!", 08/10/2026). **Não volte a pôr o 20, a
   quantidade/valor das implantações faturadas nem a nota "19 Faturadas + 1 Social" nessa linha.**
   O usuário pediu (09/10/2026, "Pode deixar os dois iguais") que o card "Faturadas" e essa linha
-  mostrem o mesmo número. Em set/26 coincidem; em out/26 divergiam (card 6, linha 5 pelas contas),
-  provavelmente por cobrança em referência anterior à implantação, só no Faturamento Implantação ou
-  em outra frente — **causa ainda não confirmada, falta o export de out/26**. Enquanto isso a aba
-  Conferências tem "Faturadas × linha neste mês" por frente, que mostra a diferença. **Não mude a
-  regra das Faturadas (cobrança até o mês) sem apurar a causa com os dados do mês.**
+  mostrem o mesmo número. **Causa apurada com o export de out/26**: Serviços fecha (12 = 12); na
+  VCG o card tem 6 Faturadas e a linha 5, porque a 103125035 (implantada em 02/10) só tem cobrança
+  de ANTES de out/26 (R$ 1.471,68, nenhuma em out/26) e a 103124865 tem uma cobrança antiga
+  (R$ 1.471,68) além da de out/26 (R$ 1.488,26): 2 × 1.471,68 = os R$ 2.943,36 que separam os
+  R$ 9.722,18 do card dos R$ 6.778,82 da linha. A regra do card (cobrança até o mês, "não pegue mês
+  posterior") conta a cobrança anterior de propósito. **Não dá para igualar o número sem mudar
+  números validados**: em set/26 o valor das Faturadas do card (≈ R$ 25.250 na VCG, sem a Social) não
+  é o da cobrança do mês (R$ 24.782,40), e passar a linha para a base do card muda o total de set/26.
+  Por isso o card **abre a diferença** (`BilledByMonthChargeNote`, só quando existe, e num mês):
+  "VCG: 5 cobradas em out/26 · 1 sem cobrança em out/26"; as duas partes somam o card e a primeira é
+  a linha. A aba Conferências tem "Faturadas × linha neste mês". Mudar a regra do card (a implantação
+  cobrada só antes do mês deixar de ser Faturada e ir para o Backlog) é decisão do usuário.
   **Sem nota cinza embaixo do total** (a "= 19 Faturadas + 1 Social (cobrada no mês) + 9 de outros
   meses − 1 sem implantação faturada no painel"): o usuário disse "Pode" à proposta de tirá-la
   (08/10/2026). Ficam só as três linhas, que fecham sozinhas. **Não recoloque.**

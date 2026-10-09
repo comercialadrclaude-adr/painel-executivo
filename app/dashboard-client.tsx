@@ -97,6 +97,7 @@ import {
   billedPlace,
   buildBaseImplantationBridge,
   monthReferenceLabel,
+  splitBilledByMonthCharge,
   splitBilledFaturables,
   splitWithoutRegistration,
   withoutRegistrationOrigin,
@@ -4341,6 +4342,40 @@ function BilledSplitNote({
     </p>
   );
 }
+// As Faturadas de cada frente contra a cobrança do mês: o card conta a implantação já
+// faturada em qualquer referência até o mês e a linha "faturado neste mês" só a cobrada na
+// referência do mês. Quando uma implantação foi cobrada ANTES do mês, o card a conta e a
+// linha não, e esta nota abre a diferença: "5 cobradas em out/26 · 1 sem cobrança em
+// out/26". Só aparece quando há diferença (pedido do usuário, 09/10/2026).
+function BilledByMonthChargeNote({
+  services,
+  vcg,
+  periodLabel,
+}: {
+  services: { inMonth: number; outside: number };
+  vcg: { inMonth: number; outside: number };
+  periodLabel: string;
+}) {
+  const rows = [
+    { label: "Serviços", counts: services },
+    { label: "VCG", counts: vcg },
+  ].filter((row) => row.counts.outside > 0);
+  if (!rows.length) return null;
+  return (
+    <div className="mt-1.5 space-y-0.5" data-billed-by-month-charge>
+      {rows.map((row) => (
+        <p
+          key={row.label}
+          className="text-[11px] leading-snug text-slate-500"
+          data-billed-by-month-charge-front={row.label}
+        >
+          {row.label}: {brNumber(row.counts.inMonth)} cobradas em {periodLabel} ·{" "}
+          {brNumber(row.counts.outside)} sem cobrança em {periodLabel}
+        </p>
+      ))}
+    </div>
+  );
+}
 // Cada situação das Implantações da VCG, dentro e fora da Base Faturável do mês: as
 // duas partes somam o número do card (pedido do usuário, 08/10/2026).
 function BaseBridgeNote({
@@ -7706,6 +7741,27 @@ export default function DashboardClient() {
       "VCG",
       isServiceAvulsoInstallment,
     );
+    // As Faturadas do card contra as cobranças lançadas no mês: quantas têm cobrança na
+    // referência do mês e quantas só têm cobrança de antes (ou do arquivo antigo).
+    const billedByMonthCharge = (target: "Serviços" | "VCG") =>
+      splitBilledByMonthCharge(
+        realizedBillingRecords
+          .filter(
+            (record) =>
+              record.front === target &&
+              record.status === "Faturada" &&
+              !record.social,
+          )
+          .map((record) => record.connection),
+        new Set(
+          billingCohortEntries
+            .filter((item) => !item.fromOtherMonth && item.front === target)
+            .map((item) => item.connection)
+            .filter(Boolean),
+        ),
+      );
+    const billedByMonthChargeServices = billedByMonthCharge("Serviços");
+    const billedByMonthChargeVcg = billedByMonthCharge("VCG");
     const billedInPeriodServices = {
       ...billedInPeriod("Serviços"),
       billed: realizedBillingServices.billed,
@@ -9406,6 +9462,8 @@ export default function DashboardClient() {
       billedInPeriodVcg,
       billedThisMonthServices,
       billedThisMonthVcg,
+      billedByMonthChargeServices,
+      billedByMonthChargeVcg,
       billedReconciliationServices,
       billedReconciliationVcg,
       realizedBilled,
@@ -12652,6 +12710,13 @@ export default function DashboardClient() {
                         inBase={model.vcgInBase.billed}
                         outside={model.vcgOutsideBase.billed}
                       />
+                      {month !== "all" ? (
+                        <BilledByMonthChargeNote
+                          services={model.billedByMonthChargeServices}
+                          vcg={model.billedByMonthChargeVcg}
+                          periodLabel={periodLabel}
+                        />
+                      ) : null}
                     </>
                   }
                 />
