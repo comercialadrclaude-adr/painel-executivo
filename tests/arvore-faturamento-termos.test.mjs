@@ -127,8 +127,11 @@ test("the Termos tab shows the two trees in the place of the two cards, keeping 
   const painel = dashboard.slice(inicio, dashboard.indexOf("</Panel>", inicio));
   assert.match(painel, /<TermBillingTreeView\s+tree=\{model\.termBillingTrees\.appliedAndBilled\}/);
   assert.match(painel, /<TermBillingTreeView\s+tree=\{model\.termBillingTrees\.billedInPeriod\}/);
+  // (O card "Total faturado de termos", de 14/10/2026, também lê billedInPeriod, no topo: aqui
+  // vale a ordem das duas ÁRVORES.)
   assert.ok(
-    painel.indexOf("termBillingTrees.appliedAndBilled") < painel.indexOf("termBillingTrees.billedInPeriod"),
+    painel.indexOf("<TermBillingTreeView\n                      tree={model.termBillingTrees.appliedAndBilled}") <
+      painel.indexOf("<TermBillingTreeView\n                      tree={model.termBillingTrees.billedInPeriod}"),
     "a coorte aplicada vem antes do faturamento ocorrido, como os cards",
   );
   // Os cards antigos saíram.

@@ -82,6 +82,7 @@ import { BillingTreeView } from "@/components/billing-tree";
 import { GoalSplitBadge } from "@/components/goal-split-badge";
 import { TreeView } from "@/components/implantation-tree";
 import { SalesTreeView } from "@/components/sales-tree";
+import { TermBilledTotalCard } from "@/components/term-billed-total-card";
 import { TermBillingTreeView } from "@/components/term-billing-tree";
 import { TermTreeView } from "@/components/term-tree";
 import { buildBillingTree } from "@/lib/billing-tree";
@@ -13845,6 +13846,14 @@ export default function DashboardClient() {
                 title="Faturamento dos termos"
                 subtitle={`Termos aplicados em ${periodLabel} · valores da pasta Faturamento Termos`}
               >
+                {/* O total faturado juntando tudo (pedido do usuário, 14/10/2026): os aplicados no
+                    próprio mês e os de meses anteriores, no topo, antes das duas árvores. */}
+                <div className="mb-6" data-term-billed-total>
+                  <TermBilledTotalCard
+                    tree={model.termBillingTrees.billedInPeriod}
+                    periodText={periodLabel}
+                  />
+                </div>
                 <div className="grid gap-6" data-term-billing-trees>
                   <div>
                     <p className="text-sm font-bold text-emerald-800">

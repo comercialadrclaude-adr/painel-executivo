@@ -159,6 +159,12 @@ mudou**: cada lado ganhou a abertura do que o outro conta, e as partes somam o n
   outro mês 0) e "Faturamento ocorrido no período" (48 · R$ 56.597,39 → aplicados no próprio mês 2 · R$
   7.143,64 e em meses anteriores 46 · R$ 49.453,75). Os números são os dos cards que as árvores
   substituíram; a aba Conferências confere que as partes somam o total (em quantidade e em valor).
+  No topo do painel há o card **"Total faturado de termos"** (pedido do usuário, 14/10/2026: "Coloque
+  um card total faturado juntando tudo. Os do mês e os de outros meses."): o valor total faturado no
+  período em destaque (R$ 208.670,28), os termos faturados (74) e, embaixo, os aplicados no próprio mês
+  (6 · R$ 11.625,74) e os aplicados em meses anteriores (68 · R$ 197.044,54), que somam o total. É o
+  mesmo total do card "Termos faturados no mês" do Resumo e do PDF; não soma a coorte "Aplicados no
+  período e já faturados", que se sobrepõe a ele.
 - O **quadro** "Base Faturável × Implantações da VCG" saiu da tela em 09/10/2026 (pedido do usuário); a
   conta segue no modelo e na aba Conferências. O faturado de Serviços e da VCG aparece numa **árvore
   do faturamento** por frente (total do período → neste mês e meses anteriores, cada um com o valor), e

@@ -113,6 +113,19 @@ sai da máquina. O site fica hospedado na Cloudflare Workers.
   somados na mesma passada do valor dos "meses anteriores"). As legendas que dizem qual eixo cada uma
   fixa, a linha de origem ("O.S. com negociação registrada na pasta Faturamento Termos") e a linha "No
   ciclo 21 a 20" continuam. Se mudar uma parte do faturamento dos termos, mude as duas árvores juntas.
+  **Card "Total faturado de termos"** (`components/term-billed-total-card.tsx`; pedido do usuário,
+  14/10/2026, com o print do painel: "Coloque um card total faturado juntando tudo. Os do mês e os
+  de outros meses."): no **topo do painel, antes das duas árvores**, o **valor total faturado no
+  período em destaque** (R$ 208.670,28), a quantidade ("74 termos faturados") e, embaixo e menores,
+  as partes que o somam, **cada uma com a quantidade antes do valor**: "Aplicados no próprio mês 6 ·
+  R$ 11.625,74" e "Aplicados em meses anteriores 68 · R$ 197.044,54" (e "Sem data de aplicação
+  localizada", só quando existe). **Não tem número próprio**: lê a árvore "Faturamento ocorrido no
+  período" (`model.termBillingTrees.billedInPeriod`), cujo total é o do card "Termos faturados no mês"
+  do Resumo e o do PDF (`termDashboardNegotiatedValue`), e que se confere sozinha. O total do card é
+  o mesmo número da raiz da segunda árvore (a raiz "Faturamento ocorrido no período"); foi pedido
+  assim. **Não somou** a coorte "Aplicados no período e já faturados" (R$ 12.112,10): ela olha o mês
+  de aplicação e se sobrepõe ao faturado do mês (os 6 aplicados e faturados no mesmo mês estão nos
+  dois), então somar contaria duas vezes.
 - **Copiar/Baixar Resumo** (texto do WhatsApp), em `lib/summary-text.ts`. Lê os mesmos
   dados do PDF (`summaryReportData()`), com os mesmos blocos na mesma ordem, e usa os mesmos
   formatadores e a mesma conta da meta (`lib/summary-format.ts`). **O texto é curto** (cerca de 30 linhas; eram cerca de 50), a

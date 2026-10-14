@@ -141,6 +141,10 @@ Antes de alterar qualquer cálculo:
   Aba Termos (09/10/2026): o painel "Faturamento dos termos" virou duas árvores (aplicados no período e
   já faturados: mesmo mês / outro mês; faturamento ocorrido no período: aplicados no próprio mês /
   em meses anteriores, cada um com o valor), com os mesmos números dos dois cards que substituíram.
+  Card "Total faturado de termos" no topo desse painel (14/10/2026, "juntando tudo. Os do mês e os de
+  outros meses"): o total faturado no período em destaque, os termos faturados e as partes (aplicados
+  no próprio mês + em meses anteriores) embaixo; sem número próprio, lê a árvore do faturamento
+  ocorrido no período.
 - Pelo VCG, quem implanta é só a equipe RIOVCGEXTIN. Outras equipes com nome de
   VCG não implantam e suas Ligações de Água não contam em nenhuma frente.
 - A mesma atividade em mais de um arquivo vale pelo arquivo modificado por último.
