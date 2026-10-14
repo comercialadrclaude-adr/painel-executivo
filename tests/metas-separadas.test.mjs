@@ -219,25 +219,74 @@ test("the WhatsApp text separates the goals too; without per-front goals it stay
   assert.match(semVcg, /\*Meta:\* Serviços 543 · Total 543/);
 });
 
-test("the PDF does not change: it ignores the per-front goals (the user did not approve changing it)", () => {
+test("the PDF separates the goals too (the user asked for it on 14/10/2026), and stays as it was without per-front goals", () => {
   const { buildSummaryReportHtml } = loadSummaryReport();
   const base = reportData();
+  const antes = buildSummaryReportHtml(base, "t");
+  // Sem meta por frente (planilha só com o total), o quadro é o de antes: uma coluna "Meta".
+  assert.doesNotMatch(antes, /goals-split|th class="n goal/);
+  assert.equal((antes.match(/<th class="n">Meta<\/th>/g) ?? []).length, 3);
+
   const comFrentes = reportData({
     production: {
       ...base.production,
       frontGoals: {
         sales: { services: 253, vcg: 0 },
         implantation: { services: 215, vcg: 270 },
-        terms: { services: 200, vcg: 154 },
+        terms: { services: null, vcg: null },
       },
     },
+    daily: {
+      sales: { ...base.daily.sales, frontMonthGoals: { services: 253, vcg: 0 } },
+      implantation: { ...base.daily.implantation, frontMonthGoals: { services: 215, vcg: 270 } },
+      terms: { ...base.daily.terms, frontMonthGoals: { services: null, vcg: null } },
+    },
   });
-  assert.equal(buildSummaryReportHtml(comFrentes, "t"), buildSummaryReportHtml(base, "t"));
-  // E o código do PDF não lê o campo novo.
+  const html = buildSummaryReportHtml(comFrentes, "t");
+  const quadro = (nome) => {
+    const inicio = html.indexOf(`<h2>${nome}</h2>`);
+    const fim = html.indexOf("</table>", html.indexOf("<table", inicio));
+    return html.slice(inicio, fim);
+  };
+  // Vendas: Comercial 253, VCG 0 e o total; a coluna Outros canais segue à parte, depois delas.
+  const vendas = quadro("Vendas");
+  assert.match(vendas, /<table class="goals-split">/);
+  for (const cabecalho of ["Meta<small>Comercial</small>", "Meta<small>Faturável (VCG)</small>", "Meta<small>Total</small>"])
+    assert.ok(vendas.includes(cabecalho), cabecalho);
+  assert.match(vendas, /<td class="n goal first">253<\/td><td class="n goal">0<\/td><td class="n goal">253<\/td>/);
+  assert.ok(vendas.indexOf("Meta<small>Total</small>") < vendas.indexOf("A Realizar"));
+  assert.ok(vendas.indexOf("A Realizar (%)") < vendas.indexOf("Outros canais"));
+  // Implantações: Serviços 215, VCG 270 e o total do indicador (543 no exemplo).
+  const impl = quadro("Implantações");
+  assert.match(impl, /<td class="n goal first">215<\/td><td class="n goal">270<\/td><td class="n goal">543<\/td>/);
+  assert.ok(impl.includes("Meta<small>Serviços</small>") && impl.includes("Meta<small>VCG</small>"));
+  // Termos: a planilha só traz a meta total, então segue a coluna "Meta" única de antes.
+  const termos = quadro("Termos");
+  assert.doesNotMatch(termos, /goals-split|Meta<small>/);
+  assert.match(termos, /<th class="n">Meta<\/th>/);
+  // A frente sem meta diz "Sem meta".
+  const semVcg = buildSummaryReportHtml(
+    reportData({
+      production: {
+        ...base.production,
+        frontGoals: { ...comFrentes.production.frontGoals, implantation: { services: 543, vcg: null } },
+      },
+    }),
+    "t",
+  );
+  assert.match(semVcg, /<td class="n goal first">543<\/td><td class="n goal">Sem meta<\/td><td class="n goal">543<\/td>/);
+
+  // O cabeçalho das matrizes por dia: "Meta de set/26: Serviços 215 · VCG 270 · Total 543 ÷ 22 dias úteis".
+  assert.match(html, /Meta de set\/26: Serviços 215 · VCG 270 · Total 543 ÷ 22 dias úteis/);
+  assert.match(html, /Meta de set\/26: Comercial 253 · Faturável 0 · Total 253 ÷ 22 dias úteis/);
+  // Termos sem meta por frente: a frase de antes.
+  assert.match(html, /Meta de set\/26: 354 ÷ 22 dias úteis/);
+  assert.match(antes, /Meta de set\/26: 543 ÷ 22 dias úteis/);
+
+  // E o código do PDF só lê os campos novos nos lugares da meta.
   return read("lib/summary-report.ts").then((fonte) => {
-    const fim = fonte.indexOf("export function buildSummaryReportHtml");
-    assert.ok(fim > 0);
-    assert.doesNotMatch(fonte.slice(fim), /frontGoals|frontMonthGoals/);
+    assert.match(fonte, /frontGoals\?\.sales/);
+    assert.match(fonte, /frontMonthGoals/);
   });
 });
 

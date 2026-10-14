@@ -12994,16 +12994,6 @@ export default function DashboardClient() {
                     </Button>
                   }
                 />
-                <KpiCard
-                  label="Implantações Faturadas no Mês"
-                  value={brCurrency(model.billedValue)}
-                  note={
-                    month === "all"
-                      ? `${brNumber(model.billed)} lançamentos · todas as referências carregadas`
-                      : `${brNumber(model.billed)} lançamentos · inclui implantações de outros meses`
-                  }
-                  icon={CircleDollarSign}
-                />
               </div>
               <Panel
                 title="Implantações por dia"

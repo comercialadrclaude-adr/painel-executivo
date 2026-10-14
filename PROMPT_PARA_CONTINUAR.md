@@ -91,7 +91,10 @@ Antes de alterar qualquer cálculo:
   pedido do usuário, 06/10/2026) substituiu os três cards da aba Termos (14/10/2026).
 - Metas separadas (14/10/2026): o selo de meta de cada aba, o cabeçalho das matrizes por dia e o
   texto do WhatsApp mostram a meta de cada frente e o total ("Serviços 215 · VCG 270 · Total 485"),
-  do Metas.xlsx; o PDF não foi mexido (o usuário não deu aval para mudá-lo).
+  do Metas.xlsx, e o PDF também (colunas "Meta · frente" e "Meta · Total" no quadro Resultado e a
+  mesma frase no banner das matrizes; pedido do usuário, 14/10/2026: "As metas no pdf devem aparecer
+  separadas também!"). O texto do WhatsApp continua curto. O card "Implantações Faturadas no Mês" da
+  grade da aba Vendas e Implantação saiu (o total fica no card em destaque, 14/10/2026).
 - Card do faturamento das implantações: o total faturado no período em destaque (valor e
   lançamentos) e, embaixo e menor, o valor das realizadas no período (14/10/2026). A "Verificação
   cadastral do VCG" mudou para a aba Cadastro - VCG (14/10/2026).

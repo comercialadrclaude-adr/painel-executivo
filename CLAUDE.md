@@ -31,6 +31,8 @@ sai da máquina. O site fica hospedado na Cloudflare Workers.
   folha só; isso foi desfeito. **Não mude o PDF (conteúdo nem layout) sem o usuário pedir isso
   para o PDF** e sem ele ver a prévia (o #121 nasceu do pedido de 09/10/2026 "Coloque no resumo e
   no pdf somente o principal…"; em 14/10/2026 ele disse que não tinha dado o aval para mudar o PDF).
+  **Única mudança no PDF desde a volta (pedida por ele, 14/10/2026: "As metas no pdf devem aparecer
+  separadas também!")**: a meta separada por frente (veja "Metas separadas"); o resto é o de antes.
 - **Árvore das vendas (14/10/2026)** (pedido do usuário, com os prints dos cards da aba
   Vendas: "Transforme esses cartões em árvore"): os quatro cards (Total de vendas, Venda
   comercial, Base Faturável e Venda Outros Canais) viraram **TOTAL DE VENDAS → Comercial e Base
@@ -131,11 +133,16 @@ sai da máquina. O site fica hospedado na Cloudflare Workers.
   Serviços 215 · VCG 270 · Total 485`). A frente sem linha na planilha diz **"sem meta"**, a de meta
   zero mostra 0 e, quando a planilha só traz a meta total do indicador, aparece **só o total**, como
   era. A meta de cada frente sai de `goalFronts`/`goalReferenceFronts` (a mesma que já alimentava a
-  meta diária e os cards de meta do Resumo, que já eram por frente). **O PDF NÃO foi mexido** (o
-  usuário disse que não deu aval para mudar o PDF, 14/10/2026): ele segue só com a meta total no
-  quadro Resultado e no banner da matriz, e um teste confere que o campo novo (`frontGoals`,
-  `frontMonthGoals`) não entra nele. Se ele pedir a meta separada no PDF, **mostre a prévia antes de
-  mesclar** (veja a regra do PDF acima).
+  meta diária e os cards de meta do Resumo, que já eram por frente). **O PDF ficou de fora na
+  primeira entrega** (o usuário tinha dito que não deu aval para mudar o PDF, 14/10/2026) e **depois
+  ele pediu o PDF também** ("As metas no pdf devem aparecer separadas também!"); o **texto do
+  WhatsApp continua curto** ("O texto continua curto"). No PDF: (a) o quadro **Resultado** de Vendas, Implantações e Termos ganha as
+  colunas **Meta · Comercial/Serviços**, **Meta · VCG** e **Meta · Total** (a de cada frente em
+  letra pequena embaixo de "Meta"), entre "Total" e "A Realizar"; a frente sem meta diz "Sem meta" e
+  a coluna "Outros canais" segue à parte, no fim; (b) o banner de cada matriz "por dia" diz "Meta de
+  out/26: Serviços 215 · VCG 270 · Total 485 ÷ 22 dias úteis". Quando a planilha só traz a meta total
+  do indicador, o PDF é **idêntico ao de antes** (uma coluna "Meta" e a frase de antes); um teste
+  confere. Tem de continuar em **2 páginas A4** (prévia com Playwright, 9 colunas em Vendas).
 - **Card do faturamento das implantações** (aba Vendas e Implantação, dentro de "Situação das
   implantações finalizadas"; pedido do usuário, 14/10/2026: "o faturamento total deve estar em
   destaque"): o **destaque é o total faturado no período**, "Implantações Faturadas no Mês / R$
@@ -143,8 +150,10 @@ sai da máquina. O site fica hospedado na Cloudflare Workers.
   das realizadas no período ("Faturamento deste mês · implantações realizadas no período
   selecionado", `model.realizedBilledValue`). Antes era o contrário (as realizadas em destaque e o
   total na linha de baixo). O número é o mesmo; só a ordem e o tamanho mudaram. O card "Implantações
-  Faturadas no Mês" da grade de cima traz o mesmo total (dois lugares, a pedido de quem escreveu o
-  exemplo com esse título).
+  Faturadas no Mês" da grade de cima (o do ícone de cifrão, com "N lançamentos · inclui implantações
+  de outros meses") **saiu** (pedido do usuário, 14/10/2026: "Pode tirar esse card pois já tem lá
+  embaixo"): o total fica só neste card em destaque; **não recoloque**. O card do mesmo nome no Resumo
+  executivo continua.
 - **Verificação cadastral do VCG** ("O que o time já converteu": cadastro feito, titularidade
   trocada, cadastro pendente, a cidade para comparar, a tabela por equipe e o Excel das pendentes)
   **mudou da aba Vendas e Implantação para a aba Cadastro - VCG** (pedido do usuário, 14/10/2026:

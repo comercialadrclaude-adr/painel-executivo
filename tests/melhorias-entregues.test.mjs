@@ -728,7 +728,7 @@ const MELHORIAS = [
   },
   {
     area: "Layout dos cards",
-    nome: "Implantação com a grade de quatro colunas (a aba Vendas virou árvore em 14/10/2026)",
+    nome: "Implantação com a grade de quatro colunas (a aba Vendas virou árvore e o card do faturamento saiu da grade, em 14/10/2026)",
     presente: () =>
       (dashboard.match(/dashboard-kpi-grid-quad grid gap-3/g) ?? []).length === 1,
   },

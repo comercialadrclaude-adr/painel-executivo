@@ -143,30 +143,66 @@ const table = (
 // mês e o que ainda falta realizar, em quantidade e em % da meta. `other` é uma
 // coluna à parte (separada por um traço), que mostra um número que NÃO entra no
 // total — hoje, as vendas de outros canais.
+//
+// A meta aparece separada por frente quando o Metas.xlsx traz a meta de cada uma (pedido do
+// usuário, 14/10/2026: "As metas no pdf devem aparecer separadas também!"): três colunas, Meta de
+// cada frente e Meta Total, antes do "A Realizar". A frente sem meta diz "Sem meta"; sem meta por
+// frente (a planilha só com o total do indicador), é a coluna "Meta" única de antes.
 function resultTable(
   labels: [string, string],
   split: SummaryFrontSplit,
   goal: number | null,
   other?: { label: string; value: number },
+  frontGoals?: SummaryFrontGoals,
 ) {
   const missing = missingToGoal(split.total, goal);
-  const headers = [labels[0], labels[1], "Total", "Meta", "A Realizar", "A Realizar (%)"];
+  const separate = Boolean(frontGoals && (frontGoals.services !== null || frontGoals.vcg !== null));
+  const frontGoal = (value: number | null | undefined) =>
+    value === null || value === undefined ? "Sem meta" : number(value);
+  const goalHeaders = separate
+    ? [
+        `Meta<small>${escapeHtml(labels[0])}</small>`,
+        `Meta<small>${escapeHtml(labels[1])}</small>`,
+        "Meta<small>Total</small>",
+      ]
+    : ["Meta"];
+  const goalCells = separate
+    ? [frontGoal(frontGoals?.services), frontGoal(frontGoals?.vcg), missing.goal]
+    : [missing.goal];
+  const headers = [
+    escapeHtml(labels[0]),
+    escapeHtml(labels[1]),
+    "Total",
+    ...goalHeaders,
+    "A Realizar",
+    "A Realizar (%)",
+  ];
   const cells = [
     number(split.services),
     number(split.vcg),
     number(split.total),
-    missing.goal,
+    ...goalCells,
     missing.missing,
     missing.share,
   ];
-  return `<table><thead><tr>${headers
-    .map((header) => `<th class="n">${escapeHtml(header)}</th>`)
+  return `<table${separate ? ' class="goals-split"' : ""}><thead><tr>${headers
+    .map((header, index) =>
+      separate && index >= 3 && index < 6
+        ? `<th class="n goal${index === 3 ? " first" : ""}">${header}</th>`
+        : `<th class="n">${header}</th>`,
+    )
     .join("")}${
     other
       ? `<th class="n sep">${escapeHtml(other.label)}<small>fora do total</small></th>`
       : ""
   }</tr></thead><tbody><tr>${cells
-    .map((cell, index) => `<td class="n${index === 2 ? " v" : ""}">${escapeHtml(cell)}</td>`)
+    .map((cell, index) => {
+      const isGoal = separate && index >= 3 && index < 6;
+      const classes = ["n", index === 2 ? "v" : "", isGoal ? "goal" : "", isGoal && index === 3 ? "first" : ""]
+        .filter(Boolean)
+        .join(" ");
+      return `<td class="${classes}">${escapeHtml(cell)}</td>`;
+    })
     .join("")}${
     other ? `<td class="n sep">${escapeHtml(number(other.value))}</td>` : ""
   }</tr></tbody></table>`;
@@ -181,9 +217,20 @@ function goalBanner(chart: SummaryDailyChart) {
     `<span><i style="background:${color}"></i>${escapeHtml(label)} <b>${
       value === null ? "sem meta" : escapeHtml(decimal(value))
     }</b></span>`;
+  // A meta do mês separada por frente, quando o Metas.xlsx a traz (pedido do usuário, 14/10/2026):
+  // "Meta de out/26: Serviços 215 · VCG 270 · Total 485 ÷ 22 dias úteis".
+  const monthFronts = chart.frontMonthGoals;
+  const monthGoalText =
+    monthFronts && (monthFronts.services !== null || monthFronts.vcg !== null)
+      ? `${chart.servicesLabel} ${
+          monthFronts.services === null ? "sem meta" : number(monthFronts.services)
+        } · ${chart.vcgLabel} ${
+          monthFronts.vcg === null ? "sem meta" : number(monthFronts.vcg)
+        } · Total ${number(goal.monthGoal)}`
+      : number(goal.monthGoal);
   return `<div class="goal-banner"><strong>${escapeHtml(decimal(goal.total))}</strong><span class="what">por dia útil<small>Meta de ${escapeHtml(
     chart.goalMonthLabel,
-  )}: ${escapeHtml(number(goal.monthGoal))} ÷ ${escapeHtml(number(goal.businessDays))} dias úteis</small></span><span class="fronts">${front(
+  )}: ${escapeHtml(monthGoalText)} ÷ ${escapeHtml(number(goal.businessDays))} dias úteis</small></span><span class="fronts">${front(
     chart.servicesLabel,
     goal.services,
     MATRIX_PALETTE.services.accent,
@@ -267,8 +314,9 @@ function resultPart(
   split: SummaryFrontSplit,
   goal: number | null,
   other?: { label: string; value: number },
+  frontGoals?: SummaryFrontGoals,
 ) {
-  return `<div class="part"><h3>Resultado</h3>${resultTable(labels, split, goal, other)}</div>`;
+  return `<div class="part"><h3>Resultado</h3>${resultTable(labels, split, goal, other, frontGoals)}</div>`;
 }
 
 function salesSection(data: SummaryReportData) {
@@ -279,6 +327,7 @@ function salesSection(data: SummaryReportData) {
     production.goals.sales,
     // As vendas de outros canais ficam numa coluna à parte: não somam no total.
     { label: "Outros canais", value: production.otherChannelSales },
+    production.frontGoals?.sales,
   )}${dailyMatrix("Vendas por dia", daily.sales)}</section>`;
 }
 
@@ -310,6 +359,8 @@ function implantationSection(data: SummaryReportData) {
     ["Serviços", "VCG"],
     production.implantation,
     production.goals.implantation,
+    undefined,
+    production.frontGoals?.implantation,
   )}${dailyMatrix("Implantações por dia", daily.implantation)}<div class="part">${billingCard(
     "Implantações · valor total faturado",
     currency(billing.implantationValue),
@@ -365,6 +416,8 @@ function termsSection(data: SummaryReportData) {
     ["Serviços", "VCG"],
     production.terms,
     production.goals.terms,
+    undefined,
+    production.frontGoals?.terms,
   )}${dailyMatrix("Termos aplicados por dia", daily.terms)}${termsByFrontTable(
     data.termsByFront,
     data.termsUnmappedTeams,
@@ -444,6 +497,9 @@ th { font-size: 9.5px; text-transform: uppercase; letter-spacing: .03em; color: 
 tr.total td { font-weight: 700; border-top: 1px solid #94a3b8; }
 td.v { font-weight: 700; color: #0b3b66; }
 th.sep, td.sep { border-left: 1px dashed #cbd5e1; }
+th.goal.first, td.goal.first { border-left: 1px solid #cbd5e1; }
+th.goal small { display: block; font-size: 8px; font-weight: 400; letter-spacing: 0; text-transform: none; color: #94a3b8; }
+td.goal { color: #475569; }
 th.sep small { display: block; font-size: 8px; font-weight: 400; letter-spacing: 0; text-transform: none; color: #94a3b8; }
 td.sep { color: #475569; font-weight: 600; }
 .part + .part { margin-top: 6px; }

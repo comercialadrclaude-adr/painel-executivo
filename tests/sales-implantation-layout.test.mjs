@@ -28,7 +28,10 @@ test("combines sales and implantation while preserving separate sections", async
   // Os cards "Implantações", "Implantação Serviços" e "Implantação VCG" viraram uma mini árvore.
   assert.match(combinedTab, /data-implantation-summary-tree/);
   assert.match(combinedTab, /ariaLabel="Mini árvore das implantações"/);
-  assert.match(combinedTab, /label="Implantações Faturadas no Mês"/);
+  // O card "Implantações Faturadas no Mês" da grade saiu (14/10/2026): o total fica só no card em
+  // destaque de "Situação das implantações finalizadas".
+  assert.doesNotMatch(combinedTab, /label="Implantações Faturadas no Mês"/);
+  assert.match(combinedTab, /data-billed-highlight/);
   assert.match(combinedTab, /Faturamento deste mês/);
 });
 

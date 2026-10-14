@@ -709,8 +709,11 @@ faz o faturável passar a ter duas cidades — e a dedução automática de cida
     cabeçalho das três matrizes por dia ("Meta de out/26: Serviços 215 · VCG 270 · Total 485." e
     depois a divisão pelos dias úteis) e a linha "Meta" do texto. A frente sem meta na planilha diz
     "sem meta", a de meta zero mostra 0 e, quando a planilha só traz a meta total do indicador,
-    aparece só o total. O PDF não foi mexido (o usuário não deu aval para mudá-lo): segue só com a
-    meta total.
+    aparece só o total. **O PDF também** (pedido do usuário, 14/10/2026: "As metas no pdf devem
+    aparecer separadas também!"): o quadro Resultado de cada serviço ganha as colunas "Meta ·
+    Comercial/Serviços", "Meta · VCG" e "Meta · Total" antes do "A Realizar", e o banner de cada
+    matriz por dia diz "Meta de out/26: Serviços 215 · VCG 270 · Total 485 ÷ 22 dias úteis". Sem meta
+    por frente na planilha, o PDF é o de antes. O texto do WhatsApp continua curto.
 - **Termos aplicados por frente de serviço**: abre os termos do card "Termos
   aplicados" pela frente da equipe que os aplicou (Fiscalização, Corte -
   Religa, Pós Corte, Recuperação de Cortados, Serviços - Comerciais, Cobrança,
