@@ -95,6 +95,10 @@ Antes de alterar qualquer cálculo:
   mesma frase no banner das matrizes; pedido do usuário, 14/10/2026: "As metas no pdf devem aparecer
   separadas também!"). O texto do WhatsApp continua curto. O card "Implantações Faturadas no Mês" da
   grade da aba Vendas e Implantação saiu (o total fica no card em destaque, 14/10/2026).
+- Atualização automática (14/10/2026, "opção A"): com a pasta autorizada, o painel confere a pasta a cada
+  minuto e recarrega sozinho quando um arquivo entra, muda ou sai, avisa os outros navegadores, e o aviso
+  de outra pessoa também recarrega sozinho (sem clique). Só cai na faixa "Nova atualização disponível" sem
+  autorização da pasta. Cada computador lê a própria pasta; nenhum dado de planilha vai ao servidor.
 - Classificação do faturamento (14/10/2026): cobrança menor que R$ 600 é **Parcela**, de R$ 600 para
   cima é **Implantação** (`lib/billing-kind.ts`, limite único; no lugar da mediana); aparece na árvore do
   faturamento, na tabela por mês de implantação, no Excel (`Classificação`) e na aba Conferências.

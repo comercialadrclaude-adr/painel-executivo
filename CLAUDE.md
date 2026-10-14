@@ -249,6 +249,35 @@ sai da máquina. O site fica hospedado na Cloudflare Workers.
   perguntar qual aba era, "Pode tirar"): **não recoloque**. Fica a `Matriz_Termos_21a20`, a mesma da
   tela. Se um dia a conta do mês inteiro não for mais necessária, o modelo pode perdê-la também (só com
   o usuário pedindo).
+- **Atualização automática da pasta** (pedido do usuário, 14/10/2026: "Como faço para que quando eu ou
+  alguém atualizar a pasta com um novo arquivo ou modificar um existente a atualização aconteça
+  simultaneamente para todos neste painel?" e, à proposta, "Pode fazer a opção A"). **Como era**: cada
+  navegador lê a PRÓPRIA cópia da pasta do OneDrive; clicar em "Atualizar dashboard" gravava só um aviso
+  (`/api/dashboard-update`, Durable Object: revisão, hora e e-mail, **nenhum dado de planilha**) e os
+  outros navegadores mostravam a faixa "Nova atualização disponível" a cada 20 s, para cada um clicar.
+  **Agora** (`lib/folder-watch.ts` + `autoSyncFolder` em `app/dashboard-client.tsx`): (1) a cada **60 s**
+  (`FOLDER_POLL_MS`), ao voltar para a aba (`visibilitychange`) e ao focar a janela (no mínimo 15 s entre
+  conferências), o painel compara a **assinatura da pasta** (caminho + tamanho + data de modificação de
+  cada planilha, `folderSignature`; é a mesma regra do cache para "arquivo igual") com a da última leitura;
+  (2) se difere, espera **5 s** (`FOLDER_SETTLE_MS`) e confere de novo, **só lê se a pasta ficou igual nas
+  duas** (para não pegar planilha que o OneDrive ainda grava; pasta que "ficou vazia" de repente é tratada
+  como indisponível e não recarrega) e então chama `loadFiles` (o cache reaproveita o que não mudou);
+  (3) a mudança descoberta assim é **publicada** (`publishSharedUpdate`) para os outros; (4) o aviso de
+  outra pessoa (`checkSharedUpdate`, a cada 20 s) agora **recarrega sozinho** em vez de só mostrar a
+  faixa, e **não publica de volta** (senão cada recarga viraria um aviso novo). Só aparece a faixa "Nova
+  atualização disponível" (e o clique em Atualizar dashboard) quando a leitura automática **não é
+  possível**: sem pasta guardada, ou sem autorização (o Chrome/Edge pedem de novo ao reabrir o navegador:
+  `queryPermission !== "granted"`), ou se a leitura falhar. O cabeçalho mostra "Atualização automática
+  ligada" (`data-auto-sync`) quando está valendo. **A leitura automática espera** enquanto o painel carrega,
+  gera PDF/Excel ou está com a aba escondida (`busyRef`), e `updateDashboard` recusa um clique durante uma
+  leitura automática (duas leituras gravariam o cache duas vezes). **Limites que o usuário tem de saber**:
+  cada computador lê a sua pasta, então a novidade só chega a quem já a tem no OneDrive (o painel de quem
+  ainda não sincronizou pega sozinho na conferência seguinte); e **nenhum dado de planilha vai para o
+  servidor** (centralizar os dados, ou ler do SharePoint pelo Microsoft Graph, foi a opção B e **não foi
+  pedida**; exigiria decisão do usuário e da TI). `loadFiles` devolve `{ ok, changed }` e só grava a
+  assinatura (`folderSignatureRef`) quando a leitura termina com sucesso. Testado também com Playwright num
+  Chromium real e uma pasta de verdade (OPFS): arquivo novo achado sozinho em ~64 s, aviso de colega
+  recarregando em ~20 s sem clique, e sem autorização caindo na faixa.
 - **SheetJS**: vendorizado em `public/vendor/xlsx.full.min.js`.
 
 ## Siglas e nomes

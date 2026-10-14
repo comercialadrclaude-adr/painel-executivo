@@ -80,10 +80,11 @@ O painel conversa com a internet em duas ocasiões, e vale saber quais são:
 - **Para carregar a própria página** (o HTML, o visual, os gráficos). Isso é
   o site em si, e não tem nada de dado seu.
 - **Para avisar que alguém atualizou o painel.** Quando uma pessoa clica em
-  "Atualizar dashboard", o painel registra três informações num servidor da
+  "Atualizar dashboard" — ou quando o painel percebe sozinho um arquivo novo
+  na pasta dela —, o painel registra três informações num servidor da
   Cloudflare: um código aleatório, a data e hora, e o e-mail de quem
-  atualizou. Só isso — serve para outra pessoa com o painel aberto ver que
-  há dado novo.
+  atualizou. Só isso — serve para os outros painéis abertos perceberem que
+  há dado novo e conferirem a própria pasta.
 
 Nenhuma matrícula, nenhum valor, nenhum nome de cliente, nenhuma linha de
 planilha passa por servidor nenhum.
@@ -161,7 +162,7 @@ O código está no GitHub. Toda mudança passa por um **Pull Request**, e todo
 Pull Request roda uma bateria automática de verificações: o código precisa
 compilar e os testes precisam passar.
 
-Hoje são **516 testes**. Eles não testam a aparência — testam as contas.
+Hoje são **529 testes**. Eles não testam a aparência — testam as contas.
 Cada regra de negócio que já causou confusão virou um teste, justamente para
 não voltar a causar.
 
@@ -188,4 +189,4 @@ levados a sério aqui.
 3. **Nenhum dado de planilha sai do seu computador.**
 4. Funciona no **Chrome e no Edge**, porque só eles têm o recurso necessário.
 5. Está hospedada na **Cloudflare** e o código vive no **GitHub**, com
-   516 testes automáticos protegendo as contas.
+   529 testes automáticos protegendo as contas.

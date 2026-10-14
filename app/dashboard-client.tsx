@@ -93,6 +93,11 @@ import {
   classifyBilling,
   isInstallmentValue,
 } from "@/lib/billing-kind";
+import {
+  detectStableFolderChange,
+  folderSignature,
+  isDataFileName,
+} from "@/lib/folder-watch";
 import { buildSalesTree } from "@/lib/sales-tree";
 import { salesTreeForReport, treeForReport } from "@/lib/summary-trees";
 import { buildTermBillingTrees } from "@/lib/term-billing-tree";
@@ -4157,6 +4162,20 @@ const CACHE_META_STORE = "cache-meta";
 // bounded and, just as important, means files already flushed survive a
 // crash later in the same import instead of the whole batch being lost.
 const CACHE_WRITE_BATCH_SIZE = 5;
+// Atualização automática (pedido do usuário, 14/10/2026, "Pode fazer a opção A"): o painel confere a
+// pasta do OneDrive a cada minuto (e ao voltar para a aba) e recarrega sozinho quando um arquivo
+// entra, muda ou sai. Se a pasta mudou, espera alguns segundos e confere de novo antes de ler, para
+// não pegar uma planilha que o OneDrive ainda está gravando. Veja lib/folder-watch.ts.
+const FOLDER_POLL_MS = 60_000;
+const FOLDER_SETTLE_MS = 5_000;
+const FOLDER_MIN_GAP_MS = 15_000;
+type AutoSyncTrigger = "poll" | "shared";
+type AutoSyncOutcome =
+  | "synced"
+  | "unchanged"
+  | "unavailable"
+  | "deferred"
+  | "failed";
 function openFolderDb() {
   return new Promise<IDBDatabase>((resolve, reject) => {
     const request = indexedDB.open(FOLDER_DB, 2);
@@ -5287,6 +5306,14 @@ export default function DashboardClient() {
   const latestKnownMonthRef = useRef("");
   const lastSharedRevisionRef = useRef("");
   const localLoadedAtRef = useRef<Date | null>(null);
+  // A assinatura (caminho, tamanho e data de cada planilha) da pasta que está carregada na tela.
+  const folderSignatureRef = useRef<string | null>(null);
+  // Carregando, gerando PDF ou Excel: a atualização automática espera, para não trocar os dados no meio.
+  const busyRef = useRef(false);
+  const autoSyncBusyRef = useRef(false);
+  const autoSyncRef = useRef<(trigger: AutoSyncTrigger) => Promise<AutoSyncOutcome>>(
+    async () => "deferred",
+  );
   const [store, setStore] = useState<DataStore>(EMPTY);
   const [filters, setFilters] = useState(DEFAULT_EXECUTIVE_FILTERS);
   const [filterResetVersion, setFilterResetVersion] = useState(0);
@@ -5317,6 +5344,8 @@ export default function DashboardClient() {
     useState<SharedUpdate | null>(null);
   const [pendingSharedUpdate, setPendingSharedUpdate] =
     useState<SharedUpdate | null>(null);
+  // Ligada quando o navegador já autorizou a leitura da pasta: aí o painel se atualiza sozinho.
+  const [autoSyncActive, setAutoSyncActive] = useState(false);
 
   useEffect(() => {
     const updateBackToTopVisibility = () =>
@@ -5402,6 +5431,7 @@ export default function DashboardClient() {
         if (handle) {
           const permission = await handle.queryPermission?.({ mode: "read" });
           if (permission === "granted" && window.XLSX) {
+            setAutoSyncActive(true);
             setCacheStatus("Verificando arquivos novos ou alterados...");
             await loadFiles(await collectDirectoryFiles(handle), {
               rootName: handle.name,
@@ -5450,13 +5480,13 @@ export default function DashboardClient() {
         staleDropped: boolean;
       };
     } = {},
-  ) {
+  ): Promise<{ ok: boolean; changed: boolean }> {
     const XLSX = window.XLSX;
     if (!XLSX) {
       setMessage(
         "O leitor de Excel ainda está carregando. Aguarde alguns segundos e tente novamente.",
       );
-      return;
+      return { ok: false, changed: false };
     }
     const selected = Array.from(
       files as ArrayLike<File | SelectedFile>,
@@ -5469,15 +5499,13 @@ export default function DashboardClient() {
               path: item.webkitRelativePath || item.name,
             },
       )
-      .filter(
-        ({ file }) =>
-          /\.(xlsx|xls|xlsm|csv|txt)$/i.test(file.name) &&
-          !file.name.startsWith("~$"),
-      );
+      .filter(({ file }) => isDataFileName(file.name));
     if (!selected.length) {
       setMessage("Nenhum Excel ou CSV válido foi encontrado na seleção.");
-      return;
+      return { ok: false, changed: false };
     }
+    // O que está sendo lido agora; vira a referência da atualização automática se a leitura terminar.
+    const readSignature = folderSignature(selected);
     setLoading(true);
     setMessage(null);
     try {
@@ -5584,17 +5612,27 @@ export default function DashboardClient() {
         setMessage(
           "A pasta foi lida, mas a base Atividades-INTERIOR não foi reconhecida. Confira os arquivos na Auditoria.",
         );
+      folderSignatureRef.current = readSignature;
+      return { ok: true, changed: !nothingChanged };
     } catch {
       setMessage(
         "Não foi possível concluir a atualização. Os últimos dados salvos continuam disponíveis.",
       );
       setCacheStatus("Últimos dados salvos mantidos");
+      return { ok: false, changed: false };
     } finally {
       setLoading(false);
     }
   }
 
   async function updateDashboard(changeFolder = false, publish = true) {
+    // A atualização automática já está lendo a pasta: duas leituras ao mesmo tempo gravariam o cache duas vezes.
+    if (autoSyncBusyRef.current) {
+      setMessage(
+        "A atualização automática está em andamento. Aguarde alguns segundos.",
+      );
+      return;
+    }
     if (changeFolder) filtersTouchedRef.current = false;
     if (!window.showDirectoryPicker) {
       resetCacheOnInputRef.current = changeFolder;
@@ -5619,6 +5657,7 @@ export default function DashboardClient() {
         setSavedFolder(true);
         selectedNewFolder = true;
       }
+      setAutoSyncActive(true);
       await loadFiles(await collectDirectoryFiles(handle), {
         resetCache: selectedNewFolder,
         rootName: handle.name,
@@ -5677,18 +5716,97 @@ export default function DashboardClient() {
       if (!localLoadedAt) return;
 
       if (lastSharedRevisionRef.current === latest.revision) return;
-      lastSharedRevisionRef.current = latest.revision;
       const sharedTime = Date.parse(latest.updatedAt);
       if (
-        Number.isFinite(sharedTime) &&
-        sharedTime > localLoadedAt.getTime() + 1_000
+        !(
+          Number.isFinite(sharedTime) &&
+          sharedTime > localLoadedAt.getTime() + 1_000
+        )
       ) {
-        setPendingSharedUpdate(latest);
+        lastSharedRevisionRef.current = latest.revision;
+        return;
       }
+
+      // Alguém atualizou depois dos dados deste computador. Com a pasta já autorizada o painel
+      // recarrega sozinho, sem clique (pedido do usuário, 14/10/2026, "opção A"); só sem
+      // autorização, ou se a leitura falhar, aparece o aviso para clicar em Atualizar dashboard.
+      const outcome = await autoSyncRef.current("shared");
+      // Ocupado ou com a pasta ainda sendo gravada: a revisão fica sem marcar e a próxima
+      // verificação (20 segundos) tenta de novo.
+      if (outcome === "deferred") return;
+      lastSharedRevisionRef.current = latest.revision;
+      if (outcome === "unavailable" || outcome === "failed") {
+        setPendingSharedUpdate(latest);
+        return;
+      }
+      setPendingSharedUpdate(null);
+      if (outcome === "unchanged")
+        setCacheStatus("Sem novidades na pasta deste computador");
     } catch {
       // Sem conexão, mantém os dados locais e tenta novamente no próximo ciclo.
     }
   }
+
+  // A atualização automática: confere a pasta e, se um arquivo entrou, mudou ou saiu, lê só o que
+  // mudou (o cache reaproveita o resto) e, se foi uma mudança descoberta aqui, avisa os outros
+  // navegadores. "poll" é a conferência periódica; "shared" é o aviso de outra pessoa, que não
+  // publica de volta (senão cada recarga viraria um novo aviso para todos).
+  async function autoSyncFolder(
+    trigger: AutoSyncTrigger,
+  ): Promise<AutoSyncOutcome> {
+    if (autoSyncBusyRef.current || busyRef.current) return "deferred";
+    if (!window.showDirectoryPicker || !window.XLSX) return "unavailable";
+    // Aba escondida não confere a pasta; ao voltar para ela a conferência roda na hora.
+    if (document.visibilityState !== "visible") return "deferred";
+    autoSyncBusyRef.current = true;
+    try {
+      const handle = await getSavedDirectoryHandle();
+      const permission = handle
+        ? await handle.queryPermission?.({ mode: "read" })
+        : null;
+      // Sem pasta guardada ou sem autorização (o navegador pede de novo ao ser reaberto, e isso
+      // exige um clique): não dá para ler sozinho.
+      if (!handle || permission !== "granted") {
+        setAutoSyncActive(false);
+        return "unavailable";
+      }
+      setAutoSyncActive(true);
+      // Sem leitura anterior nesta aba (o leitor de Excel ainda não tinha carregado na abertura,
+      // por exemplo) a referência é "nada carregado", e a primeira conferência faz a leitura.
+      const loadedSignature = folderSignatureRef.current ?? "";
+      const change = await detectStableFolderChange({
+        loadedSignature,
+        scan: async () => {
+          const files = await collectDirectoryFiles(handle);
+          return { files, signature: folderSignature(files) };
+        },
+        wait: (ms) => new Promise<void>((resolve) => window.setTimeout(resolve, ms)),
+        settleMs: FOLDER_SETTLE_MS,
+      });
+      if (change.status === "unchanged") return "unchanged";
+      if (change.status === "unstable") return "deferred";
+      const result = await loadFiles(change.scan.files, {
+        rootName: handle.name,
+        background: true,
+      });
+      if (!result.ok) return "failed";
+      if (trigger === "poll" && result.changed) await publishSharedUpdate();
+      return "synced";
+    } catch {
+      return "failed";
+    } finally {
+      autoSyncBusyRef.current = false;
+    }
+  }
+
+  // As duas conferências usam refs para manter um único intervalo durante a sessão: a função mais
+  // recente fica em autoSyncRef (atribuída a cada render, antes dos efeitos que a chamam).
+  useEffect(() => {
+    busyRef.current = loading || exportingPdf || exportingExcel;
+  }, [loading, exportingPdf, exportingExcel]);
+  useEffect(() => {
+    autoSyncRef.current = autoSyncFolder;
+  });
 
   useEffect(() => {
     let active = true;
@@ -5708,6 +5826,31 @@ export default function DashboardClient() {
     };
     // A verificação usa refs para manter um único intervalo durante a sessão.
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Conferência periódica da pasta (a cada minuto, e ao voltar para a aba ou para a janela).
+  useEffect(() => {
+    let active = true;
+    let lastRun = 0;
+    const run = () => {
+      if (!active) return;
+      const now = Date.now();
+      if (now - lastRun < FOLDER_MIN_GAP_MS) return;
+      lastRun = now;
+      void autoSyncRef.current("poll");
+    };
+    const timer = window.setInterval(run, FOLDER_POLL_MS);
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "visible") run();
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    window.addEventListener("focus", run);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+      window.removeEventListener("focus", run);
+    };
   }, []);
 
   // O preparo das fontes depende somente dos arquivos carregados. Mantê-lo
@@ -11728,6 +11871,14 @@ export default function DashboardClient() {
               <p className="max-w-[280px] truncate text-[11px] text-white/45">
                 {cacheStatus}
               </p>
+              {autoSyncActive ? (
+                <p
+                  className="max-w-[280px] truncate text-[11px] text-[#52E0D1]/80"
+                  data-auto-sync
+                >
+                  Atualização automática ligada
+                </p>
+              ) : null}
             </div>
             <Button
               className="w-full whitespace-nowrap bg-[#17C7B5] text-[#062A3D] hover:bg-[#52E0D1] xl:w-auto"
@@ -11852,7 +12003,9 @@ export default function DashboardClient() {
                 <strong>
                   {new Date(pendingSharedUpdate.updatedAt).toLocaleString("pt-BR")}
                 </strong>
-                . Clique em Atualizar dashboard para carregar a nova versão.
+                . Clique em Atualizar dashboard para carregar a nova versão (o
+                navegador precisa da sua autorização para ler a pasta; depois
+                disso a atualização passa a ser automática).
               </span>
               <Button
                 size="sm"

@@ -13,10 +13,20 @@ C:\Users\fabio.passos\OneDrive - AEGEA Saneamento e Participações S.A\Dashboar
 ```
 
 4. Autorize a leitura dos arquivos. A autorização fica gravada no navegador.
-5. Nas próximas vezes, clique apenas em **Atualizar dashboard**.
+5. Nas próximas vezes, clique apenas em **Atualizar dashboard** — ou nem isso: com a pasta já autorizada, o painel se atualiza sozinho (veja "Atualização automática", logo abaixo).
 6. Abra **Auditoria** e confirme quais bases foram reconhecidas.
 
 Os arquivos são processados apenas no navegador. Nenhuma planilha é enviada ao servidor.
+
+### Atualização automática
+
+Pedido do usuário (14/10/2026): quando alguém puser um arquivo novo na pasta ou mudar um existente, o painel de todos deve se atualizar sem clique. Com a pasta já autorizada no navegador (aparece **"Atualização automática ligada"** no cabeçalho):
+
+- **O painel confere a pasta a cada minuto**, e na hora em que a aba ou a janela volta ao primeiro plano. Se um arquivo entrou, mudou ou saiu, ele espera cerca de 5 segundos, confere de novo (para não ler uma planilha que o OneDrive ainda está gravando) e então lê só o que mudou; o resto vem do cache.
+- **Quando o painel descobre a mudança, ele avisa os outros** (o mesmo aviso de "alguém atualizou", sem dado de planilha). Os navegadores com o painel aberto conferem esse aviso a cada 20 segundos e, se a pasta deles também tem a novidade, **recarregam sozinhos**, sem clicar.
+- **Cada computador lê a própria pasta.** A atualização só chega a quem já tem o arquivo novo no OneDrive: se o OneDrive de alguém ainda não sincronizou, o painel dessa pessoa pega a novidade sozinho assim que ele sincronizar (na conferência seguinte).
+- **O que ainda pede um clique:** o Chrome e o Edge pedem a autorização da pasta de novo depois de fechar e reabrir o navegador. Enquanto isso não acontece, o painel mostra a faixa "Nova atualização disponível" e o botão **Atualizar dashboard** (um clique autoriza, e dali em diante volta a ser automático). Abas escondidas não conferem a pasta; ao voltar para a aba, a conferência roda na hora.
+- A atualização automática espera quando o painel está lendo a pasta ou gerando PDF/Excel, para não trocar os dados no meio.
 
 Depois da leitura, o painel seleciona automaticamente o mês mais recente encontrado na base de atividades. Isso vale tanto na primeira leitura quanto sempre que **Atualizar dashboard** encontrar um mês mais novo do que qualquer um já carregado antes — mesmo que algum filtro já tenha sido alterado na sessão. Para consultar outro período, escolha-o no filtro de mês; **Todos os meses** consolida todo o histórico carregado.
 
