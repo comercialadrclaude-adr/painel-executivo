@@ -238,14 +238,17 @@ sai da máquina. O site fica hospedado na Cloudflare Workers.
   Ciclo de faturamento por Mês de Faturamento")**: o painel se chama **"Mês de aplicação × mês de
   faturamento (21 a 20)"** e o cabeçalho **"Mês de aplicação / mês de faturamento — de 21 a 20"**; **só
   o NOME mudou**: os números seguem sendo os do ciclo (dia 21 a dia 20, como a regra do exemplo "fev/26
-  considera faturamentos de 21/01/2026 a 20/02/2026"), as abas do Excel (`Matriz_Termos_21a20`) e as
+  considera faturamentos de 21/01/2026 a 20/02/2026"), a aba do Excel (`Matriz_Termos_21a20`) e as
   colunas de dentro não mudaram. Se o usuário quiser os números de mês de calendário (dia 1 ao último),
   é outro pedido — pergunte. A do **mês inteiro** (dia 1 ao último dia; pedido do
   usuário, 07/10/2026) **saiu da tela em 14/10/2026** ("Pode retirar esse visual do painel"):
   **não recoloque** sem o usuário pedir. Só o visual saiu: a conta (`termMonthColumns`,
   `termMonthRows`, `termMonthColumnTotals`, com as colunas de situação e os totais do ciclo,
-  `termCycleTotals`) e as duas abas do Excel seguem (`Matriz_Termos_21a20` e
-  `Matriz_Termos_MesInteiro`).
+  `termCycleTotals`) seguiu no modelo, **sem uso na tela nem no Excel**. **A aba `Matriz_Termos_MesInteiro`
+  saiu do Excel em 14/10/2026** (pedido do usuário: "Pode remover a aba MesInteiro do Excel" e, ao
+  perguntar qual aba era, "Pode tirar"): **não recoloque**. Fica a `Matriz_Termos_21a20`, a mesma da
+  tela. Se um dia a conta do mês inteiro não for mais necessária, o modelo pode perdê-la também (só com
+  o usuário pedindo).
 - **SheetJS**: vendorizado em `public/vendor/xlsx.full.min.js`.
 
 ## Siglas e nomes

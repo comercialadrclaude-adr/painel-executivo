@@ -20,5 +20,6 @@ test('term matrices stay dynamic and deduplicate applications by O.S. and date',
   assert.match(source, /Atualização totalmente dinâmica, sem valores fixos/);
   assert.match(source, /appendSheet\("Matriz_Termos"/);
   assert.match(source, /appendSheet\("Matriz_Termos_21a20"/);
-  assert.match(source, /appendSheet\("Matriz_Termos_MesInteiro"/);
+  // A aba do mês inteiro saiu do Excel em 14/10/2026 (pedido do usuário: "Pode tirar").
+  assert.doesNotMatch(source, /appendSheet\("Matriz_Termos_MesInteiro"/);
 });

@@ -124,15 +124,15 @@ test("não inventa coluna para termo sem faturamento", () => {
   assert.deepEqual(plain(saida.termMonthRows[0].values), {});
 });
 
-test("a tabela do mês inteiro saiu da aba Termos: fica só a do ciclo 21 a 20, e o modelo e o Excel continuam", () => {
+test("a tabela do mês inteiro saiu da aba Termos: fica só a do ciclo 21 a 20, e o modelo continua", () => {
   // Pedido do usuário (14/10/2026), com a tela da tabela "Mês de aplicação × mês de faturamento
   // (mês inteiro)": "Pode retirar esse visual do painel". Só o visual saiu: a conta (termMonthColumns,
-  // termMonthRows, termMonthColumnTotals) e a aba do Excel seguem iguais.
+  // termMonthRows, termMonthColumnTotals) seguiu; a aba do Excel saiu depois (veja o último teste).
   assert.doesNotMatch(source, /title="Mês de aplicação × mês de faturamento \(mês inteiro\)"/);
   assert.doesNotMatch(source, /Mês de aplicação \/ mês de faturamento — mês inteiro/);
   assert.doesNotMatch(source, /do dia 1 ao último dia do mês indicado/);
   assert.doesNotMatch(source, /01\/02\/2026 a 28\/02\/2026/);
-  // A tela não lê mais as colunas do mês inteiro (só o modelo as expõe e o Excel as usa).
+  // A tela não lê mais as colunas do mês inteiro (só o modelo as expõe).
   const tela = source.slice(source.indexOf("<TermBillingMatrixPanel"), source.indexOf("Motivos de Isenção"));
   assert.doesNotMatch(tela, /termMonthColumns|termMonthRows|termMonthColumnTotals/);
   // A do ciclo continua intacta, do mesmo componente, e é a única.
@@ -148,15 +148,12 @@ test("a tabela do mês inteiro saiu da aba Termos: fica só a do ciclo 21 a 20, 
   assert.doesNotMatch(source, /title="Mês de aplicação × mês de faturamento"/);
 });
 
-test("o modelo expõe as colunas do mês inteiro e o Excel ganha a aba dela", () => {
+test("o modelo ainda expõe as colunas do mês inteiro, mas o Excel não tem mais a aba dela", () => {
+  // Pedido do usuário (14/10/2026): "Pode remover a aba MesInteiro do Excel" / "Pode tirar". Só a aba
+  // `Matriz_Termos_MesInteiro` saiu; a conta do modelo seguiu como estava, e a do ciclo (a
+  // `Matriz_Termos_21a20`, a mesma da tela) fica no Excel.
   assert.match(source, /\n {6}termMonthColumns,\n {6}termMonthRows,\n {6}termMonthColumnTotals,\n/);
-  assert.match(source, /appendSheet\("Matriz_Termos_MesInteiro"/);
-  // A aba usa os totais por situação do ciclo, igual à tabela da tela.
-  const aba = source.slice(
-    source.indexOf('appendSheet("Matriz_Termos_MesInteiro"'),
-    source.indexOf('"Faturamento_Termos"'),
-  );
-  assert.match(aba, /model\.termMonthRows\.map/);
-  assert.match(aba, /model\.termMonthColumnTotals/);
-  assert.match(aba, /"Total faturado": model\.termCycleTotals\.billed/);
+  assert.doesNotMatch(source, /appendSheet\("Matriz_Termos_MesInteiro"/);
+  assert.doesNotMatch(source, /model\.termMonthRows\.map|model\.termMonthColumns\.map|model\.termMonthColumnTotals/);
+  assert.match(source, /appendSheet\("Matriz_Termos_21a20"/);
 });

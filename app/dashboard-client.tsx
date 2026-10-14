@@ -10551,35 +10551,8 @@ export default function DashboardClient() {
           Total: model.termCycleTotals.total,
         },
       ]);
-      // A mesma matriz pelo mês de calendário inteiro; as colunas de situação
-      // e os totais são os do ciclo (a mesma conta, só os meses mudam).
-      appendSheet("Matriz_Termos_MesInteiro", [
-        ...model.termMonthRows.map((row) => ({
-          "Mês de aplicação": row.applicationMonth,
-          ...Object.fromEntries(
-            model.termMonthColumns.map((column) => [
-              column,
-              row.values[column] ?? 0,
-            ]),
-          ),
-          "Total faturado": row.billed,
-          Cancelado: row.cancelled,
-          Isento: row.exempt,
-          "Sem Status": row.noStatus,
-          "Aguardando comparecimento": row.waiting,
-          Total: row.total,
-        })),
-        {
-          "Mês de aplicação": "TOTAL",
-          ...model.termMonthColumnTotals,
-          "Total faturado": model.termCycleTotals.billed,
-          Cancelado: model.termCycleTotals.cancelled,
-          Isento: model.termCycleTotals.exempt,
-          "Sem Status": model.termCycleTotals.noStatus,
-          "Aguardando comparecimento": model.termCycleTotals.waiting,
-          Total: model.termCycleTotals.total,
-        },
-      ]);
+      // A aba "Matriz_Termos_MesInteiro" (a mesma matriz pelo mês de calendário) saiu do Excel em
+      // 14/10/2026, a pedido do usuário ("Pode tirar"); fica a "Matriz_Termos_21a20".
       appendSheet(
         "Faturamento_Termos",
         model.exportData.termBillingRows.map(exportableRow),
