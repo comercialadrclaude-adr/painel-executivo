@@ -60,9 +60,8 @@ As situações são exclusivas e somam o total apurado no Forms + Field.
 
 **Nos cards de Base Faturável** (aba Vendas e Implantação e aba Cadastro - VCG)
 o detalhe tem três linhas, que somam o número grande: **Faturadas**, **Social**
-(a regra das Implantações) e **Backlog**. O PDF e o texto do resumo **não** trazem as
-caixinhas (são o detalhe do analista e ficam no painel e no Excel; a venda faturável VCG
-aparece lá só como o número "Faturável (VCG)" de Vendas, a pedido de 09/10/2026). Os cards não trazem frases explicando o Social nem a Venda × Tratativa
+(a regra das Implantações) e **Backlog**. O PDF traz as mesmas
+três caixinhas (o texto do resumo não: é curto, 09/10/2026). Os cards não trazem frases explicando o Social nem a Venda × Tratativa
 cadastral (o usuário mandou tirar, 07/10/2026).
 
 **O Backlog se abre em três etapas**, logo abaixo do número, e as três o somam. Cada
@@ -572,7 +571,7 @@ faz o faturável passar a ter duas cidades — e a dedução automática de cida
 
 - **Não soma com as demais vendas.** No PDF, o quadro Resultado de Vendas traz a
   quantidade numa coluna à parte, separada por um traço ("Outros canais · fora do
-  total"), **só quando é maior que zero**; o Total e a Meta continuam sendo só Comercial + Faturável.
+  total"); o Total e a Meta continuam sendo só Comercial + Faturável.
 - Conta linhas da base Atendimento com ocorrência `0-Executado` e número de ligação preenchido.
 - Considera somente os cinco serviços informados, as 12 cidades e exclui Elba Silva Gregorio, Beatriz Tavares Magalhaes e Yandra da Silva Flor.
 - A base Atendimento tem prioridade na identificação dos arquivos para não ser confundida com a base de Faturamento.
@@ -664,13 +663,13 @@ faz o faturável passar a ter duas cidades — e a dedução automática de cida
   a tinta escura da mesma cor nos números; pedido do usuário em 06/10/2026, para
   ficar menos agressivo ao olhar). Vendas, Implantação e Termos usam a mesma
   matriz — antes eram gráficos de colunas. O modelo é um só
-  (`lib/daily-matrix.ts`, com as cores em `MATRIX_PALETTE`), usado só pelo painel:
-  o PDF e o texto do resumo não levam mais as matrizes (resumo curto para a diretoria, 09/10/2026).
+  (`lib/daily-matrix.ts`, com as cores em `MATRIX_PALETTE`), usado pelo painel e
+  pelo PDF.
   - **Só entram datas com serviço executado.** Dia sem produção não vira coluna.
   - **Dia não útil** (sábado e domingo) aparece **em vermelho** — só os números e
     as letras da data (o dia e a inicial do dia da semana), sem fundo — e **não
     tem meta**. Só aparece se houve serviço. Não há legenda explicando as cores no
-    painel (a pedido).
+    painel nem no PDF (a pedido).
   - **Total do dia**: uma linha de células cinza-claro, com o número em negrito
     e escuro (sem cor forte), logo abaixo das frentes.
   - **Meta**: uma linha só, "Meta X/dia" (a meta do mês ÷ dias úteis do mês, a do
@@ -690,22 +689,22 @@ faz o faturável passar a ter duas cidades — e a dedução automática de cida
   (52 prefixos). Equipe sem prefixo cadastrado fica em **Não mapeada** — o
   painel não inventa frente — e é listada abaixo da tabela, para quem for
   acrescentar o prefixo. As linhas sempre somam os termos aplicados do período.
-- **Copiar Resumo / Baixar Resumo** (texto para o grupo do WhatsApp, `.txt`): é a
-  versão em texto do PDF, e é **curto, para a diretoria** (pedido do usuário, 09/10/2026:
-  "somente o principal de forma que meu Diretor entenda"). Sai dos **mesmos dados do PDF**
-  (`summaryReportData()`), montado por `lib/summary-text.ts`, com os mesmos blocos na mesma
-  ordem — Vendas, Implantações, Termos e Cadastro e Venda VCG — e os mesmos formatos de número e a
-  mesma conta da meta (`lib/summary-format.ts`). Cada serviço traz o Resultado (realizado por
-  frente, Total, Meta e **A Realizar**); Vendas, os **Outros canais** (fora do total, só quando
-  existem); Implantações, o **valor total faturado** e a situação do total (faturadas, Social e sem
-  cadastro, com as duas %); Termos, o **valor total faturado**; e o bloco do VCG, as O.S.
-  percorridas, o resultado e a efetividade. No topo vão os filtros ativos (período, cidade,
-  frente). **Ficam no painel e no Excel, fora do texto e do PDF:** a produção por dia (matriz), a
-  meta por dia útil, os termos por frente de serviço, a situação de cada frente, a quantidade de
-  lançamentos e de termos faturados e a venda faturável aberta em Faturadas, Social e Backlog. O
-  bloco "Oportunidades e plano de ação" saiu do PDF e, por isso, do texto; ele
-  segue na aba Insights e no Excel. O texto antigo, com "Faturado neste mês" e "Total Social" soltos, foi substituído
-  por este.
+- **Copiar Resumo / Baixar Resumo** (texto para o grupo do WhatsApp, `.txt`): sai dos
+  **mesmos dados do PDF** (`summaryReportData()`), montado por `lib/summary-text.ts`, com os
+  mesmos blocos na mesma ordem — Vendas, Implantações, Termos e Cadastro e Venda VCG — e os
+  mesmos formatos de número e a mesma conta da meta (`lib/summary-format.ts`). **É curto, para a
+  diretoria** (pedido do usuário, 09/10/2026: "Esse resumo está trazendo muito informação
+  desnecessária…"), e **só o texto ficou curto: o PDF voltou à versão anterior** (14/10/2026,
+  "Eu não dei o aval para modificar o PDF. Volte para a versão anterior"). Cada serviço traz o
+  Resultado (realizado por frente, Total, Meta e **A Realizar**); Vendas, os **Outros canais**
+  (fora do total, só quando existem); Implantações, o **valor total faturado** e a situação do
+  total (faturadas, Social e sem cadastro, com as duas %); Termos, o **valor total faturado**; e
+  o bloco do VCG, as O.S. percorridas, o resultado e a efetividade. No topo vão os filtros
+  ativos (período, cidade, frente). **O texto não traz** (o PDF e o painel trazem): a meta por
+  dia útil, a produção por dia, os termos por frente de serviço, a situação de cada frente, a
+  quantidade de lançamentos e de termos faturados e a venda faturável aberta em Faturadas,
+  Social e Backlog. O bloco "Oportunidades e plano de ação" saiu do PDF e, por isso, do texto;
+  ele segue na aba Insights e no Excel.
 - **Previsão de faturamento**: estimativa, não valor já faturado. Multiplica
   a quantidade de Faturáveis pelo valor médio faturado por termo no período
   (total faturado das aplicações ÷ quantidade de termos faturados). Termos

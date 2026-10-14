@@ -170,9 +170,9 @@ test("shares the PDF's number formats and goal rule instead of its own copy", ()
   assert.match(reportModule, /from "\.\/summary-format"/);
   assert.match(textModule, /missingToGoal/);
   assert.doesNotMatch(textModule, /toLocaleString\("pt-BR", \{/);
-  // A meta por dia útil e a matriz por dia ficam no painel: nem o texto nem o PDF as leem.
+  // O texto é o resumo curto (pedido do usuário, 09/10/2026): não leva a meta por dia útil nem
+  // a matriz por dia. O PDF voltou à versão anterior (pedido do usuário, 14/10/2026) e as leva.
   assert.doesNotMatch(textModule, /goalPerBusinessDay|daily-matrix/);
-  assert.doesNotMatch(reportModule, /goalPerBusinessDay|daily-matrix|buildDailyMatrix/);
 });
 
 test("feeds the summary from the same data as the PDF", () => {

@@ -23,11 +23,14 @@ sai da máquina. O site fica hospedado na Cloudflare Workers.
 - **PDF**: é um HTML montado em `lib/summary-report.ts`
   (`buildSummaryReportHtml`), mostrado numa prévia por
   `lib/print-dashboard.ts`, em A4 retrato. Todo texto vindo das planilhas
-  passa por `escapeHtml`. **O PDF é um resumo curto para a diretoria** (pedido do usuário,
-  09/10/2026: "somente o principal de forma que meu Diretor entenda e não perca tempo com
-  informações sem serventia para ele; esse detalhamento eu que tenho que ver no painel,
-  já que sou o analista"): sem gráficos e **sem as matrizes "por dia"** (elas existem só no
-  painel, `DailyGoalMatrix`, com o modelo de `lib/daily-matrix.ts`). Veja "PDF" abaixo.
+  passa por `escapeHtml`. O PDF não tem gráficos: a produção por dia é uma
+  matriz (dias nas colunas, uma linha por frente), igual à do painel
+  (`DailyGoalMatrix`). As duas leem o mesmo modelo, `lib/daily-matrix.ts`.
+  **O PDF voltou à versão anterior ao PR #121 (14/10/2026), a pedido do usuário: "Eu não dei o aval
+  para modificar o PDF. Volte para a versão anterior".** O #121 o tinha encurtado e esticado numa
+  folha só; isso foi desfeito. **Não mude o PDF (conteúdo nem layout) sem o usuário pedir isso
+  para o PDF** e sem ele ver a prévia (o #121 nasceu do pedido de 09/10/2026 "Coloque no resumo e
+  no pdf somente o principal…"; em 14/10/2026 ele disse que não tinha dado o aval para mudar o PDF).
 - **Árvore das vendas: retirada por enquanto** (pedido do usuário, 05/10/2026: "vamos
   retirar por enquanto a árvore das vendas e deixar somente as de implantações; depois,
   vamos nos estruturar melhor e fazer a árvore dos faturáveis da forma correta"). A aba
@@ -99,11 +102,15 @@ sai da máquina. O site fica hospedado na Cloudflare Workers.
   somados na mesma passada do valor dos "meses anteriores"). As legendas que dizem qual eixo cada uma
   fixa, a linha de origem ("O.S. com negociação registrada na pasta Faturamento Termos") e a linha "No
   ciclo 21 a 20" continuam. Se mudar uma parte do faturamento dos termos, mude as duas árvores juntas.
-- **Copiar/Baixar Resumo** (texto do WhatsApp): a versão em texto do PDF, em
-  `lib/summary-text.ts`. Lê os mesmos dados do PDF (`summaryReportData()`), com os
-  mesmos blocos na mesma ordem, e usa os mesmos formatadores e a mesma conta da
-  meta (`lib/summary-format.ts`). Ao mudar um bloco do PDF, mude o do texto. **É curto, como
-  o PDF** (cerca de 30 linhas; eram cerca de 50): veja "PDF" abaixo para o que fica e o que saiu.
+- **Copiar/Baixar Resumo** (texto do WhatsApp), em `lib/summary-text.ts`. Lê os mesmos
+  dados do PDF (`summaryReportData()`), com os mesmos blocos na mesma ordem, e usa os mesmos
+  formatadores e a mesma conta da meta (`lib/summary-format.ts`). **O texto é curto** (cerca de 30 linhas; eram cerca de 50), a
+  pedido do usuário (09/10/2026: "Esse resumo está trazendo muito informação desnecessária…").
+  **Só o texto ficou curto: o PDF voltou à versão anterior** (veja "PDF" abaixo), então o texto
+  traz menos que o PDF: Resultado de cada serviço, valor total faturado, a situação do total das
+  implantações e o bloco do VCG, **sem** a meta por dia útil, os termos por frente de serviço, a
+  situação por frente, a quantidade de lançamentos/termos e a venda faturável aberta. O texto
+  lê um subconjunto do que o PDF lê; ao mudar o texto, o PDF não muda junto.
 - **Serviços × VCG dos termos**: pela **equipe** (prefixo do `Recurso`), nunca
   pelo código do serviço (`termFrontForTeam`, em `lib/service-fronts.ts`). O
   código 110013/210013/310013 só decide se a linha é um termo. Por isso o card
@@ -202,7 +209,7 @@ sai da máquina. O site fica hospedado na Cloudflare Workers.
 ## Regras de negócio que mais causam confusão
 
 - **Venda faturável** (o card se chama **Base Faturável** desde 07/10/2026, pedido do
-  usuário; o PDF e o texto do WhatsApp não têm mais o bloco "Venda faturável VCG": só "Faturável (VCG)" em Vendas, o mesmo número): cada chave é Social, Faturada, Provisória, Sem base de
+  usuário; o PDF segue com "Venda faturável VCG"; o texto do WhatsApp, curto, só traz "Faturável (VCG)" em Vendas, o mesmo número): cada chave é Social, Faturada, Provisória, Sem base de
   consulta ou Faturável. A precedência é:
   1. Social: a **mesma regra das Implantações** — sub-categoria do Consulta Cliente
      (Social, Cad Único, Projetos, Baixa Renda) ou categoria Social da O.S. ou do
@@ -467,60 +474,43 @@ sai da máquina. O site fica hospedado na Cloudflare Workers.
 - **Meta diária** = meta do mês da frente ÷ dias úteis do mês (segunda a
   sexta). Há uma linha por frente (Comercial/Serviços e VCG). A frente sem
   meta fica sem linha.
-- **Cores das matrizes "por dia"** (só no painel; o PDF não as leva mais desde 09/10/2026; pedido do usuário, 06/10/2026, "menos
+- **Cores das matrizes "por dia"** (painel e PDF; pedido do usuário, 06/10/2026, "menos
   agressivo ao olhar"): **a primeira linha é azul claro e a segunda é verde claro, nas
   três matrizes** — Vendas: Comercial azul claro e Faturável verde claro; Implantações e
   Termos: Serviços azul claro e VCG verde claro. São as cores das pílulas dos eixos do
   gráfico de meta (azul e verde), em **tons suaves**: sete passos do bem claro a um tom
   claro-médio, com a tinta escura da mesma cor nos números (`MATRIX_PALETTE` e
-  `heatColor`, em `lib/daily-matrix.ts`, valem para o painel). Nada de
+  `heatColor`, em `lib/daily-matrix.ts`, valem para o painel e para o PDF). Nada de
   azul-marinho nem verde-floresta. Contraste mínimo 4,5 entre o tom e a tinta (um teste
   confere). **Não pinte a matriz inteira com a cor do indicador**: uma versão assim foi
   feita por engano ("Está errado!") e o usuário corrigiu para azul claro e verde claro
   por linha.
-- **Produção por dia** (só no painel; fora do PDF e do texto desde 09/10/2026): matriz com os dias nas colunas. Só
+- **Produção por dia** (painel e PDF): matriz com os dias nas colunas. Só
   entram datas com serviço executado. **Sábado e domingo ficam em vermelho —
   só os números e as letras da data, sem fundo — e não têm meta**; a meta só
   existe nos dias úteis (uma linha "Meta X/dia", com um ponto por dia útil). O
   "Total do dia" é uma linha de células cinza-claro, sem cor forte. No topo vai a meta do mês ÷ dias úteis = quanto cada dia
   útil precisa render. **Sem legenda de cores** (o usuário pediu para tirar).
-- **PDF**, um resumo curto para a diretoria, um bloco por serviço, nesta ordem (pedido do usuário,
-  09/10/2026: "Coloque no resumo e no pdf somente o principal de forma que meu Diretor entenda e
-  não perca tempo com informações sem serventia para ele"):
-  1. **Vendas**: Resultado (realizado por frente, Total, Meta, A Realizar e A Realizar %). A
-     coluna **Outros canais** (à parte e **fora do total**) só aparece quando é maior que zero.
-  2. **Implantações**: Resultado + **Valor total faturado** (TOTAL, não só o do mês, num cartão em
-     destaque, sem a quantidade de lançamentos) + **Situação das implantações finalizadas** só do
-     **total** (Implantadas, Faturadas, % Faturadas, Social, % Social, Sem cadastro; as duas % são
-     sobre o que foi implantado)
-  3. **Termos**: Resultado + **Valor total faturado** (cartão em destaque, sem a quantidade de termos)
-  4. **Cadastro e Venda VCG**: só O.S. percorridas, Resultado e Efetividade
+- **PDF**, um bloco por serviço, nesta ordem:
+  1. **Vendas**: Resultado (realizado por frente, Meta, A Realizar e A Realizar
+     %, mais a coluna **Outros canais**, à parte e **fora do total**) + Vendas
+     por dia (matriz)
+  2. **Implantações**: Resultado + Implantações por dia + Faturamento (valor
+     TOTAL faturado, não só o do mês) + Situação das implantações (Frente,
+     Implantadas, Faturadas, **% Faturadas**, Social, % Social,
+     Sem cadastro; as duas % são sobre o que foi implantado na frente)
+  3. **Termos**: Resultado + Termos aplicados por dia + Termos aplicados por
+     frente de serviço + Faturamento (valor total faturado)
+  4. **Cadastro e Venda VCG** (sem a tabela de Equipes)
 
-  **O que saiu do PDF e do texto, e fica no painel e no Excel (é o detalhe do analista, não o da
-  diretoria): as três matrizes "por dia", a meta por dia útil (faixa e linha), os termos por frente de
-  serviço e as equipes sem frente, a situação de cada frente (o PDF leva só o total), a quantidade de
-  lançamentos e de termos faturados, a "Venda faturável VCG" aberta em Faturadas, Social e Backlog
-  (continua no card de Vendas "Faturável (VCG)", que é o mesmo número) e a coluna "Outros canais"
-  quando é zero.** Se o usuário pedir algum deles de volta, ponha só aquele, sem trazer o resto.
   O bloco "Oportunidades e plano de ação" **saiu do PDF** (a pedido). Ele segue
   na aba Insights do painel e no Excel.
 
   No PDF a palavra é **A Realizar**, nunca "Falta". O **faturamento** de
   Implantações e de Termos é um cartão em destaque (valor grande, na cor do
   bloco). Cada bloco fica num quadro com borda e cor própria e nunca é cortado
-  entre duas páginas. Com os números reais de out/26 (89 implantações, 78 termos) o PDF
-  fecha em **1 página A4** (a prévia com Playwright confirma); antes eram 2. **A folha é
-  preenchida do topo ao rodapé, numa coluna só** (pedido do usuário, 09/10/2026: "Faça com que esses
-  dados ocupem a parte que está em branco embaixo para não parecer que está faltando informação" e
-  "Não coloque nada do lado"): letras maiores (corpo 13 px, números 17 px, valor faturado 34 px), a
-  folha com `min-height` da página e `justify-content: space-between`, que reparte o espaço que sobra
-  entre o cabeçalho e os quadros. **Os quadros ficam um embaixo do outro, nada ao lado** (só os três
-  números do bloco da VCG ficam lado a lado, dentro do quadro). Na impressão a altura é 270 mm (a folha
-  tem 273 mm úteis): **não aumente** sem conferir, porque 3 mm a mais viram uma 2ª página em branco.
-  **Meça com dados reais**, não só com um exemplo curto (foi assim que uma versão anterior prometeu 2
-  páginas e saiu com 3), e confira também o pior caso realista: filtros de dia e de data VCG no
-  cabeçalho e a coluna "Outros canais" (continua em 1 página). Para ver o PDF impresso de verdade, gere
-  com Playwright (`page.pdf`) e converta com `pdftoppm -png`.
-  `SummaryReportData` só tem os campos que o PDF e o texto leem (sem `daily`, `termsByFront`,
-  `termsUnmappedTeams`, quantidades de lançamentos e a venda faturável aberta): **não volte a
-  calculá-los para o resumo** sem que o usuário peça o detalhe de volta.
+  entre duas páginas. Com os dados reais de setembro/26 (22 dias úteis, 30 dias
+  com serviço) o PDF fecha em 2 páginas A4, com ~64 mm de folga na página 2.
+  **Meça com dados reais**, não
+  só com um exemplo curto (foi assim que uma versão anterior prometeu 2 páginas
+  e saiu com 3).
