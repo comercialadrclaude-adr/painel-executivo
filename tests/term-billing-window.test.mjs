@@ -119,10 +119,13 @@ test("says which axis each of the two term cards fixes", () => {
   // Sem dizer isso na legenda, "Outro mês" (aplicado agora, faturou depois)
   // parece repetir "Aplicados em meses anteriores" (aplicado antes, faturou
   // agora) — são direções opostas, e o palpite natural é remover um dos dois.
-  assert.match(source, /Aplicados em \$\{periodLabel\} · em que mês saiu o faturamento/);
+  //
+  // A árvore verde ("Aplicados no período e já faturados") saiu da tela em 14/10/2026 (pedido do
+  // usuário: "pois já temos a informação na árvore de baixo"), e com ela a legenda "em que mês
+  // saiu o faturamento"; a legenda da árvore azul, que fixa o faturamento, fica.
+  assert.doesNotMatch(source, /em que mês saiu o faturamento/);
   assert.match(source, /Faturado em \$\{periodLabel\} · de que mês veio a aplicação/);
   // Em "todos os meses" não há mês para nomear, mas a direção continua dita.
-  assert.match(source, /"Aplicados no período · em que mês saiu o faturamento"/);
   assert.match(source, /"Faturado no período · de que mês veio a aplicação"/);
 
   // A origem dos dados do card azul não se perde ao ganhar a linha de direção.

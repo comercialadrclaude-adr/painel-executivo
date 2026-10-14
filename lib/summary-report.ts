@@ -40,6 +40,38 @@ export type SummaryDailyChart = DailyMatrixInput;
 // A meta do mês de cada frente (Metas.xlsx); null na frente sem meta.
 export type SummaryFrontGoals = { services: number | null; vcg: number | null };
 
+// As árvores dos totais de Vendas, Implantações e Termos, do "Baixar PDF 2" (pedido do usuário,
+// 14/10/2026: "nesse pdf os números totais de Vendas, Implantações e termos devem vir no formato das
+// árvores que estão nas abas"). São os mesmos nós e números das árvores das abas (sem o "+" por
+// cidade); o PDF 1 não as lê.
+export type SummaryTreeTone = "green" | "amber" | "blue" | "rose" | "slate";
+export type SummaryTreeLeaf = {
+  label: string;
+  value: number;
+  tone: SummaryTreeTone;
+  // Linhas menores embaixo da folha (as etapas do Backlog das vendas).
+  children?: { label: string; value: number }[];
+};
+export type SummaryTreeBranch = {
+  label: string;
+  value: number;
+  // A cor do nó: azul claro (Comercial, Serviços) ou verde claro (Base Faturável, VCG).
+  front: "services" | "vcg";
+  leaves: SummaryTreeLeaf[];
+};
+export type SummaryTree = {
+  label: string;
+  total: number;
+  branches: SummaryTreeBranch[];
+  // Um número à parte, fora do total (a Venda Outros Canais).
+  apart?: { label: string; value: number; note: string };
+};
+export type SummaryTrees = {
+  sales: SummaryTree;
+  implantation: SummaryTree;
+  terms: SummaryTree;
+};
+
 export type SummaryReportData = {
   generatedAt: Date;
   filters: string[];
@@ -61,6 +93,8 @@ export type SummaryReportData = {
       terms: SummaryFrontGoals;
     };
   };
+  // As árvores dos totais, só para o "Baixar PDF 2". O PDF 1 não as lê.
+  trees?: SummaryTrees;
   // A produção por dia das abas Vendas, Implantação e Termos.
   daily: {
     sales: SummaryDailyChart;
@@ -309,6 +343,105 @@ function dailyMatrix(title: string, chart: SummaryDailyChart) {
   return `<div class="part">${head}${bands.map(table).join("")}</div>`;
 }
 
+// ---- O "Baixar PDF 2": os totais no formato das árvores das abas -----------------------------
+// O nó do total à esquerda → os nós do meio (Serviços e VCG; Comercial e Base Faturável) → as
+// situações à direita, ligados por traços, só com nomes e números, como nas abas.
+const treeLeaf = (leaf: SummaryTreeLeaf) =>
+  `<li class="t-leaf ${leaf.tone}"><span class="t-leaf-row"><i></i><span>${escapeHtml(
+    leaf.label,
+  )}</span><em></em><b>${escapeHtml(number(leaf.value))}</b></span>${
+    leaf.children?.length
+      ? `<ul class="t-sub">${leaf.children
+          .map(
+            (child) =>
+              `<li><span>${escapeHtml(child.label)}</span><b>${escapeHtml(number(child.value))}</b></li>`,
+          )
+          .join("")}</ul>`
+      : ""
+  }</li>`;
+
+// O desenho da árvore e, à parte, o número fora do total (se houver), para a meta ficar ao lado dele.
+function treeHtml(tree: SummaryTree) {
+  const branches = tree.branches
+    .map(
+      (branch) =>
+        `<div class="t-branch"><div class="t-node ${branch.front}"><span>${escapeHtml(
+          branch.label,
+        )}</span><b>${escapeHtml(number(branch.value))}</b></div>${
+          branch.leaves.length
+            ? `<ul class="t-leaves">${branch.leaves.map(treeLeaf).join("")}</ul>`
+            : ""
+        }</div>`,
+    )
+    .join("");
+  const apart = tree.apart
+    ? `<div class="t-apart"><span>${escapeHtml(tree.apart.label)}</span><b>${escapeHtml(
+        number(tree.apart.value),
+      )}</b><small>${escapeHtml(tree.apart.note)}</small></div>`
+    : "";
+  return {
+    tree: `<div class="tree"><div class="t-root"><small>${escapeHtml(tree.label)}</small><b>${escapeHtml(
+      number(tree.total),
+    )}</b></div><div class="t-branches">${branches}</div></div>`,
+    apart,
+  };
+}
+
+// A meta e o que falta realizar, embaixo da árvore (o realizado por frente e o total já estão nela):
+// as mesmas colunas de meta do quadro Resultado do PDF 1, separadas por frente quando a planilha traz.
+function goalsTable(
+  labels: [string, string],
+  split: SummaryFrontSplit,
+  goal: number | null,
+  frontGoals?: SummaryFrontGoals,
+) {
+  const missing = missingToGoal(split.total, goal);
+  const separate = Boolean(frontGoals && (frontGoals.services !== null || frontGoals.vcg !== null));
+  const frontGoal = (value: number | null | undefined) =>
+    value === null || value === undefined ? "Sem meta" : number(value);
+  const headers = [
+    ...(separate
+      ? [
+          `Meta<small>${escapeHtml(labels[0])}</small>`,
+          `Meta<small>${escapeHtml(labels[1])}</small>`,
+          "Meta<small>Total</small>",
+        ]
+      : ["Meta"]),
+    "A Realizar",
+    "A Realizar (%)",
+  ];
+  const cells = [
+    ...(separate
+      ? [frontGoal(frontGoals?.services), frontGoal(frontGoals?.vcg), missing.goal]
+      : [missing.goal]),
+    missing.missing,
+    missing.share,
+  ];
+  return `<table class="goals-only${separate ? " goals-split" : ""}"><thead><tr>${headers
+    .map((header) => `<th class="n goal">${header}</th>`)
+    .join("")}</tr></thead><tbody><tr>${cells
+    .map((cell) => `<td class="n goal">${escapeHtml(cell)}</td>`)
+    .join("")}</tr></tbody></table>`;
+}
+
+// O quadro do serviço no PDF 2: a árvore (o nome dela já é o título) e, embaixo, a meta e o que falta
+// realizar, com o número fora do total ao lado da meta quando existe.
+function treePart(
+  tree: SummaryTree,
+  labels: [string, string],
+  split: SummaryFrontSplit,
+  goal: number | null,
+  frontGoals?: SummaryFrontGoals,
+) {
+  const drawn = treeHtml(tree);
+  return `<div class="part">${drawn.tree}<div class="t-foot">${drawn.apart}${goalsTable(
+    labels,
+    split,
+    goal,
+    frontGoals,
+  )}</div></div>`;
+}
+
 function resultPart(
   labels: [string, string],
   split: SummaryFrontSplit,
@@ -319,19 +452,32 @@ function resultPart(
   return `<div class="part"><h3>Resultado</h3>${resultTable(labels, split, goal, other, frontGoals)}</div>`;
 }
 
-function salesSection(data: SummaryReportData) {
+function salesSection(data: SummaryReportData, asTrees = false) {
   const { production, daily } = data;
-  return `<section class="block s-sales"><h2>Vendas</h2>${resultPart(
-    ["Comercial", "Faturável (VCG)"],
-    production.sales,
-    production.goals.sales,
-    // As vendas de outros canais ficam numa coluna à parte: não somam no total.
-    { label: "Outros canais", value: production.otherChannelSales },
-    production.frontGoals?.sales,
-  )}${dailyMatrix("Vendas por dia", daily.sales)}</section>`;
+  const result =
+    asTrees && data.trees
+      ? treePart(
+          data.trees.sales,
+          ["Comercial", "Faturável (VCG)"],
+          production.sales,
+          production.goals.sales,
+          production.frontGoals?.sales,
+        )
+      : resultPart(
+          ["Comercial", "Faturável (VCG)"],
+          production.sales,
+          production.goals.sales,
+          // As vendas de outros canais ficam numa coluna à parte: não somam no total.
+          { label: "Outros canais", value: production.otherChannelSales },
+          production.frontGoals?.sales,
+        );
+  return `<section class="block s-sales"><h2>Vendas</h2>${result}${dailyMatrix(
+    "Vendas por dia",
+    daily.sales,
+  )}</section>`;
 }
 
-function implantationSection(data: SummaryReportData) {
+function implantationSection(data: SummaryReportData, asTrees = false) {
   const { production, daily, billing, implantationFronts: fronts } = data;
   const sum = (key: keyof Omit<SummaryImplantationFront, "name">) =>
     fronts.reduce((total, front) => total + front[key], 0);
@@ -355,29 +501,48 @@ function implantationSection(data: SummaryReportData) {
         withoutRegistration: sum("withoutRegistration"),
       }),
     );
-  return `<section class="block s-impl"><h2>Implantações</h2>${resultPart(
-    ["Serviços", "VCG"],
-    production.implantation,
-    production.goals.implantation,
-    undefined,
-    production.frontGoals?.implantation,
-  )}${dailyMatrix("Implantações por dia", daily.implantation)}<div class="part">${billingCard(
+  const result =
+    asTrees && data.trees
+      ? treePart(
+          data.trees.implantation,
+          ["Serviços", "VCG"],
+          production.implantation,
+          production.goals.implantation,
+          production.frontGoals?.implantation,
+        )
+      : resultPart(
+          ["Serviços", "VCG"],
+          production.implantation,
+          production.goals.implantation,
+          undefined,
+          production.frontGoals?.implantation,
+        );
+  return `<section class="block s-impl"><h2>Implantações</h2>${result}${dailyMatrix(
+    "Implantações por dia",
+    daily.implantation,
+  )}<div class="part">${billingCard(
     "Implantações · valor total faturado",
     currency(billing.implantationValue),
     billing.implantationLaunches,
     billing.implantationLaunches === 1 ? "lançamento" : "lançamentos",
-  )}</div><div class="part"><h3>Situação das implantações finalizadas</h3>${table(
-    [
-      "Frente",
-      "Implantadas",
-      "Faturadas",
-      "% Faturadas",
-      "Social",
-      "% Social",
-      "Sem cadastro",
-    ],
-    rows,
-  )}</div></section>`;
+  )}</div>${
+    // No PDF 2 a situação (Implantadas, Faturadas, Social e Sem cadastro) já está na árvore, que traz
+    // os mesmos números por frente; o quadro com as duas % é só do PDF 1.
+    asTrees && data.trees
+      ? ""
+      : `<div class="part"><h3>Situação das implantações finalizadas</h3>${table(
+          [
+            "Frente",
+            "Implantadas",
+            "Faturadas",
+            "% Faturadas",
+            "Social",
+            "% Social",
+            "Sem cadastro",
+          ],
+          rows,
+        )}</div>`
+  }</section>`;
 }
 
 // Os termos aplicados por frente de serviço: o nome, a quantidade, a fatia do
@@ -410,15 +575,28 @@ function termsByFrontTable(
   )}</td><td class="n">${escapeHtml(percent(total ? 1 : 0))}</td><td></td></tr></tbody></table>${unmapped}</div>`;
 }
 
-function termsSection(data: SummaryReportData) {
+function termsSection(data: SummaryReportData, asTrees = false) {
   const { production, daily, billing } = data;
-  return `<section class="block s-terms"><h2>Termos</h2>${resultPart(
-    ["Serviços", "VCG"],
-    production.terms,
-    production.goals.terms,
-    undefined,
-    production.frontGoals?.terms,
-  )}${dailyMatrix("Termos aplicados por dia", daily.terms)}${termsByFrontTable(
+  const result =
+    asTrees && data.trees
+      ? treePart(
+          data.trees.terms,
+          ["Serviços", "VCG"],
+          production.terms,
+          production.goals.terms,
+          production.frontGoals?.terms,
+        )
+      : resultPart(
+          ["Serviços", "VCG"],
+          production.terms,
+          production.goals.terms,
+          undefined,
+          production.frontGoals?.terms,
+        );
+  return `<section class="block s-terms"><h2>Termos</h2>${result}${dailyMatrix(
+    "Termos aplicados por dia",
+    daily.terms,
+  )}${termsByFrontTable(
     data.termsByFront,
     data.termsUnmappedTeams,
   )}<div class="part">${billingCard(
@@ -546,12 +724,65 @@ td.sep { color: #475569; font-weight: 600; }
 }
 `;
 
-export function buildSummaryReportHtml(data: SummaryReportData, title: string) {
+// O desenho das árvores do "Baixar PDF 2", só nele.
+const TREE_STYLES = `
+.tree { display: flex; align-items: center; margin: 4px 0 6px; break-inside: avoid; page-break-inside: avoid; }
+.t-root { flex: 0 0 auto; width: 112px; padding: 6px 8px; border: 1px solid #b9cde0; border-radius: 9px; background: #eaf2f8; text-align: center; }
+.t-root small { display: block; font-size: 8px; font-weight: 700; letter-spacing: .12em; color: #0b3b66; }
+.t-root b { display: block; font-size: 24px; line-height: 1.1; color: #0b3b66; font-variant-numeric: tabular-nums; }
+.t-branches { position: relative; flex: 1; min-width: 0; margin-left: 20px; padding-left: 14px; border-left: 2px solid #cbd5e1; display: flex; flex-direction: column; gap: 6px; }
+.t-branches::before { content: ""; position: absolute; left: -20px; top: 50%; width: 18px; border-top: 2px solid #cbd5e1; }
+.t-branch { position: relative; display: flex; align-items: center; }
+.t-branch::before { content: ""; position: absolute; left: -14px; top: 50%; width: 12px; border-top: 2px solid #cbd5e1; }
+.t-node { flex: 0 0 auto; width: 104px; padding: 4px 8px; border: 1px solid; border-radius: 8px; }
+.t-node.services { border-color: #bfd9ee; background: #f0f7fc; color: #0b3b66; }
+.t-node.vcg { border-color: #b7e4d0; background: #effaf4; color: #065f46; }
+.t-node span { display: block; font-size: 9px; font-weight: 700; }
+.t-node b { display: block; font-size: 18px; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.t-leaves { position: relative; flex: 1; min-width: 0; margin: 0 0 0 22px; padding: 0 0 0 12px; list-style: none; border-left: 2px solid #cbd5e1; display: flex; flex-direction: column; gap: 2px; }
+.t-leaves::before { content: ""; position: absolute; left: -22px; top: 50%; width: 20px; border-top: 2px solid #cbd5e1; }
+.t-leaf { position: relative; padding: 0 7px; border: 1px solid #e2e8f0; border-radius: 6px; background: #fff; }
+.t-leaf::before { content: ""; position: absolute; left: -14px; top: 9px; width: 12px; border-top: 2px solid #cbd5e1; }
+.t-leaf-row { display: flex; align-items: baseline; gap: 6px; font-size: 10px; }
+.t-leaf-row i { flex: 0 0 auto; width: 7px; height: 7px; border-radius: 50%; background: #94a3b8; align-self: center; }
+.t-leaf-row em { flex: 1; border-bottom: 1px dotted #cbd5e1; transform: translateY(-3px); }
+.t-leaf-row b { font-size: 12px; font-variant-numeric: tabular-nums; }
+.t-leaf.green i { background: #10b981; } .t-leaf.green b { color: #047857; }
+.t-leaf.amber i { background: #f59e0b; } .t-leaf.amber b { color: #b45309; }
+.t-leaf.blue i { background: #2f75b5; } .t-leaf.blue b { color: #0b3b66; }
+.t-leaf.rose i { background: #f43f5e; } .t-leaf.rose b { color: #be123c; }
+.t-leaf.slate i { background: #94a3b8; } .t-leaf.slate b { color: #475569; }
+.t-sub { margin: 1px 0 1px 10px; padding: 0 0 0 8px; list-style: none; border-left: 2px solid #e2e8f0; }
+.t-sub li { display: flex; justify-content: space-between; gap: 8px; font-size: 8.5px; color: #64748b; }
+.t-sub b { color: #334155; font-variant-numeric: tabular-nums; }
+.t-foot { display: flex; align-items: flex-end; gap: 14px; margin-top: 4px; }
+.t-apart { flex: 0 0 auto; padding: 3px 10px; border: 1px solid #e2e8f0; border-radius: 8px; background: #fff; }
+.t-apart span { display: block; font-size: 9px; font-weight: 700; color: #334155; }
+.t-apart b { font-size: 16px; color: #0b3b66; font-variant-numeric: tabular-nums; }
+.t-apart small { display: block; font-size: 8px; color: #64748b; }
+table.goals-only { width: auto; flex: 1; max-width: 480px; margin: 0; }
+`;
+
+function renderReport(data: SummaryReportData, title: string, asTrees: boolean) {
+  const heading = asTrees ? "Resumo executivo · versão em árvores" : "Resumo executivo";
   return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>${escapeHtml(
     title,
-  )}</title><style>${STYLES}</style></head><body><nav class="toolbar" aria-label="Ações do relatório"><strong>Resumo executivo</strong><button type="button" data-action="print">Imprimir / Salvar PDF</button><button type="button" data-action="close">Voltar ao painel</button></nav><main><header><p class="brand">Interior Lagos · Painel Executivo</p><h1>Resumo executivo</h1><p>${data.filters
+  )}</title><style>${STYLES}${asTrees ? TREE_STYLES : ""}</style></head><body><nav class="toolbar" aria-label="Ações do relatório"><strong>${heading}</strong><button type="button" data-action="print">Imprimir / Salvar PDF</button><button type="button" data-action="close">Voltar ao painel</button></nav><main><header><p class="brand">Interior Lagos · Painel Executivo</p><h1>Resumo executivo</h1><p>${data.filters
     .map(escapeHtml)
     .join(" · ")}</p><p>Gerado em ${escapeHtml(
     data.generatedAt.toLocaleString("pt-BR"),
-  )} · ${escapeHtml(number(data.businessDaysRemaining))} dias úteis restantes no mês</p></header>${salesSection(data)}${implantationSection(data)}${termsSection(data)}${vcgSection(data.vcg)}</main></body></html>`;
+  )} · ${escapeHtml(number(data.businessDaysRemaining))} dias úteis restantes no mês</p></header>${salesSection(
+    data,
+    asTrees,
+  )}${implantationSection(data, asTrees)}${termsSection(data, asTrees)}${vcgSection(data.vcg)}</main></body></html>`;
+}
+
+export function buildSummaryReportHtml(data: SummaryReportData, title: string) {
+  return renderReport(data, title, false);
+}
+
+// O "Baixar PDF 2": o mesmo resumo, com os totais de Vendas, Implantações e Termos no formato das
+// árvores das abas (pedido do usuário, 14/10/2026). Sem as árvores nos dados, cai no quadro Resultado.
+export function buildSummaryReportTreesHtml(data: SummaryReportData, title: string) {
+  return renderReport(data, title, true);
 }

@@ -111,10 +111,11 @@ const MELHORIAS = [
       "“coorte de aplicação” não é como ninguém descreve o próprio trabalho; a legenda diz em português o que o card conta",
     // A âncora acompanhou a reescrita da legenda: o texto antigo ("Termos
     // aplicados no período · faturados...") deu lugar ao que nomeia o eixo
-    // fixado pelo card. O que esta linha trava continua sendo o mesmo — existe
+    // fixado pelo card; e, em 14/10/2026, a árvore verde saiu da tela e ficou a
+    // legenda da azul. O que esta linha trava continua sendo o mesmo — existe
     // legenda, e ela não usa o jargão.
     presente: () =>
-      contem(dashboard, "em que mês saiu o faturamento") &&
+      contem(dashboard, "de que mês veio a aplicação") &&
       !dashboard.includes("Coorte de aplicação"),
   },
 
@@ -177,9 +178,38 @@ const MELHORIAS = [
     area: "Faturamento",
     nome: "Parcela sem implantação localizada creditada ao VCG",
     porque:
-      "o Vem Com a Gente cobra a implantação em 48x; o limiar sai da mediana dos próprios dados",
+      "o Vem Com a Gente cobra a implantação em 48x; o limiar é o do usuário (menor que R$ 600 é Parcela), em um só lugar",
     presente: () =>
-      contem(dashboard, "isServiceAvulsoInstallment", "serviceAvulsoFullCharge"),
+      contem(dashboard, "isServiceAvulsoInstallment", "INSTALLMENT_CEILING") &&
+      !dashboard.includes("serviceAvulsoFullCharge"),
+  },
+  {
+    area: "Faturamento",
+    nome: "Faturamento classificado em Parcela (menor que R$ 600) e Implantação (de R$ 600 para cima)",
+    porque:
+      "R$ 30,66 de parcela e R$ 1.272,96 de implantação cheia dizem coisas diferentes; a árvore, a tabela por mês de implantação e o Excel mostram a classe de cada matrícula",
+    presente: () =>
+      contem(
+        dashboard,
+        "classifyBilling",
+        "billingKindOf",
+        "Classificação",
+        "Implantação + Parcela",
+      ),
+  },
+  {
+    area: "Visual e navegação",
+    nome: "Botão “Baixar PDF 2”, com os totais de Vendas, Implantações e Termos em árvores",
+    porque:
+      "o usuário vai validar com o gestor qual dos dois PDFs fica melhor para compartilhar; o PDF 1 não muda",
+    presente: () =>
+      contem(
+        dashboard,
+        "Baixar PDF 2",
+        "exportPdfTrees",
+        "buildSummaryReportTreesHtml",
+        "data-pdf-trees-button",
+      ),
   },
   {
     area: "Faturamento",
@@ -656,15 +686,14 @@ const MELHORIAS = [
   },
   {
     area: "Faturamento",
-    nome: "Cards de termos dizendo qual eixo cada um fixa",
+    nome: "Árvore de termos dizendo qual eixo fixa",
     porque:
-      "o verde fixa o mês de aplicação e o azul o de faturamento — são transpostos da mesma matriz, e sem dizer isso “Outro mês” parece repetir “Aplicados em meses anteriores”, que é a direção contrária",
+      "a árvore do faturamento ocorrido fixa o mês de faturamento e varia a aplicação; a legenda diz isso para a leitura não se confundir com a aplicação",
+    // A árvore verde (fixava a aplicação) saiu em 14/10/2026; a azul (fixa o faturamento) ficou, com
+    // a legenda "de que mês veio a aplicação".
     presente: () =>
-      contem(
-        dashboard,
-        "em que mês saiu o faturamento",
-        "de que mês veio a aplicação",
-      ),
+      contem(dashboard, "de que mês veio a aplicação") &&
+      !dashboard.includes("em que mês saiu o faturamento"),
   },
   {
     area: "Faturamento",

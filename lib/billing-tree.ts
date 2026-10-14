@@ -11,10 +11,15 @@
 // sozinha. Em "todos os meses" não existe um mês de referência único e uma matrícula
 // pode ter cobrança no próprio mês e em outro, então a soma não é exigida.
 
+import type { BillingKinds } from "@/lib/billing-kind";
+
 export type BillingPart = {
   // Matrículas com cobrança lançada e o valor cobrado.
   connections: number;
   value: number;
+  // A parte aberta em Implantação (cobrança de R$ 600 para cima) e Parcela (abaixo de R$ 600): as
+  // duas somam as matrículas e o valor da parte (lib/billing-kind.ts).
+  kinds?: BillingKinds;
 };
 
 export type BillingFrontInput = {
@@ -32,6 +37,8 @@ export type BillingBranch = {
   label: string;
   connections: number;
   value: number;
+  // Implantação e Parcela da parte, quando o painel as calcula.
+  kinds?: BillingKinds;
 };
 
 export type BillingFront = {
@@ -55,6 +62,13 @@ const FRONTS = [
   { key: "vcg", label: "VCG" },
 ] as const;
 
+// Implantação + Parcela fecham a parte, em matrículas e em valor (ao centavo). Sem a abertura, fecha.
+const kindsAddUp = (part: BillingPart) =>
+  !part.kinds ||
+  (part.kinds.implantation.connections + part.kinds.installment.connections === part.connections &&
+    Math.round((part.kinds.implantation.value + part.kinds.installment.value) * 100) ===
+      Math.round(part.value * 100));
+
 export function buildBillingTree(input: {
   services: BillingFrontInput;
   vcg: BillingFrontInput;
@@ -76,6 +90,7 @@ export function buildBillingTree(input: {
           label: input.allMonths ? "No mês da própria cobrança" : "Neste mês",
           connections: front.thisMonth.connections,
           value: front.thisMonth.value,
+          kinds: front.thisMonth.kinds,
         },
         {
           key: "otherMonths",
@@ -84,12 +99,15 @@ export function buildBillingTree(input: {
             : "Meses anteriores",
           connections: front.otherMonths.connections,
           value: front.otherMonths.value,
+          kinds: front.otherMonths.kinds,
         },
       ],
       consistent:
-        input.allMonths ||
-        (sumOfConnections === front.total.connections &&
-          Math.round(sumOfValues * 100) === Math.round(front.total.value * 100)),
+        kindsAddUp(front.thisMonth) &&
+        kindsAddUp(front.otherMonths) &&
+        (input.allMonths ||
+          (sumOfConnections === front.total.connections &&
+            Math.round(sumOfValues * 100) === Math.round(front.total.value * 100))),
     };
   });
   return { fronts, consistent: fronts.every((front) => front.consistent) };

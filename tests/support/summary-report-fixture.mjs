@@ -13,6 +13,7 @@ const sources = {
   "./summary-format": await read("summary-format"),
   "./summary-report": await read("summary-report"),
   "./summary-text": await read("summary-text"),
+  "./summary-trees": await read("summary-trees"),
 };
 
 function runModule(source, require = () => ({})) {
@@ -39,6 +40,7 @@ function load(name, cache = {}) {
 
 export const loadSummaryReport = () => load("./summary-report");
 export const loadSummaryText = () => load("./summary-text");
+export const loadSummaryTrees = () => load("./summary-trees");
 
 // A produção por dia de um serviço, com a meta do mês e os dias úteis dele.
 export const chart = (servicesLabel, vcgLabel, days, goals, monthGoal) => ({

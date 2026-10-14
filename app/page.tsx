@@ -4,7 +4,7 @@ import Script from "next/script";
 // Kept in sync with next.config.ts's basePath so the vendored script resolves
 // correctly both at the domain root and on a GitHub Pages project sub-path.
 const basePath = process.env.NEXT_BASE_PATH ?? "";
-const APP_BUILD = "2026-10-14-card-total-faturado-termos";
+const APP_BUILD = "2026-10-14-parcela-600-e-pdf-2";
 
 export default function Home() {
   return (

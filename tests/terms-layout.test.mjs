@@ -30,7 +30,7 @@ test("renders the term cycle as a scalable table with Excel downloads", async ()
   // "renders the same term cycle table regardless of viewport width".
   const usage = matrixUsage(
     dashboard,
-    "Mês de aplicação × ciclo de faturamento (21 a 20)",
+    "Mês de aplicação × mês de faturamento (21 a 20)",
   );
   assert.match(usage, /respeitando os 10 dias para comparecimento do cliente/);
   assert.match(usage, /columns: model\.termCycleColumns/);
@@ -331,7 +331,9 @@ test("explains the gap between the two applied-and-billed counters", async () =>
   // fixa a aplicação, o azul o faturamento. São transpostos da mesma matriz, e
   // era essa direção que faltava dizer para os dois pararem de parecer o mesmo
   // indicador com resultados diferentes.
-  assert.match(dashboard, /em que mês saiu o faturamento/);
+  // (A árvore da aplicação saiu da tela em 14/10/2026; ficou a do faturamento ocorrido, com a
+  // legenda "de que mês veio a aplicação".)
+  assert.doesNotMatch(dashboard, /em que mês saiu o faturamento/);
   assert.match(dashboard, /de que mês veio a aplicação/);
   assert.match(dashboard, /Faturamento ocorrido no período/);
   assert.doesNotMatch(dashboard, /Total dos termos faturados/);

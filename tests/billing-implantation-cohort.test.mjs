@@ -141,21 +141,17 @@ test("surfaces the cohort on screen and in the workbook", () => {
 
 test("credits an unmatched installment to VCG, and a full charge to nobody", () => {
   const block = source.slice(
-    source.indexOf("const serviceAvulsoChargeValues ="),
+    source.indexOf("const isServiceAvulsoInstallment = isInstallmentValue;"),
     source.indexOf("const billingByImplantationMonth = ["),
   );
 
-  // O valor cheio sai da mediana das próprias cobranças carregadas: ele muda
-  // por diâmetro e pavimento, então nada pode ficar fixo no código.
-  assert.match(block, /\.filter\(isWaterImplantationCharge\)/);
-  assert.match(
-    block,
-    /serviceAvulsoChargeValues\[\s*Math\.floor\(serviceAvulsoChargeValues\.length \/ 2\)/,
-  );
-  assert.match(
-    block,
-    /serviceAvulsoFullCharge > 0 && value < serviceAvulsoFullCharge \/ 2/,
-  );
+  // Pedido do usuário (14/10/2026): "Se o valor da implantação for menor que R$ 600, entra como
+  // Parcela". O limite é um só (lib/billing-kind.ts), e não mais a metade da mediana das cobranças
+  // carregadas.
+  assert.ok(block.length > 0, "o bloco foi encontrado");
+  assert.doesNotMatch(source, /serviceAvulsoFullCharge/);
+  assert.doesNotMatch(source, /serviceAvulsoChargeValues/);
+  assert.doesNotMatch(block, /\.filter\(isWaterImplantationCharge\)/);
 
   // Sem implantação localizada: parcela vira VCG, cobrança cheia fica sem
   // frente — nada a distingue de uma implantação de Serviços não importada.
@@ -175,10 +171,9 @@ test("reports what each front billed from other months", () => {
 
   assert.match(block, /item\.fromOtherMonth && item\.front === target/);
   assert.match(block, /connections: new Set\(/);
-  assert.match(
-    block,
-    /installments: new Set\(\s*rows\.filter\(\(item\) => item\.installment\)\.map\(\(item\) => item\.connection\),?\s*\)\.size/,
-  );
+  // A classificação (Implantação × Parcela) vem de lib/billing-kind.ts, por matrícula.
+  assert.match(block, /kinds: classifyBilling\(rows\),/);
+  assert.doesNotMatch(block, /installments: new Set\(/);
   assert.match(block, /value: rows\.reduce/);
   assert.match(source, /const billingFromOtherMonthsServices = otherMonthsFrontMetrics\("Serviços"\)/);
   assert.match(source, /const billingFromOtherMonthsVcg = otherMonthsFrontMetrics\("VCG"\)/);
@@ -234,10 +229,12 @@ test("counts an installment as billed, but never as a full charge", () => {
   assert.match(source, /"Cobrança parcelada":/);
 });
 
-test("the parcela label of the other-months block counts every matrícula with a parcela value, not only the unmatched ones", () => {
+test("the Parcela × Implantação split of the other-months block counts every matrícula by value, found or not", async () => {
   // Out/26 (print do usuário, 09/10/2026): VCG "15 · R$ 429,85 · 4 parcela(s)". Média de R$ 28,66 por
   // matrícula, perto de 1/48 de uma ligação cheia; as 4 eram só as sem implantação localizada, as outras 11
   // tinham a implantação achada (outro mês) e não eram marcadas. Pedido: "Pode mudar a etiqueta para contar todas".
+  // Em 14/10/2026 a etiqueta virou a classificação do usuário: menor que R$ 600 é Parcela, de R$ 600
+  // para cima é Implantação (lib/billing-kind.ts), e as duas classes somam as matrículas da parte.
   const cohort = source.slice(
     source.indexOf("const billingCohortEntries = billingCohortRows.map((item) => {"),
     source.indexOf("const billingByImplantationMonth = ["),
@@ -246,7 +243,16 @@ test("the parcela label of the other-months block counts every matrícula with a
     source.indexOf("const otherMonthsFrontMetrics = ("),
     source.indexOf("const billingFromOtherMonthsServices ="),
   );
-  assert.ok(cohort.includes("installment:") && metrics.includes("installments:"), "trechos não encontrados");
+  assert.ok(cohort.includes("installment:") && metrics.includes("kinds:"), "trechos não encontrados");
+  const kindSource = await readFile(new URL("../lib/billing-kind.ts", import.meta.url), "utf8");
+  const kindContext = vm.createContext({ exports: {} });
+  vm.runInContext(
+    ts.transpileModule(kindSource, {
+      compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+    }).outputText,
+    kindContext,
+  );
+  const { billingKindOf, classifyBilling, isInstallmentValue } = kindContext.exports;
   const fullCharge = 1356;
   const fronts = new Map([
     ["VCG-ACHADA-1", new Set(["VCG"])],
@@ -261,9 +267,9 @@ test("the parcela label of the other-months block counts every matrícula with a
     { connection: "VCG-ACHADA-2", value: 28.25, period: "2026-10" },
     // Parcela sem implantação nos arquivos: conta (já contava).
     { connection: "VCG-SEM-IMPLANTACAO", value: 28.25, period: "2026-10" },
-    // Cobrança cheia da VCG de outro mês: não é parcela.
+    // Cobrança cheia da VCG de outro mês: é Implantação.
     { connection: "VCG-ACHADA-CHEIA", value: fullCharge, period: "2026-10" },
-    // Serviços com valor pequeno: não é parcela da VCG, a etiqueta de Serviços não muda.
+    // Serviços com valor pequeno: pelo valor, também é Parcela.
     { connection: "SERV-ACHADA-PEQUENA", value: 28.25, period: "2026-10" },
     // A mesma matrícula com duas cobranças pequenas conta uma vez, como o número grande.
     { connection: "VCG-ACHADA-1", value: 28.25, period: "2026-10" },
@@ -272,7 +278,9 @@ test("the parcela label of the other-months block counts every matrícula with a
     connection === "VCG-SEM-IMPLANTACAO" ? null : new Date(2026, 8, 15);
   context.monthKey = (date) => (date ? "2026-09" : "");
   context.implantationFrontsByConnection = fronts;
-  context.isServiceAvulsoInstallment = (value) => value < fullCharge / 2;
+  context.isServiceAvulsoInstallment = isInstallmentValue;
+  context.billingKindOf = billingKindOf;
+  context.classifyBilling = classifyBilling;
   vm.runInContext(
     ts.transpileModule(
       `${cohort}\n${metrics}\nglobalThis.__out = { vcg: otherMonthsFrontMetrics("VCG"), services: otherMonthsFrontMetrics("Serviços") };`,
@@ -281,15 +289,22 @@ test("the parcela label of the other-months block counts every matrícula with a
     context,
   );
   const { vcg, services } = context.__out;
-  // 4 matrículas da VCG de outros meses (a de valor cheio entra no número, mas não é parcela).
+  // 4 matrículas da VCG de outros meses (a de valor cheio entra no número).
   assert.equal(vcg.connections, 4);
-  // 3 são parcelas: as duas com implantação localizada e a sem implantação. Antes dava 1.
-  assert.equal(vcg.installments, 3);
-  // Serviços segue sem etiqueta de parcela.
+  // 3 são Parcela: as duas com implantação localizada e a sem implantação. 1 é Implantação.
+  assert.equal(vcg.kinds.installment.connections, 3);
+  assert.equal(vcg.kinds.implantation.connections, 1);
+  assert.equal(vcg.kinds.installment.connections + vcg.kinds.implantation.connections, vcg.connections);
+  assert.equal(Math.round(vcg.kinds.implantation.value * 100) / 100, fullCharge);
+  // Serviços segue com a mesma classificação, pelo valor.
   assert.equal(services.connections, 1);
-  assert.equal(services.installments, 0);
-  // O valor e a atribuição de frente não mudaram.
+  assert.equal(services.kinds.installment.connections, 1);
+  assert.equal(services.kinds.implantation.connections, 0);
+  // O valor total e a atribuição de frente não mudaram, e as duas classes somam o valor.
   assert.equal(Math.round(vcg.value * 100) / 100, 28.25 * 4 + fullCharge);
+  assert.equal(
+    Math.round((vcg.kinds.implantation.value + vcg.kinds.installment.value) * 100),
+    Math.round(vcg.value * 100),
+  );
   assert.doesNotMatch(cohort, /installment: !executedFront/);
 });
-

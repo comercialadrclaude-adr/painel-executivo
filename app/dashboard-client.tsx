@@ -86,7 +86,15 @@ import { TermBilledTotalCard } from "@/components/term-billed-total-card";
 import { TermBillingTreeView } from "@/components/term-billing-tree";
 import { TermTreeView } from "@/components/term-tree";
 import { buildBillingTree } from "@/lib/billing-tree";
+import {
+  INSTALLMENT_CEILING,
+  addKinds,
+  billingKindOf,
+  classifyBilling,
+  isInstallmentValue,
+} from "@/lib/billing-kind";
 import { buildSalesTree } from "@/lib/sales-tree";
+import { salesTreeForReport, treeForReport } from "@/lib/summary-trees";
 import { buildTermBillingTrees } from "@/lib/term-billing-tree";
 import {
   buildImplantationSummaryTree,
@@ -119,6 +127,7 @@ import {
 import { groupTermsByServiceFront, termFrontForTeam } from "@/lib/service-fronts";
 import {
   buildSummaryReportHtml,
+  buildSummaryReportTreesHtml,
   type SummaryReportData,
 } from "@/lib/summary-report";
 import { buildSummaryText } from "@/lib/summary-text";
@@ -2864,6 +2873,7 @@ function billedThisMonthFrom(
     connections: new Set(rows.map((item) => item.connection).filter(Boolean))
       .size,
     value: rows.reduce((sum, item) => sum + item.value, 0),
+    kinds: classifyBilling(rows),
     installmentValue: rows
       .filter((item) => isInstallment(item.value))
       .reduce((sum, item) => sum + item.value, 0),
@@ -7269,21 +7279,11 @@ export default function DashboardClient() {
           }))
     ).filter((item) => item.value > 0);
     // O "Vem Com a Gente" (VCG, o projeto de varredura da Águas do Rio) cobra a
-    // implantação parcelada, em 48x, então uma linha do Serviço Avulso com uma
-    // fração do valor cheio é parcela dele. O valor cheio é deduzido da mediana das próprias cobranças
-    // LIG AGUA carregadas — nada fixo no código, porque o valor muda por
-    // diâmetro e pavimento.
-    const serviceAvulsoChargeValues = serviceAvulsoRows
-      .filter(isWaterImplantationCharge)
-      .map((row) => numeric(val(row, "Valor Parcela")))
-      .filter((value) => value > 0)
-      .sort((a, b) => a - b);
-    const serviceAvulsoFullCharge =
-      serviceAvulsoChargeValues[
-        Math.floor(serviceAvulsoChargeValues.length / 2)
-      ] ?? 0;
-    const isServiceAvulsoInstallment = (value: number) =>
-      serviceAvulsoFullCharge > 0 && value < serviceAvulsoFullCharge / 2;
+    // implantação parcelada, em 48x, então uma linha do Serviço Avulso de valor baixo é parcela dele.
+    // A regra é do usuário (14/10/2026): menor que R$ 600 é Parcela, de R$ 600 para cima é
+    // Implantação (lib/billing-kind.ts). Antes o limite era a metade da mediana das cobranças LIG AGUA
+    // carregadas; agora é um só, o mesmo na tela, nas árvores, na tabela e no Excel.
+    const isServiceAvulsoInstallment = isInstallmentValue;
 
     const billingCohortEntries = billingCohortRows.map((item) => {
       const implantationDate = latestImplantationBeforeBilling(
@@ -7308,12 +7308,14 @@ export default function DashboardClient() {
         ...item,
         implantationMonth,
         front,
-        // Parcela do VCG pelo VALOR (menos da metade da cobrança cheia), tenha ou não a
+        // Parcela do VCG pelo VALOR (menor que R$ 600), tenha ou não a
         // implantação localizada nos arquivos: a etiqueta "N parcela(s)" do bloco de
         // outros meses conta todas (pedido do usuário, 09/10/2026: "Pode mudar a
         // etiqueta para contar todas"). Antes só contava as sem implantação localizada
         // (4 de 15 em out/26), embora as 15 tivessem valor de parcela.
         installment: front === "VCG" && isServiceAvulsoInstallment(item.value),
+        // A classe da cobrança: Parcela abaixo de R$ 600, Implantação de R$ 600 para cima.
+        kind: billingKindOf(item.value),
         fromOtherMonth: implantationMonth !== item.period,
       };
     });
@@ -7327,11 +7329,18 @@ export default function DashboardClient() {
               services: new Set<string>(),
               vcg: new Set<string>(),
               connections: new Set<string>(),
+              // Por matrícula: Implantação se alguma cobrança dela passa de R$ 600, senão Parcela.
+              full: new Map<string, boolean>(),
               launches: 0,
               value: 0,
             };
             if (item.connection) {
               current.connections.add(item.connection);
+              current.full.set(
+                item.connection,
+                (current.full.get(item.connection) ?? false) ||
+                  item.kind === "Implantação",
+              );
               if (item.front === "VCG") current.vcg.add(item.connection);
               if (item.front === "Serviços")
                 current.services.add(item.connection);
@@ -7347,6 +7356,7 @@ export default function DashboardClient() {
               services: Set<string>;
               vcg: Set<string>;
               connections: Set<string>;
+              full: Map<string, boolean>;
               launches: number;
               value: number;
             }
@@ -7359,6 +7369,9 @@ export default function DashboardClient() {
         services: item.services.size,
         vcg: item.vcg.size,
         connections: item.connections.size,
+        // Implantação + Parcela = Matrículas.
+        implantations: [...item.full.values()].filter(Boolean).length,
+        installments: [...item.full.values()].filter((full) => !full).length,
         launches: item.launches,
         value: item.value,
       }))
@@ -7383,10 +7396,8 @@ export default function DashboardClient() {
       return {
         connections: new Set(rows.map((item) => item.connection).filter(Boolean))
           .size,
-        // Matrículas (como o número grande ao lado) com cobrança de valor de parcela.
-        installments: new Set(
-          rows.filter((item) => item.installment).map((item) => item.connection),
-        ).size,
+        // Matrículas (como o número grande ao lado) em Implantação e em Parcela.
+        kinds: classifyBilling(rows),
         value: rows.reduce((sum, item) => sum + item.value, 0),
       };
     };
@@ -7866,6 +7877,7 @@ export default function DashboardClient() {
     const billedByMonthChargeVcg = billedByMonthCharge("VCG");
     const billedInPeriodServices = {
       ...billedInPeriod("Serviços"),
+      kinds: addKinds(billedThisMonthServices.kinds, billingFromOtherMonthsServices.kinds),
       billed: realizedBillingServices.billed,
       socialCharged:
         realizedBillingServices.charged - realizedBillingServices.billed,
@@ -7873,6 +7885,7 @@ export default function DashboardClient() {
     };
     const billedInPeriodVcg = {
       ...billedInPeriod("VCG"),
+      kinds: addKinds(billedThisMonthVcg.kinds, billingFromOtherMonthsVcg.kinds),
       billed: realizedBillingVcg.billed,
       socialCharged: realizedBillingVcg.charged - realizedBillingVcg.billed,
       others: billingFromOtherMonthsVcg.connections,
@@ -9291,6 +9304,37 @@ export default function DashboardClient() {
             "Aba Implantações: o total faturado do período = faturado de implantações do mês + faturado de implantações de outros meses (a mesma base de cobranças lançadas no período)",
         };
       }),
+      // A classificação do faturado (pedido do usuário, 14/10/2026: menor que R$ 600 é Parcela, de
+      // R$ 600 para cima é Implantação): as duas classes somam as matrículas de cada parte
+      // (neste mês e outros meses) e o valor delas, ao centavo.
+      ...(["Serviços", "VCG"] as const).flatMap((target) => {
+        const parts =
+          target === "VCG"
+            ? [billedThisMonthVcg, billingFromOtherMonthsVcg]
+            : [billedThisMonthServices, billingFromOtherMonthsServices];
+        const classified = (part: (typeof parts)[number]) =>
+          part.kinds.implantation.connections + part.kinds.installment.connections;
+        const classifiedValue = (part: (typeof parts)[number]) =>
+          part.kinds.implantation.value + part.kinds.installment.value;
+        return [
+          {
+            indicator: `Faturado ${target}: Implantação + Parcela = matrículas`,
+            displayed: parts.reduce((sum, part) => sum + part.connections, 0),
+            recalculated: parts.reduce((sum, part) => sum + classified(part), 0),
+            criterion:
+              "Árvore do faturamento: cada matrícula é Implantação (alguma cobrança de R$ 600 ou mais) ou Parcela (todas abaixo de R$ 600), no neste mês e nos meses anteriores",
+          },
+          {
+            indicator: `Faturado ${target}: Implantação + Parcela = valor (em centavos)`,
+            displayed: Math.round(parts.reduce((sum, part) => sum + part.value, 0) * 100),
+            recalculated: Math.round(
+              parts.reduce((sum, part) => sum + classifiedValue(part), 0) * 100,
+            ),
+            criterion:
+              "Árvore do faturamento: o valor de Implantação + o de Parcela fecha o valor faturado de cada parte",
+          },
+        ];
+      }),
       // O card "Faturadas" (implantações do mês já faturadas até o mês) e a linha "faturado
       // neste mês" (cobranças lançadas no mês de implantações do mês) são duas bases e
       // devem dar o mesmo número (pedido do usuário, 09/10/2026: "Pode deixar os dois
@@ -9644,11 +9688,9 @@ export default function DashboardClient() {
       billingByImplantationMonth,
       billingFromOtherMonthsServices,
       billingFromOtherMonthsVcg,
-      // Metade da mediana das cobranças LIG AGUA carregadas. Exposto porque a
-      // exportação em Excel roda fora do useMemo do modelo e precisa do mesmo
-      // limiar usado na tela para marcar a cobrança parcelada.
-      serviceAvulsoInstallmentCeiling:
-        serviceAvulsoFullCharge > 0 ? serviceAvulsoFullCharge / 2 : 0,
+      // O limite da parcela: R$ 600 (lib/billing-kind.ts). Exposto porque a exportação em Excel
+      // roda fora do useMemo do modelo e precisa do mesmo limite usado na tela.
+      serviceAvulsoInstallmentCeiling: INSTALLMENT_CEILING,
       billedValueSource: serviceAvulsoAvailableForPeriod
         ? "Serviço Avulso"
         : "Faturamento de implantações",
@@ -10039,6 +10081,12 @@ export default function DashboardClient() {
           },
         },
       },
+      // As árvores dos totais das abas, só para o "Baixar PDF 2" (o PDF 1 não as lê).
+      trees: {
+        sales: salesTreeForReport(model.salesTree),
+        implantation: treeForReport(model.implantationSummaryTree),
+        terms: treeForReport(model.termTree, "TERMOS APLICADOS"),
+      },
       // As mesmas matrizes "por dia" das abas: a produção dos dias com
       // serviço, a meta diária e a meta do mês com os dias úteis dele.
       daily: {
@@ -10104,6 +10152,34 @@ export default function DashboardClient() {
         },
       );
       // O Chrome dá ao PDF o nome do título da página principal.
+      document.title = title;
+      frame.contentWindow?.focus();
+    } catch (error) {
+      document.title = previousTitle;
+      setMessage(error instanceof Error ? error.message : "Não foi possível gerar o PDF. Tente novamente.");
+    } finally {
+      setExportingPdf(false);
+    }
+  }
+
+  // O "Baixar PDF 2": o mesmo resumo com os totais de Vendas, Implantações e Termos no formato das
+  // árvores das abas (pedido do usuário, 14/10/2026), para ele comparar com o PDF e escolher qual
+  // compartilhar com o gestor. O PDF 1 não muda.
+  async function exportPdfTrees() {
+    if (exportingPdf) return;
+    setExportingPdf(true);
+    setMessage(null);
+    const previousTitle = document.title;
+    const period = month === "all" ? "todos_periodos" : month;
+    const title = `Resumo_Executivo_Arvores_${period}`;
+    document.querySelectorAll(".dashboard-print-frame").forEach((frame) => frame.remove());
+    try {
+      const frame = await openPrintPreview(
+        buildSummaryReportTreesHtml(summaryReportData(), title),
+        () => {
+          document.title = previousTitle;
+        },
+      );
       document.title = title;
       frame.contentWindow?.focus();
     } catch (error) {
@@ -10422,6 +10498,11 @@ export default function DashboardClient() {
             record.value < model.serviceAvulsoInstallmentCeiling
               ? "Sim"
               : "Não",
+          // Parcela abaixo de R$ 600, Implantação de R$ 600 para cima (só o que já foi cobrado).
+          Classificação:
+            record.status === "Faturada" && record.value > 0
+              ? billingKindOf(record.value)
+              : "",
           "Cód. Protocolo Origem": text(
             record.row,
             "Cód. Protocolo Origem",
@@ -11394,7 +11475,7 @@ export default function DashboardClient() {
         "Termos isentos por nome genérico, categoria Social ou situação da ligação",
       noStatus: "Termos não faturados fora das demais situações",
       waiting: "Termos aguardando comparecimento, no prazo ou vencidos",
-      total: "Todos os termos exibidos no quadro do ciclo de faturamento",
+      total: "Todos os termos exibidos no quadro do mês de faturamento (21 a 20)",
     };
     const records = model.exportData.termCycleExportRows[bucket];
     if (!records.length) {
@@ -11711,6 +11792,21 @@ export default function DashboardClient() {
                     <FileText />
                   )}
                   {exportingPdf ? "Preparando PDF..." : "Baixar PDF"}
+                </Button>
+                <Button
+                  variant="outline"
+                  className="w-full whitespace-nowrap border-white/25 bg-white/10 text-white hover:bg-white/20 hover:text-white xl:w-auto"
+                  onClick={() => void exportPdfTrees()}
+                  disabled={loading || exportingPdf}
+                  data-no-print
+                  data-pdf-trees-button
+                >
+                  {exportingPdf ? (
+                    <RefreshCw className="animate-spin" />
+                  ) : (
+                    <FileText />
+                  )}
+                  {exportingPdf ? "Preparando PDF..." : "Baixar PDF 2"}
                 </Button>
                 <Button
                   variant="outline"
@@ -13210,7 +13306,7 @@ export default function DashboardClient() {
                 {model.billingByImplantationMonth.length ? (
                   <>
                     <div className="overflow-x-auto">
-                      <Table className="min-w-[640px]">
+                      <Table className="min-w-[760px]">
                         <TableHeader>
                           <TableRow>
                             <TableHead>Mês da implantação</TableHead>
@@ -13220,6 +13316,18 @@ export default function DashboardClient() {
                             <TableHead className="text-right">VCG</TableHead>
                             <TableHead className="text-right">
                               Matrículas
+                            </TableHead>
+                            <TableHead
+                              className="text-right"
+                              title="Matrículas com cobrança de R$ 600 ou mais"
+                            >
+                              Implantação
+                            </TableHead>
+                            <TableHead
+                              className="text-right"
+                              title="Matrículas só com cobrança abaixo de R$ 600"
+                            >
+                              Parcela
                             </TableHead>
                             <TableHead className="text-right">
                               Lançamentos
@@ -13257,6 +13365,12 @@ export default function DashboardClient() {
                                   {brNumber(item.connections)}
                                 </TableCell>
                                 <TableCell className="text-right tabular-nums">
+                                  {brNumber(item.implantations)}
+                                </TableCell>
+                                <TableCell className="text-right tabular-nums">
+                                  {brNumber(item.installments)}
+                                </TableCell>
+                                <TableCell className="text-right tabular-nums">
                                   {brNumber(item.launches)}
                                 </TableCell>
                                 <TableCell className="text-right font-semibold tabular-nums">
@@ -13287,6 +13401,22 @@ export default function DashboardClient() {
                               {brNumber(
                                 model.billingByImplantationMonth.reduce(
                                   (sum, item) => sum + item.connections,
+                                  0,
+                                ),
+                              )}
+                            </TableCell>
+                            <TableCell className="text-right tabular-nums">
+                              {brNumber(
+                                model.billingByImplantationMonth.reduce(
+                                  (sum, item) => sum + item.implantations,
+                                  0,
+                                ),
+                              )}
+                            </TableCell>
+                            <TableCell className="text-right tabular-nums">
+                              {brNumber(
+                                model.billingByImplantationMonth.reduce(
+                                  (sum, item) => sum + item.installments,
                                   0,
                                 ),
                               )}
@@ -13854,21 +13984,11 @@ export default function DashboardClient() {
                     periodText={periodLabel}
                   />
                 </div>
+                {/* A árvore "Aplicados no período e já faturados" saiu da tela (pedido do usuário,
+                    14/10/2026: "Retire esse aplicados no periodo e já faturados pois já temos a
+                    informação na árvore de baixo"): a conta (termBillingTrees.appliedAndBilled) e a
+                    verificação da aba Conferências continuam. */}
                 <div className="grid gap-6" data-term-billing-trees>
-                  <div>
-                    <p className="text-sm font-bold text-emerald-800">
-                      Aplicados no período e já faturados
-                    </p>
-                    <p className="mb-3 mt-1 text-xs leading-relaxed text-slate-500">
-                      {month === "all"
-                        ? "Aplicados no período · em que mês saiu o faturamento"
-                        : `Aplicados em ${periodLabel} · em que mês saiu o faturamento`}
-                    </p>
-                    <TermBillingTreeView
-                      tree={model.termBillingTrees.appliedAndBilled}
-                    />
-                  </div>
-
                   <div>
                     <p className="text-sm font-bold text-blue-800">
                       Faturamento ocorrido no período
@@ -13920,8 +14040,8 @@ export default function DashboardClient() {
                       data-term-billing-tree-check
                     >
                       {model.termBillingTrees.consistent
-                        ? "As partes de cada árvore somam o total, em quantidade e (no faturamento ocorrido) em valor."
-                        : "Atenção: as partes de uma árvore não fecham com o total. Avise quem mantém o painel."}
+                        ? "As partes da árvore somam o total, em quantidade e em valor."
+                        : "Atenção: as partes da árvore não fecham com o total. Avise quem mantém o painel."}
                     </p>
                   </div>
                 </div>
@@ -14392,9 +14512,9 @@ export default function DashboardClient() {
                 ) : null}
               </section>
               <TermBillingMatrixPanel
-                title="Mês de aplicação × ciclo de faturamento (21 a 20)"
+                title="Mês de aplicação × mês de faturamento (21 a 20)"
                 subtitle="Visão complementar: cada mês de faturamento considera do dia 21 do mês anterior ao dia 20 do mês indicado, respeitando os 10 dias para comparecimento do cliente"
-                heading="Mês de aplicação / ciclo de faturamento — de 21 a 20"
+                heading="Mês de aplicação / mês de faturamento — de 21 a 20"
                 example="Exemplo: fev/26 considera faturamentos de 21/01/2026 a 20/02/2026."
                 matrix={{
                   columns: model.termCycleColumns,

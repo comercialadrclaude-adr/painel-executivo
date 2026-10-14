@@ -14,10 +14,25 @@ if (start < 0 || end < 0 || end < start)
   throw new Error("não achei o trecho das funções puras de app/dashboard-client.tsx");
 const region = source.slice(start, end);
 
+// O que as funções puras importam de lib/ (os imports ficam antes do trecho lido acima): a
+// classificação Parcela × Implantação de R$ 600, usada por billedThisMonthFrom.
+const billingKindSource = await readFile(new URL("../../lib/billing-kind.ts", import.meta.url), "utf8");
+const billingKind = (() => {
+  const own = vm.createContext({ exports: {} });
+  vm.runInContext(
+    ts.transpileModule(billingKindSource, {
+      compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+    }).outputText,
+    own,
+  );
+  return own.exports;
+})();
+
 export function loadDashboardHelpers(names) {
   const context = vm.createContext({
     console, Map, Set, Date, Number, String, Math, JSON, RegExp, Intl, Array, Object, Boolean,
     parseInt, parseFloat, isNaN, Symbol, Promise,
+    ...billingKind,
   });
   vm.runInContext(
     ts.transpileModule(`${region}\nglobalThis.__helpers = { ${names.join(", ")} };`, {

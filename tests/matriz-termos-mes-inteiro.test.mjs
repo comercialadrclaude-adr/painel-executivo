@@ -137,11 +137,14 @@ test("a tabela do mês inteiro saiu da aba Termos: fica só a do ciclo 21 a 20, 
   assert.doesNotMatch(tela, /termMonthColumns|termMonthRows|termMonthColumnTotals/);
   // A do ciclo continua intacta, do mesmo componente, e é a única.
   assert.equal(source.match(/<TermBillingMatrixPanel/g).length, 1);
-  assert.match(source, /title="Mês de aplicação × ciclo de faturamento \(21 a 20\)"/);
+  // (14/10/2026, pedido do usuário: "Troque o Ciclo de faturamento por Mês de Faturamento": só o
+  // nome mudou; os números seguem sendo os do ciclo do dia 21 ao dia 20.)
+  assert.match(source, /title="Mês de aplicação × mês de faturamento \(21 a 20\)"/);
+  assert.doesNotMatch(source, /Mês de aplicação × ciclo de faturamento/);
   assert.match(source, /Exemplo: fev\/26 considera faturamentos de 21\/01\/2026 a 20\/02\/2026\./);
   assert.match(tela, /columns: model\.termCycleColumns/);
   assert.match(tela, /totals: model\.termCycleTotals/);
-  // O título antigo, o de calendário que o usuário havia trocado pelo ciclo, não volta com o mesmo nome.
+  // O título antigo, o de calendário (sem o "21 a 20"), não volta com o mesmo nome.
   assert.doesNotMatch(source, /title="Mês de aplicação × mês de faturamento"/);
 });
 

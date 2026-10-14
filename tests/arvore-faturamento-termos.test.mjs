@@ -122,28 +122,34 @@ test("draws both trees like the billing tree of the implantations", () => {
   assert.match(azul, />Aplicados em meses anteriores</);
 });
 
-test("the Termos tab shows the two trees in the place of the two cards, keeping the captions and the cycle line", () => {
+test("the Termos tab shows the billing tree in the place of the cards, keeping the caption and the cycle line", () => {
   const inicio = dashboard.indexOf('title="Faturamento dos termos"');
   const painel = dashboard.slice(inicio, dashboard.indexOf("</Panel>", inicio));
-  assert.match(painel, /<TermBillingTreeView\s+tree=\{model\.termBillingTrees\.appliedAndBilled\}/);
+  // Pedido do usuário, 14/10/2026: "Retire esse aplicados no periodo e já faturados pois já temos a
+  // informação na árvore de baixo". Só a árvore "Faturamento ocorrido no período" fica na tela; a
+  // conta da outra (model.termBillingTrees.appliedAndBilled) e a verificação da aba Conferências
+  // continuam.
+  assert.doesNotMatch(painel, /<TermBillingTreeView\s+tree=\{model\.termBillingTrees\.appliedAndBilled\}/);
+  assert.equal((painel.match(/<TermBillingTreeView/g) ?? []).length, 1, "só uma árvore na tela");
   assert.match(painel, /<TermBillingTreeView\s+tree=\{model\.termBillingTrees\.billedInPeriod\}/);
-  // (O card "Total faturado de termos", de 14/10/2026, também lê billedInPeriod, no topo: aqui
-  // vale a ordem das duas ÁRVORES.)
+  assert.doesNotMatch(painel, /Aplicados em \$\{periodLabel\} · em que mês saiu o faturamento/);
+  assert.doesNotMatch(painel, /em que mês saiu o faturamento/);
+  // (O card "Total faturado de termos", de 14/10/2026, também lê billedInPeriod, no topo.)
   assert.ok(
-    painel.indexOf("<TermBillingTreeView\n                      tree={model.termBillingTrees.appliedAndBilled}") <
-      painel.indexOf("<TermBillingTreeView\n                      tree={model.termBillingTrees.billedInPeriod}"),
-    "a coorte aplicada vem antes do faturamento ocorrido, como os cards",
+    painel.indexOf("<TermBilledTotalCard") < painel.indexOf("<TermBillingTreeView"),
+    "o card total vem antes da árvore",
   );
   // Os cards antigos saíram.
   assert.doesNotMatch(painel, /rounded-2xl border border-emerald-200 bg-emerald-50\/80/);
   assert.doesNotMatch(painel, /model\.termBilledAppliedSameMonth/);
-  // As legendas que dizem qual eixo cada uma fixa e a linha do ciclo 21 a 20 continuam.
-  assert.match(painel, /em que mês saiu o faturamento/);
+  // A legenda que diz qual eixo a árvore fixa e a linha do ciclo 21 a 20 continuam.
   assert.match(painel, /de que mês veio a aplicação/);
   assert.match(painel, /No ciclo 21 a 20 ·/);
   assert.match(painel, /model\.termCycleBilledInPeriod/);
   // A árvore diz quando as partes não somam o total.
   assert.match(painel, /data-term-billing-tree-check/);
+  // A conta da coorte aplicada continua no modelo (a Conferências a confere).
+  assert.match(dashboard, /appliedAndBilled: \{/);
 });
 
 test("the trees read the same numbers as the cards and the Conferências checks them", () => {

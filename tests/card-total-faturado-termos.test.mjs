@@ -158,7 +158,7 @@ test("says termo (singular) for one and does not invent a value when a part has 
   assert.match(textOf(semValor), /Mesmo mês 6/);
 });
 
-test("the Termos tab puts the card at the top of the Faturamento dos termos panel, before the two trees", () => {
+test("the Termos tab puts the card at the top of the Faturamento dos termos panel, before the tree", () => {
   const painel = dashboard.slice(
     dashboard.indexOf('title="Faturamento dos termos"'),
     dashboard.indexOf('aria-labelledby="terms-status-title"'),
@@ -166,14 +166,15 @@ test("the Termos tab puts the card at the top of the Faturamento dos termos pane
   assert.ok(painel.length > 0, "o painel foi encontrado");
   const card = painel.indexOf("<TermBilledTotalCard");
   const arvores = painel.indexOf("data-term-billing-trees");
-  assert.ok(card > 0 && arvores > card, "o card vem antes das árvores");
+  assert.ok(card > 0 && arvores > card, "o card vem antes da árvore");
   assert.match(
     painel,
     /<TermBilledTotalCard\s+tree=\{model\.termBillingTrees\.billedInPeriod\}\s+periodText=\{periodLabel\}\s*\/>/,
   );
-  // As duas árvores, a linha do ciclo 21 a 20 e a conferência seguem como estavam.
-  assert.match(painel, /tree=\{model\.termBillingTrees\.appliedAndBilled\}/);
-  assert.match(painel, /tree=\{model\.termBillingTrees\.billedInPeriod\}/);
+  // A árvore "Aplicados no período e já faturados" saiu da tela (14/10/2026); fica a do faturamento
+  // ocorrido, a linha do ciclo 21 a 20 e a conferência.
+  assert.doesNotMatch(painel, /tree=\{model\.termBillingTrees\.appliedAndBilled\}/);
+  assert.match(painel, /<TermBillingTreeView\s+tree=\{model\.termBillingTrees\.billedInPeriod\}/);
   assert.match(painel, /No ciclo 21 a 20/);
   assert.match(painel, /data-term-billing-tree-check/);
   // O card não tem número próprio: tudo vem da árvore.

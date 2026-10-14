@@ -33,6 +33,24 @@ sai da máquina. O site fica hospedado na Cloudflare Workers.
   no pdf somente o principal…"; em 14/10/2026 ele disse que não tinha dado o aval para mudar o PDF).
   **Única mudança no PDF desde a volta (pedida por ele, 14/10/2026: "As metas no pdf devem aparecer
   separadas também!")**: a meta separada por frente (veja "Metas separadas"); o resto é o de antes.
+  **"Baixar PDF 2"** (pedido do usuário, 14/10/2026: "crie um novo botão 'Baixar PDF 2' e nesse pdf os
+  números totais de Vendas, Implantações e termos devem vim no formato das árvores que estão nas abas.
+  Vou validar com meu gestor, qual pdf fica melhor para compartilhar"): um **segundo PDF, ao lado do
+  primeiro**. O botão "Baixar PDF" e o PDF 1 **não mudaram** (`buildSummaryReportHtml` gera o mesmo
+  HTML de antes, com ou sem as árvores nos dados; um teste confere). O PDF 2 é
+  `buildSummaryReportTreesHtml` (`lib/summary-report.ts`; `exportPdfTrees` no painel; botão com
+  `data-pdf-trees-button`): **os mesmos quatro blocos e as mesmas matrizes "por dia"**, mas o quadro
+  "Resultado" de Vendas, Implantações e Termos dá lugar à **árvore do total da aba** (TOTAL DE VENDAS →
+  Venda comercial e Base Faturável → Faturadas, Social e Backlog com as etapas, e a Venda Outros Canais
+  à parte; IMPLANTAÇÕES TOTAL → Serviços e VCG → quatro situações; TERMOS APLICADOS → Serviços e VCG →
+  situações) e a uma **faixa de metas** (meta por frente · Meta Total · A Realizar · A Realizar %, do
+  `Metas.xlsx`). **A tabela "Situação das implantações finalizadas" não vai no PDF 2** (a árvore tem
+  os mesmos números; sem ela a folha fecha em 2 páginas A4); se o usuário quiser de volta, é um ajuste
+  só. As árvores vêm do mesmo `model` das abas (`salesTreeForReport`/`treeForReport`, em
+  `lib/summary-trees.ts`: sem conta própria e sem o "+" por cidade, que não existe no papel) e entram em
+  `summaryReportData().trees`; **o PDF 1 e o texto do WhatsApp não as leem**. Sem `trees` nos dados, o
+  PDF 2 cai no quadro Resultado. A barra de ações do PDF 2 diz "versão em árvores"; o título impresso é
+  o mesmo. O usuário vai comparar os dois com o gestor: **não apague nenhum dos dois** sem ele decidir.
 - **Árvore das vendas (14/10/2026)** (pedido do usuário, com os prints dos cards da aba
   Vendas: "Transforme esses cartões em árvore"): os quatro cards (Total de vendas, Venda
   comercial, Base Faturável e Venda Outros Canais) viraram **TOTAL DE VENDAS → Comercial e Base
@@ -75,9 +93,28 @@ sai da máquina. O site fica hospedado na Cloudflare Workers.
     R$ 17.262,72 / Meses anteriores 5 → Valor R$ 4.592,94** (`lib/billing-tree.ts` monta,
     `components/billing-tree.tsx` desenha). **Só faturamento**: Social, Backlog e Sem cadastro foram
     para a mini árvore, e as notas "em parcelas de 48x" e "N parcela(s)" saíram da tela (seguem no
-    Excel). Num mês, neste mês + meses anteriores = total, em quantidade e em valor, e a árvore
+    Excel; a classificação Implantação × Parcela, abaixo, é o que ficou no lugar). Num mês, neste mês + meses anteriores = total, em quantidade e em valor, e a árvore
     diz quando não fecha; em "todos os meses" a soma não vale (os rótulos viram "No mês da própria
     cobrança" e "Em mês anterior ao da cobrança").
+  - **Classificação Parcela × Implantação** (pedido do usuário, 14/10/2026, com os prints da árvore da
+    VCG "Meses anteriores 17 · R$ 517,69" e da tabela por mês de implantação: "Vamos fazer uma
+    classificação! Se o valor da implantação for menor que R$ 600, entra como Parcela, acima desse valor
+    entra como implantação mesmo"). **Um limite só, `INSTALLMENT_CEILING = 600`, em `lib/billing-kind.ts`**
+    (menor que R$ 600 é **Parcela**; **R$ 600 ou mais é Implantação**), no lugar da regra antiga (menos
+    da metade da mediana das cobranças `LIG AGUA` carregadas, `serviceAvulsoFullCharge`, que **saiu**).
+    **Cada matrícula cai numa classe só** (`classifyBilling`): é Implantação se alguma cobrança dela é de
+    R$ 600 ou mais e Parcela se todas ficam abaixo (uma matrícula quase nunca tem as duas), para as duas
+    classes somarem as matrículas e o valor da parte. Aparece: (a) **na árvore do faturamento**, embaixo
+    do "Valor" de "Neste mês" e de "Meses anteriores", nas duas frentes: "Implantação n · R$" e "Parcela n
+    · R$" (`BillingBranch.kinds`; a árvore diz quando Implantação + Parcela não fecham a parte);
+    (b) **na tabela "Faturamento do período por mês de implantação"**, com as colunas **Implantação** e
+    **Parcela** (matrículas) entre "Matrículas" e "Lançamentos", e na linha de total; (c) **no Excel**
+    das implantações (aba `Situacao_Implantacoes`, coluna `Classificação`, só do que já foi cobrado);
+    (d) **na aba Conferências** ("Faturado Serviços/VCG: Implantação + Parcela = matrículas" e "= valor
+    (em centavos)"). **A classificação é pelo valor, nas duas frentes**; a mesma regra decide se uma
+    cobrança sem implantação localizada vai para o VCG (só parcela vai; cobrança cheia continua sem
+    frente). Nenhum número grande mudou (matrículas, valores e frentes são os de antes); só a definição
+    de "parcela" mudou da mediana para R$ 600. O PDF e o texto do WhatsApp não trazem a classificação.
   - O cabeçalho mostra **data e hora** da última atualização ("Atualizado em 09/10/2026 às 11:17" e
     "Última atualização compartilhada em …", `dateTimeLabel`), não só a hora.
   - Em **Vendas por dia** a segunda linha chama **VCG**, não "Faturável" (o PDF lê o mesmo modelo,
@@ -113,6 +150,13 @@ sai da máquina. O site fica hospedado na Cloudflare Workers.
   somados na mesma passada do valor dos "meses anteriores"). As legendas que dizem qual eixo cada uma
   fixa, a linha de origem ("O.S. com negociação registrada na pasta Faturamento Termos") e a linha "No
   ciclo 21 a 20" continuam. Se mudar uma parte do faturamento dos termos, mude as duas árvores juntas.
+  **A primeira árvore, "Aplicados no período e já faturados", saiu da tela em 14/10/2026** (pedido do
+  usuário: "Retire esse aplicados no periodo e já faturados pois já temos a informação na árvore de
+  baixo"): **não recoloque**. Só o visual saiu; a conta (`model.termBillingTrees.appliedAndBilled`) e a
+  linha da aba Conferências ("Termos aplicados e já faturados: mesmo mês + outro mês + sem data") seguem.
+  Na tela ficam o card "Total faturado de termos", a árvore "Faturamento ocorrido no período" e a linha
+  "No ciclo 21 a 20"; a legenda "em que mês saiu o faturamento" saiu junto. (Onde este texto fala em
+  "duas árvores" e "segunda árvore", leia: a que sobrou.)
   **Card "Total faturado de termos"** (`components/term-billed-total-card.tsx`; pedido do usuário,
   14/10/2026, com o print do painel: "Coloque um card total faturado juntando tudo. Os do mês e os
   de outros meses."): no **topo do painel, antes das duas árvores**, o **valor total faturado no
@@ -190,7 +234,13 @@ sai da máquina. O site fica hospedado na Cloudflare Workers.
   pedir; as legendas dos outros cards (Social, Backlog…) ficam como estavam. (Em 14/10/2026 os
   cards de Vendas e de Termos viraram árvores, veja acima.)
 - **Termos: a tabela "mês de aplicação × faturamento" na tela é só a do ciclo 21 a 20**
-  (aba Termos, `TermBillingMatrixPanel`). A do **mês inteiro** (dia 1 ao último dia; pedido do
+  (aba Termos, `TermBillingMatrixPanel`). **Nome na tela (pedido do usuário, 14/10/2026: "Troque o
+  Ciclo de faturamento por Mês de Faturamento")**: o painel se chama **"Mês de aplicação × mês de
+  faturamento (21 a 20)"** e o cabeçalho **"Mês de aplicação / mês de faturamento — de 21 a 20"**; **só
+  o NOME mudou**: os números seguem sendo os do ciclo (dia 21 a dia 20, como a regra do exemplo "fev/26
+  considera faturamentos de 21/01/2026 a 20/02/2026"), as abas do Excel (`Matriz_Termos_21a20`) e as
+  colunas de dentro não mudaram. Se o usuário quiser os números de mês de calendário (dia 1 ao último),
+  é outro pedido — pergunte. A do **mês inteiro** (dia 1 ao último dia; pedido do
   usuário, 07/10/2026) **saiu da tela em 14/10/2026** ("Pode retirar esse visual do painel"):
   **não recoloque** sem o usuário pedir. Só o visual saiu: a conta (`termMonthColumns`,
   `termMonthRows`, `termMonthColumnTotals`, com as colunas de situação e os totais do ciclo,
@@ -390,8 +440,8 @@ sai da máquina. O site fica hospedado na Cloudflare Workers.
   ser Faturada e ir para o Backlog) é decisão do usuário, e ele disse para **não mexer na regra**.
   **Etiqueta "· N parcela(s)" do bloco "implantações de outros meses"** (pedido do usuário, 09/10/2026,
   com "15 · R$ 429,85 · 4 parcela(s)" na VCG de out/26: "Essas 15 são todas parcelas, certo?" e "Pode
-  mudar a etiqueta para contar todas"): conta as **matrículas com cobrança de valor de parcela** (menos
-  da metade da cobrança cheia), **tenham ou não a implantação localizada nos arquivos**. Antes só contava
+  mudar a etiqueta para contar todas"): conta as **matrículas com cobrança de valor de parcela** (menor
+  que R$ 600 desde 14/10/2026; antes, menos da metade da mediana da cobrança cheia), **tenham ou não a implantação localizada nos arquivos**. Essa etiqueta saiu da tela com a árvore do faturamento (a classificação Parcela × Implantação a substituiu). Antes só contava
   as sem implantação localizada (4), embora as 15 tivessem valor de parcela (R$ 429,85 ÷ 15 ≈ R$ 28,66,
   perto de 1/48 de R$ 1.356). Só a VCG tem parcela (Serviços fica sem a etiqueta); nenhum valor nem a
   frente de nenhuma cobrança mudou. É a mesma conta por valor que a linha "neste mês" já usava

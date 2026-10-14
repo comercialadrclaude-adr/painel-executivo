@@ -95,6 +95,13 @@ Antes de alterar qualquer cálculo:
   mesma frase no banner das matrizes; pedido do usuário, 14/10/2026: "As metas no pdf devem aparecer
   separadas também!"). O texto do WhatsApp continua curto. O card "Implantações Faturadas no Mês" da
   grade da aba Vendas e Implantação saiu (o total fica no card em destaque, 14/10/2026).
+- Classificação do faturamento (14/10/2026): cobrança menor que R$ 600 é **Parcela**, de R$ 600 para
+  cima é **Implantação** (`lib/billing-kind.ts`, limite único; no lugar da mediana); aparece na árvore do
+  faturamento, na tabela por mês de implantação, no Excel (`Classificação`) e na aba Conferências.
+- "Baixar PDF 2" (14/10/2026): segundo PDF, com os totais de Vendas, Implantações e Termos em árvores;
+  o "Baixar PDF" não mudou. O usuário vai validar com o gestor qual fica melhor: não apague nenhum.
+- Termos (14/10/2026): a árvore "Aplicados no período e já faturados" saiu da tela (não recoloque) e a
+  tabela do ciclo passou a se chamar "Mês de aplicação × mês de faturamento (21 a 20)" (só o nome).
 - Card do faturamento das implantações: o total faturado no período em destaque (valor e
   lançamentos) e, embaixo e menor, o valor das realizadas no período (14/10/2026). A "Verificação
   cadastral do VCG" mudou para a aba Cadastro - VCG (14/10/2026).

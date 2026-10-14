@@ -1,4 +1,5 @@
 import { BRANCH_STYLES, Link, TONES, count } from "@/components/implantation-tree";
+import type { BillingKinds } from "@/lib/billing-kind";
 import type { BillingFront, BillingTree } from "@/lib/billing-tree";
 
 // A árvore do faturamento, uma por frente, no mesmo desenho das outras árvores:
@@ -17,6 +18,8 @@ export type BillingCardBranch = {
   label: string;
   count: number;
   value: number | null;
+  // Implantação (R$ 600 para cima) e Parcela (abaixo de R$ 600) da parte, embaixo do valor.
+  kinds?: BillingKinds;
 };
 
 export function BillingTreeCard({
@@ -104,6 +107,30 @@ export function BillingTreeCard({
                         {currency(branch.value)}
                       </strong>
                     </div>
+                    {branch.kinds ? (
+                      <ul
+                        className="mt-1.5 space-y-1 border-l-2 border-slate-200 pl-2.5"
+                        data-billing-kinds={branch.key}
+                      >
+                        {(
+                          [
+                            ["implantation", "Implantação", branch.kinds.implantation],
+                            ["installment", "Parcela", branch.kinds.installment],
+                          ] as const
+                        ).map(([kind, label, part]) => (
+                          <li
+                            key={kind}
+                            className="flex items-baseline justify-between gap-3 text-[11px]"
+                            data-billing-kind={kind}
+                          >
+                            <span className="text-slate-500">{label}</span>
+                            <span className="shrink-0 font-semibold text-slate-700 tabular-nums">
+                              {count(part.connections)} · {currency(part.value)}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : null}
                   </div>
                 </div>
               </>
@@ -127,6 +154,7 @@ function FrontTree({ front }: { front: BillingFront }) {
         label: branch.label,
         count: branch.connections,
         value: branch.value,
+        kinds: branch.kinds,
       }))}
       ariaLabel={`Árvore do faturamento ${front.label}`}
       treeAttrs={{ "data-billing-tree": front.key }}
