@@ -119,12 +119,12 @@ sai da máquina. O site fica hospedado na Cloudflare Workers.
   aplicados, Serviços, VCG) **não têm a legenda abaixo do número** (`note` do `KpiCard`
   é opcional), e o gráfico "Vendas por origem" saiu. **Não recoloque** sem o usuário
   pedir; as legendas dos outros cards (Social, Backlog…) ficam como estavam.
-- **Termos: duas tabelas "mês de aplicação × faturamento"** (aba Termos, uma abaixo da
-  outra, as duas de `TermBillingMatrixPanel`): a do **ciclo 21 a 20** e a do **mês
-  inteiro** (dia 1 ao último dia; pedido do usuário, 07/10/2026). Só as colunas dos
-  meses de faturamento mudam (`termCycleColumns` × `termMonthColumns`); as colunas de
-  situação e os totais são os do ciclo (`termCycleTotals`), então as duas fecham nos
-  mesmos números. O Excel tem uma aba para cada (`Matriz_Termos_21a20` e
+- **Termos: a tabela "mês de aplicação × faturamento" na tela é só a do ciclo 21 a 20**
+  (aba Termos, `TermBillingMatrixPanel`). A do **mês inteiro** (dia 1 ao último dia; pedido do
+  usuário, 07/10/2026) **saiu da tela em 14/10/2026** ("Pode retirar esse visual do painel"):
+  **não recoloque** sem o usuário pedir. Só o visual saiu: a conta (`termMonthColumns`,
+  `termMonthRows`, `termMonthColumnTotals`, com as colunas de situação e os totais do ciclo,
+  `termCycleTotals`) e as duas abas do Excel seguem (`Matriz_Termos_21a20` e
   `Matriz_Termos_MesInteiro`).
 - **SheetJS**: vendorizado em `public/vendor/xlsx.full.min.js`.
 

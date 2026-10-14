@@ -14497,20 +14497,6 @@ export default function DashboardClient() {
                 exporting={exportingExcel}
                 onExport={(bucket) => void exportTermCycleExcel(bucket)}
               />
-              <TermBillingMatrixPanel
-                title="Mês de aplicação × mês de faturamento (mês inteiro)"
-                subtitle="Visão complementar: cada mês de faturamento considera o mês de calendário inteiro, do dia 1 ao último dia do mês indicado"
-                heading="Mês de aplicação / mês de faturamento — mês inteiro"
-                example="Exemplo: fev/26 considera faturamentos de 01/02/2026 a 28/02/2026."
-                matrix={{
-                  columns: model.termMonthColumns,
-                  rows: model.termMonthRows,
-                  columnTotals: model.termMonthColumnTotals,
-                  totals: model.termCycleTotals,
-                }}
-                exporting={exportingExcel}
-                onExport={(bucket) => void exportTermCycleExcel(bucket)}
-              />
               <div className="grid gap-5">
                 <Panel
                   title="Motivos de Isenção"

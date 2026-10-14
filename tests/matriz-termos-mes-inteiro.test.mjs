@@ -5,8 +5,10 @@ import vm from "node:vm";
 import ts from "typescript";
 
 // Pedido do usuário (07/10/2026): a tabela "Mês de aplicação × ciclo de
-// faturamento (21 a 20)" ganha uma irmã pelo MÊS INTEIRO — do dia 1 ao último
-// dia —, "para vermos tudo dentro do mês". A do ciclo continua onde estava.
+// faturamento (21 a 20)" ganhou uma irmã pelo MÊS INTEIRO — do dia 1 ao último
+// dia —, "para vermos tudo dentro do mês". Em 14/10/2026 ele mandou retirar esse
+// visual do painel ("Pode retirar esse visual do painel"): a conta e a aba do Excel
+// ficam, a tabela da tela saiu. A do ciclo continua onde estava.
 
 const source = await readFile(
   new URL("../app/dashboard-client.tsx", import.meta.url),
@@ -122,23 +124,24 @@ test("não inventa coluna para termo sem faturamento", () => {
   assert.deepEqual(plain(saida.termMonthRows[0].values), {});
 });
 
-test("a tabela do mês inteiro vem logo depois da do ciclo, do mesmo componente e com os mesmos totais", () => {
-  const ciclo = source.indexOf('title="Mês de aplicação × ciclo de faturamento (21 a 20)"');
-  const mes = source.indexOf('title="Mês de aplicação × mês de faturamento (mês inteiro)"');
-  assert.ok(ciclo > 0 && mes > ciclo, "a do mês inteiro tem de vir depois da do ciclo");
-  const bloco2 = source.slice(mes, source.indexOf("/>", mes));
-  assert.match(bloco2, /do dia 1 ao último dia do mês indicado/);
-  assert.match(bloco2, /columns: model\.termMonthColumns/);
-  assert.match(bloco2, /rows: model\.termMonthRows/);
-  assert.match(bloco2, /columnTotals: model\.termMonthColumnTotals/);
-  // Totais por situação: os mesmos do ciclo, nunca uma segunda conta.
-  assert.match(bloco2, /totals: model\.termCycleTotals/);
-  assert.match(bloco2, /01\/02\/2026 a 28\/02\/2026/);
-  // As duas usam o mesmo componente (a do ciclo continua intacta).
-  assert.equal(source.match(/<TermBillingMatrixPanel/g).length, 2);
+test("a tabela do mês inteiro saiu da aba Termos: fica só a do ciclo 21 a 20, e o modelo e o Excel continuam", () => {
+  // Pedido do usuário (14/10/2026), com a tela da tabela "Mês de aplicação × mês de faturamento
+  // (mês inteiro)": "Pode retirar esse visual do painel". Só o visual saiu: a conta (termMonthColumns,
+  // termMonthRows, termMonthColumnTotals) e a aba do Excel seguem iguais.
+  assert.doesNotMatch(source, /title="Mês de aplicação × mês de faturamento \(mês inteiro\)"/);
+  assert.doesNotMatch(source, /Mês de aplicação \/ mês de faturamento — mês inteiro/);
+  assert.doesNotMatch(source, /do dia 1 ao último dia do mês indicado/);
+  assert.doesNotMatch(source, /01\/02\/2026 a 28\/02\/2026/);
+  // A tela não lê mais as colunas do mês inteiro (só o modelo as expõe e o Excel as usa).
+  const tela = source.slice(source.indexOf("<TermBillingMatrixPanel"), source.indexOf("Motivos de Isenção"));
+  assert.doesNotMatch(tela, /termMonthColumns|termMonthRows|termMonthColumnTotals/);
+  // A do ciclo continua intacta, do mesmo componente, e é a única.
+  assert.equal(source.match(/<TermBillingMatrixPanel/g).length, 1);
+  assert.match(source, /title="Mês de aplicação × ciclo de faturamento \(21 a 20\)"/);
   assert.match(source, /Exemplo: fev\/26 considera faturamentos de 21\/01\/2026 a 20\/02\/2026\./);
-  // O título antigo, o de calendário que o usuário havia trocado pelo ciclo,
-  // não volta com o mesmo nome.
+  assert.match(tela, /columns: model\.termCycleColumns/);
+  assert.match(tela, /totals: model\.termCycleTotals/);
+  // O título antigo, o de calendário que o usuário havia trocado pelo ciclo, não volta com o mesmo nome.
   assert.doesNotMatch(source, /title="Mês de aplicação × mês de faturamento"/);
 });
 
