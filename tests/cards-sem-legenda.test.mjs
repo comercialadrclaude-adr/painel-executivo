@@ -29,23 +29,22 @@ function trecho(inicio, fim) {
 }
 
 test("Vendas, Implantação e Termos: os cards citados ficam sem legenda", () => {
-  const vendas = trecho('id="sales-section-title"', 'id="implantation-section-title"');
-  for (const label of [
-    "Total de vendas",
-    "Venda comercial",
-    "Base Faturável",
-    "Venda Outros Canais",
-  ])
-    assert.doesNotMatch(card(vendas, label), /\bnote=/, `Vendas: ${label}`);
+  // Os quatro cards de Vendas (Total de vendas, Venda comercial, Base Faturável e Venda Outros
+  // Canais) viraram a árvore das vendas em 14/10/2026: sem card e sem legenda.
+  const vendas = trecho('id="sales-section-title"', 'title="Vendas por dia"');
+  assert.doesNotMatch(vendas, /<KpiCard/);
+  assert.doesNotMatch(vendas, /\bnote=/);
 
   const implantacao = trecho('id="implantation-section-title"', 'label="Social"');
   // Os três cards "Implantações", "Implantação Serviços" e "Implantação VCG" viraram a mini árvore.
   for (const label of ["Faturadas"])
     assert.doesNotMatch(card(implantacao, label), /\bnote=/, `Implantação: ${label}`);
 
+  // Os três cards de Termos (Termos aplicados, Serviços e VCG) viraram a árvore dos termos
+  // em 14/10/2026: sem card e sem legenda.
   const termos = trecho('id="terms-production-title"', "<Panel");
-  for (const label of ["Termos aplicados", "Serviços", "VCG"])
-    assert.doesNotMatch(card(termos, label), /\bnote=/, `Termos: ${label}`);
+  assert.doesNotMatch(termos, /<KpiCard/);
+  assert.doesNotMatch(termos, /\bnote=/);
 
   // Os textos em si não voltam em lugar nenhum.
   for (const texto of [
@@ -67,7 +66,7 @@ test("Vendas, Implantação e Termos: os cards citados ficam sem legenda", () =>
     assert.ok(!dashboard.includes(texto), `a legenda "${texto}" voltou`);
 });
 
-test("os dois cards Base Faturável não explicam o Social nem a Venda × Tratativa cadastral", () => {
+test("a Base Faturável (card da aba Cadastro - VCG e detalhe da árvore das vendas) não explica o Social nem a Venda × Tratativa cadastral", () => {
   const cards = [];
   for (
     let i = dashboard.indexOf('label="Base Faturável"');
@@ -75,13 +74,17 @@ test("os dois cards Base Faturável não explicam o Social nem a Venda × Tratat
     i = dashboard.indexOf('label="Base Faturável"', i + 1)
   )
     cards.push(dashboard.slice(i, dashboard.indexOf("icon={", dashboard.indexOf("detail={", i))));
-  assert.equal(cards.length, 2, "esperados os dois cards Base Faturável");
+  assert.equal(cards.length, 1, "esperado o card Base Faturável da aba Cadastro - VCG");
+  // E o detalhe que fica embaixo da árvore das vendas.
+  cards.push(
+    trecho("data-sales-tree-detail", 'title="Vendas por dia"'),
+  );
   for (const card of cards) {
     assert.doesNotMatch(card, /a mesma regra das Implantações/);
     assert.doesNotMatch(card, /Consulta Cliente, O\.S\. ou Cadastro/);
     assert.match(card, /<FaturableKinds /);
-    assert.match(card, /<BacklogStages /);
   }
+  assert.match(cards[0], /<BacklogStages /);
   // O componente que desenha Venda e Tratativa cadastral só traz os números.
   const kinds = dashboard.slice(
     dashboard.indexOf("function FaturableKinds("),

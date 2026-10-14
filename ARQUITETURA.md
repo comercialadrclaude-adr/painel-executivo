@@ -161,7 +161,7 @@ O código está no GitHub. Toda mudança passa por um **Pull Request**, e todo
 Pull Request roda uma bateria automática de verificações: o código precisa
 compilar e os testes precisam passar.
 
-Hoje são **469 testes**. Eles não testam a aparência — testam as contas.
+Hoje são **478 testes**. Eles não testam a aparência — testam as contas.
 Cada regra de negócio que já causou confusão virou um teste, justamente para
 não voltar a causar.
 
@@ -188,4 +188,4 @@ levados a sério aqui.
 3. **Nenhum dado de planilha sai do seu computador.**
 4. Funciona no **Chrome e no Edge**, porque só eles têm o recurso necessário.
 5. Está hospedada na **Cloudflare** e o código vive no **GitHub**, com
-   469 testes automáticos protegendo as contas.
+   478 testes automáticos protegendo as contas.

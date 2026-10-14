@@ -297,7 +297,8 @@ explícita contendo somente outros serviços.
 
 ### Árvore dos termos
 
-Na aba "Árvore", logo abaixo da árvore das implantações e no mesmo desenho dela: **TERMOS**
+Na aba Termos, no lugar dos três cards "Termos aplicados", "Serviços" e "VCG" (pedido do usuário,
+14/10/2026) e no mesmo desenho da árvore das implantações: **TERMOS APLICADOS**
 (os Termos aplicados no período) → **Serviços** e **VCG** (a frente pela equipe que aplicou)
 → a situação de cada termo: **Faturado**, **Aguardando no prazo**, **Aguardando vencido**,
 **Sem Status**, **Cancelado** e **Isento**. Cada termo aparece em uma só situação, na mesma
@@ -306,16 +307,30 @@ só reúne as mesmas listas dos cards de lá, então bate com eles. Cada número
 abre a contagem por cidade (termo sem cidade entra como "Sem cidade"). A aba Conferências
 confere a árvore contra os Termos aplicados.
 
-### Árvore das vendas (retirada por enquanto)
+### Árvore das vendas (aba Vendas e Implantação)
 
-A aba "Árvore" tem só a **árvore das implantações**. A árvore das vendas foi retirada a
-pedido do usuário (05/10/2026), até a árvore dos faturáveis ser estruturada da forma
-correta. O motivo: a venda do Comercial sai com matrícula provisória (926…) e a
-implantação com a definitiva, então não se cruzam; só a faturável, que vem do
-Forms/Field com a matrícula real, cruza. A tentativa só das faturáveis está no PR #95
-(fechado, não mesclado).
+Pedido do usuário (14/10/2026): "Transforme esses cartões em árvore". Os quatro cards da aba
+(Total de vendas, Venda comercial, Base Faturável e Venda Outros Canais) viraram **TOTAL DE
+VENDAS** → **Venda comercial** e **Base Faturável** → **Faturadas**, **Social** e **Backlog**
+(com as três etapas do Backlog embaixo: Pendente de Implantação, Pendente de Tratativa e
+Aguardando faturamento). A **Venda Outros Canais** fica à parte, "fora do total". É só o que os
+cards já mostravam, nos mesmos números: Comercial + Base Faturável = Total, Faturadas + Social +
+Backlog = Base Faturável e as etapas somam o Backlog (a árvore avisa se não fechar e a aba
+Conferências tem a linha "Árvore das vendas"). Os detalhes da Base Faturável (onde estão as Social
+e as Faturadas, Venda × Tratativa cadastral e "Por que o Backlog ainda não faturou") seguem logo
+abaixo da árvore. O card Base Faturável da aba Cadastro - VCG continua card.
 
-### Árvore das implantações (na aba "Árvore")
+A árvore das vendas **da época de 05/10/2026** (a dos faturáveis, que cruzava a venda com a
+implantação) continua retirada, a pedido do usuário, até ser estruturada da forma correta. O
+motivo: a venda do Comercial sai com matrícula provisória (926…) e a implantação com a
+definitiva, então não se cruzam; só a faturável, que vem do Forms/Field com a matrícula real,
+cruza. A tentativa só das faturáveis está no PR #95 (fechado, não mesclado).
+
+### Árvore das implantações (mini árvore da aba Vendas e Implantação)
+
+A **aba Árvore saiu do painel** em 14/10/2026 (pedido do usuário: "pode retirar a aba árvore do
+painel pois não é mais necessária"); a árvore das implantações ficou na aba Vendas e Implantação
+e a dos termos na aba Termos.
 
 Mostra, como no desenho que o time montou, **LNA** (as ligações de água
 implantadas no período) → **Serviços** e **VCG** → a situação de cada matrícula:
@@ -338,7 +353,7 @@ faturável (clientes com cadastro)" e Clientes sem cadastro. Só nomes e número
 
 Os números respondem aos mesmos filtros (mês, cidade, frente, dia) e a aba confere
 sozinha se as situações somam cada frente, as frentes somam o LNA e as cidades
-somam cada número (`lib/implantation-tree.ts`). Como a contagem é por **matrícula distinta**, a matrícula duplicada com o mesmo serviço é desconsiderada (a aba traz uma nota com as repetidas do período, por exemplo "Serviços 211 execuções → 210 matrículas") e uma
+somam cada número (`lib/implantation-tree.ts`). Como a contagem é por **matrícula distinta**, a matrícula duplicada com o mesmo serviço é desconsiderada (a nota embaixo da mini árvore traz as repetidas do período, quando há, por exemplo "Serviços 211 execuções → 210 matrículas") e uma
 matrícula executada duas vezes (por exemplo, 21/09 e 23/09 com o mesmo protocolo)
 conta uma vez só.
 

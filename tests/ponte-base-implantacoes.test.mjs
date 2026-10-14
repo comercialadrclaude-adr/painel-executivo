@@ -255,12 +255,13 @@ test("Nome válido is true for a valid name in the O.S. as always", () => {
 // ---------------------------------------------------------------------------
 // O que aparece nos cards, nas conferências e nos Excel.
 
-test("both Base Faturável cards open the Faturadas by where the implantation is", () => {
+test("both Base Faturável views open the Faturadas by where the implantation is", () => {
+  // Na aba Vendas, a árvore das vendas (14/10/2026) e o detalhe embaixo dela.
   const vendas = dashboard.slice(
-    dashboard.indexOf('label="Base Faturável"\n                  value={brNumber(model.vcgSales)}'),
-    dashboard.indexOf('label="Venda Outros Canais"'),
+    dashboard.indexOf("data-sales-tree-card"),
+    dashboard.indexOf('title="Vendas por dia"'),
   );
-  assert.ok(vendas.length > 0, "card da aba Vendas não encontrado");
+  assert.ok(vendas.length > 0, "árvore da aba Vendas não encontrada");
   assert.match(vendas, /<BilledSplitNote\s+split=\{model\.vcgSalesBilledSplit\}/);
   const vcg = dashboard.slice(
     dashboard.indexOf('label="Base Faturável"\n                  value={brNumber(model.vcgFaturable)}'),
@@ -269,7 +270,7 @@ test("both Base Faturável cards open the Faturadas by where the implantation is
   assert.ok(vcg.length > 0, "card da aba Cadastro VCG não encontrado");
   assert.match(vcg, /<BilledSplitNote\s+split=\{model\.vcgFaturableBilledSplit\}/);
   // Os números dos cards continuam os mesmos: a nota só abre as Faturadas.
-  assert.match(vendas, /model\.vcgSalesStatus\["Faturada"\]/);
+  assert.match(dashboard, /billed: vcgSalesStatus\["Faturada"\],/);
   assert.match(vcg, /model\.vcgFaturableBilled/);
 });
 

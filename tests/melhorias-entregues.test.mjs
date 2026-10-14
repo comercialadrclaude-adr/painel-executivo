@@ -443,31 +443,46 @@ const MELHORIAS = [
   },
   {
     area: "Visual e navegação",
-    nome: "Árvore dos termos, no desenho da das implantações, logo abaixo dela",
+    nome: "Árvore dos termos na aba Termos, no lugar dos três cards Termos aplicados, Serviços e VCG",
     porque:
-      "o usuário pediu (06/10/2026) uma árvore dos termos igual à das implantações: TERMOS → Serviços e VCG → Faturado, Aguardando no prazo, Aguardando vencido, Sem Status, Cancelado e Isento, com o '+' por cidade; ela só reúne as mesmas listas dos cards da aba Termos, então bate com eles",
+      "o usuário pediu (06/10/2026) uma árvore dos termos igual à das implantações — TERMOS → Serviços e VCG → Faturado, Aguardando no prazo, Aguardando vencido, Sem Status, Cancelado e Isento, com o '+' por cidade — e, em 14/10/2026, que os cards virassem árvore e a aba Árvore saísse; ela só reúne as mesmas listas dos cards da aba Termos, então bate com eles",
     presente: () =>
       contem(
         dashboard,
-        "<TermTreeView tree={model.termTree} />",
-        'title="Árvore dos termos"',
+        "<TermTreeView",
+        'label="TERMOS APLICADOS"',
         "const termTreeFront = (",
         'indicator: "Árvore dos termos"',
-      ),
+      ) &&
+      (() => {
+        // A seção "Produção do período" da aba Termos não tem mais os três cards.
+        const inicio = dashboard.indexOf('id="terms-production-title"');
+        const fim = dashboard.indexOf("<Panel", inicio);
+        return inicio > 0 && fim > inicio && !dashboard.slice(inicio, fim).includes("<KpiCard");
+      })(),
   },
   {
     area: "Faturamento",
-    nome: "A aba Árvore não tem a árvore das vendas (retirada por enquanto): fica a das implantações",
+    nome: "A aba Árvore foi retirada: as árvores ficam nas abas (implantações em Vendas e Implantação, termos em Termos)",
     porque:
-      "o usuário pediu (05/10/2026) para retirar a árvore das vendas até estruturar melhor a árvore dos faturáveis: a venda do Comercial sai com matrícula provisória (926…) e não cruza com a implantação, então a árvore não batia com a de baixo",
+      "o usuário pediu (14/10/2026): 'pode retirar a aba árvore do painel pois não é mais necessária'. As árvores seguem, cada uma na aba do seu assunto, com os mesmos números dos cards",
+    presente: () =>
+      !dashboard.includes('value="arvore"') &&
+      !dashboard.includes('title="Árvore das implantações"') &&
+      contem(dashboard, "data-implantation-summary-tree", "<TermTreeView"),
+  },
+  {
+    area: "Faturamento",
+    nome: "Árvore das vendas no lugar dos quatro cards: Total → Comercial e Base Faturável → Faturadas, Social e Backlog (com as etapas), e Outros Canais à parte",
+    porque:
+      "o usuário pediu (14/10/2026): 'Transforme esses cartões em árvore'. É a árvore dos cards (Total de vendas, Venda comercial, Base Faturável, Venda Outros Canais), não a árvore dos faturáveis retirada em 05/10/2026 (aquela cruzava a venda com a implantação, e a venda do Comercial sai com matrícula provisória, que não cruza)",
     presente: () =>
       contem(
         dashboard,
-        'title="Árvore das implantações"',
-        "<ImplantationTreeView tree={model.implantationTree} />",
-      ) &&
-      !dashboard.includes("SalesTreeView") &&
-      !dashboard.includes('title="Árvore das vendas"'),
+        "<SalesTreeView tree={model.salesTree} />",
+        "buildSalesTree({",
+        'indicator: "Árvore das vendas"',
+      ),
   },
   {
     area: "Faturamento",
@@ -713,9 +728,9 @@ const MELHORIAS = [
   },
   {
     area: "Layout dos cards",
-    nome: "Vendas e Implantação compartilhando a mesma grade",
+    nome: "Implantação com a grade de quatro colunas (a aba Vendas virou árvore em 14/10/2026)",
     presente: () =>
-      (dashboard.match(/dashboard-kpi-grid-quad grid gap-3/g) ?? []).length === 2,
+      (dashboard.match(/dashboard-kpi-grid-quad grid gap-3/g) ?? []).length === 1,
   },
   {
     area: "Layout dos cards",

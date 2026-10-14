@@ -24,7 +24,6 @@ import {
   Hourglass,
   Lightbulb,
   MapPin,
-  Network,
   RefreshCw,
   SearchCheck,
   Target,
@@ -80,10 +79,12 @@ import {
   type DailyMatrixInput,
 } from "@/lib/daily-matrix";
 import { BillingTreeView } from "@/components/billing-tree";
-import { ImplantationTreeView, TreeView } from "@/components/implantation-tree";
+import { TreeView } from "@/components/implantation-tree";
+import { SalesTreeView } from "@/components/sales-tree";
 import { TermBillingTreeView } from "@/components/term-billing-tree";
 import { TermTreeView } from "@/components/term-tree";
 import { buildBillingTree } from "@/lib/billing-tree";
+import { buildSalesTree } from "@/lib/sales-tree";
 import { buildTermBillingTrees } from "@/lib/term-billing-tree";
 import {
   buildImplantationSummaryTree,
@@ -3332,6 +3333,11 @@ function duplicateImplantationsNote(duplicates: ImplantationDuplicates) {
       return `${name} ${n(item.executions)} execuções → ${n(item.matriculas)} matrículas (${n(extra)} repetida${extra === 1 ? "" : "s"} desconsiderada${extra === 1 ? "" : "s"})`;
     });
   return repeated.length ? `${base} Neste período: ${repeated.join(" · ")}.` : base;
+}
+function hasRepeatedImplantations(duplicates: ImplantationDuplicates) {
+  return [duplicates.services, duplicates.vcg].some(
+    (item) => item.executions > item.matriculas,
+  );
 }
 function implantationMeasure(rows: Row[]) {
   return distinctCount(rows, implantationMatricula);
@@ -7669,6 +7675,23 @@ export default function DashboardClient() {
       vcgSalesBacklogReasonList,
     );
     const vcgSalesBacklogStages = backlogStageCounts(vcgSalesBacklogReasonList);
+    // A árvore das vendas (aba Vendas e Implantação): os mesmos números dos cards.
+    const salesTree = buildSalesTree({
+      total: salesTotal,
+      commercial,
+      faturable: {
+        total: vcgSales,
+        billed: vcgSalesStatus["Faturada"],
+        social: vcgSalesSocial,
+        backlog: vcgSalesBacklog,
+        stages: BACKLOG_STAGES.map((stage) => ({
+          key: stage.key,
+          label: stage.label,
+          value: vcgSalesBacklogStages[stage.key],
+        })),
+      },
+      otherChannels: otherSales,
+    });
     const vcgFaturableRecordsWithReason = vcgFaturableRecords.map((record) => {
       const implantation = backlogTrails.get(record.connection);
       return {
@@ -9314,6 +9337,15 @@ export default function DashboardClient() {
           "Faturados + negociados sem faturamento + cancelados + aguardando + sem status + isentos, sem sobreposição",
       },
       {
+        indicator: "Árvore das vendas",
+        displayed: salesTotal,
+        recalculated:
+          salesTree.commercial.value +
+          salesTree.faturable.leaves.reduce((sum, leaf) => sum + leaf.value, 0),
+        criterion:
+          "TOTAL DE VENDAS = Venda comercial + Base Faturável (Faturadas + Social + Backlog, e as etapas somam o Backlog); Outros Canais fica fora",
+      },
+      {
         indicator: "Árvore dos termos",
         displayed: appliedTotal,
         recalculated: termTree.branches.reduce(
@@ -9556,6 +9588,7 @@ export default function DashboardClient() {
       implantationTree,
       implantationSummaryTree,
       billingTree,
+      salesTree,
       implantationDuplicates,
       faturablesWithDesdobro,
       billedInPeriodServices,
@@ -9827,7 +9860,6 @@ export default function DashboardClient() {
       resumo: "Resumo executivo",
       insights: "Insights e oportunidades",
       vendas: "Vendas e Implantação",
-      arvore: "Árvore",
       termos: "Termos",
       vcg: "Cadastro - VCG",
       auditoria: "Auditoria",
@@ -11882,7 +11914,7 @@ export default function DashboardClient() {
             <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:gap-3">
               <TabsList
                 aria-label="Seções do dashboard"
-                className="dashboard-navigation grid h-auto w-full grid-cols-2 gap-2 overflow-hidden rounded-2xl border border-slate-200/90 bg-white/90 p-2 shadow-[0_10px_30px_-20px_rgba(11,59,102,0.55)] backdrop-blur-sm group-data-[orientation=horizontal]/tabs:h-auto sm:grid-cols-3 lg:grid-cols-6"
+                className="dashboard-navigation grid h-auto w-full grid-cols-2 gap-2 overflow-hidden rounded-2xl border border-slate-200/90 bg-white/90 p-2 shadow-[0_10px_30px_-20px_rgba(11,59,102,0.55)] backdrop-blur-sm group-data-[orientation=horizontal]/tabs:h-auto sm:grid-cols-3 lg:grid-cols-5"
               >
                 <TabsTrigger
                   value="resumo"
@@ -11897,13 +11929,6 @@ export default function DashboardClient() {
                 >
                   <TrendingUp />
                   Vendas e Implantação
-                </TabsTrigger>
-                <TabsTrigger
-                  value="arvore"
-                  className={DASHBOARD_TAB_CLASS}
-                >
-                  <Network />
-                  Árvore
                 </TabsTrigger>
                 <TabsTrigger
                   value="termos"
@@ -12594,67 +12619,37 @@ export default function DashboardClient() {
                     </Badge>
                   ) : null}
                 </div>
-              <div className="dashboard-kpi-grid-quad grid gap-3">
-                <KpiCard
-                  label="Total de vendas"
-                  value={brNumber(model.salesTotal)}
-                  icon={Target}
-                />
-                <KpiCard
-                  label="Venda comercial"
-                  value={brNumber(model.commercial)}
-                  icon={TrendingUp}
-                />
-                {/* O número grande aqui é o mesmo que o Total de vendas soma:
-                    a venda existe assim que é apurada, independente de já poder
-                    ser cobrada. Quanto disso vira cobrança é o detalhe abaixo:
-                    Faturadas + Social + Backlog somam o número grande, e Venda
-                    + Tratativa cadastral também — cada uma com a sua caixinha. */}
-                <KpiCard
-                  label="Base Faturável"
-                  value={brNumber(model.vcgSales)}
-                  detail={
-                    <div className="space-y-1.5 text-xs">
-                      <div className="flex items-baseline justify-between gap-3">
-                        <span className="text-slate-600">Faturadas</span>
-                        <span className="shrink-0 font-bold text-emerald-700 tabular-nums">
-                          {brNumber(model.vcgSalesStatus["Faturada"])}
-                        </span>
-                      </div>
-                      <div className="flex items-baseline justify-between gap-3">
-                        <span className="text-slate-600">Social</span>
-                        <span className="shrink-0 font-bold text-amber-700 tabular-nums">
-                          {brNumber(model.vcgSalesSocial)}
-                        </span>
-                      </div>
-                      <div className="flex items-baseline justify-between gap-3">
-                        <span className="text-slate-600">Backlog</span>
-                        <span className="shrink-0 font-bold text-[#0B3B66] tabular-nums">
-                          {brNumber(model.vcgSalesBacklog)}
-                        </span>
-                      </div>
-                      <BacklogStages stages={model.vcgSalesBacklogStages} />
-                      <SocialSplitNote
-                        split={model.vcgSalesSocialSplit}
-                        periodLabel={periodLabel}
-                      />
-                      <BilledSplitNote
-                        split={model.vcgSalesBilledSplit}
-                        periodLabel={periodLabel}
-                      />
-                      <FaturableKinds kinds={model.vcgSalesKindBoxes} />
-                      <FaturableBacklogReasons
-                        reasons={model.vcgSalesBacklogReasons}
-                      />
-                    </div>
-                  }
-                  icon={Users}
-                />
-                <KpiCard
-                  label="Venda Outros Canais"
-                  value={brNumber(model.otherSales)}
-                  icon={Target}
-                />
+              <div
+                className="min-w-0 rounded-2xl border border-sky-200 bg-white p-4 shadow-sm"
+                data-sales-tree-card
+              >
+                {/* O número grande da Base Faturável é o mesmo que o Total de vendas
+                    soma: a venda existe assim que é apurada, independente de já poder
+                    ser cobrada. Quanto disso vira cobrança é a abertura em Faturadas,
+                    Social e Backlog (e as etapas do Backlog): as partes somam o número
+                    de cima. Os detalhes de cada caixinha ficam logo abaixo da árvore. */}
+                <SalesTreeView tree={model.salesTree} />
+                {model.salesTree.consistent ? null : (
+                  <p className="mt-3 text-xs font-medium text-red-700">
+                    Atenção: as partes não fecham com o total de vendas. Avise quem
+                    mantém o painel.
+                  </p>
+                )}
+                <div
+                  className="mt-4 space-y-1.5 border-t border-slate-100 pt-3 text-xs"
+                  data-sales-tree-detail
+                >
+                  <SocialSplitNote
+                    split={model.vcgSalesSocialSplit}
+                    periodLabel={periodLabel}
+                  />
+                  <BilledSplitNote
+                    split={model.vcgSalesBilledSplit}
+                    periodLabel={periodLabel}
+                  />
+                  <FaturableKinds kinds={model.vcgSalesKindBoxes} />
+                  <FaturableBacklogReasons reasons={model.vcgSalesBacklogReasons} />
+                </div>
               </div>
               <Panel
                 title="Vendas por dia"
@@ -12774,6 +12769,16 @@ export default function DashboardClient() {
                       Avise quem mantém o painel.
                     </p>
                   )}
+                  {/* A nota que estava na aba Árvore (retirada em 14/10/2026): só quando há
+                      matrícula repetida no período, para dizer quantas foram desconsideradas. */}
+                  {hasRepeatedImplantations(model.implantationDuplicates) ? (
+                    <p
+                      className="mt-3 text-[11px] leading-snug text-slate-500"
+                      data-tree-duplicates
+                    >
+                      {duplicateImplantationsNote(model.implantationDuplicates)}
+                    </p>
+                  ) : null}
                 </div>
                 <KpiCard
                   label="Faturadas"
@@ -13762,60 +13767,6 @@ export default function DashboardClient() {
                 </div>
               </aside>
             </TabsContent>
-            <TabsContent value="arvore" className="space-y-5">
-              <Panel
-                title="Árvore das implantações"
-                subtitle={`LNA em ${periodLabel} · matrícula distinta`}
-              >
-                <ImplantationTreeView tree={model.implantationTree} />
-                <p
-                  className={`mt-4 text-xs font-medium ${
-                    model.implantationTree.consistent
-                      ? "text-emerald-700"
-                      : "text-red-700"
-                  }`}
-                >
-                  {model.implantationTree.consistent
-                    ? "As situações somam cada frente, as frentes somam o LNA e as cidades somam cada número."
-                    : "Atenção: as situações ou as cidades não fecham com o total. Avise quem mantém o painel."}
-                  {model.monthlyClosureApplied
-                    ? " · Mês fechado: diminui com o faturamento e recebe os arquivos que completam o mês."
-                    : ""}
-                </p>
-                <p
-                  className="mt-1 text-xs text-slate-500"
-                  data-tree-duplicates
-                >
-                  {duplicateImplantationsNote(model.implantationDuplicates)}
-                </p>
-              </Panel>
-              <Panel
-                title="Árvore dos termos"
-                subtitle={`Termos aplicados em ${periodLabel} · Serviços e VCG pela equipe que aplicou`}
-              >
-                <TermTreeView tree={model.termTree} />
-                <p
-                  className={`mt-4 text-xs font-medium ${
-                    model.termTree.consistent &&
-                    model.termTree.total === model.termsProduced
-                      ? "text-emerald-700"
-                      : "text-red-700"
-                  }`}
-                  data-term-tree-check
-                >
-                  {model.termTree.consistent &&
-                  model.termTree.total === model.termsProduced
-                    ? "As situações somam cada frente, as frentes somam os Termos aplicados e as cidades somam cada número."
-                    : "Atenção: as situações ou as cidades não fecham com os Termos aplicados. Avise quem mantém o painel."}
-                </p>
-                <p className="mt-1 text-xs text-slate-500" data-term-tree-note>
-                  Cada termo aparece em uma única situação: Faturado, depois
-                  Cancelado, depois Isento, depois o prazo (Aguardando no prazo,
-                  Aguardando vencido ou Sem Status), a mesma ordem e as mesmas
-                  contas da aba Termos.
-                </p>
-              </Panel>
-            </TabsContent>
             <TabsContent
               value="termos"
               className="space-y-5"
@@ -13846,25 +13797,24 @@ export default function DashboardClient() {
                     </Badge>
                   ) : null}
                 </div>
-                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                  <KpiCard
-                    label="Termos aplicados"
-                    value={brNumber(model.termsProduced)}
-                    icon={ClipboardCheck}
+                <div
+                  className="min-w-0 rounded-2xl border border-sky-200 bg-white p-4 shadow-sm"
+                  data-terms-tree-card
+                >
+                  <TermTreeView
+                    tree={model.termTree}
+                    label="TERMOS APLICADOS"
                   />
-                  <KpiCard
-                    label="Serviços"
-                    value={brNumber(model.termServices)}
-                    icon={Building2}
-                    surface="services"
-                  />
-                  <KpiCard
-                    label="VCG"
-                    value={brNumber(model.termVcg)}
-                    icon={Users}
-                    tone="green"
-                    surface="vcg"
-                  />
+                  {model.termTree.consistent &&
+                  model.termTree.total === model.termsProduced ? null : (
+                    <p
+                      className="mt-3 text-xs font-medium text-red-700"
+                      data-term-tree-check
+                    >
+                      Atenção: as situações ou as cidades não fecham com os Termos
+                      aplicados. Avise quem mantém o painel.
+                    </p>
+                  )}
                 </div>
                 <Panel
                   title="Produção diária por frente"

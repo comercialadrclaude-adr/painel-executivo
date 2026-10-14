@@ -244,23 +244,35 @@ test("the dashboard builds the tree from the SAME lists as the Termos cards, fro
   );
 });
 
-test("the Árvore tab shows the implantation tree and, right below it, the term tree, checked against the Termos aplicados", () => {
-  const tab = dashboard.slice(
-    dashboard.indexOf('<TabsContent value="arvore"'),
-    dashboard.indexOf('<TabsContent\n              value="termos"'),
+test("the Termos tab shows the term tree in place of the three cards, checked against the Termos aplicados", () => {
+  // A aba Árvore saiu em 14/10/2026 e os cards Termos aplicados, Serviços e VCG viraram esta árvore.
+  assert.doesNotMatch(dashboard, /<TabsContent value="arvore"/);
+  const secao = dashboard.slice(
+    dashboard.indexOf('id="terms-production-title"'),
+    dashboard.indexOf('title="Produção diária por frente"'),
   );
-  assert.ok(tab.length > 0, "a aba foi encontrada");
-  const implantacoes = tab.indexOf('title="Árvore das implantações"');
-  const termos = tab.indexOf('title="Árvore dos termos"');
-  assert.ok(implantacoes >= 0 && termos > implantacoes, "os termos vêm embaixo das implantações");
-  assert.match(tab, /<TermTreeView tree=\{model\.termTree\} \/>/);
-  assert.match(tab, /model\.termTree\.total === model\.termsProduced/);
-  assert.match(tab, /data-term-tree-check/);
+  assert.ok(secao.length > 0, "a seção foi encontrada");
+  assert.doesNotMatch(secao, /<KpiCard/);
+  assert.match(secao, /<TermTreeView\s+tree=\{model\.termTree\}\s+label="TERMOS APLICADOS"\s*\/>/);
+  assert.match(secao, /model\.termTree\.total === model\.termsProduced/);
+  assert.match(secao, /data-term-tree-check/);
   // A conferência na aba Conferências.
   assert.match(
     dashboard,
     /indicator: "Árvore dos termos",\s*displayed: appliedTotal,\s*recalculated: termTree\.branches\.reduce\(/,
   );
-  // Nada de árvore das vendas (retirada em 05/10/2026).
-  assert.doesNotMatch(tab, /Árvore das vendas|SalesTreeView/);
+});
+
+test("the term tree view can rename the root node (the Termos tab uses TERMOS APLICADOS) and keeps TERMOS by default", () => {
+  const tree = buildTermTree(exemplo());
+  const renomeada = renderToStaticMarkup(
+    React.createElement(TermTreeView, { tree, label: "TERMOS APLICADOS" }),
+  );
+  assert.ok(renomeada.includes("TERMOS APLICADOS"));
+  assert.match(renomeada, /aria-label="Árvore dos termos"/);
+  const padrao = renderToStaticMarkup(React.createElement(TermTreeView, { tree }));
+  assert.ok(!padrao.includes("TERMOS APLICADOS"));
+  assert.ok(padrao.includes("TERMOS"));
+  // O modelo não muda com o nome: só o texto do nó da esquerda.
+  assert.equal(tree.label, "TERMOS");
 });

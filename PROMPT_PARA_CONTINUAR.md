@@ -47,7 +47,7 @@ Antes de alterar qualquer cálculo:
 ### Regras de implantação e faturamento
 
 - Implantação executada: Ligação de Água finalizada, por matrícula distinta. A
-  matrícula duplicada com o mesmo serviço é desconsiderada (a aba Árvore diz isso).
+  matrícula duplicada com o mesmo serviço é desconsiderada (a nota embaixo da mini árvore das implantações diz quantas, quando há).
 - Venda faturável: dentro das faturáveis, "Venda" é a O.S. 313001 do Field ou a
   resposta "Venda factível" do Forms, e "Tratativa cadastral" é a resposta "Lote não
   cadastrado — novo cliente" do Forms sem venda; as duas somam o total do card. Cada
@@ -83,13 +83,19 @@ Antes de alterar qualquer cálculo:
   no período e Social lá, implantadas mas não Social lá, fora das implantações do período;
   decisão do usuário, 05/10/2026): o Social do card e o das Implantações são universos
   diferentes, e o resto do Social não vai para o Backlog.
-- Aba Árvore: a árvore das implantações e, logo abaixo, a dos termos (mesmo desenho:
-  TERMOS → Serviços e VCG → Faturado, Aguardando no prazo, Aguardando vencido, Sem Status,
-  Cancelado e Isento, com "+" por cidade; só reúne as listas dos cards da aba Termos;
-  pedido do usuário, 06/10/2026). A árvore das vendas foi retirada por enquanto
-  (pedido do usuário, 05/10/2026), até a árvore dos faturáveis ser estruturada da forma
-  correta; não recrie sem ele pedir. A venda do Comercial tem matrícula provisória e não
-  cruza com a implantação; a faturável cruza pela matrícula (tentativa no PR #95, fechado sem mesclar).
+- A aba Árvore saiu do painel (pedido do usuário, 14/10/2026: "pode retirar a aba árvore do
+  painel pois não é mais necessária"); não recoloque. As árvores ficam nas abas: a das
+  implantações é a mini árvore da aba Vendas e Implantação e a dos termos (mesmo desenho:
+  TERMOS APLICADOS → Serviços e VCG → Faturado, Aguardando no prazo, Aguardando vencido, Sem
+  Status, Cancelado e Isento, com "+" por cidade; só reúne as listas dos cards da aba Termos;
+  pedido do usuário, 06/10/2026) substituiu os três cards da aba Termos (14/10/2026).
+- Árvore das vendas (14/10/2026, "Transforme esses cartões em árvore"): TOTAL DE VENDAS →
+  Comercial e Base Faturável → Faturadas, Social e Backlog (com as etapas); a Venda Outros
+  Canais fica à parte, fora do total; só reúne os números dos cards e os detalhes da Base
+  seguem embaixo dela. A árvore dos faturáveis que cruzava a venda com a implantação continua
+  retirada (pedido do usuário, 05/10/2026); não recrie sem ele pedir. A venda do Comercial tem
+  matrícula provisória e não cruza com a implantação; a faturável cruza pela matrícula
+  (tentativa no PR #95, fechado sem mesclar).
 - Backlog da venda faturável (pedido do usuário, 07/10/2026): abre embaixo em três etapas
   que o somam — Pendente de Implantação (não houve implantação finalizada), Pendente de
   Tratativa (houve, mas falta nome válido, ou está inativa ou provisória; na

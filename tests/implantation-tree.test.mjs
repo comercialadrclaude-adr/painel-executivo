@@ -307,10 +307,10 @@ test("opens and closes one node without touching the others", () => {
   assert.deepEqual(plain(toggleTreeNode(toggleTreeNode([], "vcg"), "vcg")), []);
 });
 
-test("the dashboard has the Árvore tab, fed by the numbers of the Implantação tab", () => {
-  assert.match(dashboard, /<TabsTrigger\s+value="arvore"/);
-  assert.match(dashboard, /<TabsContent value="arvore"/);
-  assert.match(dashboard, /Árvore das implantações/);
+test("the dashboard has no Árvore tab (retirada em 14/10/2026); the tree is the mini tree of the Implantação tab, fed by the same numbers", () => {
+  assert.doesNotMatch(dashboard, /<TabsTrigger\s+value="arvore"/);
+  assert.doesNotMatch(dashboard, /<TabsContent value="arvore"/);
+  assert.match(dashboard, /ariaLabel="Mini árvore das implantações"/);
   // O modelo da árvore sai dos mesmos totais por frente dos cards.
   assert.match(
     dashboard,
@@ -321,11 +321,8 @@ test("the dashboard has the Árvore tab, fed by the numbers of the Implantação
     dashboard,
     /const implantationTreeCities = \[\s*\.\.\.new Set\(realizedBillingRecords\.map\(\(record\) => record\.city\)\),\s*\]\.map\(\(city\) => \{[\s\S]*?\.\.\.countImplantationSituations\(items\)/,
   );
-  assert.match(dashboard, /<ImplantationTreeView tree=\{model\.implantationTree\} \/>/);
-  // O nome da aba é só "Árvore": ela tem a das implantações e a dos termos.
-  assert.match(dashboard, /arvore: "Árvore"/);
-  assert.match(dashboard, /<Network \/>\s*Árvore\s*<\/TabsTrigger>/);
-  assert.doesNotMatch(dashboard, /<Network \/>\s*Árvore das implantações/);
-  // Seis abas cabem na faixa de navegação.
-  assert.match(dashboard, /sm:grid-cols-3 lg:grid-cols-6/);
+  assert.match(dashboard, /buildImplantationSummaryTree\(\s*implantationTree\s*\)/);
+  assert.doesNotMatch(dashboard, /arvore: "Árvore"/);
+  // Cinco abas cabem na faixa de navegação.
+  assert.match(dashboard, /sm:grid-cols-3 lg:grid-cols-5/);
 });

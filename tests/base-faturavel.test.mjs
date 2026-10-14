@@ -61,24 +61,34 @@ test("62 vendas faturáveis seguem 62 mesmo com 17 matrículas com desdobro (e n
   assert.equal(marcadas.filter((linha) => h.isVcgSale(linha) && h.isDesdobroMatricula(linha)).length, 17);
 });
 
-test("os dois cards se chamam Base Faturável, com o mesmo resumo embaixo", () => {
+test("a Base Faturável tem o mesmo nome e o mesmo resumo na aba Vendas (árvore) e na aba Cadastro - VCG (card)", async () => {
   assert.doesNotMatch(source, /label="Venda Faturável"/);
   assert.doesNotMatch(source, /indicator: "Venda Faturável/);
+  // Aba Cadastro - VCG: o card segue, com o resumo embaixo.
   const posicoes = [];
   let i = source.indexOf('label="Base Faturável"');
   while (i >= 0) {
     posicoes.push(i);
     i = source.indexOf('label="Base Faturável"', i + 1);
   }
-  assert.equal(posicoes.length, 2, "os dois cards (aba Vendas e aba Cadastro - VCG)");
-  for (const inicio of posicoes) {
-    // Do rótulo até o próximo card (ou, no último da aba, uma janela do tamanho do card).
-    const proximo = source.indexOf("<KpiCard", inicio);
-    const card = source.slice(inicio, proximo > 0 ? proximo : inicio + 4500);
-    // O resumo: as três caixinhas, o Backlog em etapas, a divisão do Social, Venda × Tratativa e os motivos.
-    for (const parte of ["Faturadas", "Social", "Backlog", "<BacklogStages", "<SocialSplitNote", "<FaturableKinds", "<FaturableBacklogReasons"])
-      assert.ok(card.includes(parte), `falta "${parte}" no card`);
-  }
+  assert.equal(posicoes.length, 1, "o card da aba Cadastro - VCG (a aba Vendas virou árvore em 14/10/2026)");
+  const proximo = source.indexOf("<KpiCard", posicoes[0]);
+  const card = source.slice(posicoes[0], proximo > 0 ? proximo : posicoes[0] + 4500);
+  // O resumo: as três caixinhas, o Backlog em etapas, a divisão do Social, Venda × Tratativa e os motivos.
+  for (const parte of ["Faturadas", "Social", "Backlog", "<BacklogStages", "<SocialSplitNote", "<FaturableKinds", "<FaturableBacklogReasons"])
+    assert.ok(card.includes(parte), `falta "${parte}" no card`);
+  // Aba Vendas: a árvore tem o mesmo nome e as mesmas caixinhas e etapas, e os mesmos detalhes embaixo.
+  const tree = await readFile(new URL("../lib/sales-tree.ts", import.meta.url), "utf8");
+  assert.match(tree, /label: "Base Faturável"/);
+  for (const parte of ['"Faturadas"', '"Social"', '"Backlog"'])
+    assert.ok(tree.includes(parte), `falta ${parte} na árvore`);
+  assert.match(source, /stages: BACKLOG_STAGES\.map\(\(stage\) => \(\{\s*key: stage\.key,\s*label: stage\.label,\s*value: vcgSalesBacklogStages\[stage\.key\],/);
+  const detalhe = source.slice(
+    source.indexOf("data-sales-tree-detail"),
+    source.indexOf('title="Vendas por dia"'),
+  );
+  for (const parte of ["<SocialSplitNote", "<BilledSplitNote", "<FaturableKinds", "<FaturableBacklogReasons"])
+    assert.ok(detalhe.includes(parte), `falta "${parte}" embaixo da árvore`);
   // As conferências do card usam o nome novo.
   for (const indicador of [
     "Base Faturável: Faturadas + Social + Backlog",

@@ -31,12 +31,23 @@ sai da máquina. O site fica hospedado na Cloudflare Workers.
   folha só; isso foi desfeito. **Não mude o PDF (conteúdo nem layout) sem o usuário pedir isso
   para o PDF** e sem ele ver a prévia (o #121 nasceu do pedido de 09/10/2026 "Coloque no resumo e
   no pdf somente o principal…"; em 14/10/2026 ele disse que não tinha dado o aval para mudar o PDF).
-- **Árvore das vendas: retirada por enquanto** (pedido do usuário, 05/10/2026: "vamos
-  retirar por enquanto a árvore das vendas e deixar somente as de implantações; depois,
-  vamos nos estruturar melhor e fazer a árvore dos faturáveis da forma correta"). A aba
-  "Árvore" não tem a das vendas (tem a das implantações e a dos termos), sem "N de vendas"
-  nas folhas. **Não recrie a das
-  vendas sem o usuário pedir.** O que se aprendeu, para quando for refeita: a venda do
+- **Árvore das vendas (14/10/2026)** (pedido do usuário, com os prints dos cards da aba
+  Vendas: "Transforme esses cartões em árvore"): os quatro cards (Total de vendas, Venda
+  comercial, Base Faturável e Venda Outros Canais) viraram **TOTAL DE VENDAS → Comercial e Base
+  Faturável → Faturadas, Social e Backlog (com as três etapas do Backlog embaixo)**, e a **Venda
+  Outros Canais fica à parte, "fora do total"** (`lib/sales-tree.ts` monta,
+  `components/sales-tree.tsx` desenha, no mesmo desenho das outras árvores, sem o "+" por cidade
+  porque o modelo das vendas não tem a cidade por caixinha). **Só reúne os números dos cards**
+  (nenhum com fonte própria) e confere sozinha que Comercial + Base = Total, Faturadas + Social +
+  Backlog = Base e as etapas somam o Backlog; a aba Conferências tem a linha "Árvore das vendas".
+  Os detalhes da Base Faturável (onde estão as Social e as Faturadas, Venda × Tratativa
+  cadastral, "Por que o Backlog ainda não faturou") **seguem logo abaixo da árvore**, sem frases
+  novas. O card "Base Faturável" da aba Cadastro - VCG continua card.
+- **A árvore das vendas que cruzava a venda com a implantação (a dos faturáveis) continua
+  retirada** (pedido do usuário, 05/10/2026: "vamos retirar por enquanto a árvore das vendas e
+  deixar somente as de implantações; depois, vamos nos estruturar melhor e fazer a árvore dos
+  faturáveis da forma correta"), sem "N de vendas" nas folhas das implantações. **Não recrie
+  aquela sem o usuário pedir.** O que se aprendeu, para quando for refeita: a venda do
   **Comercial sai com matrícula provisória (926…)** e a implantação sai com a definitiva,
   então as duas **não se cruzam** (em set/26, 126 das 203 vendas do Comercial eram
   provisórias; protocolo e "OS de Origem" também não ligam); a **faturável vem do
@@ -48,8 +59,8 @@ sai da máquina. O site fica hospedado na Cloudflare Workers.
 - **Aba "Vendas e Implantação"** (pedido do usuário, 09/10/2026, sobre os prints de out/26):
   - **Mini árvore das implantações** no lugar dos três cards "Implantações", "Implantação Serviços"
     e "Implantação VCG": **IMPLANTAÇÕES TOTAL → Serviços e VCG → Faturadas, Social, Backlog de
-    faturamento e Sem cadastro** (as quatro folhas sempre, mesmo em zero). É a mesma árvore da aba
-    Árvore, só com os rótulos dos cards (`buildImplantationSummaryTree`, `lib/implantation-tree.ts`;
+    faturamento e Sem cadastro** (as quatro folhas sempre, mesmo em zero). É a árvore das
+    implantações (a antiga aba Árvore saiu em 14/10/2026), com os rótulos dos cards (`buildImplantationSummaryTree`, `lib/implantation-tree.ts`;
     desenha com `TreeView`), então os números são os dos cards. Os cards Faturadas, Social, Backlog e
     Clientes sem cadastro (com Excel) continuam logo abaixo.
   - **Árvore do faturamento**, uma por frente, no lugar dos dois cards Serviços e VCG de "Situação das
@@ -64,28 +75,21 @@ sai da máquina. O site fica hospedado na Cloudflare Workers.
     "Última atualização compartilhada em …", `dateTimeLabel`), não só a hora.
   - Em **Vendas por dia** a segunda linha chama **VCG**, não "Faturável" (o PDF lê o mesmo modelo,
     `dailyCharts.sales`; o bloco Resultado e o resumo seguem "Faturável (VCG)").
-- **Aba "Árvore"** (o nome é só esse: ela tem a das implantações e a dos termos; pedido do
-  usuário em 06/10/2026): a árvore das implantações é LNA → Serviços/VCG → situações, com os
-  números reais do painel (`lib/implantation-tree.ts` monta, e
-  `components/implantation-tree.tsx` desenha). **Só o desenho do usuário**: nomes
-  e números, sem percentuais e **sem "Com serviço adicional"** — essas
-  implantações já vêm contadas no Backlog (Serviços) e em Clientes sem cadastro
-  (VCG) por `countImplantationSituations`, a mesma conta dos cards (a árvore **tem
-  de bater com os cards**). Não há "Social faturado": a Social que faturou conta só
-  em Social. Cada número tem um **"+"** que abre a contagem por cidade (a soma das
-  cidades dá o número). Ao mudar uma situação das implantações, mude a árvore junto.
-- **Árvore dos termos** (aba "Árvore", logo abaixo da das implantações; pedido do usuário,
-  06/10/2026): **no mesmo desenho da das implantações** (o componente é o mesmo,
-  `TreeView`, em `components/implantation-tree.tsx`; `components/term-tree.tsx` só troca
-  nome, texto e prefixo dos ids, para as duas árvores não repetirem id na página).
-  TERMOS (os Termos aplicados) → Serviços e VCG (a frente pela equipe, `termFrontForTeam`)
-  → Faturado, Aguardando no prazo, Aguardando vencido, Sem Status, Cancelado e Isento, com
-  o "+" por cidade em cada número (termo sem cidade entra como "Sem cidade", para a soma
-  das cidades dar o número). `lib/term-tree.ts` monta e **só reúne as MESMAS listas dos
-  cards da aba Termos** (`termDashboardNegotiated`, `termDashboardWaitingOnTime`, …), então
-  a árvore tem de bater com eles; a ordem é a da aba: Faturado > Cancelado > Isento > prazo.
-  A aba Conferências tem a linha "Árvore dos termos". Se mudar uma situação dos termos,
-  mude a árvore junto.
+- **A aba Árvore saiu do painel em 14/10/2026** (pedido do usuário: "pode retirar a aba árvore do
+  painel pois não é mais necessária"). **Não recoloque** sem ele pedir. As árvores que ela tinha
+  continuam, cada uma na aba do seu assunto, com os mesmos números dos cards:
+  - **Implantações**: a mini árvore da aba Vendas e Implantação (acima; é a mesma de
+    `lib/implantation-tree.ts`, LNA → Serviços/VCG → situações, com o **"+"** que abre a contagem
+    por cidade; a soma das cidades dá o número). **Só o desenho do usuário**: nomes e números, sem
+    percentuais e **sem "Com serviço adicional"** — essas implantações já vêm contadas no Backlog
+    (Serviços) e em Clientes sem cadastro (VCG) por `countImplantationSituations`, a mesma conta
+    dos cards (a árvore **tem de bater com os cards**). Não há "Social faturado": a Social que
+    faturou conta só em Social. Ao mudar uma situação das implantações, mude a árvore junto. A
+    nota das matrículas repetidas ("Serviços 211 execuções → 210 matrículas…") que ficava na
+    aba agora aparece **embaixo da mini árvore, só quando há matrícula repetida no período**.
+  - **Termos**: a **árvore dos termos** substituiu os três cards "Termos aplicados", "Serviços" e
+    "VCG" da aba Termos (pedido do usuário, 14/10/2026: "Transforme esses cartões em árvore").
+    Ver o próximo item.
 - **Árvores do faturamento dos termos** (aba Termos, painel "Faturamento dos termos"; pedido do
   usuário, 09/10/2026, com o print da aba: "Vamos colocar o faturamento de termos em formato de
   árvore também"): os **dois cards** viraram duas árvores, no mesmo desenho da árvore do faturamento
@@ -125,7 +129,8 @@ sai da máquina. O site fica hospedado na Cloudflare Workers.
   Canais), de Implantação (Implantações, Serviços, VCG, Faturadas) e de Termos (Termos
   aplicados, Serviços, VCG) **não têm a legenda abaixo do número** (`note` do `KpiCard`
   é opcional), e o gráfico "Vendas por origem" saiu. **Não recoloque** sem o usuário
-  pedir; as legendas dos outros cards (Social, Backlog…) ficam como estavam.
+  pedir; as legendas dos outros cards (Social, Backlog…) ficam como estavam. (Em 14/10/2026 os
+  cards de Vendas e de Termos viraram árvores, veja acima.)
 - **Termos: a tabela "mês de aplicação × faturamento" na tela é só a do ciclo 21 a 20**
   (aba Termos, `TermBillingMatrixPanel`). A do **mês inteiro** (dia 1 ao último dia; pedido do
   usuário, 07/10/2026) **saiu da tela em 14/10/2026** ("Pode retirar esse visual do painel"):
@@ -409,8 +414,8 @@ sai da máquina. O site fica hospedado na Cloudflare Workers.
 - **Implantação**:
   - É uma Ligação de Água finalizada, contada por matrícula distinta. **A matrícula
     duplicada com o mesmo serviço é desconsiderada** (a 103491697, executada em 21/09
-    e em 23/09, conta uma vez: 211 execuções, 210 matrículas em Serviços); a aba
-    Árvore diz isso e quantas repetidas houve no período (`duplicateImplantationsNote`).
+    e em 23/09, conta uma vez: 211 execuções, 210 matrículas em Serviços); a nota embaixo da mini árvore
+    diz isso e quantas repetidas houve no período, só quando há repetida (`duplicateImplantationsNote`).
     O usuário chegou a pedir para contá-la duas vezes e cancelou: segue uma vez.
   - Status possíveis: Faturada, Não faturada — Social, Backlog, Com serviço
     adicional e Clientes sem cadastro.

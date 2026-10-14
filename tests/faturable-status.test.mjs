@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import vm from "node:vm";
@@ -166,6 +167,16 @@ test("keeps the two columns the lookup depends on, and bumps the parser", () => 
 // Os dois cards da frente Faturável — o da aba de Vendas e o da aba de
 // Cadastro - VCG — têm o mesmo rótulo de propósito: contam a mesma coisa em
 // populações ligeiramente diferentes. O ícone é o que distingue um do outro.
+// A aba Vendas e Implantação trocou o card "Base Faturável" pela árvore das vendas
+// (14/10/2026): o que o card lia agora é a montagem do modelo da árvore (`buildSalesTree`),
+// com os mesmos campos. O card que segue como card é o da aba Cadastro - VCG.
+function arvoreVendas() {
+  const inicio = source.indexOf("const salesTree = buildSalesTree({");
+  assert.ok(inicio > 0, "a árvore das vendas não foi encontrada");
+  const fim = source.indexOf("otherChannels: otherSales,\n    });", inicio);
+  assert.ok(fim > inicio, "o fim da montagem da árvore das vendas não foi encontrado");
+  return source.slice(inicio, fim);
+}
 function cardFaturavel(icone) {
   const posicoes = [];
   for (
@@ -175,7 +186,7 @@ function cardFaturavel(icone) {
   ) {
     posicoes.push(i);
   }
-  assert.equal(posicoes.length, 2, "deveria haver dois cards da Base Faturável");
+  assert.equal(posicoes.length, 1, "deveria haver um card da Base Faturável (aba Cadastro - VCG)");
   const cards = posicoes.map((inicio) => {
     // O card seguinte, no mesmo grid de KPIs, é o fim deste.
     const fim = source.indexOf("\n                <KpiCard", inicio);
@@ -193,11 +204,11 @@ test("classifies every card's own population, not the neighbour's number", () =>
   // vizinho faria os dois discordarem no dia em que os conjuntos divergissem.
   assert.match(source, /const vcgSalesStatus = faturableStatusCounts\(\s*faturableKeys,/);
 
-  const vendas = cardFaturavel("Users");
-  assert.match(vendas, /value=\{brNumber\(model\.vcgSales\)\}/);
-  assert.match(vendas, /brNumber\(model\.vcgSalesStatus\["Faturada"\]\)/);
-  assert.match(vendas, /brNumber\(model\.vcgSalesSocial\)/);
-  assert.match(vendas, /brNumber\(model\.vcgSalesBacklog\)/);
+  const vendas = arvoreVendas();
+  assert.match(vendas, /total: vcgSales,/);
+  assert.match(vendas, /billed: vcgSalesStatus\["Faturada"\],/);
+  assert.match(vendas, /social: vcgSalesSocial,/);
+  assert.match(vendas, /backlog: vcgSalesBacklog,/);
 
   const vcg = cardFaturavel("CircleDollarSign");
   assert.match(vcg, /value=\{brNumber\(model\.vcgFaturable\)\}/);
@@ -209,33 +220,44 @@ test("classifies every card's own population, not the neighbour's number", () =>
   assert.ok(!/vcgSalesStatus/.test(vcg));
 });
 
-test("both faturável cards split the total into Faturadas, Social and Backlog", () => {
+test("both faturável views split the total into Faturadas, Social and Backlog", () => {
   // O número grande é o apurado, que é também o que o Total de vendas soma.
   // O detalhe o abre em três caixinhas que somam ele: o que já faturou, o Social
   // (a mesma regra das Implantações) e o Backlog — tudo o que ainda não faturou.
-  for (const icone of ["Users", "CircleDollarSign"]) {
+  // Na aba Vendas é a árvore (Base Faturável → Faturadas, Social, Backlog e as etapas);
+  // na aba Cadastro - VCG, o card.
+  const arvore = readFileSync(new URL("../lib/sales-tree.ts", import.meta.url), "utf8");
+  const arvoreFaturadas = arvore.indexOf('label: "Faturadas"');
+  const arvoreSocial = arvore.indexOf('label: "Social"');
+  const arvoreBacklog = arvore.indexOf('label: "Backlog"');
+  assert.ok(
+    arvoreFaturadas > 0 && arvoreSocial > arvoreFaturadas && arvoreBacklog > arvoreSocial,
+    "árvore: ordem das caixinhas",
+  );
+  assert.match(arvore, /stages: faturable\.stages/);
+  assert.match(
+    arvoreVendas(),
+    /stages: BACKLOG_STAGES\.map\(\(stage\) => \(\{\s*key: stage\.key,\s*label: stage\.label,\s*value: vcgSalesBacklogStages\[stage\.key\],/,
+    "árvore: o Backlog não abre nas etapas",
+  );
+  for (const icone of ["CircleDollarSign"]) {
     const card = cardFaturavel(icone);
-    // O card da aba Vendas ficou sem legenda (pedido do usuário, 07/10/2026);
-    // o da aba Cadastro - VCG continua dizendo que o número entra no total.
-    if (icone === "CircleDollarSign")
-      assert.match(
-        card,
-        /entra inteiro no Total de vendas/,
-        `${icone}: o card não diz que o número grande entra no total`,
-      );
-    else assert.doesNotMatch(card, /\bnote=/, `${icone}: o card não tem mais legenda`);
+    // O card da aba Cadastro - VCG continua dizendo que o número entra no total.
+    assert.match(
+      card,
+      /entra inteiro no Total de vendas/,
+      `${icone}: o card não diz que o número grande entra no total`,
+    );
     const faturadas = card.indexOf(">Faturadas<");
     const social = card.indexOf(">Social<");
     const backlog = card.indexOf(">Backlog<");
     assert.ok(faturadas > 0 && social > faturadas && backlog > social, `${icone}: ordem do detalhe`);
-    // A frase "Social: a mesma regra das Implantações (...)" saiu dos dois cards
+    // A frase "Social: a mesma regra das Implantações (...)" saiu dos dois lugares
     // a pedido do usuário (07/10/2026); o Backlog passou a abrir nas três etapas.
     assert.doesNotMatch(card, /a mesma regra das Implantações/, icone);
     assert.match(
       card,
-      icone === "Users"
-        ? /<BacklogStages stages=\{model\.vcgSalesBacklogStages\} \/>/
-        : /<BacklogStages stages=\{model\.vcgFaturableBacklogStages\} \/>/,
+      /<BacklogStages stages=\{model\.vcgFaturableBacklogStages\} \/>/,
       `${icone}: o Backlog não abre nas etapas`,
     );
     // Nada de "inclui N Social": o Social não está mais dentro do Backlog.
@@ -279,17 +301,22 @@ test("the sales card shows the same figure the total adds up", () => {
   // lado, e a conta só fechava para quem lesse a nota em letra miúda.
   assert.match(source, /const salesTotal = commercial \+ vcgSales;/);
 
-  const card = cardFaturavel("Users");
-  assert.match(card, /value=\{brNumber\(model\.vcgSales\)\}/);
+  const arvore = arvoreVendas();
+  assert.match(arvore, /total: salesTotal,/);
+  assert.match(arvore, /commercial,/);
+  assert.match(arvore, /total: vcgSales,/);
 
-  // O card do total mostra essa soma. A legenda que abria a conta ("54
-  // Comercial + 7 Faturável") saiu a pedido do usuário (07/10/2026): o número
-  // grande segue sendo o total, e Comercial e Faturável têm card próprio.
-  const total = source.slice(
-    source.indexOf('label="Total de vendas"\n                  value='),
+  // A árvore mostra essa soma no nó TOTAL DE VENDAS e a confere sozinha (Comercial +
+  // Base Faturável = Total). A legenda que abria a conta ("54 Comercial + 7 Faturável")
+  // saiu a pedido do usuário (07/10/2026): o número grande segue sendo o total.
+  const tela = source.slice(
+    source.indexOf("data-sales-tree-card"),
+    source.indexOf('title="Vendas por dia"'),
   );
-  assert.match(total.slice(0, 120), /value=\{brNumber\(model\.salesTotal\)\}/);
-  assert.doesNotMatch(total.slice(0, 400), /\bnote=/);
+  assert.match(tela, /<SalesTreeView tree=\{model\.salesTree\} \/>/);
+  assert.doesNotMatch(tela, /\bnote=/);
+  const modelo = readFileSync(new URL("../lib/sales-tree.ts", import.meta.url), "utf8");
+  assert.match(modelo, /input\.commercial \+ faturable\.total === input\.total/);
 });
 
 // Encontramos matrícula que já tinha parcela lançada no Serviço Avulso
@@ -319,10 +346,9 @@ test("puts \"Faturada\" ahead of every other situação but Social, since real b
   assert.equal(faturableStatus("103123149", consulta("SOCIAL"), false), "Social");
 });
 
-test("both faturável cards show a fifth line for what is already billed, without leaking to the neighbour", () => {
-  const vendas = cardFaturavel("Users");
-  assert.match(vendas, /Faturadas/);
-  assert.match(vendas, /brNumber\(model\.vcgSalesStatus\["Faturada"\]\)/);
+test("both faturável views show the already-billed line, without leaking to the neighbour", () => {
+  const vendas = arvoreVendas();
+  assert.match(vendas, /billed: vcgSalesStatus\["Faturada"\],/);
 
   const vcg = cardFaturavel("CircleDollarSign");
   assert.match(vcg, /Faturadas/);

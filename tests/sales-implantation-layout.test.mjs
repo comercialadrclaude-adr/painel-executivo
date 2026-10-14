@@ -22,7 +22,9 @@ test("combines sales and implantation while preserving separate sections", async
   assert.doesNotMatch(dashboard, /value="implantacoes"/);
   assert.match(combinedTab, /id="sales-section-title"/);
   assert.match(combinedTab, /id="implantation-section-title"/);
-  assert.match(combinedTab, /label="Total de vendas"/);
+  // Os quatro cards de Vendas viraram a árvore das vendas (14/10/2026).
+  assert.match(combinedTab, /<SalesTreeView tree=\{model\.salesTree\} \/>/);
+  assert.doesNotMatch(combinedTab, /label="Total de vendas"/);
   // Os cards "Implantações", "Implantação Serviços" e "Implantação VCG" viraram uma mini árvore.
   assert.match(combinedTab, /data-implantation-summary-tree/);
   assert.match(combinedTab, /ariaLabel="Mini árvore das implantações"/);
@@ -189,11 +191,11 @@ test("uses a balanced implantation card grid", async () => {
     readFile(`${root}/app/globals.css`, "utf8"),
   ]);
 
-  // Vendas e Implantação compartilham a mesma grade para que os cards das
-  // duas faixas tenham a mesma largura na mesma tela.
+  // A grade de quatro colunas segue na faixa da Implantação; a de Vendas virou a
+  // árvore das vendas (14/10/2026).
   assert.equal(
     dashboard.match(/dashboard-kpi-grid-quad grid gap-3/g)?.length,
-    2,
+    1,
   );
   assert.match(
     css,
