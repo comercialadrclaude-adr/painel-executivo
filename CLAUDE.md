@@ -36,10 +36,15 @@ sai da máquina. O site fica hospedado na Cloudflare Workers.
   comercial, Base Faturável e Venda Outros Canais) viraram **TOTAL DE VENDAS → Comercial e Base
   Faturável → Faturadas, Social e Backlog (com as três etapas do Backlog embaixo)**, e a **Venda
   Outros Canais fica à parte, "fora do total"** (`lib/sales-tree.ts` monta,
-  `components/sales-tree.tsx` desenha, no mesmo desenho das outras árvores, sem o "+" por cidade
-  porque o modelo das vendas não tem a cidade por caixinha). **Só reúne os números dos cards**
-  (nenhum com fonte própria) e confere sozinha que Comercial + Base = Total, Faturadas + Social +
-  Backlog = Base e as etapas somam o Backlog; a aba Conferências tem a linha "Árvore das vendas".
+  `components/sales-tree.tsx` desenha, no mesmo desenho das outras árvores). **Só reúne os números
+  dos cards** (nenhum com fonte própria) e confere sozinha que Comercial + Base = Total, Faturadas +
+  Social + Backlog = Base, as etapas somam o Backlog e as cidades somam cada número; a aba
+  Conferências tem as linhas "Árvore das vendas" e "Árvore das vendas: cidades somam o total".
+  **O "+" por cidade** (pedido do usuário, 14/10/2026, "coloque o sinal de + para vermos por
+  cidade, Faturável não precisa pois sabemos que são todas de Rio Bonito") está no **Total de
+  vendas, na Venda comercial e na Venda Outros Canais**, e **não** na Base Faturável nem nas
+  caixinhas dela (**não ponha**). As cidades do Total são as do ranking de vendas por cidade, sem o
+  corte do top 10 (`cityCountsOf`; a cidade que falta é "Cidade não informada", como no ranking).
   Os detalhes da Base Faturável (onde estão as Social e as Faturadas, Venda × Tratativa
   cadastral, "Por que o Backlog ainda não faturou") **seguem logo abaixo da árvore**, sem frases
   novas. O card "Base Faturável" da aba Cadastro - VCG continua card.
@@ -115,6 +120,37 @@ sai da máquina. O site fica hospedado na Cloudflare Workers.
   implantações e o bloco do VCG, **sem** a meta por dia útil, os termos por frente de serviço, a
   situação por frente, a quantidade de lançamentos/termos e a venda faturável aberta. O texto
   lê um subconjunto do que o PDF lê; ao mudar o texto, o PDF não muda junto.
+- **Metas separadas** (pedido do usuário, 14/10/2026: "Separe as metas. Exemplo: Implantação:
+  Serviços = 215 VCG = 270 Total Meta: 485. Faça em todos os lugares que aparecem as metas."): os
+  lugares que mostravam só a meta total passaram a mostrar **a meta de cada frente e o total**, do
+  mesmo `Metas.xlsx` (nunca um valor fixo): (1) o **selo de cada aba** (Vendas, Implantação e
+  Termos; `components/goal-split-badge.tsx`, "Meta de Implantação (out/26): Serviços 215 · VCG 270 ·
+  Total 485"; em Vendas as frentes são **Comercial e VCG**, nas outras **Serviços e VCG**); (2) o
+  **cabeçalho das três matrizes "por dia"** (`DailyGoalMatrix`, "Meta de out/26: Serviços 215 · VCG
+  270 · Total 485." e só depois a divisão pelos dias úteis); (3) o **texto do WhatsApp** (`*Meta:*
+  Serviços 215 · VCG 270 · Total 485`). A frente sem linha na planilha diz **"sem meta"**, a de meta
+  zero mostra 0 e, quando a planilha só traz a meta total do indicador, aparece **só o total**, como
+  era. A meta de cada frente sai de `goalFronts`/`goalReferenceFronts` (a mesma que já alimentava a
+  meta diária e os cards de meta do Resumo, que já eram por frente). **O PDF NÃO foi mexido** (o
+  usuário disse que não deu aval para mudar o PDF, 14/10/2026): ele segue só com a meta total no
+  quadro Resultado e no banner da matriz, e um teste confere que o campo novo (`frontGoals`,
+  `frontMonthGoals`) não entra nele. Se ele pedir a meta separada no PDF, **mostre a prévia antes de
+  mesclar** (veja a regra do PDF acima).
+- **Card do faturamento das implantações** (aba Vendas e Implantação, dentro de "Situação das
+  implantações finalizadas"; pedido do usuário, 14/10/2026: "o faturamento total deve estar em
+  destaque"): o **destaque é o total faturado no período**, "Implantações Faturadas no Mês / R$
+  66.223,53 / 65 lançamentos" (`model.billedValue` e `model.billed`), e **embaixo, menor**, o valor
+  das realizadas no período ("Faturamento deste mês · implantações realizadas no período
+  selecionado", `model.realizedBilledValue`). Antes era o contrário (as realizadas em destaque e o
+  total na linha de baixo). O número é o mesmo; só a ordem e o tamanho mudaram. O card "Implantações
+  Faturadas no Mês" da grade de cima traz o mesmo total (dois lugares, a pedido de quem escreveu o
+  exemplo com esse título).
+- **Verificação cadastral do VCG** ("O que o time já converteu": cadastro feito, titularidade
+  trocada, cadastro pendente, a cidade para comparar, a tabela por equipe e o Excel das pendentes)
+  **mudou da aba Vendas e Implantação para a aba Cadastro - VCG** (pedido do usuário, 14/10/2026:
+  "Mude o card do terceiro print para a aba Cadastro - VCG"); fica depois do bloco "Produtividade
+  e efetividade por equipe" / "Melhorias e faturáveis consolidados". O conteúdo é o mesmo e segue
+  condicional (só aparece quando há matrícula tocada pelo VCG).
 - **Serviços × VCG dos termos**: pela **equipe** (prefixo do `Recurso`), nunca
   pelo código do serviço (`termFrontForTeam`, em `lib/service-fronts.ts`). O
   código 110013/210013/310013 só decide se a linha é um termo. Por isso o card

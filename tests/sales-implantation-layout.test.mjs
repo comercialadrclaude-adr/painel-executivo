@@ -252,8 +252,9 @@ test("reads the implantation panels as one narrative, not a stack of charts", as
     "Implantações Social por cidade",
     "Revisão dos casos VCG sem faturamento",
     "Matrículas provisórias de venda",
-    "Verificação cadastral do VCG",
   ];
+  // A "Verificação cadastral do VCG" saiu desta aba para a aba Cadastro - VCG (14/10/2026).
+  assert.ok(posicao("Verificação cadastral do VCG") < 0, "a verificação cadastral não é mais desta aba");
   ordem.forEach((titulo) => assert.ok(posicao(titulo) > 0, titulo));
   ordem.slice(1).forEach((titulo, indice) =>
     assert.ok(
@@ -286,7 +287,6 @@ test("names the reading step of every implantation panel", async () => {
     ["Onde não há o que faturar", "Implantações Social por cidade"],
     ["Por que o restante não faturou", "Revisão dos casos VCG sem faturamento"],
     ["O que ainda espera tratativa", "Matrículas provisórias de venda"],
-    ["O que o time já converteu", "Verificação cadastral do VCG"],
   ];
   for (const [passo, titulo] of passos) {
     assert.ok(
@@ -336,4 +336,31 @@ test("keeps the terms status chart inside the terms status section", async () =>
   // de faturáveis por mês, que é um corte da mesma população.
   assert.ok(secao.includes('title="Situação dos termos aplicados"'));
   assert.ok(secao.includes('title="Tempo até o faturamento"'));
+});
+
+test("the Verificação cadastral do VCG panel lives in the Cadastro - VCG tab (moved on 14/10/2026), with the same content", async () => {
+  const dashboard = await readFile(`${root}/app/dashboard-client.tsx`, "utf8");
+  assert.equal((dashboard.match(/title="Verificação cadastral do VCG"/g) ?? []).length, 1);
+  const inicio = dashboard.indexOf('data-print-title="5. Cadastro e Venda VCG"');
+  const fim = dashboard.indexOf('value="auditoria"', inicio);
+  const aba = dashboard.slice(inicio, fim);
+  assert.ok(aba.includes('step="O que o time já converteu"\n                  title="Verificação cadastral do VCG"'));
+  // O mesmo conteúdo de antes: os quatro números, a tabela por equipe e o Excel das pendentes.
+  for (const parte of [
+    "model.vcgCadastralDone",
+    "model.vcgCadastralOwnerChange",
+    "model.vcgCadastralPending",
+    "model.vcgCadastralByTeam",
+    "exportCadastralPendingExcel",
+    "Baixar as pendentes",
+  ])
+    assert.ok(aba.includes(parte), parte);
+  // E ela segue condicional: só aparece quando há matrículas tocadas pelo VCG.
+  assert.match(aba, /\{model\.vcgCadastralTotal \? \(\s*<Panel\s+step="O que o time já converteu"/);
+  // Na aba Vendas e Implantação não sobrou nada dela.
+  const vendas = dashboard.slice(
+    dashboard.indexOf('data-print-title="3. Vendas e Implantação"'),
+    dashboard.indexOf('value="termos"', dashboard.indexOf('data-print-title="3. Vendas e Implantação"')),
+  );
+  assert.ok(!vendas.includes("vcgCadastral"));
 });

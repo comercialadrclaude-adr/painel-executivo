@@ -1,10 +1,25 @@
-import { BRANCH_STYLES, Link, TONES, count } from "@/components/implantation-tree";
-import type { SalesTree, SalesTreeLeaf } from "@/lib/sales-tree";
+import { useState } from "react";
+import {
+  BRANCH_STYLES,
+  CityList,
+  CityToggle,
+  Link,
+  TONES,
+  TreeScope,
+  count,
+  toggleTreeNode,
+} from "@/components/implantation-tree";
+import type { SalesTree, SalesTreeCity, SalesTreeLeaf } from "@/lib/sales-tree";
 
 // A árvore das vendas, no mesmo desenho das outras árvores do painel: TOTAL DE VENDAS à
 // esquerda → Comercial e Base Faturável no meio → Faturadas, Social e Backlog (com as três
 // etapas do Backlog embaixo) à direita, ligados por traços. A Venda Outros Canais fica à parte,
 // fora do total. Só nomes e números; só mostra o que o modelo (lib/sales-tree.ts) entrega.
+//
+// Cada número, menos o da Base Faturável (e o das caixinhas dela), tem um "+" que abre, no lugar,
+// a contagem daquele nó por cidade (e vira "−" para fechar), como nas árvores das implantações e
+// dos termos. A Base Faturável fica sem "+": o usuário disse que sabemos que são todas de Rio
+// Bonito (14/10/2026).
 
 function Leaf({ leaf }: { leaf: SalesTreeLeaf }) {
   const tone = TONES[leaf.tone];
@@ -56,25 +71,43 @@ function Branch({
   label,
   value,
   leaves = [],
+  cities,
+  open,
+  onToggle,
 }: {
   branchKey: string;
   style: keyof typeof BRANCH_STYLES;
   label: string;
   value: number;
   leaves?: SalesTreeLeaf[];
+  // Quando vem, o número tem o "+" que abre as cidades (a Base Faturável não traz).
+  cities?: SalesTreeCity[];
+  open: string[];
+  onToggle: (id: string) => void;
 }) {
   const colors = BRANCH_STYLES[style];
+  const isOpen = open.includes(branchKey);
   return (
     <div
       className="flex min-w-0 flex-col gap-3 lg:flex-row lg:items-center lg:gap-0"
       data-branch={branchKey}
     >
       <Link />
-      <div className={`rounded-2xl border px-5 py-4 lg:w-44 lg:shrink-0 ${colors.box}`}>
+      <div
+        className={`rounded-2xl border px-5 py-4 lg:shrink-0 ${colors.box} ${
+          isOpen ? "lg:w-64" : "lg:w-44"
+        }`}
+      >
         <p className={`text-sm font-bold ${colors.title}`}>{label}</p>
-        <p className={`text-3xl leading-tight font-bold tabular-nums ${colors.title}`}>
-          {count(value)}
-        </p>
+        <div className="flex items-center gap-2">
+          <p className={`text-3xl leading-tight font-bold tabular-nums ${colors.title}`}>
+            {count(value)}
+          </p>
+          {cities ? (
+            <CityToggle id={branchKey} name={label} isOpen={isOpen} onToggle={onToggle} />
+          ) : null}
+        </div>
+        {cities && isOpen ? <CityList id={branchKey} cities={cities} /> : null}
       </div>
       {leaves.length ? (
         <>
@@ -90,50 +123,85 @@ function Branch({
   );
 }
 
-export function SalesTreeView({ tree }: { tree: SalesTree }) {
+export function SalesTreeView({
+  tree,
+  defaultOpen = [],
+}: {
+  tree: SalesTree;
+  // Os nós que já começam abertos (usado nos testes e na prévia).
+  defaultOpen?: string[];
+}) {
+  const [open, setOpen] = useState<string[]>(defaultOpen);
+  const onToggle = (id: string) => setOpen((current) => toggleTreeNode(current, id));
+  const totalOpen = open.includes("total");
+  const otherOpen = open.includes("otherChannels");
   return (
-    <div className="space-y-4" data-sales-tree>
-      <div
-        className="flex flex-col gap-4 lg:flex-row lg:items-center lg:gap-0"
-        role="group"
-        aria-label="Árvore das vendas"
-      >
+    <TreeScope.Provider value={{ idPrefix: "vendas-", noCitiesText: "Nenhuma venda por cidade." }}>
+      <div className="space-y-4" data-sales-tree>
         <div
-          className="rounded-2xl border border-[#0B3B66]/25 bg-[#EAF2F8] px-6 py-5 text-center lg:w-44 lg:shrink-0"
-          data-sales-total
+          className="flex flex-col gap-4 lg:flex-row lg:items-center lg:gap-0"
+          role="group"
+          aria-label="Árvore das vendas"
         >
-          <p className="text-xs font-bold tracking-[0.18em] text-[#0B3B66]">{tree.label}</p>
-          <p className="mt-1 text-4xl leading-tight font-bold text-[#0B3B66] tabular-nums">
-            {count(tree.total)}
-          </p>
+          <div
+            className={`rounded-2xl border border-[#0B3B66]/25 bg-[#EAF2F8] px-6 py-5 lg:shrink-0 ${
+              totalOpen ? "lg:w-64" : "text-center lg:w-44"
+            }`}
+            data-sales-total
+          >
+            <p className="text-xs font-bold tracking-[0.18em] text-[#0B3B66]">{tree.label}</p>
+            <div className={`mt-1 flex items-center gap-2 ${totalOpen ? "" : "justify-center"}`}>
+              <p className="text-4xl leading-tight font-bold text-[#0B3B66] tabular-nums">
+                {count(tree.total)}
+              </p>
+              <CityToggle id="total" name={tree.label} isOpen={totalOpen} onToggle={onToggle} />
+            </div>
+            {totalOpen ? <CityList id="total" cities={tree.cities} /> : null}
+          </div>
+          <Link />
+          <div className="flex min-w-0 flex-1 flex-col gap-5 border-l-2 border-slate-300 pl-4 lg:gap-6 lg:pl-0">
+            <Branch
+              branchKey="commercial"
+              style="services"
+              label={tree.commercial.label}
+              value={tree.commercial.value}
+              cities={tree.commercial.cities}
+              open={open}
+              onToggle={onToggle}
+            />
+            <Branch
+              branchKey="faturable"
+              style="vcg"
+              label={tree.faturable.label}
+              value={tree.faturable.value}
+              leaves={tree.faturable.leaves}
+              open={open}
+              onToggle={onToggle}
+            />
+          </div>
         </div>
-        <Link />
-        <div className="flex min-w-0 flex-1 flex-col gap-5 border-l-2 border-slate-300 pl-4 lg:gap-6 lg:pl-0">
-          <Branch
-            branchKey="commercial"
-            style="services"
-            label={tree.commercial.label}
-            value={tree.commercial.value}
-          />
-          <Branch
-            branchKey="faturable"
-            style="vcg"
-            label={tree.faturable.label}
-            value={tree.faturable.value}
-            leaves={tree.faturable.leaves}
-          />
+        <div
+          className={`rounded-2xl border border-slate-200 bg-white px-5 py-3 ${
+            otherOpen ? "lg:w-64" : "w-fit"
+          }`}
+          data-other-channels
+        >
+          <p className="text-sm font-bold text-slate-700">{tree.otherChannels.label}</p>
+          <div className="flex items-center gap-2">
+            <p className="text-3xl leading-tight font-bold text-[#0B3B66] tabular-nums">
+              {count(tree.otherChannels.value)}
+            </p>
+            <CityToggle
+              id="otherChannels"
+              name={tree.otherChannels.label}
+              isOpen={otherOpen}
+              onToggle={onToggle}
+            />
+          </div>
+          <p className="text-[11px] text-slate-500">fora do total</p>
+          {otherOpen ? <CityList id="otherChannels" cities={tree.otherChannels.cities} /> : null}
         </div>
       </div>
-      <div
-        className="w-fit rounded-2xl border border-slate-200 bg-white px-5 py-3"
-        data-other-channels
-      >
-        <p className="text-sm font-bold text-slate-700">{tree.otherChannels.label}</p>
-        <p className="text-3xl leading-tight font-bold text-[#0B3B66] tabular-nums">
-          {count(tree.otherChannels.value)}
-        </p>
-        <p className="text-[11px] text-slate-500">fora do total</p>
-      </div>
-    </div>
+    </TreeScope.Provider>
   );
 }

@@ -79,6 +79,7 @@ import {
   type DailyMatrixInput,
 } from "@/lib/daily-matrix";
 import { BillingTreeView } from "@/components/billing-tree";
+import { GoalSplitBadge } from "@/components/goal-split-badge";
 import { TreeView } from "@/components/implantation-tree";
 import { SalesTreeView } from "@/components/sales-tree";
 import { TermBillingTreeView } from "@/components/term-billing-tree";
@@ -3339,6 +3340,18 @@ function hasRepeatedImplantations(duplicates: ImplantationDuplicates) {
     (item) => item.executions > item.matriculas,
   );
 }
+// A contagem de uma lista de cidades (uma por venda), agrupando pela forma normalizada para as
+// grafias da mesma cidade caírem na mesma linha, como no ranking de vendas por cidade.
+function cityCountsOf(cities: string[]) {
+  const totals = new Map<string, { name: string; value: number }>();
+  cities.forEach((city) => {
+    const key = norm(city);
+    const current = totals.get(key);
+    if (current) current.value += 1;
+    else totals.set(key, { name: city, value: 1 });
+  });
+  return [...totals.values()];
+}
 function implantationMeasure(rows: Row[]) {
   return distinctCount(rows, implantationMatricula);
 }
@@ -4763,8 +4776,33 @@ function DailyGoalMatrix({ chart }: { chart: DailyMatrixInput }) {
       <div className="rounded-lg border border-sky-200 bg-sky-50/60 px-3 py-2 text-xs leading-relaxed text-slate-700">
         {summary ? (
           <>
+            {chart.frontMonthGoals &&
+            (chart.frontMonthGoals.services !== null ||
+              chart.frontMonthGoals.vcg !== null) ? (
+              <p data-goal-split-line>
+                Meta de {chart.goalMonthLabel}:{" "}
+                <b style={{ color: MATRIX_PALETTE.services.ink }}>
+                  {chart.servicesLabel}{" "}
+                  {chart.frontMonthGoals.services !== null
+                    ? brNumber(chart.frontMonthGoals.services)
+                    : "sem meta"}
+                </b>{" "}
+                ·{" "}
+                <b style={{ color: MATRIX_PALETTE.vcg.ink }}>
+                  {chart.vcgLabel}{" "}
+                  {chart.frontMonthGoals.vcg !== null
+                    ? brNumber(chart.frontMonthGoals.vcg)
+                    : "sem meta"}
+                </b>{" "}
+                · <b className="text-[#0B3B66]">Total {brNumber(summary.monthGoal)}</b>.
+              </p>
+            ) : null}
             <p>
-              Meta de {chart.goalMonthLabel}:{" "}
+              {chart.frontMonthGoals &&
+              (chart.frontMonthGoals.services !== null ||
+                chart.frontMonthGoals.vcg !== null)
+                ? "Total"
+                : `Meta de ${chart.goalMonthLabel}:`}{" "}
               <b className="text-[#0B3B66]">{brNumber(summary.monthGoal)}</b> ÷{" "}
               <b className="text-[#0B3B66]">
                 {brNumber(summary.businessDays)} dias úteis
@@ -7691,6 +7729,19 @@ export default function DashboardClient() {
         })),
       },
       otherChannels: otherSales,
+      // O "+" por cidade de cada número, menos o da Base Faturável (pedido do usuário,
+      // 14/10/2026: "Faturável não precisa pois sabemos que são todas de Rio Bonito"). As
+      // cidades do total são as mesmas do ranking de vendas por cidade, sem o corte do top 10.
+      cities: {
+        total: cityCountsOf(countedSalesRecords.map((record) => record.city)),
+        commercial: cityCountsOf(commercialSalesRecords.map((record) => record.city)),
+        otherChannels: cityCountsOf(
+          otherRows.map(
+            (row) =>
+              interiorCityLabel(val(row, "LOCALIDADE")) || "Cidade não informada",
+          ),
+        ),
+      },
     });
     const vcgFaturableRecordsWithReason = vcgFaturableRecords.map((record) => {
       const implantation = backlogTrails.get(record.connection);
@@ -9346,6 +9397,13 @@ export default function DashboardClient() {
           "TOTAL DE VENDAS = Venda comercial + Base Faturável (Faturadas + Social + Backlog, e as etapas somam o Backlog); Outros Canais fica fora",
       },
       {
+        indicator: "Árvore das vendas: cidades somam o total",
+        displayed: salesTotal,
+        recalculated: salesTree.cities.reduce((sum, city) => sum + city.value, 0),
+        criterion:
+          "As cidades do TOTAL DE VENDAS (Venda comercial + Base Faturável) somam o número do nó; a Base Faturável não abre por cidade",
+      },
+      {
         indicator: "Árvore dos termos",
         displayed: appliedTotal,
         recalculated: termTree.branches.reduce(
@@ -9388,20 +9446,26 @@ export default function DashboardClient() {
     };
     // Meta diária = meta do mês ÷ dias úteis do mês (segunda a sexta), uma
     // para cada frente.
-    const frontGoals = (indicator: GoalIndicator, servicesFront: GoalFront) =>
-      frontDailyGoals(
-        {
-          services: goalValue(
-            goalEntries,
-            goalReferenceMonth,
-            indicator,
-            servicesFront,
-          ),
-          vcg: goalValue(goalEntries, goalReferenceMonth, indicator, "VCG"),
-          total: goalReferenceTotals[indicator],
-        },
+    // A meta do mês de cada frente e o total, do mesmo Metas.xlsx (pedido do usuário,
+    // 14/10/2026: "Separe as metas. Exemplo: Implantação: Serviços = 215 VCG = 270 Total
+    // Meta: 485"): é o que as telas mostram separado, e a base da meta diária.
+    const goalFronts = (indicator: GoalIndicator, servicesFront: GoalFront) => ({
+      services: goalValue(
+        goalEntries,
         goalReferenceMonth,
-      );
+        indicator,
+        servicesFront,
+      ),
+      vcg: goalValue(goalEntries, goalReferenceMonth, indicator, "VCG"),
+      total: goalReferenceTotals[indicator],
+    });
+    const goalReferenceFronts = {
+      venda: goalFronts("venda", "Comercial"),
+      implantacao: goalFronts("implantacao", "Serviços"),
+      termos: goalFronts("termos", "Serviços"),
+    };
+    const frontGoals = (indicator: GoalIndicator, servicesFront: GoalFront) =>
+      frontDailyGoals(goalFronts(indicator, servicesFront), goalReferenceMonth);
     const dailyGoals = {
       venda: frontGoals("venda", "Comercial"),
       implantacao: frontGoals("implantacao", "Serviços"),
@@ -9416,6 +9480,7 @@ export default function DashboardClient() {
       days: DailyMatrixInput["days"],
       goals: FrontDailyGoals,
       monthGoal: number | null,
+      frontMonthGoals: { services: number | null; vcg: number | null },
     ): DailyMatrixInput => ({
       servicesLabel,
       vcgLabel,
@@ -9425,6 +9490,7 @@ export default function DashboardClient() {
       goalMonthLabel: monthLabel(goalReferenceMonth),
       businessDays: businessDaysInMonth(goalReferenceMonth),
       monthGoal,
+      frontMonthGoals,
     });
     const dailyCharts = {
       sales: dailyChart(
@@ -9433,6 +9499,7 @@ export default function DashboardClient() {
         salesDailyProduction,
         dailyGoals.venda,
         goalReferenceTotals.venda,
+        goalReferenceFronts.venda,
       ),
       implantation: dailyChart(
         "Serviços",
@@ -9440,6 +9507,7 @@ export default function DashboardClient() {
         implantationDailyProduction,
         dailyGoals.implantacao,
         goalReferenceTotals.implantacao,
+        goalReferenceFronts.implantacao,
       ),
       terms: dailyChart(
         "Serviços",
@@ -9447,6 +9515,7 @@ export default function DashboardClient() {
         termDailyProduction,
         dailyGoals.termos,
         goalReferenceTotals.termos,
+        goalReferenceFronts.termos,
       ),
     };
     const selectedGoalFront =
@@ -9711,6 +9780,7 @@ export default function DashboardClient() {
       goalCards,
       goalReferenceMonth,
       goalReferenceTotals,
+      goalReferenceFronts,
       goalsLoaded,
       lastActivity,
       lastForms,
@@ -9951,6 +10021,21 @@ export default function DashboardClient() {
           sales: model.goalReferenceTotals.venda,
           implantation: model.goalReferenceTotals.implantacao,
           terms: model.goalReferenceTotals.termos,
+        },
+        // A meta de cada frente: só o texto do WhatsApp a mostra (o PDF não a lê).
+        frontGoals: {
+          sales: {
+            services: model.goalReferenceFronts.venda.services,
+            vcg: model.goalReferenceFronts.venda.vcg,
+          },
+          implantation: {
+            services: model.goalReferenceFronts.implantacao.services,
+            vcg: model.goalReferenceFronts.implantacao.vcg,
+          },
+          terms: {
+            services: model.goalReferenceFronts.termos.services,
+            vcg: model.goalReferenceFronts.termos.vcg,
+          },
         },
       },
       // As mesmas matrizes "por dia" das abas: a produção dos dias com
@@ -12612,12 +12697,13 @@ export default function DashboardClient() {
                       </p>
                     </div>
                   </div>
-                  {model.goalReferenceTotals.venda !== null ? (
-                    <Badge className="shrink-0 bg-white text-[#0B3B66] ring-1 ring-sky-200 hover:bg-white">
-                      Meta de Venda ({monthLabel(model.goalReferenceMonth)}):{" "}
-                      {brNumber(model.goalReferenceTotals.venda)}
-                    </Badge>
-                  ) : null}
+                  <GoalSplitBadge
+                    name="Venda"
+                    monthText={monthLabel(model.goalReferenceMonth)}
+                    goals={model.goalReferenceFronts.venda}
+                    labels={["Comercial", "VCG"]}
+                    tone="sky"
+                  />
                 </div>
               <div
                 className="min-w-0 rounded-2xl border border-sky-200 bg-white p-4 shadow-sm"
@@ -12631,8 +12717,8 @@ export default function DashboardClient() {
                 <SalesTreeView tree={model.salesTree} />
                 {model.salesTree.consistent ? null : (
                   <p className="mt-3 text-xs font-medium text-red-700">
-                    Atenção: as partes não fecham com o total de vendas. Avise quem
-                    mantém o painel.
+                    Atenção: as partes ou as cidades não fecham com o total de vendas.
+                    Avise quem mantém o painel.
                   </p>
                 )}
                 <div
@@ -12745,12 +12831,13 @@ export default function DashboardClient() {
                       </p>
                     </div>
                   </div>
-                  {model.goalReferenceTotals.implantacao !== null ? (
-                    <Badge className="shrink-0 bg-white text-emerald-800 ring-1 ring-emerald-200 hover:bg-white">
-                      Meta de Implantação ({monthLabel(model.goalReferenceMonth)}):{" "}
-                      {brNumber(model.goalReferenceTotals.implantacao)}
-                    </Badge>
-                  ) : null}
+                  <GoalSplitBadge
+                    name="Implantação"
+                    monthText={monthLabel(model.goalReferenceMonth)}
+                    goals={model.goalReferenceFronts.implantacao}
+                    labels={["Serviços", "VCG"]}
+                    tone="emerald"
+                  />
                 </div>
               <div className="dashboard-kpi-grid-quad grid gap-3">
                 <div
@@ -12930,35 +13017,42 @@ export default function DashboardClient() {
                   title="Situação das implantações finalizadas"
                   subtitle={`Implantações finalizadas em ${periodLabel} · cruzamento pela matrícula e pela frente. A árvore no topo da aba traz a contagem em Serviços e VCG — aqui entra só o faturamento de cada frente: neste mês e em meses anteriores, com o valor.`}
                 >
-                  <div className="min-w-0 rounded-2xl border border-sky-200 bg-gradient-to-br from-[#EAF2F8] to-white p-4 shadow-sm">
+                  {/* O destaque é o faturamento TOTAL do período (pedido do usuário, 14/10/2026:
+                      "o faturamento total deve estar em destaque"): o valor, a quantidade de
+                      lançamentos e, embaixo e menor, o valor da coorte. O valor da coorte conta só
+                      as implantações realizadas no período; o total inclui a cobrança de
+                      implantações anteriores que saiu agora — dois números diferentes que a mesma
+                      pessoa precisa, lado a lado em vez de em abas distintas. */}
+                  <div
+                    className="min-w-0 rounded-2xl border border-sky-200 bg-gradient-to-br from-[#EAF2F8] to-white p-4 shadow-sm"
+                    data-billed-highlight
+                  >
                     <div className="flex flex-wrap items-baseline justify-between gap-2">
                       <p className="text-xs font-bold uppercase text-[#2F75B5]">
-                        {month === "all"
-                          ? "Faturamento das realizadas"
-                          : "Faturamento deste mês"}
+                        Implantações Faturadas no Mês
                       </p>
                       <p className="text-[11px] text-slate-500">
-                        Implantações realizadas no período selecionado
-                      </p>
-                    </div>
-                    <p className="mt-2 break-words text-2xl leading-tight font-bold text-[#0B3B66] tabular-nums sm:text-3xl">
-                      {brCurrency(model.realizedBilledValue)}
-                    </p>
-                    {/* O valor acima é a coorte: só as implantações realizadas
-                        no período. O caixa do mês inclui a cobrança de
-                        implantações anteriores que saiu agora — dois números
-                        diferentes que a mesma pessoa precisa, lado a lado em
-                        vez de em abas distintas. */}
-                    <div className="mt-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-t border-sky-200 pt-3">
-                      <p className="text-xs text-slate-600">
                         Total faturado no período, incluindo implantações de
                         outros meses
                       </p>
-                      <p className="text-lg font-bold text-[#0B3B66] tabular-nums">
-                        {brCurrency(model.billedValue)}
-                        <span className="ml-2 text-xs font-normal text-slate-500">
-                          {brNumber(model.billed)} lançamentos
+                    </div>
+                    <p className="mt-2 break-words text-3xl leading-tight font-bold text-[#0B3B66] tabular-nums sm:text-4xl">
+                      {brCurrency(model.billedValue)}
+                    </p>
+                    <p className="mt-0.5 text-sm font-semibold text-slate-600 tabular-nums">
+                      {brNumber(model.billed)} lançamentos
+                    </p>
+                    <div className="mt-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-t border-sky-200 pt-3">
+                      <p className="text-xs text-slate-600">
+                        {month === "all"
+                          ? "Faturamento das realizadas"
+                          : "Faturamento deste mês"}
+                        <span className="ml-1 text-[11px] text-slate-500">
+                          · implantações realizadas no período selecionado
                         </span>
+                      </p>
+                      <p className="text-lg font-bold text-[#0B3B66] tabular-nums">
+                        {brCurrency(model.realizedBilledValue)}
                       </p>
                     </div>
                   </div>
@@ -13579,154 +13673,6 @@ export default function DashboardClient() {
                   </div>
                 </Panel>
               ) : null}
-              {model.vcgCadastralTotal ? (
-                <Panel
-                  step="O que o time já converteu"
-                  title="Verificação cadastral do VCG"
-                  subtitle={`${brNumber(model.vcgCadastralTotal)} matrículas tocadas pelo VCG e localizadas na base comercial · retrato de hoje`}
-                >
-                  <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-                    <div className="min-w-0 rounded-2xl border border-emerald-200 bg-gradient-to-br from-emerald-50/80 to-white p-4 shadow-sm">
-                      <p className="text-xs font-bold uppercase tracking-[0.04em] text-emerald-800">
-                        Cadastro feito
-                      </p>
-                      <p className="mt-2 text-3xl font-bold tabular-nums text-emerald-700">
-                        {brNumber(model.vcgCadastralDone)}
-                      </p>
-                      <p className="mt-1 text-xs text-slate-600">
-                        {model.vcgCadastralTotal
-                          ? `${((model.vcgCadastralDone / model.vcgCadastralTotal) * 100).toFixed(0)}% das tocadas`
-                          : ""}
-                      </p>
-                      {model.vcgCadastralProven ? (
-                        <p className="mt-2 border-t border-emerald-200/70 pt-2 text-xs leading-relaxed text-emerald-800">
-                          <strong>
-                            {brNumber(model.vcgCadastralProven)} com prova
-                          </strong>{" "}
-                          — o Field registrou nome genérico na visita e hoje
-                          têm nome de verdade
-                        </p>
-                      ) : null}
-                    </div>
-                    <div className="min-w-0 rounded-2xl border border-sky-200 bg-gradient-to-br from-sky-50/80 to-white p-4 shadow-sm">
-                      <p className="text-xs font-bold uppercase tracking-[0.04em] text-[#0B3B66]">
-                        Titularidade trocada
-                      </p>
-                      <p className="mt-2 text-3xl font-bold tabular-nums text-[#0B3B66]">
-                        {brNumber(model.vcgCadastralOwnerChange)}
-                      </p>
-                      <p className="mt-1 text-xs text-slate-600">
-                        já tinham nome · só atualizadas
-                      </p>
-                    </div>
-                    <div className="min-w-0 rounded-2xl border border-amber-200 bg-gradient-to-br from-amber-50/80 to-white p-4 shadow-sm">
-                      <p className="text-xs font-bold uppercase tracking-[0.04em] text-amber-800">
-                        Cadastro pendente
-                      </p>
-                      <p className="mt-2 text-3xl font-bold tabular-nums text-amber-700">
-                        {brNumber(model.vcgCadastralPending)}
-                      </p>
-                      <p className="mt-1 text-xs text-slate-600">
-                        ainda com nome genérico
-                      </p>
-                    </div>
-                    <div className="min-w-0 rounded-2xl border border-slate-200 bg-gradient-to-br from-slate-50 to-white p-4 shadow-sm">
-                      <p className="text-xs font-bold uppercase tracking-[0.04em] text-slate-600">
-                        A cidade, para comparar
-                      </p>
-                      <p className="mt-2 text-3xl font-bold tabular-nums text-slate-700">
-                        {model.consultaClienteTotal
-                          ? `${((model.consultaClienteWithoutRegistration / model.consultaClienteTotal) * 100).toFixed(0)}%`
-                          : "—"}
-                      </p>
-                      <p className="mt-1 text-xs text-slate-600">
-                        das {brNumber(model.consultaClienteTotal)} matrículas da
-                        base estão sem cadastro
-                      </p>
-                    </div>
-                  </div>
-                  <p className="mt-3 rounded-2xl border border-slate-200 bg-slate-50/70 p-3 text-xs leading-relaxed text-slate-600">
-                    A equipe só visita matrícula que precisa de cadastro, então
-                    o toque do VCG serve de marcador: se a matrícula que ele
-                    tocou hoje tem nome de cliente de verdade, o cadastro foi
-                    feito. A troca de titularidade fica à parte: não se troca o
-                    titular de um lote não cadastrado, então essas já tinham
-                    nome e foram apenas atualizadas — contá-las como cadastro
-                    novo inflaria a conversão. É a diferença entre “cadastro
-                    feito” e a régua da cidade que mostra o efeito do trabalho.{" "}
-                    Onde o Field registrou o nome na hora da visita, a
-                    comparação deixa de ser inferência:{" "}
-                    <strong>
-                      nome genérico na O.S. e nome de verdade hoje é conversão
-                      comprovada
-                    </strong>
-                    . Para o resto vale o retrato de hoje — a matrícula pode já
-                    ter nascido cadastrada. Guardar um Consulta Cliente por mês
-                    na pasta daria a data de cada conversão, inclusive das que
-                    o Field não registrou.
-                  </p>
-                  {model.vcgCadastralByTeam.length > 1 ? (
-                    <div className="mt-4 overflow-x-auto">
-                      <table className="w-full min-w-[420px] text-sm">
-                        <thead>
-                          <tr className="border-b border-slate-200 text-left text-xs uppercase tracking-[0.04em] text-slate-500">
-                            <th className="py-2 pr-3 font-bold">Equipe</th>
-                            <th className="py-2 pr-3 text-right font-bold">
-                              Tocadas
-                            </th>
-                            <th className="py-2 pr-3 text-right font-bold">
-                              Com cadastro
-                            </th>
-                            <th className="py-2 text-right font-bold">%</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {model.vcgCadastralByTeam.map((item) => (
-                            <tr
-                              key={item.team}
-                              className="border-b border-slate-100 last:border-0"
-                            >
-                              <td className="py-2 pr-3 font-medium text-slate-700">
-                                {item.team}
-                              </td>
-                              <td className="py-2 pr-3 text-right tabular-nums text-slate-600">
-                                {brNumber(item.total)}
-                              </td>
-                              <td className="py-2 pr-3 text-right font-bold tabular-nums text-emerald-700">
-                                {brNumber(item.done)}
-                              </td>
-                              <td className="py-2 text-right tabular-nums text-slate-600">
-                                {((item.done / item.total) * 100).toFixed(0)}%
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  ) : null}
-                  {model.vcgCadastralPending ? (
-                    <div className="mt-4" data-no-print>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        className="border-amber-200 bg-amber-50 text-amber-900 hover:bg-amber-100"
-                        onClick={() => void exportCadastralPendingExcel()}
-                        disabled={exportingExcel}
-                        aria-label="Baixar Excel das matrículas com cadastro pendente"
-                      >
-                        {exportingExcel ? (
-                          <RefreshCw className="animate-spin" />
-                        ) : (
-                          <FileSpreadsheet />
-                        )}
-                        {exportingExcel
-                          ? "Gerando Excel..."
-                          : "Baixar as pendentes"}
-                      </Button>
-                    </div>
-                  ) : null}
-                </Panel>
-              ) : null}
               </section>
 
               <aside
@@ -13790,12 +13736,13 @@ export default function DashboardClient() {
                       demais arquivos da pasta
                     </p>
                   </div>
-                  {model.goalReferenceTotals.termos !== null ? (
-                    <Badge className="shrink-0 bg-white text-[#0B3B66] ring-1 ring-sky-200 hover:bg-white">
-                      Meta de Termos ({monthLabel(model.goalReferenceMonth)}):{" "}
-                      {brNumber(model.goalReferenceTotals.termos)}
-                    </Badge>
-                  ) : null}
+                  <GoalSplitBadge
+                    name="Termos"
+                    monthText={monthLabel(model.goalReferenceMonth)}
+                    goals={model.goalReferenceFronts.termos}
+                    labels={["Serviços", "VCG"]}
+                    tone="sky"
+                  />
                 </div>
                 <div
                   className="min-w-0 rounded-2xl border border-sky-200 bg-white p-4 shadow-sm"
@@ -14888,6 +14835,154 @@ export default function DashboardClient() {
                   )}
                 </Panel>
               </div>
+              {model.vcgCadastralTotal ? (
+                <Panel
+                  step="O que o time já converteu"
+                  title="Verificação cadastral do VCG"
+                  subtitle={`${brNumber(model.vcgCadastralTotal)} matrículas tocadas pelo VCG e localizadas na base comercial · retrato de hoje`}
+                >
+                  <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+                    <div className="min-w-0 rounded-2xl border border-emerald-200 bg-gradient-to-br from-emerald-50/80 to-white p-4 shadow-sm">
+                      <p className="text-xs font-bold uppercase tracking-[0.04em] text-emerald-800">
+                        Cadastro feito
+                      </p>
+                      <p className="mt-2 text-3xl font-bold tabular-nums text-emerald-700">
+                        {brNumber(model.vcgCadastralDone)}
+                      </p>
+                      <p className="mt-1 text-xs text-slate-600">
+                        {model.vcgCadastralTotal
+                          ? `${((model.vcgCadastralDone / model.vcgCadastralTotal) * 100).toFixed(0)}% das tocadas`
+                          : ""}
+                      </p>
+                      {model.vcgCadastralProven ? (
+                        <p className="mt-2 border-t border-emerald-200/70 pt-2 text-xs leading-relaxed text-emerald-800">
+                          <strong>
+                            {brNumber(model.vcgCadastralProven)} com prova
+                          </strong>{" "}
+                          — o Field registrou nome genérico na visita e hoje
+                          têm nome de verdade
+                        </p>
+                      ) : null}
+                    </div>
+                    <div className="min-w-0 rounded-2xl border border-sky-200 bg-gradient-to-br from-sky-50/80 to-white p-4 shadow-sm">
+                      <p className="text-xs font-bold uppercase tracking-[0.04em] text-[#0B3B66]">
+                        Titularidade trocada
+                      </p>
+                      <p className="mt-2 text-3xl font-bold tabular-nums text-[#0B3B66]">
+                        {brNumber(model.vcgCadastralOwnerChange)}
+                      </p>
+                      <p className="mt-1 text-xs text-slate-600">
+                        já tinham nome · só atualizadas
+                      </p>
+                    </div>
+                    <div className="min-w-0 rounded-2xl border border-amber-200 bg-gradient-to-br from-amber-50/80 to-white p-4 shadow-sm">
+                      <p className="text-xs font-bold uppercase tracking-[0.04em] text-amber-800">
+                        Cadastro pendente
+                      </p>
+                      <p className="mt-2 text-3xl font-bold tabular-nums text-amber-700">
+                        {brNumber(model.vcgCadastralPending)}
+                      </p>
+                      <p className="mt-1 text-xs text-slate-600">
+                        ainda com nome genérico
+                      </p>
+                    </div>
+                    <div className="min-w-0 rounded-2xl border border-slate-200 bg-gradient-to-br from-slate-50 to-white p-4 shadow-sm">
+                      <p className="text-xs font-bold uppercase tracking-[0.04em] text-slate-600">
+                        A cidade, para comparar
+                      </p>
+                      <p className="mt-2 text-3xl font-bold tabular-nums text-slate-700">
+                        {model.consultaClienteTotal
+                          ? `${((model.consultaClienteWithoutRegistration / model.consultaClienteTotal) * 100).toFixed(0)}%`
+                          : "—"}
+                      </p>
+                      <p className="mt-1 text-xs text-slate-600">
+                        das {brNumber(model.consultaClienteTotal)} matrículas da
+                        base estão sem cadastro
+                      </p>
+                    </div>
+                  </div>
+                  <p className="mt-3 rounded-2xl border border-slate-200 bg-slate-50/70 p-3 text-xs leading-relaxed text-slate-600">
+                    A equipe só visita matrícula que precisa de cadastro, então
+                    o toque do VCG serve de marcador: se a matrícula que ele
+                    tocou hoje tem nome de cliente de verdade, o cadastro foi
+                    feito. A troca de titularidade fica à parte: não se troca o
+                    titular de um lote não cadastrado, então essas já tinham
+                    nome e foram apenas atualizadas — contá-las como cadastro
+                    novo inflaria a conversão. É a diferença entre “cadastro
+                    feito” e a régua da cidade que mostra o efeito do trabalho.{" "}
+                    Onde o Field registrou o nome na hora da visita, a
+                    comparação deixa de ser inferência:{" "}
+                    <strong>
+                      nome genérico na O.S. e nome de verdade hoje é conversão
+                      comprovada
+                    </strong>
+                    . Para o resto vale o retrato de hoje — a matrícula pode já
+                    ter nascido cadastrada. Guardar um Consulta Cliente por mês
+                    na pasta daria a data de cada conversão, inclusive das que
+                    o Field não registrou.
+                  </p>
+                  {model.vcgCadastralByTeam.length > 1 ? (
+                    <div className="mt-4 overflow-x-auto">
+                      <table className="w-full min-w-[420px] text-sm">
+                        <thead>
+                          <tr className="border-b border-slate-200 text-left text-xs uppercase tracking-[0.04em] text-slate-500">
+                            <th className="py-2 pr-3 font-bold">Equipe</th>
+                            <th className="py-2 pr-3 text-right font-bold">
+                              Tocadas
+                            </th>
+                            <th className="py-2 pr-3 text-right font-bold">
+                              Com cadastro
+                            </th>
+                            <th className="py-2 text-right font-bold">%</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {model.vcgCadastralByTeam.map((item) => (
+                            <tr
+                              key={item.team}
+                              className="border-b border-slate-100 last:border-0"
+                            >
+                              <td className="py-2 pr-3 font-medium text-slate-700">
+                                {item.team}
+                              </td>
+                              <td className="py-2 pr-3 text-right tabular-nums text-slate-600">
+                                {brNumber(item.total)}
+                              </td>
+                              <td className="py-2 pr-3 text-right font-bold tabular-nums text-emerald-700">
+                                {brNumber(item.done)}
+                              </td>
+                              <td className="py-2 text-right tabular-nums text-slate-600">
+                                {((item.done / item.total) * 100).toFixed(0)}%
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  ) : null}
+                  {model.vcgCadastralPending ? (
+                    <div className="mt-4" data-no-print>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="border-amber-200 bg-amber-50 text-amber-900 hover:bg-amber-100"
+                        onClick={() => void exportCadastralPendingExcel()}
+                        disabled={exportingExcel}
+                        aria-label="Baixar Excel das matrículas com cadastro pendente"
+                      >
+                        {exportingExcel ? (
+                          <RefreshCw className="animate-spin" />
+                        ) : (
+                          <FileSpreadsheet />
+                        )}
+                        {exportingExcel
+                          ? "Gerando Excel..."
+                          : "Baixar as pendentes"}
+                      </Button>
+                    </div>
+                  ) : null}
+                </Panel>
+              ) : null}
               <Panel
                 title="Desempenho e efetividade por equipe"
                 subtitle="O.S. percorridas, Exec, Exoc, resultados e efetividade"

@@ -37,7 +37,7 @@ export type TreeViewModel = {
 
 // O que muda de uma árvore para outra na tela. `idPrefix` evita ids repetidos
 // quando duas árvores estão na mesma página (o "+" aponta para a lista pelo id).
-const TreeScope = createContext({
+export const TreeScope = createContext({
   idPrefix: "",
   noCitiesText: "Nenhuma implantação por cidade.",
 });
@@ -83,7 +83,7 @@ export function Link({ className = "" }: { className?: string }) {
 }
 
 // O "+" ao lado de um número: abre (e fecha) a contagem daquele nó por cidade.
-function CityToggle({
+export function CityToggle({
   id,
   name,
   isOpen,
@@ -116,7 +116,7 @@ function CityToggle({
 }
 
 // A contagem de um nó em cada cidade, da maior para a menor.
-function CityList({
+export function CityList({
   id,
   cities,
   columns = false,

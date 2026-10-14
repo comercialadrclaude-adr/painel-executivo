@@ -47,17 +47,19 @@ test("shows a goal badge in the corner of the Vendas, Implantação and Termos t
     "utf8",
   );
 
+  // O selo separa a meta por frente e mostra o total (pedido do usuário, 14/10/2026); a
+  // troca de "Meta de X: total" por Serviços + VCG + Total está em tests/metas-separadas.test.mjs.
   assert.match(
     dashboard,
-    /model\.goalReferenceTotals\.venda !== null[\s\S]{0,200}Meta de Venda \(\{monthLabel\(model\.goalReferenceMonth\)\}\):/,
+    /<GoalSplitBadge\s+name="Venda"\s+monthText=\{monthLabel\(model\.goalReferenceMonth\)\}\s+goals=\{model\.goalReferenceFronts\.venda\}/,
   );
   assert.match(
     dashboard,
-    /model\.goalReferenceTotals\.implantacao !== null[\s\S]{0,200}Meta de Implantação \(\{monthLabel\(model\.goalReferenceMonth\)\}\):/,
+    /<GoalSplitBadge\s+name="Implantação"\s+monthText=\{monthLabel\(model\.goalReferenceMonth\)\}\s+goals=\{model\.goalReferenceFronts\.implantacao\}/,
   );
   assert.match(
     dashboard,
-    /model\.goalReferenceTotals\.termos !== null[\s\S]{0,200}Meta de Termos \(\{monthLabel\(model\.goalReferenceMonth\)\}\):/,
+    /<GoalSplitBadge\s+name="Termos"\s+monthText=\{monthLabel\(model\.goalReferenceMonth\)\}\s+goals=\{model\.goalReferenceFronts\.termos\}/,
   );
 
   // O modelo calcula essas metas totais a partir do Metas.xlsx (via

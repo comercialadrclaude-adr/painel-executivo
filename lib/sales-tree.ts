@@ -10,8 +10,16 @@
 //   Faturadas + Social + Backlog = Base Faturável
 //   as etapas somam o Backlog
 // (a aba Conferências confere os mesmos números do lado do painel).
+//
+// Cada número, menos o da Base Faturável, tem um "+" que abre a contagem por cidade (pedido do
+// usuário, 14/10/2026: "Faturável não precisa pois sabemos que são todas de Rio Bonito"). As
+// cidades do Total são as do Comercial mais as das faturáveis, e a soma das cidades de cada nó
+// tem de dar o número dele.
 
 export type SalesTreeStage = { key: string; label: string; value: number };
+
+// A contagem de um nó numa cidade; só entram as cidades com número maior que zero.
+export type SalesTreeCity = { name: string; value: number };
 
 export type SalesTreeInput = {
   // Total de vendas: Comercial + Base Faturável (Outros Canais fica de fora).
@@ -27,6 +35,13 @@ export type SalesTreeInput = {
   };
   // Venda Outros Canais: à parte, não entra no total.
   otherChannels: number;
+  // As cidades de cada número que abre por cidade (a Base Faturável não abre). Sem ela, os nós
+  // só não abrem por cidade.
+  cities?: {
+    total: SalesTreeCity[];
+    commercial: SalesTreeCity[];
+    otherChannels: SalesTreeCity[];
+  };
 };
 
 export type SalesTreeLeaf = {
@@ -41,23 +56,33 @@ export type SalesTreeLeaf = {
 export type SalesTree = {
   label: string;
   total: number;
-  commercial: { label: string; value: number };
+  // As cidades do total, da maior para a menor (vazio quando o modelo não as recebeu).
+  cities: SalesTreeCity[];
+  commercial: { label: string; value: number; cities: SalesTreeCity[] };
   faturable: {
     label: string;
     value: number;
     leaves: SalesTreeLeaf[];
   };
-  otherChannels: { label: string; value: number };
+  otherChannels: { label: string; value: number; cities: SalesTreeCity[] };
   // Cada soma fechou com o número de cima.
   checks: {
     frontsAddUpToTotal: boolean;
     boxesAddUpToFaturable: boolean;
     stagesAddUpToBacklog: boolean;
+    // As cidades de cada nó somam o número dele (verdadeiro quando não há cidades).
+    citiesAddUp: boolean;
   };
   consistent: boolean;
 };
 
 const sum = (values: number[]) => values.reduce((total, value) => total + value, 0);
+
+// Maior primeiro, empate pelo nome; zero fica de fora.
+const orderedCities = (cities: SalesTreeCity[] = []) =>
+  cities
+    .filter((city) => city.value > 0)
+    .sort((a, b) => b.value - a.value || a.name.localeCompare(b.name, "pt-BR"));
 
 export function buildSalesTree(input: SalesTreeInput): SalesTree {
   const { faturable } = input;
@@ -72,17 +97,32 @@ export function buildSalesTree(input: SalesTreeInput): SalesTree {
       stages: faturable.stages,
     },
   ];
+  const cities = {
+    total: orderedCities(input.cities?.total),
+    commercial: orderedCities(input.cities?.commercial),
+    otherChannels: orderedCities(input.cities?.otherChannels),
+  };
   const checks = {
     frontsAddUpToTotal: input.commercial + faturable.total === input.total,
     boxesAddUpToFaturable: sum(leaves.map((leaf) => leaf.value)) === faturable.total,
     stagesAddUpToBacklog: sum(faturable.stages.map((stage) => stage.value)) === faturable.backlog,
+    citiesAddUp:
+      !input.cities ||
+      (sum(cities.total.map((city) => city.value)) === input.total &&
+        sum(cities.commercial.map((city) => city.value)) === input.commercial &&
+        sum(cities.otherChannels.map((city) => city.value)) === input.otherChannels),
   };
   return {
     label: "TOTAL DE VENDAS",
     total: input.total,
-    commercial: { label: "Venda comercial", value: input.commercial },
+    cities: cities.total,
+    commercial: { label: "Venda comercial", value: input.commercial, cities: cities.commercial },
     faturable: { label: "Base Faturável", value: faturable.total, leaves },
-    otherChannels: { label: "Venda Outros Canais", value: input.otherChannels },
+    otherChannels: {
+      label: "Venda Outros Canais",
+      value: input.otherChannels,
+      cities: cities.otherChannels,
+    },
     checks,
     consistent: Object.values(checks).every(Boolean),
   };

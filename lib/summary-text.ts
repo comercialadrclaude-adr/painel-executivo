@@ -14,7 +14,7 @@
 // situação de cada frente) fica no painel e no Excel, para o analista.
 
 import { currency, missingToGoal, number, percent } from "./summary-format";
-import type { SummaryFrontSplit, SummaryReportData } from "./summary-report";
+import type { SummaryFrontGoals, SummaryFrontSplit, SummaryReportData } from "./summary-report";
 
 const line = (label: string, value: string) => `*${label}:* ${value}`;
 const title = (name: string) => `*${name.toUpperCase()}*`;
@@ -24,6 +24,21 @@ const subtitle = (name: string) => `_${name}_`;
 // colapsados para um nome nunca quebrar o texto em duas linhas.
 const clean = (value: unknown) => String(value ?? "").replace(/\s+/g, " ").trim();
 
+// A linha da meta. Com a meta de cada frente (Metas.xlsx) ela as separa e fecha com o total
+// (pedido do usuário, 14/10/2026: "Serviços = 215 VCG = 270 Total Meta: 485"); sem meta por
+// frente, ou quando a planilha só traz o total, é só o total, como era. A frente sem meta não entra.
+function goalLine(
+  labels: [string, string],
+  total: string,
+  fronts?: SummaryFrontGoals,
+) {
+  const parts = [
+    fronts?.services != null ? `${labels[0]} ${number(fronts.services)}` : null,
+    fronts?.vcg != null ? `${labels[1]} ${number(fronts.vcg)}` : null,
+  ].filter((part): part is string => part !== null);
+  return line("Meta", parts.length ? `${parts.join(" · ")} · Total ${total}` : total);
+}
+
 // O quadro Resultado: realizado por frente, total, meta e o que falta realizar.
 // `other` é um número que NÃO entra no total (vendas de outros canais) e só
 // aparece quando existe.
@@ -31,6 +46,7 @@ function resultLines(
   labels: [string, string],
   split: SummaryFrontSplit,
   goal: number | null,
+  frontGoals: SummaryFrontGoals | undefined,
   other?: { label: string; value: number },
 ) {
   const missing = missingToGoal(split.total, goal);
@@ -38,7 +54,7 @@ function resultLines(
     line(labels[0], number(split.services)),
     line(labels[1], number(split.vcg)),
     line("Total", number(split.total)),
-    line("Meta", missing.goal),
+    goalLine(labels, missing.goal, frontGoals),
     // Sem meta no Metas.xlsx não há o que realizar.
     ...(goal === null || goal <= 0
       ? []
@@ -58,10 +74,16 @@ function salesBlock(data: SummaryReportData) {
   const { production } = data;
   return [
     title("Vendas"),
-    ...resultLines(["Comercial", "Faturável (VCG)"], production.sales, production.goals.sales, {
-      label: "Outros canais",
-      value: production.otherChannelSales,
-    }),
+    ...resultLines(
+      ["Comercial", "Faturável (VCG)"],
+      production.sales,
+      production.goals.sales,
+      production.frontGoals?.sales,
+      {
+        label: "Outros canais",
+        value: production.otherChannelSales,
+      },
+    ),
   ];
 }
 
@@ -78,7 +100,12 @@ function implantationBlock(data: SummaryReportData) {
   } · ${number(sum("withoutRegistration"))} sem cadastro`;
   return [
     title("Implantações"),
-    ...resultLines(["Serviços", "VCG"], production.implantation, production.goals.implantation),
+    ...resultLines(
+      ["Serviços", "VCG"],
+      production.implantation,
+      production.goals.implantation,
+      production.frontGoals?.implantation,
+    ),
     // O faturamento é o valor TOTAL faturado, o mesmo cartão do PDF.
     line("Valor total faturado", currency(billing.implantationValue)),
     ...(fronts.length ? [line("Situação das implantações", situation)] : []),
@@ -89,7 +116,12 @@ function termsBlock(data: SummaryReportData) {
   const { production, billing } = data;
   return [
     title("Termos"),
-    ...resultLines(["Serviços", "VCG"], production.terms, production.goals.terms),
+    ...resultLines(
+      ["Serviços", "VCG"],
+      production.terms,
+      production.goals.terms,
+      production.frontGoals?.terms,
+    ),
     line("Valor total faturado", currency(billing.termsValue)),
   ];
 }

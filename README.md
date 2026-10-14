@@ -320,6 +320,12 @@ Conferências tem a linha "Árvore das vendas"). Os detalhes da Base Faturável 
 e as Faturadas, Venda × Tratativa cadastral e "Por que o Backlog ainda não faturou") seguem logo
 abaixo da árvore. O card Base Faturável da aba Cadastro - VCG continua card.
 
+Cada número da árvore, **menos o da Base Faturável** (e o das caixinhas dela), tem um "+" que abre a
+contagem por cidade (pedido do usuário, 14/10/2026: "Faturável não precisa pois sabemos que são
+todas de Rio Bonito"): o Total de vendas, a Venda comercial e a Venda Outros Canais. As cidades do
+Total são as do ranking de vendas por cidade (sem o corte do top 10), e a soma das cidades de cada
+nó dá o número dele (a aba Conferências confere).
+
 A árvore das vendas **da época de 05/10/2026** (a dos faturáveis, que cruzava a venda com a
 implantação) continua retirada, a pedido do usuário, até ser estruturada da forma correta. O
 motivo: a venda do Comercial sai com matrícula provisória (926…) e a implantação com a
@@ -695,6 +701,16 @@ faz o faturável passar a ter duas cidades — e a dedução automática de cida
     úteis (a regra é segunda a sexta).
   - Com "Todos os meses", há uma faixa por mês; a meta só aparece no mês de
     referência da meta.
+  - **Metas separadas por frente** (pedido do usuário, 14/10/2026: "Separe as metas. Exemplo:
+    Implantação: Serviços = 215 VCG = 270 Total Meta: 485. Faça em todos os lugares que aparecem as
+    metas."). Nas telas e no texto do WhatsApp, onde só aparecia a meta total passa a aparecer a meta
+    de cada frente e o total, do mesmo Metas.xlsx: o selo de cada aba ("Meta de Implantação
+    (out/26): Serviços 215 · VCG 270 · Total 485"; em Vendas as frentes são Comercial e VCG), o
+    cabeçalho das três matrizes por dia ("Meta de out/26: Serviços 215 · VCG 270 · Total 485." e
+    depois a divisão pelos dias úteis) e a linha "Meta" do texto. A frente sem meta na planilha diz
+    "sem meta", a de meta zero mostra 0 e, quando a planilha só traz a meta total do indicador,
+    aparece só o total. O PDF não foi mexido (o usuário não deu aval para mudá-lo): segue só com a
+    meta total.
 - **Termos aplicados por frente de serviço**: abre os termos do card "Termos
   aplicados" pela frente da equipe que os aplicou (Fiscalização, Corte -
   Religa, Pós Corte, Recuperação de Cortados, Serviços - Comerciais, Cobrança,
@@ -711,7 +727,8 @@ faz o faturável passar a ter duas cidades — e a dedução automática de cida
   diretoria** (pedido do usuário, 09/10/2026: "Esse resumo está trazendo muito informação
   desnecessária…"), e **só o texto ficou curto: o PDF voltou à versão anterior** (14/10/2026,
   "Eu não dei o aval para modificar o PDF. Volte para a versão anterior"). Cada serviço traz o
-  Resultado (realizado por frente, Total, Meta e **A Realizar**); Vendas, os **Outros canais**
+  Resultado (realizado por frente, Total, Meta — separada por frente quando o Metas.xlsx traz a meta
+  de cada frente, "Serviços 215 · VCG 270 · Total 485" — e **A Realizar**); Vendas, os **Outros canais**
   (fora do total, só quando existem); Implantações, o **valor total faturado** e a situação do
   total (faturadas, Social e sem cadastro, com as duas %); Termos, o **valor total faturado**; e
   o bloco do VCG, as O.S. percorridas, o resultado e a efetividade. No topo vão os filtros

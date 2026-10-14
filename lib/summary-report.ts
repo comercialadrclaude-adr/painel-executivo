@@ -37,6 +37,9 @@ export type SummaryDailyGoals = DailyMatrixGoals;
 // mesmo modelo da matriz que o painel mostra.
 export type SummaryDailyChart = DailyMatrixInput;
 
+// A meta do mês de cada frente (Metas.xlsx); null na frente sem meta.
+export type SummaryFrontGoals = { services: number | null; vcg: number | null };
+
 export type SummaryReportData = {
   generatedAt: Date;
   filters: string[];
@@ -50,6 +53,13 @@ export type SummaryReportData = {
     otherChannelSales: number;
     // A meta total do mês de cada indicador (Metas.xlsx); null sem meta.
     goals: { sales: number | null; implantation: number | null; terms: number | null };
+    // A meta do mês de cada frente, só para o texto do WhatsApp dizer "Serviços 215 · VCG 270 ·
+    // Total 485" (pedido do usuário, 14/10/2026). O PDF não a lê: ele segue como estava.
+    frontGoals?: {
+      sales: SummaryFrontGoals;
+      implantation: SummaryFrontGoals;
+      terms: SummaryFrontGoals;
+    };
   };
   // A produção por dia das abas Vendas, Implantação e Termos.
   daily: {

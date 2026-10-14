@@ -89,7 +89,14 @@ Antes de alterar qualquer cálculo:
   TERMOS APLICADOS → Serviços e VCG → Faturado, Aguardando no prazo, Aguardando vencido, Sem
   Status, Cancelado e Isento, com "+" por cidade; só reúne as listas dos cards da aba Termos;
   pedido do usuário, 06/10/2026) substituiu os três cards da aba Termos (14/10/2026).
-- Árvore das vendas (14/10/2026, "Transforme esses cartões em árvore"): TOTAL DE VENDAS →
+- Metas separadas (14/10/2026): o selo de meta de cada aba, o cabeçalho das matrizes por dia e o
+  texto do WhatsApp mostram a meta de cada frente e o total ("Serviços 215 · VCG 270 · Total 485"),
+  do Metas.xlsx; o PDF não foi mexido (o usuário não deu aval para mudá-lo).
+- Card do faturamento das implantações: o total faturado no período em destaque (valor e
+  lançamentos) e, embaixo e menor, o valor das realizadas no período (14/10/2026). A "Verificação
+  cadastral do VCG" mudou para a aba Cadastro - VCG (14/10/2026).
+- Árvore das vendas (14/10/2026, "Transforme esses cartões em árvore"; com o "+" por cidade no Total,
+  no Comercial e em Outros Canais, nunca na Base Faturável): TOTAL DE VENDAS →
   Comercial e Base Faturável → Faturadas, Social e Backlog (com as etapas); a Venda Outros
   Canais fica à parte, fora do total; só reúne os números dos cards e os detalhes da Base
   seguem embaixo dela. A árvore dos faturáveis que cruzava a venda com a implantação continua

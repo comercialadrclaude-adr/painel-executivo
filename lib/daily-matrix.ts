@@ -39,6 +39,9 @@ export type DailyMatrixInput = {
   goalMonthLabel: string;
   businessDays: number;
   monthGoal: number | null;
+  // A meta do mês de cada frente (Metas.xlsx), só para a tela dizer "Serviços 215 · VCG 270 ·
+  // Total 485" (pedido do usuário, 14/10/2026). O PDF não a lê.
+  frontMonthGoals?: { services: number | null; vcg: number | null };
 };
 
 export type MatrixColumn = {

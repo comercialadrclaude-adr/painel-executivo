@@ -173,8 +173,9 @@ test("keeps the two columns the lookup depends on, and bumps the parser", () => 
 function arvoreVendas() {
   const inicio = source.indexOf("const salesTree = buildSalesTree({");
   assert.ok(inicio > 0, "a árvore das vendas não foi encontrada");
-  const fim = source.indexOf("otherChannels: otherSales,\n    });", inicio);
-  assert.ok(fim > inicio, "o fim da montagem da árvore das vendas não foi encontrado");
+  const marca = source.indexOf("otherChannels: otherSales,", inicio);
+  const fim = source.indexOf("\n    });", marca);
+  assert.ok(marca > inicio && fim > marca, "o fim da montagem da árvore das vendas não foi encontrado");
   return source.slice(inicio, fim);
 }
 function cardFaturavel(icone) {

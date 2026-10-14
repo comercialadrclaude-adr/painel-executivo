@@ -49,7 +49,7 @@ function run(code, require = () => ({})) {
 const { buildSalesTree } = run(modelSource);
 const baseView = run(baseViewSource, (name) => (name === "react" ? React : {}));
 const { SalesTreeView } = run(viewSource, (name) =>
-  name === "@/components/implantation-tree" ? baseView : {},
+  name === "@/components/implantation-tree" ? baseView : name === "react" ? React : {},
 );
 const plain = (value) => JSON.parse(JSON.stringify(value));
 
@@ -71,7 +71,7 @@ test("builds TOTAL DE VENDAS from the card numbers: Comercial + Base Faturável,
   const tree = plain(buildSalesTree(EXEMPLO));
   assert.equal(tree.label, "TOTAL DE VENDAS");
   assert.equal(tree.total, 101);
-  assert.deepEqual(tree.commercial, { label: "Venda comercial", value: 85 });
+  assert.deepEqual(tree.commercial, { label: "Venda comercial", value: 85, cities: [] });
   assert.equal(tree.faturable.label, "Base Faturável");
   assert.equal(tree.faturable.value, 16);
   assert.deepEqual(
@@ -94,7 +94,7 @@ test("builds TOTAL DE VENDAS from the card numbers: Comercial + Base Faturável,
     ],
   );
   // A Venda Outros Canais não entra no total.
-  assert.deepEqual(tree.otherChannels, { label: "Venda Outros Canais", value: 2 });
+  assert.deepEqual(tree.otherChannels, { label: "Venda Outros Canais", value: 2, cities: [] });
   assert.equal(tree.total, tree.commercial.value + tree.faturable.value);
   assert.equal(tree.consistent, true);
 });
@@ -105,6 +105,7 @@ test("checks by itself that every part adds up, and says which one does not", ()
     frontsAddUpToTotal: true,
     boxesAddUpToFaturable: true,
     stagesAddUpToBacklog: true,
+    citiesAddUp: true,
   });
   // Comercial + Base não dá o total.
   const totalErrado = plain(buildSalesTree({ ...EXEMPLO, total: 102 }));
@@ -241,11 +242,105 @@ test("the Árvore tab is gone: no trigger, no panel, no label, five tabs in the 
   assert.match(dashboard, /const implantationTree = buildImplantationTree\(/);
 });
 
-test("the new tree reuses the shared drawing primitives and does not add city columns it has no data for", () => {
+test("the new tree reuses the shared drawing primitives, with the \"+\" by city of the other trees", () => {
   assert.match(viewSource, /from "@\/components\/implantation-tree"/);
-  assert.match(viewSource, /BRANCH_STYLES, Link, TONES, count/);
-  assert.doesNotMatch(viewSource, /CityToggle|data-city-toggle/);
+  assert.match(viewSource, /BRANCH_STYLES,\s+CityList,\s+CityToggle,\s+Link,\s+TONES,\s+TreeScope,\s+count,\s+toggleTreeNode,/);
   assert.equal(existsSync(new URL("../lib/sales-tree.ts", import.meta.url).pathname), true);
+});
+
+// ---- O "+" por cidade (pedido do usuário, 14/10/2026): em cada número, menos na Base Faturável
+// ("Faturável não precisa pois sabemos que são todas de Rio Bonito").
+const CIDADES = {
+  total: [
+    { name: "Cordeiro", value: 40 },
+    { name: "Rio Bonito", value: 61 },
+  ],
+  commercial: [
+    { name: "Cordeiro", value: 40 },
+    { name: "Rio Bonito", value: 45 },
+  ],
+  otherChannels: [{ name: "Cordeiro", value: 2 }],
+};
+const COM_CIDADES = { ...EXEMPLO, cities: CIDADES };
+
+test("opens the Total, the Comercial and the Outros Canais by city, ordered from the biggest, and checks they add up", () => {
+  const tree = plain(buildSalesTree(COM_CIDADES));
+  assert.deepEqual(tree.cities, [
+    { name: "Rio Bonito", value: 61 },
+    { name: "Cordeiro", value: 40 },
+  ]);
+  assert.deepEqual(tree.commercial.cities, [
+    { name: "Rio Bonito", value: 45 },
+    { name: "Cordeiro", value: 40 },
+  ]);
+  assert.deepEqual(tree.otherChannels.cities, [{ name: "Cordeiro", value: 2 }]);
+  // A Base Faturável não abre por cidade: o modelo nem a carrega.
+  assert.equal("cities" in tree.faturable, false);
+  assert.ok(tree.faturable.leaves.every((leaf) => !("cities" in leaf)));
+  assert.equal(tree.checks.citiesAddUp, true);
+  assert.equal(tree.consistent, true);
+  // Cidade com zero fica de fora e o empate vai pelo nome.
+  const empate = plain(
+    buildSalesTree({
+      ...EXEMPLO,
+      cities: {
+        total: [{ name: "B", value: 50 }, { name: "A", value: 50 }, { name: "Zero", value: 0 }],
+        commercial: [{ name: "Vazia", value: 0 }, ...CIDADES.commercial],
+        otherChannels: CIDADES.otherChannels,
+      },
+    }),
+  );
+  assert.deepEqual(empate.cities.map((city) => city.name), ["A", "B"]);
+  assert.ok(!empate.commercial.cities.some((city) => city.name === "Vazia"));
+});
+
+test("says so when the cities do not add up to a number (a sale without city is not hidden)", () => {
+  const faltando = plain(
+    buildSalesTree({
+      ...EXEMPLO,
+      cities: { ...CIDADES, total: [{ name: "Rio Bonito", value: 60 }, { name: "Cordeiro", value: 40 }] },
+    }),
+  );
+  assert.equal(faltando.checks.citiesAddUp, false);
+  assert.equal(faltando.consistent, false);
+  // Sem cidades informadas, os nós só não abrem por cidade e nada reclama.
+  assert.equal(plain(buildSalesTree(EXEMPLO)).checks.citiesAddUp, true);
+});
+
+test("draws the \"+\" on Total, Comercial and Outros Canais only, never on the Base Faturável or its boxes", () => {
+  const tree = buildSalesTree(COM_CIDADES);
+  const fechada = renderToStaticMarkup(React.createElement(SalesTreeView, { tree }));
+  assert.match(fechada, /data-city-toggle="total"/);
+  assert.match(fechada, /data-city-toggle="commercial"/);
+  assert.match(fechada, /data-city-toggle="otherChannels"/);
+  assert.doesNotMatch(fechada, /data-city-toggle="faturable/);
+  assert.equal((fechada.match(/data-city-toggle=/g) ?? []).length, 3);
+  // Fechada, nenhuma lista de cidades aparece; aberta, aparece no lugar do nó.
+  assert.doesNotMatch(fechada, /data-cities=/);
+  const aberta = renderToStaticMarkup(
+    React.createElement(SalesTreeView, { tree, defaultOpen: ["total", "commercial", "otherChannels"] }),
+  );
+  for (const id of ["total", "commercial", "otherChannels"])
+    assert.match(aberta, new RegExp(`data-cities="${id}"`));
+  assert.match(aberta, /Rio Bonito/);
+  assert.match(aberta, /Cordeiro/);
+  // Os ids têm prefixo próprio, para não repetir com as árvores das outras abas.
+  assert.match(aberta, /id="tree-cities-vendas-total"/);
+  assert.match(aberta, /aria-controls="tree-cities-vendas-total"/);
+  // Os números dos cards seguem iguais com o nó aberto.
+  for (const numero of ["101", "85", "16"]) assert.ok(aberta.includes(`>${numero}<`), numero);
+});
+
+test("feeds the cities from the same records as the sales ranking by city, and a check in Conferências", () => {
+  assert.match(dashboard, /total: cityCountsOf\(countedSalesRecords\.map\(\(record\) => record\.city\)\),/);
+  assert.match(dashboard, /commercial: cityCountsOf\(commercialSalesRecords\.map\(\(record\) => record\.city\)\),/);
+  assert.match(dashboard, /interiorCityLabel\(val\(row, "LOCALIDADE"\)\) \|\| "Cidade não informada"/);
+  assert.match(
+    dashboard,
+    /indicator: "Árvore das vendas: cidades somam o total",\s*displayed: salesTotal,\s*recalculated: salesTree\.cities\.reduce\(/,
+  );
+  // As mesmas cidades do ranking, sem o corte do top 10.
+  assert.match(dashboard, /const salesByCity = rankedSales\(countedSalesRecords, "city"\)\.slice\(0, 10\);/);
 });
 
 test("the docs say the Árvore tab is gone and that the sales tree is the cards' tree", () => {
