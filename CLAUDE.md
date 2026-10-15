@@ -43,8 +43,8 @@ sai da máquina. O site fica hospedado na Cloudflare Workers.
   "Resultado" de Vendas, Implantações e Termos dá lugar à **árvore do total da aba** (TOTAL DE VENDAS →
   Venda comercial e Base Faturável → Faturadas, Social e Backlog com as etapas, e a Venda Outros Canais
   à parte; IMPLANTAÇÕES TOTAL → Serviços e VCG → quatro situações; TERMOS APLICADOS → Serviços e VCG →
-  situações) e a uma **faixa de metas** (meta por frente · Meta Total · A Realizar · A Realizar %, do
-  `Metas.xlsx`). **A tabela "Situação das implantações finalizadas" não vai no PDF 2** (a árvore tem
+  situações) e ao **mesmo quadro de metas do PDF 1, o "Modelo A"** (uma linha por frente e o Total, com
+  Realizado, Meta, A Realizar e A Realizar %, do `Metas.xlsx`; mais baixo, `table.goals-only`). **A tabela "Situação das implantações finalizadas" não vai no PDF 2** (a árvore tem
   os mesmos números; sem ela a folha fecha em 2 páginas A4); se o usuário quiser de volta, é um ajuste
   só. As árvores vêm do mesmo `model` das abas (`salesTreeForReport`/`treeForReport`, em
   `lib/summary-trees.ts`: sem conta própria e sem o "+" por cidade, que não existe no papel) e entram em
@@ -198,13 +198,31 @@ sai da máquina. O site fica hospedado na Cloudflare Workers.
   meta diária e os cards de meta do Resumo, que já eram por frente). **O PDF ficou de fora na
   primeira entrega** (o usuário tinha dito que não deu aval para mudar o PDF, 14/10/2026) e **depois
   ele pediu o PDF também** ("As metas no pdf devem aparecer separadas também!"); o **texto do
-  WhatsApp continua curto** ("O texto continua curto"). No PDF: (a) o quadro **Resultado** de Vendas, Implantações e Termos ganha as
-  colunas **Meta · Comercial/Serviços**, **Meta · VCG** e **Meta · Total** (a de cada frente em
-  letra pequena embaixo de "Meta"), entre "Total" e "A Realizar"; a frente sem meta diz "Sem meta" e
-  a coluna "Outros canais" segue à parte, no fim; (b) o banner de cada matriz "por dia" diz "Meta de
-  out/26: Serviços 215 · VCG 270 · Total 485 ÷ 22 dias úteis". Quando a planilha só traz a meta total
-  do indicador, o PDF é **idêntico ao de antes** (uma coluna "Meta" e a frase de antes); um teste
-  confere. Tem de continuar em **2 páginas A4** (prévia com Playwright, 9 colunas em Vendas).
+  WhatsApp continua curto** ("O texto continua curto"). No PDF: (a) o quadro **Resultado** de Vendas, Implantações e Termos ganhou as
+  colunas **Meta · Comercial/Serviços**, **Meta · VCG** e **Meta · Total** — **depois substituído pelo
+  "Modelo A" (15/10/2026, veja "A Realizar por frente" abaixo)**; (b) o banner de cada matriz "por dia"
+  diz "Meta de out/26: Serviços 215 · VCG 270 · Total 485 ÷ 22 dias úteis" (continua assim); quando a
+  planilha só traz a meta total do indicador, o banner traz só o total, como antes. Tem de continuar em
+  **2 páginas A4** (prévia com Playwright).
+- **"A Realizar" por frente no PDF — "Modelo A"** (pedido do usuário, 15/10/2026, com o print do
+  quadro Resultado de Vendas: "Me mostre um modelo que separa o que falta para atingir a meta de cada
+  um. Aqui está tudo junto." e, vendo dois modelos, "Esse! Pode implementar nos dois PDF"): o quadro
+  **Resultado** de Vendas, Implantações e Termos, **nos dois PDFs**, é **uma tabela com uma linha por
+  frente e uma para o Total**, colunas **Frente · Realizado · Meta · A Realizar · A Realizar (%)**:
+  "Comercial 93 · 295 · 202 · 68,5% / Faturável (VCG) 21 · 80 · 59 · 73,8% / Total 114 · 375 · 261 ·
+  69,6%" (`goalRows`/`goalTable` em `lib/summary-report.ts`; as metas vêm do `Metas.xlsx` por
+  `production.frontGoals`). No PDF 1, o "**Outros canais: N · fora do total**" fica numa linha embaixo
+  do quadro de Vendas (`.outros`; antes era uma coluna); no PDF 2 ele já está no quadro ao lado da
+  árvore. Regras: a **frente sem meta** diz "Sem meta" e fica sem "A Realizar" (—); a de **meta zero**
+  mostra 0 e também fica sem "A Realizar"; planilha só com a meta total do indicador: as duas frentes
+  dizem "Sem meta" e o Total segue completo; sem meta total, o Total diz "Sem meta". **O Total continua
+  sendo a meta total menos o total realizado, como o painel conta**: se uma frente passa da própria meta
+  (a linha dela diz "Meta atingida"), o que passou abate no Total e **a soma das linhas pode ficar acima
+  do Total** (o usuário foi avisado e não pediu outra conta; se pedir, é decisão dele). O PDF 2 usa o
+  mesmo quadro, mais baixo (letra e espaços menores) para **continuar em 2 páginas A4: meça com 30 dias
+  de produção em cada matriz** (com o quadro "alto" o PDF 2 passava a 3 páginas). Fora esse quadro,
+  nada mudou nos dois PDFs (conferido comparando o HTML de antes e o de agora). **O texto do WhatsApp
+  não mudou** (a linha "A Realizar" dele segue a do total).
 - **Card do faturamento das implantações** (aba Vendas e Implantação, dentro de "Situação das
   implantações finalizadas"; pedido do usuário, 14/10/2026: "o faturamento total deve estar em
   destaque"): o **destaque é o total faturado no período**, "Implantações Faturadas no Mês / R$
@@ -642,9 +660,9 @@ sai da máquina. O site fica hospedado na Cloudflare Workers.
   "Total do dia" é uma linha de células cinza-claro, sem cor forte. No topo vai a meta do mês ÷ dias úteis = quanto cada dia
   útil precisa render. **Sem legenda de cores** (o usuário pediu para tirar).
 - **PDF**, um bloco por serviço, nesta ordem:
-  1. **Vendas**: Resultado (realizado por frente, Meta, A Realizar e A Realizar
-     %, mais a coluna **Outros canais**, à parte e **fora do total**) + Vendas
-     por dia (matriz)
+  1. **Vendas**: Resultado (o "Modelo A": uma linha por frente e o Total, com
+     Realizado, Meta, A Realizar e A Realizar %; e, embaixo, a linha **Outros
+     canais**, à parte e **fora do total**) + Vendas por dia (matriz)
   2. **Implantações**: Resultado + Implantações por dia + Faturamento (valor
      TOTAL faturado, não só o do mês) + Situação das implantações (Frente,
      Implantadas, Faturadas, **% Faturadas**, Social, % Social,

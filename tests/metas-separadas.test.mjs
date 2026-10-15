@@ -219,13 +219,22 @@ test("the WhatsApp text separates the goals too; without per-front goals it stay
   assert.match(semVcg, /\*Meta:\* Serviços 543 · Total 543/);
 });
 
-test("the PDF separates the goals too (the user asked for it on 14/10/2026), and stays as it was without per-front goals", () => {
+test("the PDF separates the goals too (the user asked for it on 14/10/2026), one row per front since 15/10/2026", () => {
   const { buildSummaryReportHtml } = loadSummaryReport();
   const base = reportData();
   const antes = buildSummaryReportHtml(base, "t");
-  // Sem meta por frente (planilha só com o total), o quadro é o de antes: uma coluna "Meta".
-  assert.doesNotMatch(antes, /goals-split|th class="n goal/);
-  assert.equal((antes.match(/<th class="n">Meta<\/th>/g) ?? []).length, 3);
+  const textOf = (html) => html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+  // O quadro Resultado de cada serviço (a primeira tabela depois do título), em texto.
+  const quadro = (html, nome) => {
+    const inicio = html.indexOf(`<h2>${nome}</h2>`);
+    const tabela = html.slice(html.indexOf("<table", inicio), html.indexOf("</table>", html.indexOf("<table", inicio)));
+    return textOf(tabela);
+  };
+  // Sem meta por frente (planilha só com o total do indicador): as frentes dizem "Sem meta" e não têm "A Realizar";
+  // o Total traz a meta total e o que falta.
+  assert.equal(quadro(antes, "Vendas"), "Frente Realizado Meta A Realizar A Realizar (%) Comercial 215 Sem meta — — Faturável (VCG) 62 Sem meta — — Total 277 253 0 Meta atingida");
+  assert.match(quadro(antes, "Implantações"), /Serviços 214 Sem meta — — VCG 141 Sem meta — — Total 355 543 188 34,6%$/);
+  assert.doesNotMatch(antes, /goals-split|th class="n goal|Meta<small>/);
 
   const comFrentes = reportData({
     production: {
@@ -243,28 +252,16 @@ test("the PDF separates the goals too (the user asked for it on 14/10/2026), and
     },
   });
   const html = buildSummaryReportHtml(comFrentes, "t");
-  const quadro = (nome) => {
-    const inicio = html.indexOf(`<h2>${nome}</h2>`);
-    const fim = html.indexOf("</table>", html.indexOf("<table", inicio));
-    return html.slice(inicio, fim);
-  };
-  // Vendas: Comercial 253, VCG 0 e o total; a coluna Outros canais segue à parte, depois delas.
-  const vendas = quadro("Vendas");
-  assert.match(vendas, /<table class="goals-split">/);
-  for (const cabecalho of ["Meta<small>Comercial</small>", "Meta<small>Faturável (VCG)</small>", "Meta<small>Total</small>"])
-    assert.ok(vendas.includes(cabecalho), cabecalho);
-  assert.match(vendas, /<td class="n goal first">253<\/td><td class="n goal">0<\/td><td class="n goal">253<\/td>/);
-  assert.ok(vendas.indexOf("Meta<small>Total</small>") < vendas.indexOf("A Realizar"));
-  assert.ok(vendas.indexOf("A Realizar (%)") < vendas.indexOf("Outros canais"));
-  // Implantações: Serviços 215, VCG 270 e o total do indicador (543 no exemplo).
-  const impl = quadro("Implantações");
-  assert.match(impl, /<td class="n goal first">215<\/td><td class="n goal">270<\/td><td class="n goal">543<\/td>/);
-  assert.ok(impl.includes("Meta<small>Serviços</small>") && impl.includes("Meta<small>VCG</small>"));
-  // Termos: a planilha só traz a meta total, então segue a coluna "Meta" única de antes.
-  const termos = quadro("Termos");
-  assert.doesNotMatch(termos, /goals-split|Meta<small>/);
-  assert.match(termos, /<th class="n">Meta<\/th>/);
-  // A frente sem meta diz "Sem meta".
+  // Vendas: Comercial 253 (faltam 38 = 15,0%), VCG 0 (meta zero: mostra 0 e não tem "A Realizar") e o Total.
+  assert.equal(
+    quadro(html, "Vendas"),
+    "Frente Realizado Meta A Realizar A Realizar (%) Comercial 215 253 38 15,0% Faturável (VCG) 62 0 — — Total 277 253 0 Meta atingida",
+  );
+  // Implantações: Serviços 215 e VCG 270, cada uma com o que falta, e o total do indicador (543 no exemplo).
+  assert.match(quadro(html, "Implantações"), /Serviços 214 215 1 0,5% VCG 141 270 129 47,8% Total 355 543 188 34,6%$/);
+  // Termos: a planilha só traz a meta total, então as frentes dizem "Sem meta".
+  assert.match(quadro(html, "Termos"), /Serviços 334 Sem meta — — VCG 50 Sem meta — — Total 384 354 0 Meta atingida$/);
+  // A frente sem meta diz "Sem meta" e fica sem "A Realizar".
   const semVcg = buildSummaryReportHtml(
     reportData({
       production: {
@@ -274,7 +271,7 @@ test("the PDF separates the goals too (the user asked for it on 14/10/2026), and
     }),
     "t",
   );
-  assert.match(semVcg, /<td class="n goal first">543<\/td><td class="n goal">Sem meta<\/td><td class="n goal">543<\/td>/);
+  assert.match(quadro(semVcg, "Implantações"), /Serviços 214 543 329 60,6% VCG 141 Sem meta — — Total 355 543 188 34,6%$/);
 
   // O cabeçalho das matrizes por dia: "Meta de set/26: Serviços 215 · VCG 270 · Total 543 ÷ 22 dias úteis".
   assert.match(html, /Meta de set\/26: Serviços 215 · VCG 270 · Total 543 ÷ 22 dias úteis/);

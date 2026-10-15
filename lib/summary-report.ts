@@ -173,73 +173,50 @@ const table = (
     .join("")}</tbody></table>`;
 };
 
-// O quadro Resultado de cada serviço: realizado por frente, o total, a meta do
-// mês e o que ainda falta realizar, em quantidade e em % da meta. `other` é uma
-// coluna à parte (separada por um traço), que mostra um número que NÃO entra no
-// total — hoje, as vendas de outros canais.
+// O quadro Resultado de cada serviço, no "Modelo A" que o usuário escolheu (15/10/2026: "Me mostre um
+// modelo que separa o que falta para atingir a meta de cada um. Aqui está tudo junto." e, vendo os
+// modelos, "Esse! Pode implementar nos dois PDF"): uma linha por frente e uma para o Total, com
+// Realizado, Meta, A Realizar e A Realizar (%) de cada uma. Antes era uma linha só, com o "A Realizar"
+// do total e as metas em colunas.
 //
-// A meta aparece separada por frente quando o Metas.xlsx traz a meta de cada uma (pedido do
-// usuário, 14/10/2026: "As metas no pdf devem aparecer separadas também!"): três colunas, Meta de
-// cada frente e Meta Total, antes do "A Realizar". A frente sem meta diz "Sem meta"; sem meta por
-// frente (a planilha só com o total do indicador), é a coluna "Meta" única de antes.
-function resultTable(
+// A meta de cada frente e o Total vêm do Metas.xlsx: a frente sem meta diz "Sem meta" e não tem
+// "A Realizar" (—); a de meta zero mostra 0 e também não tem "A Realizar". O Total segue sendo a meta
+// total menos o total realizado (como o painel conta): se uma frente passa da própria meta, a linha dela
+// diz "Meta atingida" e o que passou abate no Total, então a soma das linhas pode ficar acima do Total.
+function goalRows(
   labels: [string, string],
   split: SummaryFrontSplit,
   goal: number | null,
-  other?: { label: string; value: number },
   frontGoals?: SummaryFrontGoals,
 ) {
-  const missing = missingToGoal(split.total, goal);
-  const separate = Boolean(frontGoals && (frontGoals.services !== null || frontGoals.vcg !== null));
-  const frontGoal = (value: number | null | undefined) =>
-    value === null || value === undefined ? "Sem meta" : number(value);
-  const goalHeaders = separate
-    ? [
-        `Meta<small>${escapeHtml(labels[0])}</small>`,
-        `Meta<small>${escapeHtml(labels[1])}</small>`,
-        "Meta<small>Total</small>",
-      ]
-    : ["Meta"];
-  const goalCells = separate
-    ? [frontGoal(frontGoals?.services), frontGoal(frontGoals?.vcg), missing.goal]
-    : [missing.goal];
-  const headers = [
-    escapeHtml(labels[0]),
-    escapeHtml(labels[1]),
-    "Total",
-    ...goalHeaders,
-    "A Realizar",
-    "A Realizar (%)",
-  ];
-  const cells = [
-    number(split.services),
-    number(split.vcg),
-    number(split.total),
-    ...goalCells,
-    missing.missing,
-    missing.share,
-  ];
-  return `<table${separate ? ' class="goals-split"' : ""}><thead><tr>${headers
-    .map((header, index) =>
-      separate && index >= 3 && index < 6
-        ? `<th class="n goal${index === 3 ? " first" : ""}">${header}</th>`
-        : `<th class="n">${header}</th>`,
-    )
-    .join("")}${
-    other
-      ? `<th class="n sep">${escapeHtml(other.label)}<small>fora do total</small></th>`
-      : ""
-  }</tr></thead><tbody><tr>${cells
-    .map((cell, index) => {
-      const isGoal = separate && index >= 3 && index < 6;
-      const classes = ["n", index === 2 ? "v" : "", isGoal ? "goal" : "", isGoal && index === 3 ? "first" : ""]
-        .filter(Boolean)
-        .join(" ");
-      return `<td class="${classes}">${escapeHtml(cell)}</td>`;
-    })
-    .join("")}${
-    other ? `<td class="n sep">${escapeHtml(number(other.value))}</td>` : ""
-  }</tr></tbody></table>`;
+  const frontRow = (label: string, realized: number, frontGoal: number | null | undefined) => {
+    const missing = missingToGoal(realized, frontGoal ?? null);
+    return `<tr><td>${escapeHtml(label)}</td><td class="n">${escapeHtml(number(realized))}</td><td class="n goal">${escapeHtml(
+      frontGoal === null || frontGoal === undefined ? "Sem meta" : number(frontGoal),
+    )}</td><td class="n v">${escapeHtml(missing.missing)}</td><td class="n">${escapeHtml(missing.share)}</td></tr>`;
+  };
+  const total = missingToGoal(split.total, goal);
+  return `${frontRow(labels[0], split.services, frontGoals?.services)}${frontRow(
+    labels[1],
+    split.vcg,
+    frontGoals?.vcg,
+  )}<tr class="total"><td>Total</td><td class="n">${escapeHtml(number(split.total))}</td><td class="n goal">${escapeHtml(
+    total.goal,
+  )}</td><td class="n v">${escapeHtml(total.missing)}</td><td class="n">${escapeHtml(total.share)}</td></tr>`;
+}
+function goalTable(
+  labels: [string, string],
+  split: SummaryFrontSplit,
+  goal: number | null,
+  frontGoals?: SummaryFrontGoals,
+  className = "",
+) {
+  return `<table${className ? ` class="${className}"` : ""}><thead><tr><th>Frente</th><th class="n">Realizado</th><th class="n">Meta</th><th class="n">A Realizar</th><th class="n">A Realizar (%)</th></tr></thead><tbody>${goalRows(
+    labels,
+    split,
+    goal,
+    frontGoals,
+  )}</tbody></table>`;
 }
 
 // A meta do mês em quanto cada equipe precisa entregar por dia útil.
@@ -387,41 +364,15 @@ function treeHtml(tree: SummaryTree) {
   };
 }
 
-// A meta e o que falta realizar, embaixo da árvore (o realizado por frente e o total já estão nela):
-// as mesmas colunas de meta do quadro Resultado do PDF 1, separadas por frente quando a planilha traz.
+// A meta e o que falta realizar, embaixo da árvore: o mesmo "Modelo A" do quadro Resultado do PDF 1
+// (uma linha por frente e o Total), ao lado do número fora do total quando existe.
 function goalsTable(
   labels: [string, string],
   split: SummaryFrontSplit,
   goal: number | null,
   frontGoals?: SummaryFrontGoals,
 ) {
-  const missing = missingToGoal(split.total, goal);
-  const separate = Boolean(frontGoals && (frontGoals.services !== null || frontGoals.vcg !== null));
-  const frontGoal = (value: number | null | undefined) =>
-    value === null || value === undefined ? "Sem meta" : number(value);
-  const headers = [
-    ...(separate
-      ? [
-          `Meta<small>${escapeHtml(labels[0])}</small>`,
-          `Meta<small>${escapeHtml(labels[1])}</small>`,
-          "Meta<small>Total</small>",
-        ]
-      : ["Meta"]),
-    "A Realizar",
-    "A Realizar (%)",
-  ];
-  const cells = [
-    ...(separate
-      ? [frontGoal(frontGoals?.services), frontGoal(frontGoals?.vcg), missing.goal]
-      : [missing.goal]),
-    missing.missing,
-    missing.share,
-  ];
-  return `<table class="goals-only${separate ? " goals-split" : ""}"><thead><tr>${headers
-    .map((header) => `<th class="n goal">${header}</th>`)
-    .join("")}</tr></thead><tbody><tr>${cells
-    .map((cell) => `<td class="n goal">${escapeHtml(cell)}</td>`)
-    .join("")}</tr></tbody></table>`;
+  return goalTable(labels, split, goal, frontGoals, "goals-only");
 }
 
 // O quadro do serviço no PDF 2: a árvore (o nome dela já é o título) e, embaixo, a meta e o que falta
@@ -449,7 +400,12 @@ function resultPart(
   other?: { label: string; value: number },
   frontGoals?: SummaryFrontGoals,
 ) {
-  return `<div class="part"><h3>Resultado</h3>${resultTable(labels, split, goal, other, frontGoals)}</div>`;
+  // O número fora do total (hoje, as vendas de outros canais) fica numa linha embaixo do quadro.
+  return `<div class="part"><h3>Resultado</h3>${goalTable(labels, split, goal, frontGoals)}${
+    other
+      ? `<p class="outros">${escapeHtml(other.label)}: <b>${escapeHtml(number(other.value))}</b> · fora do total</p>`
+      : ""
+  }</div>`;
 }
 
 function salesSection(data: SummaryReportData, asTrees = false) {
@@ -674,12 +630,9 @@ th { font-size: 9.5px; text-transform: uppercase; letter-spacing: .03em; color: 
 .n { text-align: right; }
 tr.total td { font-weight: 700; border-top: 1px solid #94a3b8; }
 td.v { font-weight: 700; color: #0b3b66; }
-th.sep, td.sep { border-left: 1px dashed #cbd5e1; }
-th.goal.first, td.goal.first { border-left: 1px solid #cbd5e1; }
-th.goal small { display: block; font-size: 8px; font-weight: 400; letter-spacing: 0; text-transform: none; color: #94a3b8; }
 td.goal { color: #475569; }
-th.sep small { display: block; font-size: 8px; font-weight: 400; letter-spacing: 0; text-transform: none; color: #94a3b8; }
-td.sep { color: #475569; font-weight: 600; }
+.outros { margin: 3px 0 0; font-size: 9px; color: #64748b; }
+.outros b { color: #475569; }
 .part + .part { margin-top: 6px; }
 .part-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; }
 .goal-banner { display: flex; align-items: center; gap: 8px; margin: 6px 0 3px; padding: 2px 8px; border: 1px solid #bfdbfe; border-radius: 6px; background: #eff6ff; color: #334155; font-size: 9px; line-height: 1.25; }
@@ -761,6 +714,10 @@ const TREE_STYLES = `
 .t-apart b { font-size: 16px; color: #0b3b66; font-variant-numeric: tabular-nums; }
 .t-apart small { display: block; font-size: 8px; color: #64748b; }
 table.goals-only { width: auto; flex: 1; max-width: 480px; margin: 0; }
+/* No PDF 2 o quadro de metas fica mais baixo (letra e espaços menores): com uma linha por frente ele é
+   mais alto que a faixa de antes, e a folha tem de continuar fechando em 2 páginas A4. */
+table.goals-only th, table.goals-only td { padding: 1px 6px; line-height: 1.25; }
+table.goals-only td { font-size: 10px; }
 `;
 
 function renderReport(data: SummaryReportData, title: string, asTrees: boolean) {

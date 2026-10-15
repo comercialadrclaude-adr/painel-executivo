@@ -180,19 +180,22 @@ test("PDF 2 keeps the blocks, the daily matrices and the VCG block of PDF 1", ()
   assert.deepEqual(matriz(html), matriz(pdf1));
 });
 
-test("PDF 2 swaps the Resultado table for the tree plus a strip with the goals separated by front", () => {
+test("PDF 2 swaps the Resultado table for the tree plus the same per-front goals table as PDF 1", () => {
   const html = report.buildSummaryReportTreesHtml(withTrees(), "t");
   // O quadro "Resultado" e a tabela "Situação das implantações finalizadas" têm os mesmos números da
   // árvore; no PDF 2 saem, para a folha ficar em 2 páginas A4.
   assert.doesNotMatch(html, /<h3>Resultado<\/h3>/);
   assert.doesNotMatch(html, /Situação das implantações finalizadas/);
-  // A faixa de metas traz a meta de cada frente, o total e quanto falta (A Realizar), do Metas.xlsx.
-  const faixas = [...html.matchAll(/<table class="goals-only[^"]*">.*?<\/table>/gs)].map((m) => textOf(m[0]));
-  assert.equal(faixas.length, 3, "uma faixa por serviço");
-  assert.match(faixas[0], /Meta Comercial Meta Faturável \(VCG\) Meta Total A Realizar A Realizar \(%\)/);
-  assert.match(faixas[0], /253 0 253 0 Meta atingida/);
-  assert.match(faixas[1], /Meta Serviços Meta VCG Meta Total/);
-  assert.match(faixas[1], /300 243 543/);
+  // O quadro de metas é o Modelo A do PDF 1 (15/10/2026): uma linha por frente e o Total, com
+  // Realizado, Meta, A Realizar e A Realizar (%) de cada uma, do Metas.xlsx.
+  const quadros = [...html.matchAll(/<table class="goals-only">.*?<\/table>/gs)].map((m) => textOf(m[0]));
+  assert.equal(quadros.length, 3, "um quadro por serviço");
+  for (const quadro of quadros) assert.match(quadro, /^Frente Realizado Meta A Realizar A Realizar \(%\) /);
+  assert.match(quadros[0], /Comercial 215 253 38 15,0% Faturável \(VCG\) 62 0 — — Total 277 253 0 Meta atingida$/);
+  assert.match(quadros[1], /Serviços 214 300 86 28,7% VCG 141 243 102 42,0% Total 355 543 188 34,6%$/);
+  // Serviços passou da meta (Meta atingida) e a VCG ainda falta 104: o Total é a meta total menos o total
+  // realizado, então diz 0 e as linhas não somam o Total (o que passou numa frente abate no Total).
+  assert.match(quadros[2], /Serviços 334 200 0 Meta atingida VCG 50 154 104 67,5% Total 384 354 0 Meta atingida$/);
   // O banner de cada matriz continua dizendo a meta do mês ÷ dias úteis.
   assert.match(html, /Meta de set\/26: 253 ÷ 22 dias úteis/);
   assert.match(html, /Meta de set\/26: 543 ÷ 22 dias úteis/);

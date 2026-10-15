@@ -251,13 +251,15 @@ test("opens the terms by service front, and they add up to the Termos card", () 
 test("shows the result, the goal and how much is missing, in numbers and in %", () => {
   const { buildSummaryReportHtml } = loadSummaryReport();
   const text = textOf(buildSummaryReportHtml(reportData(), "t"));
-  // O quadro Resultado de cada serviço, com as colunas da frente certa.
+  // O quadro Resultado de cada serviço (Modelo A, 15/10/2026): uma linha por frente e o Total, com
+  // Realizado, Meta, A Realizar e A Realizar (%). Sem meta por frente (a planilha só traz o total), as
+  // frentes dizem "Sem meta" e o Total traz a meta e o que falta.
   assert.match(
     text,
-    /Comercial Faturável \(VCG\) Total Meta A Realizar A Realizar \(%\) Outros canais fora do total 215 62 277 253 0 Meta atingida 17/,
+    /Frente Realizado Meta A Realizar A Realizar \(%\) Comercial 215 Sem meta — — Faturável \(VCG\) 62 Sem meta — — Total 277 253 0 Meta atingida Outros canais: 17 · fora do total/,
   );
-  assert.match(text, /Serviços VCG Total Meta A Realizar A Realizar \(%\) 214 141 355 543 188 34,6%/);
-  assert.match(text, /Serviços VCG Total Meta A Realizar A Realizar \(%\) 334 50 384 354 0 Meta atingida/);
+  assert.match(text, /Serviços 214 Sem meta — — VCG 141 Sem meta — — Total 355 543 188 34,6%/);
+  assert.match(text, /Serviços 334 Sem meta — — VCG 50 Sem meta — — Total 384 354 0 Meta atingida/);
   // "Falta" virou "A Realizar" em todo o PDF.
   assert.doesNotMatch(text, /\bFalta\b/);
   // Vendas 277 de 253: meta atingida, a realizar 0. Implantações 355 de 543:
@@ -271,36 +273,35 @@ test("shows the result, the goal and how much is missing, in numbers and in %", 
       "t",
     ),
   );
-  assert.match(semMeta, /215 62 277 Sem meta — —/);
-  assert.match(semMeta, /214 141 355 Sem meta — —/);
-  assert.match(semMeta, /334 50 384 400 16 4,0%/);
+  assert.match(semMeta, /Total 277 Sem meta — —/);
+  assert.match(semMeta, /Total 355 Sem meta — —/);
+  assert.match(semMeta, /Total 384 400 16 4,0%/);
 });
 
 test("brings the other channels' sales into the sales result, apart from the total", () => {
   const { buildSummaryReportHtml } = loadSummaryReport();
   const html = buildSummaryReportHtml(reportData(), "t");
   const resultado = partOf(html, "Resultado");
-  // Uma coluna à parte, separada por um traço, depois do que é do total.
+  // Fora do quadro, numa linha embaixo dele: o número de outros canais não é de nenhuma frente nem do total.
   assert.match(
     resultado,
-    /<th class="n">A Realizar \(%\)<\/th><th class="n sep">Outros canais<small>fora do total<\/small><\/th><\/tr>/,
+    /<\/table><p class="outros">Outros canais: <b>17<\/b> · fora do total<\/p><\/div>/,
   );
-  assert.match(resultado, /<td class="n sep">17<\/td><\/tr>/);
-  assert.match(html, /th\.sep, td\.sep \{ border-left: 1px dashed #cbd5e1; \}/);
+  assert.match(html, /\.outros \{ margin: 3px 0 0; font-size: 9px; color: #64748b; \}/);
   // Não soma com as demais: o Total continua 215 + 62 = 277 (e não 294), e a
   // meta é comparada com esse total.
-  assert.match(textOf(resultado), /215 62 277 253 0 Meta atingida 17/);
+  assert.match(textOf(resultado), /Total 277 253 0 Meta atingida Outros canais: 17/);
   assert.doesNotMatch(textOf(html), /294/);
   // O quadro não repete mais a frase solta embaixo.
   assert.doesNotMatch(textOf(html), /Vendas de outros canais/);
-  // Só Vendas tem outros canais: Implantações e Termos não ganham a coluna.
+  // Só Vendas tem outros canais: Implantações e Termos não ganham a linha.
   assert.equal((html.match(/Outros canais/g) ?? []).length, 1);
-  // Sem vendas de outros canais, a coluna mostra 0.
+  // Sem vendas de outros canais, a linha mostra 0.
   const zero = buildSummaryReportHtml(
     reportData({ production: { ...reportData().production, otherChannelSales: 0 } }),
     "t",
   );
-  assert.match(partOf(zero, "Resultado"), /<td class="n sep">0<\/td>/);
+  assert.match(partOf(zero, "Resultado"), /<p class="outros">Outros canais: <b>0<\/b> · fora do total<\/p>/);
 });
 
 test("leaves the opportunities block out of the PDF", () => {

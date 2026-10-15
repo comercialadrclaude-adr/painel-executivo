@@ -731,10 +731,18 @@ faz o faturável passar a ter duas cidades — e a dedução automática de cida
     depois a divisão pelos dias úteis) e a linha "Meta" do texto. A frente sem meta na planilha diz
     "sem meta", a de meta zero mostra 0 e, quando a planilha só traz a meta total do indicador,
     aparece só o total. **O PDF também** (pedido do usuário, 14/10/2026: "As metas no pdf devem
-    aparecer separadas também!"): o quadro Resultado de cada serviço ganha as colunas "Meta ·
-    Comercial/Serviços", "Meta · VCG" e "Meta · Total" antes do "A Realizar", e o banner de cada
-    matriz por dia diz "Meta de out/26: Serviços 215 · VCG 270 · Total 485 ÷ 22 dias úteis". Sem meta
-    por frente na planilha, o PDF é o de antes. O texto do WhatsApp continua curto.
+    aparecer separadas também!"): o banner de cada matriz por dia diz "Meta de out/26: Serviços 215 ·
+    VCG 270 · Total 485 ÷ 22 dias úteis". O quadro Resultado de cada serviço, que nessa entrega ganhou
+    as colunas de meta por frente, foi trocado em 15/10/2026 pelo "Modelo A" (veja abaixo). O texto do
+    WhatsApp continua curto.
+  - **"A Realizar" separado por frente nos dois PDFs** (pedido do usuário, 15/10/2026: "Me mostre um modelo
+    que separa o que falta para atingir a meta de cada um. Aqui está tudo junto." e, escolhido o modelo,
+    "Esse! Pode implementar nos dois PDF"). O quadro Resultado de Vendas, Implantações e Termos é uma
+    tabela com **uma linha por frente e uma para o Total**, colunas Frente, Realizado, Meta, A Realizar e
+    A Realizar (%) (Vendas: Comercial 93 · 295 · 202 · 68,5%; Faturável (VCG) 21 · 80 · 59 · 73,8%; Total
+    114 · 375 · 261 · 69,6%). Em Vendas, o "Outros canais" fica numa linha embaixo ("fora do total"). A
+    frente sem meta diz "Sem meta" e fica sem "A Realizar"; o Total é a meta total menos o total realizado
+    (se uma frente passa da meta, o que passou abate no Total).
 - **Baixar PDF 2** (pedido do usuário, 14/10/2026, para validar com o gestor qual PDF compartilhar):
   um segundo PDF, ao lado do primeiro (que não mudou). Tem os mesmos quatro blocos e as mesmas
   matrizes por dia, mas os totais de Vendas, Implantações e Termos vêm no formato das árvores das abas
@@ -757,8 +765,8 @@ faz o faturável passar a ter duas cidades — e a dedução automática de cida
   diretoria** (pedido do usuário, 09/10/2026: "Esse resumo está trazendo muito informação
   desnecessária…"), e **só o texto ficou curto: o PDF voltou à versão anterior** (14/10/2026,
   "Eu não dei o aval para modificar o PDF. Volte para a versão anterior"). Cada serviço traz o
-  Resultado (realizado por frente, Total, Meta — separada por frente quando o Metas.xlsx traz a meta
-  de cada frente, "Serviços 215 · VCG 270 · Total 485" — e **A Realizar**); Vendas, os **Outros canais**
+  Resultado (o texto continua uma linha de realizado, Total, Meta — separada por frente quando o Metas.xlsx traz a meta
+  de cada frente, "Serviços 215 · VCG 270 · Total 485" — e **A Realizar** do total); Vendas, os **Outros canais**
   (fora do total, só quando existem); Implantações, o **valor total faturado** e a situação do
   total (faturadas, Social e sem cadastro, com as duas %); Termos, o **valor total faturado**; e
   o bloco do VCG, as O.S. percorridas, o resultado e a efetividade. No topo vão os filtros
