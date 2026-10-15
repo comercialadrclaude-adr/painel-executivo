@@ -9,7 +9,7 @@ import { loadSummaryReport, loadSummaryTrees, reportData } from "./support/summa
 //
 // O PDF 1 (o botão "Baixar PDF") NÃO muda: ele voltou à versão anterior ao PR #121 a pedido do
 // usuário, que não deu aval para mexer nele. O PDF 2 é uma segunda versão, ao lado: os mesmos
-// blocos (Vendas, Implantações, Cadastro e Venda VCG, Termos), os mesmos números, com o quadro
+// blocos (Vendas, Implantações, Termos), os mesmos números, com o quadro
 // "Resultado" de cada serviço trocado pela árvore do total e uma faixa com as metas separadas.
 
 const read = (path) => readFile(new URL(path, import.meta.url), "utf8");
@@ -163,21 +163,21 @@ test("PDF 2 shows the totals of Vendas, Implantações and Termos as trees, with
   assert.match(html, /<title>Resumo_Executivo_Arvores<\/title>/);
 });
 
-test("PDF 2 keeps the blocks, the daily matrices and the VCG block of PDF 1", () => {
+test("PDF 2 keeps the same blocks as PDF 1: no daily matrices and no VCG block (taken out of both on 15/10/2026)", () => {
   const html = report.buildSummaryReportTreesHtml(withTrees(), "t");
-  assert.deepEqual(
-    [...html.matchAll(/<h2>([^<]+)<\/h2>/g)].map((m) => m[1]),
-    ["Vendas", "Implantações", "Cadastro e Venda VCG", "Termos"],
-  );
-  for (const titulo of ["Vendas por dia", "Implantações por dia", "Termos aplicados por dia", "Termos aplicados por frente de serviço"])
-    assert.ok(html.includes(`<h3>${titulo}</h3>`), titulo);
+  assert.deepEqual([...html.matchAll(/<h2>([^<]+)<\/h2>/g)].map((m) => m[1]), ["Vendas", "Implantações", "Termos"]);
+  assert.ok(html.includes("<h3>Termos aplicados por frente de serviço</h3>"));
+  // Sem o acompanhamento por dia nem o Cadastro e Venda VCG (pedido do usuário, 15/10/2026).
+  assert.doesNotMatch(html, /por dia|Cadastro e Venda VCG|class="mx"/);
   // O faturamento de Implantações e Termos segue em destaque, com o valor TOTAL faturado.
   assert.match(html, /R\$\s204\.061,90/);
   assert.match(html, /R\$\s533\.997,84/);
-  // A matriz "por dia" é a mesma do PDF 1 (o mesmo modelo, lib/daily-matrix.ts).
+  // Os mesmos blocos do PDF 1.
   const pdf1 = report.buildSummaryReportHtml(withTrees(), "t");
-  const matriz = (html) => html.match(/<table class="mx">.*?<\/table>/gs);
-  assert.deepEqual(matriz(html), matriz(pdf1));
+  assert.deepEqual(
+    [...pdf1.matchAll(/<h2>([^<]+)<\/h2>/g)].map((m) => m[1]),
+    [...html.matchAll(/<h2>([^<]+)<\/h2>/g)].map((m) => m[1]),
+  );
 });
 
 test("PDF 2 swaps the Resultado table for the tree plus the same per-front goals table as PDF 1", () => {
@@ -196,9 +196,8 @@ test("PDF 2 swaps the Resultado table for the tree plus the same per-front goals
   // Serviços passou da meta (Meta atingida) e a VCG ainda falta 104: o Total é a meta total menos o total
   // realizado, então diz 0 e as linhas não somam o Total (o que passou numa frente abate no Total).
   assert.match(quadros[2], /Serviços 334 200 0 Meta atingida VCG 50 154 104 67,5% Total 384 354 0 Meta atingida$/);
-  // O banner de cada matriz continua dizendo a meta do mês ÷ dias úteis.
-  assert.match(html, /Meta de set\/26: 253 ÷ 22 dias úteis/);
-  assert.match(html, /Meta de set\/26: 543 ÷ 22 dias úteis/);
+  // O banner das matrizes (meta do mês ÷ dias úteis) saiu junto com as matrizes.
+  assert.doesNotMatch(html, /÷ 22 dias úteis/);
 });
 
 test("PDF 2 falls back to the Resultado table of PDF 1 when the trees are not given", () => {

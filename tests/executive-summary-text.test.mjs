@@ -28,25 +28,21 @@ const block = (text, title) => {
   return text.slice(start, end < 0 ? undefined : end);
 };
 
-test("follows the PDF: the same blocks (the PDFs put the VCG block above Termos; the text keeps its order)", () => {
+test("follows the PDF: the same blocks, plus the VCG block that only the text keeps", () => {
   const text = buildSummaryText(reportData());
   const html = buildSummaryReportHtml(reportData(), "t");
   const pdfBlocks = [...html.matchAll(/<h2>([^<]+)<\/h2>/g)].map((match) => match[1].toUpperCase());
-  // Desde 15/10/2026 os PDFs põem o "Cadastro e Venda VCG" em cima de Termos ("Coloque essa parte em cima
-  // dos termos nos pdf"); o texto do WhatsApp não foi pedido e segue na ordem de antes.
-  assert.deepEqual(pdfBlocks, [
-    "VENDAS",
-    "IMPLANTAÇÕES",
-    "CADASTRO E VENDA VCG",
-    "TERMOS",
-  ]);
+  // Desde 15/10/2026 os PDFs não trazem o "Cadastro e Venda VCG" ("Nos pdf, tire o acompanhamento por dia e o
+  // Cadastro e Venda VCG"); o texto do WhatsApp não foi pedido e segue com o bloco, na ordem de antes.
+  assert.deepEqual(pdfBlocks, ["VENDAS", "IMPLANTAÇÕES", "TERMOS"]);
   // Os títulos do texto são as linhas só em negrito, sem ":".
   const titles = lines(text)
     .filter((item) => /^\*[^*:]+\*$/.test(item))
     .map((item) => item.slice(1, -1));
   assert.deepEqual(titles, ["ACOMPANHAMENTO EXECUTIVO", "VENDAS", "IMPLANTAÇÕES", "TERMOS", "CADASTRO E VENDA VCG"]);
-  // Os mesmos blocos, só a ordem do VCG e de Termos difere.
-  assert.deepEqual([...pdfBlocks].sort(), titles.slice(1).sort());
+  // Os blocos do PDF são os do texto, na mesma ordem; o texto só tem o do VCG a mais, no fim.
+  assert.deepEqual(titles.slice(1, 4), pdfBlocks);
+  assert.equal(titles[4], "CADASTRO E VENDA VCG");
   // Os filtros ativos e a data aparecem no topo, como no cabeçalho do PDF.
   const [header, filters, generated] = lines(text);
   assert.equal(header, "*ACOMPANHAMENTO EXECUTIVO*");
@@ -101,7 +97,7 @@ test("Termos: result and total billed value", () => {
   ]);
 });
 
-test("the VCG block and the money values carry the same numbers as the PDF", () => {
+test("the VCG block of the text, and the money values that carry the same numbers as the PDF", () => {
   const text = buildSummaryText(reportData());
   assert.deepEqual(lines(block(text, "CADASTRO E VENDA VCG")), [
     "*CADASTRO E VENDA VCG*",
@@ -109,10 +105,11 @@ test("the VCG block and the money values carry the same numbers as the PDF", () 
     "*Resultado:* 171",
     "*Efetividade:* 16,0%",
   ]);
-  // O PDF diz exatamente o mesmo (valores e quantidades).
+  // O PDF diz o mesmo nos valores e nas quantidades que ele traz; o bloco do VCG (1.069, 188...) saiu dos PDFs.
   const html = buildSummaryReportHtml(reportData(), "t").replace(/<[^>]+>/g, " ");
-  for (const value of ["R$ 204.061,90", "R$ 533.997,84", "1.069", "188", "34,6%", "41,3%", "28,4%"])
+  for (const value of ["R$ 204.061,90", "R$ 533.997,84", "34,6%", "41,3%", "28,4%"])
     assert.ok(html.replace(/\u00a0/g, " ").includes(value), `${value} deveria estar no PDF`);
+  assert.doesNotMatch(html, /Cadastro e Venda VCG|O\.S\. percorridas/);
 });
 
 test("is short: only the main, with none of the analyst's detail", () => {

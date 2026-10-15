@@ -23,9 +23,19 @@ sai da máquina. O site fica hospedado na Cloudflare Workers.
 - **PDF**: é um HTML montado em `lib/summary-report.ts`
   (`buildSummaryReportHtml`), mostrado numa prévia por
   `lib/print-dashboard.ts`, em A4 retrato. Todo texto vindo das planilhas
-  passa por `escapeHtml`. O PDF não tem gráficos: a produção por dia é uma
-  matriz (dias nas colunas, uma linha por frente), igual à do painel
-  (`DailyGoalMatrix`). As duas leem o mesmo modelo, `lib/daily-matrix.ts`.
+  passa por `escapeHtml`. O PDF não tem gráficos. **Os PDFs não trazem mais o acompanhamento por
+  dia nem o bloco "Cadastro e Venda VCG"** (pedido do usuário, 15/10/2026, com os prints das três matrizes
+  e do bloco: "Nos pdf, tire o acompanhamento por dia e o Cadastro e Venda VCG"): **saíram dos dois PDFs
+  as três matrizes "por dia"** (Vendas, Implantações e Termos aplicados, com a faixa "N por dia útil · Meta de
+  out/26 … ÷ 22 dias úteis") **e o bloco Cadastro e Venda VCG** (O.S. percorridas, Resultado, Efetividade e a
+  Venda faturável VCG). **Ficam Vendas, Implantações e Termos**, cada um com o Resultado (o "Modelo A") e o que é
+  próprio dele. **Só o PDF mudou**: o painel segue com as matrizes (`DailyGoalMatrix`, `lib/daily-matrix.ts`) e
+  com o bloco, e o texto do WhatsApp segue com o bloco do VCG. Os dados (`summaryReportData().daily` e `.vcg`)
+  continuam, só não são desenhados; o código que desenhava a matriz e o bloco (`dailyMatrix`, `goalBanner`,
+  `vcgSection` em `lib/summary-report.ts`) saiu, e está no histórico do git (commit anterior a este) se o usuário
+  pedir de volta. Sem as matrizes, o PDF 1 ocupa ~1,05 folha: o bloco Termos não cabe por poucos pixels (8 px
+  na medição com 30 dias) e vai inteiro para a página 2; se o usuário quiser uma folha só, é um aperto de
+  espaçamento.
   **O PDF voltou à versão anterior ao PR #121 (14/10/2026), a pedido do usuário: "Eu não dei o aval
   para modificar o PDF. Volte para a versão anterior".** O #121 o tinha encurtado e esticado numa
   folha só; isso foi desfeito. **Não mude o PDF (conteúdo nem layout) sem o usuário pedir isso
@@ -39,7 +49,7 @@ sai da máquina. O site fica hospedado na Cloudflare Workers.
   primeiro**. O botão "Baixar PDF" e o PDF 1 **não mudaram** (`buildSummaryReportHtml` gera o mesmo
   HTML de antes, com ou sem as árvores nos dados; um teste confere). O PDF 2 é
   `buildSummaryReportTreesHtml` (`lib/summary-report.ts`; `exportPdfTrees` no painel; botão com
-  `data-pdf-trees-button`): **os mesmos quatro blocos e as mesmas matrizes "por dia"**, mas o quadro
+  `data-pdf-trees-button`): **os mesmos três blocos (Vendas, Implantações e Termos)**, mas o quadro
   "Resultado" de Vendas, Implantações e Termos dá lugar à **árvore do total da aba** (TOTAL DE VENDAS →
   Venda comercial e Base Faturável → Faturadas, Social e Backlog com as etapas, e a Venda Outros Canais
   à parte; IMPLANTAÇÕES TOTAL → Serviços e VCG → quatro situações; TERMOS APLICADOS → Serviços e VCG →
@@ -176,8 +186,8 @@ sai da máquina. O site fica hospedado na Cloudflare Workers.
   de aplicação e se sobrepõe ao faturado do mês (os 6 aplicados e faturados no mesmo mês estão nos
   dois), então somar contaria duas vezes.
 - **Copiar/Baixar Resumo** (texto do WhatsApp), em `lib/summary-text.ts`. Lê os mesmos
-  dados do PDF (`summaryReportData()`), com os mesmos blocos (na ordem de antes: nos PDFs o Cadastro e
-  Venda VCG passou para cima de Termos em 15/10/2026, o texto não), e usa os mesmos
+  dados do PDF (`summaryReportData()`), com os mesmos blocos de Vendas, Implantações e Termos, **mais o Cadastro e Venda VCG, que só o texto
+  mantém** (saiu dos PDFs em 15/10/2026, junto com as matrizes por dia), e usa os mesmos
   formatadores e a mesma conta da meta (`lib/summary-format.ts`). **O texto é curto** (cerca de 30 linhas; eram cerca de 50), a
   pedido do usuário (09/10/2026: "Esse resumo está trazendo muito informação desnecessária…").
   **Só o texto ficou curto: o PDF voltou à versão anterior** (veja "PDF" abaixo), então o texto
@@ -202,9 +212,8 @@ sai da máquina. O site fica hospedado na Cloudflare Workers.
   WhatsApp continua curto** ("O texto continua curto"). No PDF: (a) o quadro **Resultado** de Vendas, Implantações e Termos ganhou as
   colunas **Meta · Comercial/Serviços**, **Meta · VCG** e **Meta · Total** — **depois substituído pelo
   "Modelo A" (15/10/2026, veja "A Realizar por frente" abaixo)**; (b) o banner de cada matriz "por dia"
-  diz "Meta de out/26: Serviços 215 · VCG 270 · Total 485 ÷ 22 dias úteis" (continua assim); quando a
-  planilha só traz a meta total do indicador, o banner traz só o total, como antes. Tem de continuar em
-  **2 páginas A4** (prévia com Playwright).
+  dizia "Meta de out/26: Serviços 215 · VCG 270 · Total 485 ÷ 22 dias úteis" — **saiu dos PDFs em 15/10/2026
+  junto com as matrizes** (segue no painel). Tem de continuar em **no máximo 2 páginas A4** (prévia com Playwright).
 - **"A Realizar" por frente no PDF — "Modelo A"** (pedido do usuário, 15/10/2026, com o print do
   quadro Resultado de Vendas: "Me mostre um modelo que separa o que falta para atingir a meta de cada
   um. Aqui está tudo junto." e, vendo dois modelos, "Esse! Pode implementar nos dois PDF"): o quadro
@@ -684,35 +693,33 @@ sai da máquina. O site fica hospedado na Cloudflare Workers.
 - **Meta diária** = meta do mês da frente ÷ dias úteis do mês (segunda a
   sexta). Há uma linha por frente (Comercial/Serviços e VCG). A frente sem
   meta fica sem linha.
-- **Cores das matrizes "por dia"** (painel e PDF; pedido do usuário, 06/10/2026, "menos
+- **Cores das matrizes "por dia"** (painel; saíram dos PDFs em 15/10/2026; pedido do usuário, 06/10/2026, "menos
   agressivo ao olhar"): **a primeira linha é azul claro e a segunda é verde claro, nas
   três matrizes** — Vendas: Comercial azul claro e Faturável verde claro; Implantações e
   Termos: Serviços azul claro e VCG verde claro. São as cores das pílulas dos eixos do
   gráfico de meta (azul e verde), em **tons suaves**: sete passos do bem claro a um tom
   claro-médio, com a tinta escura da mesma cor nos números (`MATRIX_PALETTE` e
-  `heatColor`, em `lib/daily-matrix.ts`, valem para o painel e para o PDF). Nada de
+  `heatColor`, em `lib/daily-matrix.ts`, valem para o painel). Nada de
   azul-marinho nem verde-floresta. Contraste mínimo 4,5 entre o tom e a tinta (um teste
   confere). **Não pinte a matriz inteira com a cor do indicador**: uma versão assim foi
   feita por engano ("Está errado!") e o usuário corrigiu para azul claro e verde claro
   por linha.
-- **Produção por dia** (painel e PDF): matriz com os dias nas colunas. Só
+- **Produção por dia** (painel; **não está mais nos PDFs**, 15/10/2026): matriz com os dias nas colunas. Só
   entram datas com serviço executado. **Sábado e domingo ficam em vermelho —
   só os números e as letras da data, sem fundo — e não têm meta**; a meta só
   existe nos dias úteis (uma linha "Meta X/dia", com um ponto por dia útil). O
   "Total do dia" é uma linha de células cinza-claro, sem cor forte. No topo vai a meta do mês ÷ dias úteis = quanto cada dia
   útil precisa render. **Sem legenda de cores** (o usuário pediu para tirar).
-- **PDF**, um bloco por serviço, nesta ordem (**o "Cadastro e Venda VCG" fica em cima de Termos, nos
-  dois PDFs**: pedido do usuário, 15/10/2026, com o print do bloco, "Coloque essa parte em cima dos
-  termos nos pdf"; o texto do WhatsApp **não mudou de ordem**):
+- **PDF**, um bloco por serviço, nesta ordem (**sem o acompanhamento por dia e sem o "Cadastro e Venda VCG"**,
+  que saíram dos dois PDFs a pedido do usuário em 15/10/2026; o "Cadastro e Venda VCG" tinha ido para cima de
+  Termos no mesmo dia, "Coloque essa parte em cima dos termos nos pdf", e depois saiu):
   1. **Vendas**: Resultado (o "Modelo A": uma linha por frente e o Total, com
-     Realizado, Meta, A Realizar e A Realizar %; e, embaixo, a linha **Outros
-     canais**, à parte e **fora do total**) + Vendas por dia (matriz)
-  2. **Implantações**: Resultado + Implantações por dia + Faturamento (valor
+     Realizado, Meta, A Realizar e A Realizar %; com a meta de Outros canais, ele é uma linha comum do quadro)
+  2. **Implantações**: Resultado + Faturamento (valor
      TOTAL faturado, não só o do mês) + Situação das implantações (Frente,
      Implantadas, Faturadas, **% Faturadas**, Social, % Social,
      Sem cadastro; as duas % são sobre o que foi implantado na frente)
-  3. **Cadastro e Venda VCG** (sem a tabela de Equipes)
-  4. **Termos**: Resultado + Termos aplicados por dia + Termos aplicados por
+  3. **Termos**: Resultado + Termos aplicados por
      frente de serviço + Faturamento (valor total faturado)
 
   O bloco "Oportunidades e plano de ação" **saiu do PDF** (a pedido). Ele segue
@@ -721,8 +728,8 @@ sai da máquina. O site fica hospedado na Cloudflare Workers.
   No PDF a palavra é **A Realizar**, nunca "Falta". O **faturamento** de
   Implantações e de Termos é um cartão em destaque (valor grande, na cor do
   bloco). Cada bloco fica num quadro com borda e cor própria e nunca é cortado
-  entre duas páginas. Com os dados reais de setembro/26 (22 dias úteis, 30 dias
-  com serviço) o PDF fecha em 2 páginas A4, com ~64 mm de folga na página 2.
+  entre duas páginas. Sem as matrizes por dia, o PDF 1 fica em 2 páginas A4 com a
+  página 2 quase vazia (Vendas e Implantações na 1, Termos na 2); o PDF 2, em 2 páginas.
   **Meça com dados reais**, não
   só com um exemplo curto (foi assim que uma versão anterior prometeu 2 páginas
   e saiu com 3).

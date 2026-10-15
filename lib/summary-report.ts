@@ -3,18 +3,13 @@
 // que painel e PDF batam sempre. Sem listas de casos e cada número aparece uma
 // única vez, na seção a que pertence. Cada serviço (Vendas, Implantações e
 // Termos) é um bloco só, na ordem em que a operação lê: o resultado contra a
-// meta, a produção dia a dia em tabela e o que é próprio do serviço — o
-// faturamento, a situação das implantações, os termos por frente de serviço.
+// meta e o que é próprio do serviço — o faturamento, a situação das implantações,
+// os termos por frente de serviço. Sem a produção dia a dia e sem o bloco Cadastro e
+// Venda VCG (pedido do usuário, 15/10/2026: "Nos pdf, tire o acompanhamento por dia
+// e o Cadastro e Venda VCG"); as duas coisas seguem no painel.
 
-import {
-  buildDailyMatrix,
-  goalPerBusinessDay,
-  heatColor,
-  MATRIX_PALETTE,
-  type DailyMatrixGoals,
-  type DailyMatrixInput,
-} from "./daily-matrix";
-import { currency, decimal, missingToGoal, number, percent } from "./summary-format";
+import { type DailyMatrixGoals, type DailyMatrixInput } from "./daily-matrix";
+import { currency, missingToGoal, number, percent } from "./summary-format";
 
 export type SummaryFrontSplit = { services: number; vcg: number; total: number };
 
@@ -140,11 +135,6 @@ export function escapeHtml(value: unknown) {
     .replace(/'/g, "&#39;");
 }
 
-const kpi = (label: string, value: string, note = "") =>
-  `<div class="kpi"><span>${escapeHtml(label)}</span><strong>${escapeHtml(value)}</strong>${
-    note ? `<small>${escapeHtml(note)}</small>` : ""
-  }</div>`;
-
 // O valor total faturado de um serviço, em destaque: o valor grande, na cor do
 // bloco, e a quantidade de lançamentos (ou termos) à direita.
 const billingCard = (label: string, value: string, count: number, unit: string) =>
@@ -237,107 +227,6 @@ function goalTable(
     frontGoals,
     other,
   )}</tbody></table>`;
-}
-
-// A meta do mês em quanto cada equipe precisa entregar por dia útil.
-function goalBanner(chart: SummaryDailyChart) {
-  const goal = goalPerBusinessDay(chart);
-  if (!goal)
-    return `<p class="goal-none">Sem meta no Metas.xlsx para ${escapeHtml(chart.goalMonthLabel)}.</p>`;
-  const front = (label: string, value: number | null, color: string) =>
-    `<span><i style="background:${color}"></i>${escapeHtml(label)} <b>${
-      value === null ? "sem meta" : escapeHtml(decimal(value))
-    }</b></span>`;
-  // A meta do mês separada por frente, quando o Metas.xlsx a traz (pedido do usuário, 14/10/2026):
-  // "Meta de out/26: Serviços 215 · VCG 270 · Total 485 ÷ 22 dias úteis".
-  const monthFronts = chart.frontMonthGoals;
-  const monthGoalText =
-    monthFronts && (monthFronts.services !== null || monthFronts.vcg !== null)
-      ? `${chart.servicesLabel} ${
-          monthFronts.services === null ? "sem meta" : number(monthFronts.services)
-        } · ${chart.vcgLabel} ${
-          monthFronts.vcg === null ? "sem meta" : number(monthFronts.vcg)
-        } · Total ${number(goal.monthGoal)}`
-      : number(goal.monthGoal);
-  return `<div class="goal-banner"><strong>${escapeHtml(decimal(goal.total))}</strong><span class="what">por dia útil<small>Meta de ${escapeHtml(
-    chart.goalMonthLabel,
-  )}: ${escapeHtml(monthGoalText)} ÷ ${escapeHtml(number(goal.businessDays))} dias úteis</small></span><span class="fronts">${front(
-    chart.servicesLabel,
-    goal.services,
-    MATRIX_PALETTE.services.accent,
-  )}${front(chart.vcgLabel, goal.vcg, MATRIX_PALETTE.vcg.accent)}</span></div>`;
-}
-
-// A produção por dia em matriz: os dias nas colunas e uma linha para cada
-// frente, no mesmo quadro. Só entram datas com serviço executado; sábado e
-// domingo ficam em vermelho e não têm meta (a meta diária só existe nos dias
-// úteis). A cor da célula é a intensidade da produção, na escala da linha.
-function dailyMatrix(title: string, chart: SummaryDailyChart) {
-  const bands = buildDailyMatrix(chart);
-  const dayGoal = goalPerBusinessDay(chart)?.total ?? null;
-  const head = `<div class="part-head"><h3>${escapeHtml(title)}</h3>${goalBanner(chart)}</div>`;
-  if (!bands.length)
-    return `<div class="part">${head}<p class="note">Sem produção no período.</p></div>`;
-  const table = (band: ReturnType<typeof buildDailyMatrix>[number]) => {
-    const columns = band.columns;
-    const days = columns
-      .map(
-        (column) =>
-          `<th class="d${column.businessDay ? "" : " off"}"><b>${escapeHtml(column.dd)}</b><i>${escapeHtml(
-            column.weekday,
-          )}</i></th>`,
-      )
-      .join("");
-    const frontRow = (key: "services" | "vcg", label: string) =>
-      `<tr><th class="lab"><i style="background:${MATRIX_PALETTE[key].accent}"></i>${escapeHtml(label)}</th>${columns
-        .map((column) => {
-          const heat = heatColor(key, column[key], band.max[key]);
-          const style = heat
-            ? ` style="background:${heat.background};color:${heat.color}"`
-            : "";
-          const off = column.businessDay ? "" : " off";
-          return `<td class="c${off}"${style}>${column[key] || ""}</td>`;
-        })
-        .join("")}<td class="sum">${escapeHtml(number(band.totals[key]))}</td></tr>`;
-    const plainRow = (label: string, cell: (column: (typeof columns)[number]) => string, total: string, cls: string) =>
-      `<tr class="${cls}"><th class="lab"><span>${escapeHtml(label)}</span></th>${columns
-        .map(
-          (column) =>
-            `<td class="c${column.businessDay ? "" : " off"}">${cell(column)}</td>`,
-        )
-        .join("")}<td class="sum">${total}</td></tr>`;
-    // Entre a produção e o que a compara (o total do dia e a meta) vai um
-    // respiro, para as duas partes não se misturarem.
-    const rows = [
-      frontRow("services", chart.servicesLabel),
-      frontRow("vcg", chart.vcgLabel),
-      `<tr class="gap"><td colspan="${columns.length + 2}"></td></tr>`,
-      plainRow(
-        "Total do dia",
-        (column) => String(column.total),
-        escapeHtml(number(band.totals.total)),
-        "tot",
-      ),
-      // O valor da meta vai no rótulo; cada dia útil leva só um ponto, e o fim
-      // de semana fica em branco (sem meta).
-      ...(dayGoal !== null
-        ? [
-            plainRow(
-              `Meta ${decimal(dayGoal)}/dia`,
-              (column) => (column.goal === null ? "" : "•"),
-              "",
-              "goal",
-            ),
-          ]
-        : []),
-    ];
-    return `<table class="mx"><colgroup><col class="lab">${columns
-      .map(() => "<col>")
-      .join("")}<col class="sum"></colgroup><thead><tr><th class="lab month">${escapeHtml(
-      band.label,
-    )}</th>${days}<th class="sum">Total</th></tr></thead><tbody>${rows.join("")}</tbody></table>`;
-  };
-  return `<div class="part">${head}${bands.map(table).join("")}</div>`;
 }
 
 // ---- O "Baixar PDF 2": os totais no formato das árvores das abas -----------------------------
@@ -435,7 +324,7 @@ function resultPart(
 }
 
 function salesSection(data: SummaryReportData, asTrees = false) {
-  const { production, daily } = data;
+  const { production } = data;
   const result =
     asTrees && data.trees
       ? treePart(
@@ -455,14 +344,11 @@ function salesSection(data: SummaryReportData, asTrees = false) {
           { label: "Outros canais", value: production.otherChannelSales, goal: production.otherChannelGoal },
           production.frontGoals?.sales,
         );
-  return `<section class="block s-sales"><h2>Vendas</h2>${result}${dailyMatrix(
-    "Vendas por dia",
-    daily.sales,
-  )}</section>`;
+  return `<section class="block s-sales"><h2>Vendas</h2>${result}</section>`;
 }
 
 function implantationSection(data: SummaryReportData, asTrees = false) {
-  const { production, daily, billing, implantationFronts: fronts } = data;
+  const { production, billing, implantationFronts: fronts } = data;
   const sum = (key: keyof Omit<SummaryImplantationFront, "name">) =>
     fronts.reduce((total, front) => total + front[key], 0);
   // As Faturadas e o Social em % do total implantado da frente.
@@ -501,10 +387,7 @@ function implantationSection(data: SummaryReportData, asTrees = false) {
           undefined,
           production.frontGoals?.implantation,
         );
-  return `<section class="block s-impl"><h2>Implantações</h2>${result}${dailyMatrix(
-    "Implantações por dia",
-    daily.implantation,
-  )}<div class="part">${billingCard(
+  return `<section class="block s-impl"><h2>Implantações</h2>${result}<div class="part">${billingCard(
     "Implantações · valor total faturado",
     currency(billing.implantationValue),
     billing.implantationLaunches,
@@ -560,7 +443,7 @@ function termsByFrontTable(
 }
 
 function termsSection(data: SummaryReportData, asTrees = false) {
-  const { production, daily, billing } = data;
+  const { production, billing } = data;
   const result =
     asTrees && data.trees
       ? treePart(
@@ -577,10 +460,7 @@ function termsSection(data: SummaryReportData, asTrees = false) {
           undefined,
           production.frontGoals?.terms,
         );
-  return `<section class="block s-terms"><h2>Termos</h2>${result}${dailyMatrix(
-    "Termos aplicados por dia",
-    daily.terms,
-  )}${termsByFrontTable(
+  return `<section class="block s-terms"><h2>Termos</h2>${result}${termsByFrontTable(
     data.termsByFront,
     data.termsUnmappedTeams,
   )}<div class="part">${billingCard(
@@ -588,28 +468,6 @@ function termsSection(data: SummaryReportData, asTrees = false) {
     currency(billing.termsValue),
     billing.termsCount,
     billing.termsCount === 1 ? "termo faturado" : "termos faturados",
-  )}</div></section>`;
-}
-
-function vcgSection(vcg: SummaryReportData["vcg"]) {
-  return `<section class="block s-vcg"><h2>Cadastro e Venda VCG</h2><div class="kpis">${kpi(
-    "O.S. percorridas",
-    number(vcg.visited),
-  )}${kpi("Resultado", number(vcg.results))}${kpi(
-    "Efetividade",
-    percent(vcg.effectiveness),
-    "Resultado ÷ O.S. percorridas",
-  )}</div><div class="part"><h3>Venda faturável VCG</h3>${table(
-    ["Quantidade de venda", "Faturadas", "Social", "Backlog"],
-    [
-      [
-        number(vcg.faturable),
-        number(vcg.billed),
-        number(vcg.social),
-        number(vcg.backlog),
-      ],
-    ],
-    0,
   )}</div></section>`;
 }
 
@@ -636,22 +494,16 @@ section.block > h2 { margin: 0 -12px 6px; padding: 4px 12px; border-bottom: 1px 
 section.s-sales { --accent: #0b3b66; --band: #eef4f9; }
 section.s-impl { --accent: #047857; --band: #ecfdf5; }
 section.s-terms { --accent: #5b21b6; --band: #f5f3ff; }
-section.s-vcg { --accent: #0f766e; --band: #effcfa; }
 section.block { break-inside: avoid; page-break-inside: avoid; }
 .part { break-inside: avoid; page-break-inside: avoid; }
 h2 { margin: 0 0 8px; padding-bottom: 4px; border-bottom: 1px solid #cbd5e1; font-size: 14px; color: #0b3b66; }
 h3 { margin: 6px 0 3px; font-size: 11px; color: #334155; break-after: avoid; page-break-after: avoid; }
-.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
 .bill { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 10px; padding: 9px 16px; border: 1px solid var(--accent); border-left-width: 5px; border-radius: 8px; background: var(--band); }
 .bill-main span { display: block; font-size: 9.5px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--accent); }
 .bill-main strong { display: block; margin-top: 1px; font-size: 25px; line-height: 1.1; color: var(--accent); font-variant-numeric: tabular-nums; }
 .bill-count { text-align: right; }
 .bill-count b { display: block; font-size: 17px; line-height: 1.1; color: var(--accent); font-variant-numeric: tabular-nums; }
 .bill-count small { color: #475569; font-size: 9.5px; }
-.kpi { border: 1px solid #e2e8f0; border-radius: 8px; padding: 5px 10px; }
-.kpi span { display: block; font-size: 9.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .03em; color: #64748b; }
-.kpi strong { display: block; margin-top: 1px; font-size: 16px; color: #0b3b66; font-variant-numeric: tabular-nums; }
-.kpi small { display: block; color: #64748b; }
 table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 th, td { padding: 2px 6px; border-bottom: 1px solid #e2e8f0; text-align: left; }
 th { font-size: 9.5px; text-transform: uppercase; letter-spacing: .03em; color: #64748b; background: #f8fafc; }
@@ -662,36 +514,6 @@ td.goal { color: #475569; }
 .outros { margin: 3px 0 0; font-size: 9px; color: #64748b; }
 .outros b { color: #475569; }
 .part + .part { margin-top: 6px; }
-.part-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; }
-.goal-banner { display: flex; align-items: center; gap: 8px; margin: 6px 0 3px; padding: 2px 8px; border: 1px solid #bfdbfe; border-radius: 6px; background: #eff6ff; color: #334155; font-size: 9px; line-height: 1.25; }
-.goal-banner > strong { font-size: 15px; color: #0b3b66; font-variant-numeric: tabular-nums; }
-.goal-banner .what { display: block; }
-.goal-banner small { display: block; font-size: 8.5px; color: #64748b; }
-.goal-banner .fronts { display: flex; flex-direction: column; border-left: 1px solid #bfdbfe; padding-left: 8px; }
-.goal-banner .fronts b { color: #0b3b66; font-variant-numeric: tabular-nums; }
-.goal-banner i, .mx th.lab i { display: inline-block; width: 7px; height: 7px; margin-right: 4px; border-radius: 2px; }
-.goal-none { margin: 6px 0 3px; color: #64748b; font-size: 9px; }
-.mx { table-layout: fixed; border-collapse: separate; border-spacing: 2px; margin: 2px 0 4px; }
-.mx th, .mx td { padding: 0; border: 0; background: transparent; text-align: center; }
-.mx col.lab { width: 84px; }
-.mx col.sum { width: 34px; }
-.mx th.lab { text-align: left; font-size: 9px; font-weight: 600; text-transform: none; letter-spacing: 0; color: #0f172a; white-space: nowrap; }
-.mx th.lab.month { color: #64748b; font-weight: 600; }
-.mx th.d { font-size: 8px; line-height: 1.05; padding: 1px 0; border-radius: 3px; text-transform: none; letter-spacing: 0; color: #0f172a; }
-.mx th.d b { display: block; font-size: 8.5px; }
-.mx th.d i { display: block; font-style: normal; font-size: 6.5px; color: #94a3b8; }
-.mx th.d.off, .mx th.d.off b { color: #dc2626; }
-.mx th.d.off i { color: #ef4444; }
-.mx th.sum { font-size: 8px; color: #64748b; text-transform: none; letter-spacing: 0; background: transparent; }
-.mx td.c { height: 17px; border-radius: 3px; font-size: 8.5px; font-weight: 600; background: #f4f6f9; }
-.mx td.sum { border-radius: 3px; background: #f1f5f9; color: #0b3b66; font-size: 9px; font-weight: 700; }
-.mx tr.gap td { height: 4px; }
-.mx tr.tot td.c { height: 16px; background: #eef2f7; color: #334155; font-size: 9px; font-weight: 700; }
-.mx tr.goal td.c { height: 13px; background: transparent; font-weight: 500; color: #475569; font-size: 8px; }
-.mx tr.goal td.c { font-size: 9px; line-height: 1; color: #94a3b8; }
-.mx tr.tot th.lab { color: #334155; font-weight: 600; font-size: 8.5px; }
-.mx tr.goal th.lab { color: #64748b; font-weight: 500; font-size: 8px; }
-.mx tr.tot th.lab span, .mx tr.goal th.lab span { padding-left: 11px; }
 .by-front td { padding-top: 1px; padding-bottom: 1px; }
 .by-front td.bar { width: 38%; }
 .by-front td.bar i { display: block; height: 7px; border-radius: 4px; background: #5b21b6; }
@@ -759,7 +581,7 @@ function renderReport(data: SummaryReportData, title: string, asTrees: boolean) 
   )} · ${escapeHtml(number(data.businessDaysRemaining))} dias úteis restantes no mês</p></header>${salesSection(
     data,
     asTrees,
-  )}${implantationSection(data, asTrees)}${vcgSection(data.vcg)}${termsSection(data, asTrees)}</main></body></html>`;
+  )}${implantationSection(data, asTrees)}${termsSection(data, asTrees)}</main></body></html>`;
 }
 
 export function buildSummaryReportHtml(data: SummaryReportData, title: string) {

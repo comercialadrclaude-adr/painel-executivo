@@ -201,7 +201,7 @@ test("the dots keep the colors of the goal chart pills: blue for the first row (
   assert.equal(MATRIX_PALETTE.vcg.accent.toLowerCase(), cores.green.toLowerCase());
 });
 
-test("the panel and the PDF paint each row with its own color in all three matrices, not one color per matrix", async () => {
+test("the panel paints each row with its own color in all three matrices, not one color per matrix", async () => {
   const dashboard = await readFile(new URL("../app/dashboard-client.tsx", import.meta.url), "utf8");
   const pdf = await readFile(new URL("../lib/summary-report.ts", import.meta.url), "utf8");
   // Painel: os pontinhos das linhas, os nomes das frentes na faixa do topo e as células.
@@ -219,8 +219,6 @@ test("the panel and the PDF paint each row with its own color in all three matri
   assert.doesNotMatch(dashboard, /MATRIX_PALETTE\[chart\.indicator\]|indicator: DailyMatrixInput/);
   assert.doesNotMatch(matriz, /#146B88|#10B981/);
   assert.doesNotMatch(pdf, /SERVICES_INK|VCG_INK|#146B88|#10B981|chart\.indicator/);
-  // O PDF usa a mesma paleta, por linha.
-  assert.match(pdf, /MATRIX_PALETTE\.services\.accent/);
-  assert.match(pdf, /MATRIX_PALETTE\[key\]\.accent/);
-  assert.match(pdf, /heatColor\(key, column\[key\], band\.max\[key\]\)/);
+  // As matrizes saíram dos PDFs em 15/10/2026 ("Nos pdf, tire o acompanhamento por dia"): o PDF não usa mais a paleta.
+  assert.doesNotMatch(pdf, /MATRIX_PALETTE|heatColor|buildDailyMatrix/);
 });

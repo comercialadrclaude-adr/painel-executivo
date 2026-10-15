@@ -14,45 +14,32 @@ const textOf = (html) => html.replace(/<style>[\s\S]*?<\/style>/, "").replace(/<
 test("builds the PDF as a numbers summary, one block per service", () => {
   const { buildSummaryReportHtml } = loadSummaryReport();
   const html = buildSummaryReportHtml(reportData(), "Resumo_Executivo_2026-09");
-  // Nada de gráfico: a produção por dia é tabela. Sem imagem, canvas, SVG ou
-  // script.
+  // Nada de gráfico: sem imagem, canvas, SVG ou script.
   assert.doesNotMatch(html, /<(img|canvas|svg|script)\b/i);
   const headings = [...html.matchAll(/<h2>([^<]+)<\/h2>/g)].map((match) => match[1]);
-  assert.deepEqual(headings, [
-    "Vendas",
-    "Implantações",
-    "Cadastro e Venda VCG",
-    "Termos",
-  ]);
+  // Desde 15/10/2026 o PDF não traz o bloco Cadastro e Venda VCG.
+  assert.deepEqual(headings, ["Vendas", "Implantações", "Termos"]);
   assert.match(html, /<title>Resumo_Executivo_2026-09<\/title>/);
   assert.match(html, /@page \{ size: A4 portrait/);
 });
 
-test("puts the result, the daily table and what is specific to each service in one block", () => {
+test("puts the result and what is specific to each service in one block", () => {
   const { buildSummaryReportHtml } = loadSummaryReport();
   const html = buildSummaryReportHtml(reportData(), "t");
   const block = (name) =>
     html.slice(html.indexOf(`<h2>${name}</h2>`), html.indexOf("</section>", html.indexOf(`<h2>${name}</h2>`)));
   const parts = (name) => [...block(name).matchAll(/<h3>([^<]+)<\/h3>/g)].map((match) => match[1]);
-  // A ordem de leitura de cada serviço: o resultado contra a meta, o dia a dia
-  // e, por fim, o que é próprio dele.
-  assert.deepEqual(parts("Vendas"), ["Resultado", "Vendas por dia"]);
+  // A ordem de leitura de cada serviço: o resultado contra a meta e, depois, o que é próprio dele
+  // (sem a produção dia a dia, que saiu dos PDFs em 15/10/2026).
+  assert.deepEqual(parts("Vendas"), ["Resultado"]);
   // O faturamento é um cartão em destaque, sem título próprio: o rótulo dele já
-  // diz o que é. Ele entra depois do dia a dia (em Implantações, antes da
-  // situação das implantações; em Termos, depois dos termos por frente).
-  assert.deepEqual(parts("Implantações"), [
-    "Resultado",
-    "Implantações por dia",
-    "Situação das implantações finalizadas",
-  ]);
-  assert.deepEqual(parts("Termos"), [
-    "Resultado",
-    "Termos aplicados por dia",
-    "Termos aplicados por frente de serviço",
-  ]);
+  // diz o que é (em Implantações, antes da situação das implantações; em Termos,
+  // depois dos termos por frente).
+  assert.deepEqual(parts("Implantações"), ["Resultado", "Situação das implantações finalizadas"]);
+  assert.deepEqual(parts("Termos"), ["Resultado", "Termos aplicados por frente de serviço"]);
   const impl = block("Implantações");
   assert.ok(
-    impl.indexOf("Implantações por dia") < impl.indexOf('class="bill"') &&
+    impl.indexOf("Resultado") < impl.indexOf('class="bill"') &&
       impl.indexOf('class="bill"') < impl.indexOf("Situação das implantações finalizadas"),
   );
   const termos = block("Termos");
@@ -75,7 +62,6 @@ test("frames each subject in its own bordered block, with a colored title band",
   assert.deepEqual(blocks, [
     ["s-sales", "Vendas"],
     ["s-impl", "Implantações"],
-    ["s-vcg", "Cadastro e Venda VCG"],
     ["s-terms", "Termos"],
   ]);
   assert.match(html, /section\.block \{[^}]*border: 1px solid[^}]*border-left: 5px solid var\(--accent\)/);
@@ -86,18 +72,27 @@ test("frames each subject in its own bordered block, with a colored title band",
   assert.match(html, /section\.block \{ break-inside: avoid/);
 });
 
-test("both PDFs put Cadastro e Venda VCG above Termos, and the WhatsApp text keeps its order", () => {
-  // Pedido do usuário (15/10/2026), com o print do bloco "Cadastro e Venda VCG": "Coloque essa parte em cima
-  // dos termos nos pdf." Só os PDFs mudam de ordem; o texto do WhatsApp segue como era.
+test("both PDFs have no daily matrices and no Cadastro e Venda VCG block, and the text keeps the VCG block", () => {
+  // Pedido do usuário (15/10/2026), com os prints das três matrizes "por dia" e do bloco "Cadastro e Venda
+  // VCG": "Nos pdf, tire o acompanhamento por dia e o Cadastro e Venda VCG." Só os PDFs mudam: o painel segue
+  // com as matrizes e com o bloco, e o texto do WhatsApp segue com o bloco do VCG.
   const { buildSummaryReportHtml, buildSummaryReportTreesHtml } = loadSummaryReport();
   const { buildSummaryText } = loadSummaryText();
-  const ordem = ["Vendas", "Implantações", "Cadastro e Venda VCG", "Termos"];
   for (const build of [buildSummaryReportHtml, buildSummaryReportTreesHtml]) {
     const html = build(reportData(), "t");
-    assert.deepEqual([...html.matchAll(/<h2>([^<]+)<\/h2>/g)].map((m) => m[1]), ordem);
-    // O quadro do VCG termina antes de o de Termos começar: um não está dentro do outro.
-    assert.ok(html.indexOf("</section>", html.indexOf('<section class="block s-vcg"')) < html.indexOf('<section class="block s-terms"'));
+    assert.deepEqual([...html.matchAll(/<h2>([^<]+)<\/h2>/g)].map((m) => m[1]), ["Vendas", "Implantações", "Termos"]);
+    // Nada das matrizes por dia (nem os títulos, nem a tabela, nem a faixa da meta por dia útil)...
+    assert.doesNotMatch(html, /Vendas por dia|Implantações por dia|Termos aplicados por dia|por dia útil|Total do dia/);
+    assert.doesNotMatch(html, /class="mx"|class="goal-banner"|class="part-head"/);
+    // ...e nada do bloco do VCG.
+    assert.doesNotMatch(html, /Cadastro e Venda VCG|Venda faturável VCG|O\.S\. percorridas|class="kpis?"|s-vcg/);
+    // O que fica de cada serviço segue: o Resultado, o faturamento, a situação das implantações e os termos por frente.
+    assert.match(textOf(html), /Situação das implantações finalizadas/);
+    assert.match(textOf(html), /Termos aplicados por frente de serviço/);
+    assert.match(textOf(html), /Implantações · valor total faturado R\$\s204\.061,90/);
+    assert.match(textOf(html), /Termos · valor total faturado R\$\s533\.997,84/);
   }
+  // Os dados das matrizes e do VCG continuam em summaryReportData (o texto e o painel os usam), só não são desenhados.
   const texto = buildSummaryText(reportData()).toUpperCase();
   const posicao = (titulo) => texto.indexOf(`*${titulo}*`);
   assert.ok(posicao("VENDAS") >= 0);
@@ -112,138 +107,6 @@ function partOf(html, title) {
   const ends = [html.indexOf("<h3>", from + 4), html.indexOf("</section>", from)].filter((index) => index > 0);
   return html.slice(from, Math.min(...ends));
 }
-
-test("draws the daily production as a matrix: days in columns, one row per front", () => {
-  const { buildSummaryReportHtml } = loadSummaryReport();
-  const html = buildSummaryReportHtml(reportData(), "t");
-  const vendas = partOf(html, "Vendas por dia");
-  const implantacoes = partOf(html, "Implantações por dia");
-  // Os dias nas colunas (dia + inicial do dia da semana) e as frentes nas
-  // linhas, no mesmo quadro, com o Total de cada linha à direita.
-  assert.match(textOf(vendas), /set\/26 01 T 02 Q Total Comercial 12 9 21 Faturável 3 3 Total do dia 15 9 24/);
-  assert.match(textOf(implantacoes), /set\/26 01 T 05 S 07 S Total Serviços 10 2 5 17 VCG 7 4 11 Total do dia 17 2 9 28/);
-  // Uma matriz por serviço, não uma tabela de linhas por dia.
-  assert.equal((vendas.match(/<table class="mx">/g) ?? []).length, 1);
-  assert.doesNotMatch(vendas, /daily-table|daily-grid/);
-  // Cor da célula = intensidade da produção, na escala da própria linha: o
-  // maior valor da linha (12 do Comercial, 3 do Faturável; 10 de Serviços, 7 da
-  // VCG) é o passo mais forte da escala. A primeira linha é azul claro e a segunda
-  // verde claro, nas três matrizes, em tons suaves e com a tinta escura da mesma cor.
-  assert.match(vendas, /<td class="c" style="background:#86afd4;color:#122c45">12<\/td>/);
-  assert.match(vendas, /<td class="c" style="background:#86bc9e;color:#113521">3<\/td>/);
-  assert.match(implantacoes, /<td class="c" style="background:#86afd4;color:#122c45">10<\/td>/);
-  assert.match(implantacoes, /<td class="c" style="background:#86bc9e;color:#113521">7<\/td>/);
-  // Os pontinhos dos rótulos seguem a cor da linha: azul no Comercial/Serviços,
-  // verde no Faturável/VCG.
-  assert.match(vendas, /<th class="lab"><i style="background:#2F75B5"><\/i>Comercial<\/th>/);
-  assert.match(vendas, /<th class="lab"><i style="background:#2E8B57"><\/i>Faturável<\/th>/);
-  assert.match(implantacoes, /<th class="lab"><i style="background:#2F75B5"><\/i>Serviços<\/th>/);
-  assert.match(implantacoes, /<th class="lab"><i style="background:#2E8B57"><\/i>VCG<\/th>/);
-});
-
-test("shows only dates with service, and marks the non-business days in red, without goal", () => {
-  const { buildSummaryReportHtml } = loadSummaryReport();
-  const html = buildSummaryReportHtml(reportData(), "t");
-  const implantacoes = partOf(html, "Implantações por dia");
-  // 06/09 (domingo) não teve serviço: não vira coluna. 05/09 (sábado) teve:
-  // aparece, com o cabeçalho em vermelho.
-  assert.doesNotMatch(implantacoes, /<b>06<\/b>/);
-  assert.match(implantacoes, /<th class="d"><b>01<\/b><i>T<\/i><\/th><th class="d off"><b>05<\/b><i>S<\/i><\/th><th class="d"><b>07<\/b><i>S<\/i><\/th>/);
-  // O vermelho é só dos números e das letras da data (o dia e a inicial do dia
-  // da semana): nada de fundo vermelho no cabeçalho nem nas células da coluna.
-  assert.match(html, /\.mx th\.d\.off, \.mx th\.d\.off b \{ color: #dc2626; \}/);
-  assert.match(html, /\.mx th\.d\.off i \{ color: #ef4444; \}/);
-  assert.doesNotMatch(html, /\.mx[^{]*\{[^}]*fee2e2/i);
-  assert.doesNotMatch(html, /th\.d\.off[^{]*\{[^}]*background/);
-  assert.doesNotMatch(html, /td\.c\.off \{/);
-  assert.doesNotMatch(html, /outline: 1\.2px/);
-  // As células da coluna do sábado seguem a mesma cor das demais.
-  assert.match(implantacoes, /<td class="c off" style="background:#[0-9a-f]{6};color:#[0-9a-f]{6}">2<\/td>/);
-  assert.match(implantacoes, /<td class="c off"><\/td>/);
-  // A meta do dia é uma linha só: o valor no rótulo (543 ÷ 22 = 24,7) e um
-  // ponto em cada dia útil; o sábado fica em branco, sem meta.
-  assert.equal((implantacoes.match(/class="lab"><span>Meta /g) ?? []).length, 1);
-  assert.match(
-    implantacoes,
-    /<th class="lab"><span>Meta 24,7\/dia<\/span><\/th><td class="c">•<\/td><td class="c off"><\/td><td class="c">•<\/td>/,
-  );
-  // A frase da legenda saiu de todos os visuais.
-  assert.doesNotMatch(textOf(html), /Cor mais escura|escala de cada linha|dia não útil/);
-});
-
-test("makes the day total easy to read, in a soft neutral tone", () => {
-  const { buildSummaryReportHtml } = loadSummaryReport();
-  const html = buildSummaryReportHtml(reportData(), "t");
-  // Cada total do dia numa célula cinza-claro, com o número em negrito e escuro:
-  // legível, sem cor forte (nada de azul, verde ou vermelho nesta linha).
-  assert.match(html, /\.mx tr\.tot td\.c \{[^}]*background: #eef2f7[^}]*color: #334155[^}]*font-weight: 700/);
-  assert.match(html, /\.mx tr\.tot th\.lab \{[^}]*color: #334155[^}]*font-weight: 600/);
-  const implantacoes = partOf(html, "Implantações por dia");
-  const inicio = implantacoes.indexOf('<tr class="tot">');
-  const linha = implantacoes.slice(inicio, implantacoes.indexOf("</tr>", inicio));
-  assert.doesNotMatch(linha, /style=/);
-  // A linha traz o total de cada dia e o do período, e a meta vem logo abaixo.
-  assert.match(textOf(linha), /Total do dia 17 2 9 28/);
-});
-
-test("says at the top how much each business day must deliver to reach the monthly goal", () => {
-  const { buildSummaryReportHtml } = loadSummaryReport();
-  const html = buildSummaryReportHtml(reportData(), "t");
-  // Venda: 253 ÷ 22 dias úteis = 11,5 por dia útil; só o Comercial tem meta.
-  assert.match(
-    textOf(partOf(html, "Vendas por dia")),
-    /11,5 por dia útil Meta de set\/26: 253 ÷ 22 dias úteis Comercial 11,5 Faturável sem meta/,
-  );
-  // Implantação: 543 ÷ 22 = 24,7 por dia útil, e a meta de cada frente.
-  assert.match(
-    textOf(partOf(html, "Implantações por dia")),
-    /24,7 por dia útil Meta de set\/26: 543 ÷ 22 dias úteis Serviços 13,6 VCG 11,0/,
-  );
-  // A faixa fica ao lado do título da parte, no topo.
-  assert.match(partOf(html, "Vendas por dia"), /^<h3>Vendas por dia<\/h3><div class="goal-banner">/);
-  // Termos: sem dia com serviço no período, a matriz dá lugar ao aviso — e a
-  // meta por dia útil continua lá (354 ÷ 22 = 16,1).
-  const termos = textOf(partOf(html, "Termos aplicados por dia"));
-  assert.match(termos, /16,1 por dia útil Meta de set\/26: 354 ÷ 22 dias úteis/);
-  assert.match(termos, /Sem produção no período\./);
-  assert.doesNotMatch(partOf(html, "Termos aplicados por dia"), /<table/);
-  // Sem meta no Metas.xlsx, a faixa diz isso em vez de inventar um número.
-  const semMeta = reportData();
-  semMeta.daily.sales = { ...semMeta.daily.sales, monthGoal: null };
-  assert.match(
-    textOf(partOf(buildSummaryReportHtml(semMeta, "t"), "Vendas por dia")),
-    /Sem meta no Metas\.xlsx para set\/26\./,
-  );
-});
-
-test("keeps a whole month in one matrix and splits several months into one band each", () => {
-  const { buildSummaryReportHtml } = loadSummaryReport();
-  const days = (prefix, count) =>
-    Array.from({ length: count }, (_, index) => ({
-      day: `${prefix}-${String(index + 1).padStart(2, "0")}`,
-      services: index + 1,
-      vcg: 0,
-      total: index + 1,
-    }));
-  const render = (list) => {
-    const data = reportData();
-    data.daily.sales = { ...data.daily.sales, days: list };
-    const part = partOf(buildSummaryReportHtml(data, "t"), "Vendas por dia");
-    return {
-      tables: (part.match(/<table class="mx">/g) ?? []).length,
-      columns: (part.match(/<th class="d/g) ?? []).length,
-      months: [...part.matchAll(/<th class="lab month">([^<]+)</g)].map((match) => match[1]),
-    };
-  };
-  // Um mês inteiro, com os 30 dias, cabe numa matriz só.
-  assert.deepEqual(render(days("2026-09", 30)), { tables: 1, columns: 30, months: ["set/26"] });
-  // "Todos os meses": uma faixa por mês, cada uma com o próprio nome.
-  assert.deepEqual(render([...days("2026-08", 31), ...days("2026-09", 30)]), {
-    tables: 2,
-    columns: 61,
-    months: ["ago/26", "set/26"],
-  });
-});
 
 test("opens the terms by service front, and they add up to the Termos card", () => {
   const { buildSummaryReportHtml } = loadSummaryReport();
@@ -400,20 +263,15 @@ test("keeps the implantation situation per front, with Social as a share of what
     ),
   );
   assert.match(vazio, /Serviços 0 0 — 0 — 0/);
-  // A coluna Backlog saiu da tabela de implantações (ela existe só na venda
-  // faturável VCG, a pedido).
+  // A coluna Backlog saiu da tabela de implantações (ela existia só na venda faturável VCG, que também
+  // saiu do PDF em 15/10/2026).
   const implantacoes = html.slice(
     html.indexOf("Situação das implantações finalizadas"),
-    html.indexOf("Cadastro e Venda VCG"),
+    html.indexOf("</section>", html.indexOf("Situação das implantações finalizadas")),
   );
   assert.ok(implantacoes.length > 0);
   assert.doesNotMatch(implantacoes, /<th[^>]*>Backlog<\/th>/);
-  // Venda faturável VCG: quantidade e as três caixinhas — Faturadas, Social (só o
-  // que o Serviço Avulso já constatou) e Backlog. Faturadas + Social + Backlog = total.
-  assert.match(text, /Venda faturável VCG Quantidade de venda Faturadas Social Backlog 62 14 1 47 /);
-  assert.doesNotMatch(text, /dos quais Social/);
-  assert.match(text, /Resultado 171/);
-  assert.doesNotMatch(text, /Resultados do Forms/);
+  assert.doesNotMatch(text, /dos quais Social|Resultados do Forms/);
   // A tabela de equipes saiu do PDF (continua no painel).
   assert.doesNotMatch(html, /<h3>Equipes<\/h3>/);
   assert.doesNotMatch(text, /O\.S\. percorridas Resultado Efetividade/);
@@ -432,23 +290,25 @@ test("escapes everything that comes from the spreadsheets", () => {
   assert.match(html, /&lt;img src=x onerror=&quot;alert\(1\)&quot;&gt;/);
 });
 
-test("keeps the PDF at the version from before the short summary (the user did not approve changing it, 14/10/2026)", async () => {
+test("keeps the PDF at the version from before the short summary, minus what the user later asked to take out", async () => {
   // Pedido do usuário, 14/10/2026: "Eu não dei o aval para modificar o PDF. Volte para a versão
-  // anterior". O PDF é o do #120: com as matrizes por dia, a meta por dia útil, os termos por frente
-  // de serviço, a situação de cada frente e a venda faturável aberta. Só o texto do WhatsApp ficou curto.
+  // anterior". O PDF é o do #120: com os termos por frente de serviço e a situação de cada frente. Só o texto do
+  // WhatsApp ficou curto. Em 15/10/2026 o usuário pediu para tirar dos PDFs o acompanhamento por dia e o Cadastro
+  // e Venda VCG ("Nos pdf, tire o acompanhamento por dia e o Cadastro e Venda VCG").
   const { buildSummaryReportHtml } = loadSummaryReport();
   const html = buildSummaryReportHtml(reportData(), "t");
   const parts = (name) => {
     const start = html.indexOf(`<h2>${name}</h2>`);
     return [...html.slice(start, html.indexOf("</section>", start)).matchAll(/<h3>([^<]+)<\/h3>/g)].map((match) => match[1]);
   };
-  assert.ok(parts("Vendas").includes("Vendas por dia"));
-  assert.ok(parts("Implantações").includes("Implantações por dia"));
-  assert.ok(parts("Termos").some((name) => /por dia/.test(name)));
+  assert.ok(!parts("Vendas").some((name) => /por dia/.test(name)));
+  assert.ok(!parts("Implantações").some((name) => /por dia/.test(name)));
+  assert.ok(!parts("Termos").some((name) => /por dia/.test(name)));
+  assert.ok(parts("Implantações").some((name) => /Situação das implantações/.test(name)));
   assert.ok(parts("Termos").some((name) => /frente de serviço/.test(name)));
   // A folha não é esticada até o rodapé: os blocos seguem um embaixo do outro, com a altura do conteúdo.
   assert.doesNotMatch(html, /min-height: 297mm|height: 270mm/);
-  // Os dados do PDF voltam a ter os campos que ele lê.
+  // Os dados do PDF seguem com os campos que ele lê (o `daily` e o `vcg` continuam nos dados, mas o PDF não os desenha).
   const body = dashboard.slice(dashboard.indexOf("function summaryReportData()"));
   assert.match(body, /daily:\s*\{/);
   assert.match(body, /termsByFront: model\.termsByServiceFront/);

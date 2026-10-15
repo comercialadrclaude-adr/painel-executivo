@@ -273,17 +273,15 @@ test("the PDF separates the goals too (the user asked for it on 14/10/2026), one
   );
   assert.match(quadro(semVcg, "Implantações"), /Serviços 214 543 329 60,6% VCG 141 Sem meta — — Total 355 543 188 34,6%$/);
 
-  // O cabeçalho das matrizes por dia: "Meta de set/26: Serviços 215 · VCG 270 · Total 543 ÷ 22 dias úteis".
-  assert.match(html, /Meta de set\/26: Serviços 215 · VCG 270 · Total 543 ÷ 22 dias úteis/);
-  assert.match(html, /Meta de set\/26: Comercial 253 · Faturável 0 · Total 253 ÷ 22 dias úteis/);
-  // Termos sem meta por frente: a frase de antes.
-  assert.match(html, /Meta de set\/26: 354 ÷ 22 dias úteis/);
-  assert.match(antes, /Meta de set\/26: 543 ÷ 22 dias úteis/);
+  // O cabeçalho das matrizes por dia ("Meta de set/26: Serviços 215 · VCG 270 · Total 543 ÷ 22 dias úteis") saiu
+  // dos PDFs em 15/10/2026 junto com as matrizes ("Nos pdf, tire o acompanhamento por dia"); segue no painel.
+  assert.doesNotMatch(html, /Meta de set\/26|÷ 22 dias úteis|por dia útil/);
+  assert.doesNotMatch(antes, /Meta de set\/26|÷ 22 dias úteis|por dia útil/);
 
-  // E o código do PDF só lê os campos novos nos lugares da meta.
+  // E o código do PDF só lê os campos novos nos lugares da meta (o quadro Resultado).
   return read("lib/summary-report.ts").then((fonte) => {
     assert.match(fonte, /frontGoals\?\.sales/);
-    assert.match(fonte, /frontMonthGoals/);
+    assert.doesNotMatch(fonte, /frontMonthGoals/);
   });
 });
 

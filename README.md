@@ -705,8 +705,9 @@ faz o faturável passar a ter duas cidades — e a dedução automática de cida
   a tinta escura da mesma cor nos números; pedido do usuário em 06/10/2026, para
   ficar menos agressivo ao olhar). Vendas, Implantação e Termos usam a mesma
   matriz — antes eram gráficos de colunas. O modelo é um só
-  (`lib/daily-matrix.ts`, com as cores em `MATRIX_PALETTE`), usado pelo painel e
-  pelo PDF.
+  (`lib/daily-matrix.ts`, com as cores em `MATRIX_PALETTE`), usado pelo painel.
+  **Os PDFs não trazem mais as matrizes por dia** (pedido do usuário, 15/10/2026: "Nos pdf, tire o
+  acompanhamento por dia e o Cadastro e Venda VCG"); elas seguem no painel.
   - **Só entram datas com serviço executado.** Dia sem produção não vira coluna.
   - **Dia não útil** (sábado e domingo) aparece **em vermelho** — só os números e
     as letras da data (o dia e a inicial do dia da semana), sem fundo — e **não
@@ -731,8 +732,8 @@ faz o faturável passar a ter duas cidades — e a dedução automática de cida
     depois a divisão pelos dias úteis) e a linha "Meta" do texto. A frente sem meta na planilha diz
     "sem meta", a de meta zero mostra 0 e, quando a planilha só traz a meta total do indicador,
     aparece só o total. **O PDF também** (pedido do usuário, 14/10/2026: "As metas no pdf devem
-    aparecer separadas também!"): o banner de cada matriz por dia diz "Meta de out/26: Serviços 215 ·
-    VCG 270 · Total 485 ÷ 22 dias úteis". O quadro Resultado de cada serviço, que nessa entrega ganhou
+    aparecer separadas também!"): o banner de cada matriz por dia dizia "Meta de out/26: Serviços 215 ·
+    VCG 270 · Total 485 ÷ 22 dias úteis" (saiu dos PDFs em 15/10/2026 com as matrizes). O quadro Resultado de cada serviço, que nessa entrega ganhou
     as colunas de meta por frente, foi trocado em 15/10/2026 pelo "Modelo A" (veja abaixo). O texto do
     WhatsApp continua curto.
   - **"A Realizar" separado por frente nos dois PDFs** (pedido do usuário, 15/10/2026: "Me mostre um modelo
@@ -744,8 +745,8 @@ faz o faturável passar a ter duas cidades — e a dedução automática de cida
     frente sem meta diz "Sem meta" e fica sem "A Realizar"; o Total é a meta total menos o total realizado
     (se uma frente passa da meta, o que passou abate no Total).
 - **Baixar PDF 2** (pedido do usuário, 14/10/2026, para validar com o gestor qual PDF compartilhar):
-  um segundo PDF, ao lado do primeiro (que não mudou). Tem os mesmos quatro blocos e as mesmas
-  matrizes por dia, mas os totais de Vendas, Implantações e Termos vêm no formato das árvores das abas
+  um segundo PDF, ao lado do primeiro (que não mudou). Tem os mesmos blocos (Vendas, Implantações e
+  Termos), mas os totais de Vendas, Implantações e Termos vêm no formato das árvores das abas
   (TOTAL DE VENDAS, IMPLANTAÇÕES TOTAL, TERMOS APLICADOS, com os mesmos números dos cards) e uma faixa
   com a meta de cada frente, o total e quanto falta. A tabela "Situação das implantações finalizadas"
   não vai no PDF 2 (a árvore tem os mesmos números e a folha fecha em 2 páginas A4).
@@ -767,8 +768,8 @@ faz o faturável passar a ter duas cidades — e a dedução automática de cida
   não conhecia a frente e lia a linha como o Total da Venda.
 - **Copiar Resumo / Baixar Resumo** (texto para o grupo do WhatsApp, `.txt`): sai dos
   **mesmos dados do PDF** (`summaryReportData()`), montado por `lib/summary-text.ts`, com os
-  mesmos blocos — Vendas, Implantações, Termos e Cadastro e Venda VCG (nos PDFs o Cadastro e Venda VCG
-  vem antes de Termos desde 15/10/2026; o texto manteve a ordem de antes) — e os
+  mesmos blocos — Vendas, Implantações, Termos e Cadastro e Venda VCG (o Cadastro e Venda VCG
+  saiu dos PDFs em 15/10/2026 e o texto o manteve) — e os
   mesmos formatos de número e a mesma conta da meta (`lib/summary-format.ts`). **É curto, para a
   diretoria** (pedido do usuário, 09/10/2026: "Esse resumo está trazendo muito informação
   desnecessária…"), e **só o texto ficou curto: o PDF voltou à versão anterior** (14/10/2026,
