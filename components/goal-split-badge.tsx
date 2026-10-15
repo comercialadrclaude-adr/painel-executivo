@@ -76,6 +76,11 @@ export function GoalSplitBadge({
           <span className="ml-1 font-normal text-slate-500">(fora do total)</span>
         </span>
       ) : null}
+      {other !== null && other !== undefined ? (
+        <span className="text-xs font-bold" data-goal-general>
+          Total geral <span className="tabular-nums">{count(goals.total + other)}</span>
+        </span>
+      ) : null}
     </div>
   );
 }

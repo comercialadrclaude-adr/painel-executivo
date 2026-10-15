@@ -229,20 +229,31 @@ sai da máquina. O site fica hospedado na Cloudflare Workers.
   não mudou** (a linha "A Realizar" dele segue a do total).
 - **Meta das vendas de Outros Canais** (pedido do usuário, 15/10/2026, com o print do `Metas.xlsx`, que ganhou a
   linha "Venda | Outros Canais | 15" em set/26, out/26 e dez/26: "Coloquei nas metas também a meta de Vendas de
-  Outros canais. Coloque no Painel e nos pdf"). É uma **frente própria, só de Vendas, e fica fora da meta total**
-  (como a Venda Outros Canais fica fora do total de vendas): `GoalFront` ganhou "Outros canais"
-  (`OTHER_CHANNELS_PATTERN`: "Outros Canais", "Outro canal", "Outros", em qualquer caixa; a linha que só diz
-  "Outros Canais" também é de Vendas) e `goalTotalValue` **não a soma**. **Erro de antes, corrigido**: o painel não
-  conhecia a frente e lia essa linha como "Total" da Venda, então a meta total de Vendas virava 15 (e não
-  Comercial + VCG, ex.: 200 + 80 = 280 em out/26). Onde aparece: (a) **Painel, aba Vendas**: o selo "Meta de Venda
-  (out/26): Comercial 200 · VCG 80 · Total 280" ganha **"Outros canais 15 (fora do total)"** (`other` do
-  `GoalSplitBadge`) e o cartão **Venda Outros Canais** da árvore ganha "Meta 15 · A realizar 13 (86,7%)" ou "Meta
-  atingida" (`otherGoal` do `SalesTreeView`); (b) **nos dois PDFs**, uma **linha embaixo do Total** do quadro
-  Resultado de Vendas — "Outros canais fora do total · Realizado · Meta · A Realizar · A Realizar (%)", em cinza,
-  com traço pontilhado (`tr.apart`; `production.otherChannelGoal`) — e, no PDF 1, essa linha **substitui** a frase
-  solta "Outros canais: N · fora do total" (sem a meta, o PDF é o de antes). O cabeçalho das matrizes "por dia" e o
-  texto do WhatsApp **não mudaram** (a meta diária é de Comercial e VCG; o texto segue curto). Os dois PDFs
-  seguem em 2 páginas A4.
+  Outros canais. Coloque no Painel e nos pdf"). É uma **frente própria, só de Vendas**: `GoalFront` ganhou
+  "Outros canais" (`OTHER_CHANNELS_PATTERN`: "Outros Canais", "Outro canal", "Outros", em qualquer caixa; a linha
+  que só diz "Outros Canais" também é de Vendas). **Erro de antes, corrigido**: o painel não conhecia a frente e lia
+  essa linha como o "Total" da Venda, então a meta total de Vendas virava 15 (o PDF dizia "Total 114 · 15 · Meta
+  atingida"). **`goalTotalValue` não a soma**: a meta total do painel segue Comercial + VCG (200 + 80 = 280 em
+  out/26); `goalReferenceFronts.venda.other` leva a meta de Outros canais, à parte. Onde aparece:
+  - **Painel, aba Vendas** (Outros canais **continua fora do Total de vendas**): o selo "Meta de Venda (out/26):
+    Comercial 200 · VCG 80 · Total 280" ganha **"Outros canais 15 (fora do total)"** e **"Total geral 295"**
+    (`other` do `GoalSplitBadge`, `data-goal-other` e `data-goal-general`), e o cartão **Venda Outros Canais** da
+    árvore ganha "Meta 15 · A realizar 13 (86,7%)" ou "Meta atingida" (`otherGoal` do `SalesTreeView`).
+  - **Nos dois PDFs** (`production.otherChannelGoal`), no quadro Resultado de Vendas: **Outros canais é uma linha
+    comum, igual a Comercial e VCG** (pedido do usuário, 15/10/2026: "Não coloque outros canais separado nos pdf.
+    Coloque como uma linha comum igual ao Comercial e VCG", depois de "E uma linha de total = 295"), **e o Total
+    soma as três**: "Comercial 93 · 200 · 107 · 53,5% / Faturável (VCG) 21 · 80 · 59 · 73,8% / Outros canais 2 · 15 ·
+    13 · 86,7% / **Total 116 · 295 · 179 · 60,7%**". Sem "fora do total", sem linha à parte e sem a frase solta
+    "Outros canais: N" (PDF 1) nem o cartão ao lado do quadro (PDF 2). **Sem a meta de Outros canais no
+    `Metas.xlsx`, os PDFs são os de antes** (Total 114, a frase/cartão "fora do total"). Sem a meta do Total, a linha
+    de Outros canais segue e o Total diz "Sem meta".
+  - **Diferença que o usuário tem de saber**: nos PDFs o **Total de Vendas passou a ser 116** (com Outros canais) e
+    a meta 295, enquanto o **painel** (árvore, "Total de vendas", Resumo, texto do WhatsApp) segue **114** com Outros
+    canais fora do total, e no PDF 2 a árvore do topo diz "TOTAL DE VENDAS 114" acima do quadro (Total 116). Foi o
+    que o usuário pediu para os PDFs ("não separado"); alinhar o painel (Outros canais dentro do Total de vendas) é
+    outra decisão dele. O cabeçalho das matrizes "por dia" e o texto do WhatsApp **não mudaram** (a meta diária é de
+    Comercial e VCG; o texto segue curto). O quadro do PDF 2 foi compactado (`padding: 0 6px; line-height: 1.15`)
+    para a folha seguir em **2 páginas A4** (medido com 30 dias de produção em cada matriz, ~22 px de folga).
 - **Card do faturamento das implantações** (aba Vendas e Implantação, dentro de "Situação das
   implantações finalizadas"; pedido do usuário, 14/10/2026: "o faturamento total deve estar em
   destaque"): o **destaque é o total faturado no período**, "Implantações Faturadas no Mês / R$

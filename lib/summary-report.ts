@@ -187,9 +187,9 @@ const table = (
 // total menos o total realizado (como o painel conta): se uma frente passa da própria meta, a linha dela
 // diz "Meta atingida" e o que passou abate no Total, então a soma das linhas pode ficar acima do Total.
 // As vendas de outros canais, quando o Metas.xlsx traz a meta delas (pedido do usuário, 15/10/2026: "Coloquei
-// nas metas também a meta de Vendas de Outros canais. Coloque no Painel e nos pdf"), ganham uma linha embaixo do
-// Total, fora dele: o realizado, a meta e o que falta, como as frentes. Sem meta, nada muda (o PDF 1 segue
-// com a linha "Outros canais: N · fora do total" embaixo do quadro).
+// nas metas também a meta de Vendas de Outros canais. Coloque no Painel e nos pdf"), viram uma linha comum do
+// quadro, igual a Comercial e VCG, e entram no Total. Sem meta, nada muda (o PDF 1 segue com a linha
+// "Outros canais: N · fora do total" embaixo do quadro, e o PDF 2 com o cartão ao lado da meta).
 type SummaryOtherChannels = { label: string; value: number; goal?: number | null };
 function goalRows(
   labels: [string, string],
@@ -204,26 +204,23 @@ function goalRows(
       frontGoal === null || frontGoal === undefined ? "Sem meta" : number(frontGoal),
     )}</td><td class="n v">${escapeHtml(missing.missing)}</td><td class="n">${escapeHtml(missing.share)}</td></tr>`;
   };
-  const total = missingToGoal(split.total, goal);
+  // Outros canais, quando o Metas.xlsx traz a meta dele, é uma linha comum do quadro, igual a Comercial e
+  // VCG (pedido do usuário, 15/10/2026: "Não coloque outros canais separado nos pdf. Coloque como uma linha
+  // comum"), e o Total soma as três linhas: 93 + 21 + 2 realizados contra 200 + 80 + 15 = 295 de meta.
   const otherGoal = other?.goal ?? null;
-  const otherRow =
-    other && otherGoal !== null
-      ? (() => {
-          const missing = missingToGoal(other.value, otherGoal);
-          return `<tr class="apart"><td>${escapeHtml(other.label)} <small>fora do total</small></td><td class="n">${escapeHtml(
-            number(other.value),
-          )}</td><td class="n goal">${escapeHtml(number(otherGoal))}</td><td class="n v">${escapeHtml(
-            missing.missing,
-          )}</td><td class="n">${escapeHtml(missing.share)}</td></tr>`;
-        })()
-      : "";
+  const hasOther = other !== undefined && otherGoal !== null;
+  const totalRealized = split.total + (hasOther ? other.value : 0);
+  const totalGoal = goal !== null && hasOther ? goal + otherGoal : goal;
+  const total = missingToGoal(totalRealized, totalGoal);
   return `${frontRow(labels[0], split.services, frontGoals?.services)}${frontRow(
     labels[1],
     split.vcg,
     frontGoals?.vcg,
-  )}<tr class="total"><td>Total</td><td class="n">${escapeHtml(number(split.total))}</td><td class="n goal">${escapeHtml(
-    total.goal,
-  )}</td><td class="n v">${escapeHtml(total.missing)}</td><td class="n">${escapeHtml(total.share)}</td></tr>${otherRow}`;
+  )}${hasOther ? frontRow(other.label, other.value, otherGoal) : ""}<tr class="total"><td>Total</td><td class="n">${escapeHtml(
+    number(totalRealized),
+  )}</td><td class="n goal">${escapeHtml(total.goal)}</td><td class="n v">${escapeHtml(
+    total.missing,
+  )}</td><td class="n">${escapeHtml(total.share)}</td></tr>`;
 }
 function goalTable(
   labels: [string, string],
@@ -410,7 +407,9 @@ function treePart(
   other?: SummaryOtherChannels,
 ) {
   const drawn = treeHtml(tree);
-  return `<div class="part">${drawn.tree}<div class="t-foot">${drawn.apart}${goalsTable(
+  // Com a meta de Outros canais, ele é uma linha do quadro (e entra no Total): o cartão "fora do total" sai.
+  const apart = other && (other.goal ?? null) !== null ? "" : drawn.apart;
+  return `<div class="part">${drawn.tree}<div class="t-foot">${apart}${goalsTable(
     labels,
     split,
     goal,
@@ -662,9 +661,6 @@ td.v { font-weight: 700; color: #0b3b66; }
 td.goal { color: #475569; }
 .outros { margin: 3px 0 0; font-size: 9px; color: #64748b; }
 .outros b { color: #475569; }
-tr.apart td { border-top: 1px dashed #cbd5e1; color: #64748b; }
-tr.apart td small { font-size: 8px; font-weight: 400; }
-tr.apart td.v { font-weight: 700; color: #475569; }
 .part + .part { margin-top: 6px; }
 .part-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; }
 .goal-banner { display: flex; align-items: center; gap: 8px; margin: 6px 0 3px; padding: 2px 8px; border: 1px solid #bfdbfe; border-radius: 6px; background: #eff6ff; color: #334155; font-size: 9px; line-height: 1.25; }
@@ -748,7 +744,7 @@ const TREE_STYLES = `
 table.goals-only { width: auto; flex: 1; margin: 0; }
 /* No PDF 2 o quadro de metas fica mais baixo (letra e espaços menores): com uma linha por frente ele é
    mais alto que a faixa de antes, e a folha tem de continuar fechando em 2 páginas A4. */
-table.goals-only th, table.goals-only td { padding: 1px 6px; line-height: 1.25; }
+table.goals-only th, table.goals-only td { padding: 0 6px; line-height: 1.15; }
 table.goals-only td { font-size: 10px; }
 `;
 

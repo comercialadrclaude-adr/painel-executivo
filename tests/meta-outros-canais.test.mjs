@@ -15,6 +15,11 @@ import { loadSummaryReport, loadSummaryText, loadSummaryTrees, reportData } from
 // A meta de Outros Canais é só de Vendas e fica FORA da meta total, como a própria Venda Outros Canais.
 // Antes, essa linha caía na frente "Total" (o painel não conhecia "Outros Canais") e a meta total de Vendas
 // passava a ser 15 em vez de Comercial + VCG.
+//
+// Depois ele pediu "E uma linha de total = 295" e "Não coloque outros canais separado nos pdf. Coloque como
+// uma linha comum igual ao Comercial e VCG": nos dois PDFs, Outros canais é uma linha comum do quadro e o Total
+// soma as três (200 + 80 + 15 = 295 de meta; 93 + 21 + 2 = 116 de realizado). No painel (selo da aba Vendas),
+// o Total continua Comercial + VCG e o selo ganha "Total geral 295".
 
 const read = (path) => readFile(new URL(`../${path}`, import.meta.url), "utf8");
 const [badgeSource, treeModelSource, treeViewSource, baseViewSource, matrixSource, dashboard, claude, readme] =
@@ -125,6 +130,37 @@ test("reads Outros Canais in the other spellings (months in columns, singular, o
   assert.equal(helpers.goalValue(soCanais, "2026-09", "venda", "Outros canais"), 15);
 });
 
+test("reads the real Metas.xlsx shape: the Outros Canais rows of out/26 and dez/26 come with the month as an Excel date", () => {
+  // No Metas.xlsx do usuário (15/10/2026) a linha "Venda | Outros Canais" de set/26 tem o mês em texto
+  // ("set/26"), mas as de out/26 e dez/26 têm uma DATA do Excel na coluna Mês (01/10/2026 e 01/12/2026, que o
+  // painel recebe como Date). As três têm de cair no mês certo.
+  const entries = helpers.goalEntriesFromRows([
+    row({ "Mês": "set/26", Indicador: "Venda", Frente: "Comercial", Meta: 200 }),
+    row({ "Mês": "set/26", Indicador: "Venda", Frente: "VCG", Meta: 80 }),
+    row({ "Mês": "set/26", Indicador: "Venda", Frente: "Outros Canais", Meta: 15 }),
+    row({ "Mês": "out/26", Indicador: "Venda", Frente: "Comercial", Meta: 200 }),
+    row({ "Mês": "out/26", Indicador: "Venda", Frente: "VCG", Meta: 80 }),
+    row({ "Mês": new Date(2026, 9, 1), Indicador: "Venda", Frente: "Outros Canais", Meta: 15 }),
+    row({ "Mês": "nov/26", Indicador: "Venda", Frente: "Comercial", Meta: 253 }),
+    row({ "Mês": "nov/26", Indicador: "Venda", Frente: "VCG", Meta: 80 }),
+    row({ "Mês": "dez/26", Indicador: "Venda", Frente: "Comercial", Meta: 253 }),
+    row({ "Mês": "dez/26", Indicador: "Venda", Frente: "VCG", Meta: 0 }),
+    row({ "Mês": new Date(2026, 11, 1), Indicador: "Venda", Frente: "Outros Canais", Meta: 15 }),
+  ]);
+  const meta = (mes, frente) => helpers.goalValue(entries, mes, "venda", frente);
+  assert.equal(meta("2026-09", "Outros canais"), 15);
+  assert.equal(meta("2026-10", "Outros canais"), 15);
+  assert.equal(meta("2026-12", "Outros canais"), 15);
+  // nov/26 não tem a linha de Outros Canais: sem meta, e o PDF fica como era.
+  assert.equal(meta("2026-11", "Outros canais"), null);
+  // A meta total do painel segue Comercial + VCG em todos os meses; com Outros Canais, Total geral = 295 em set e out.
+  assert.equal(helpers.goalTotalValue(entries, "2026-09", "venda"), 280);
+  assert.equal(helpers.goalTotalValue(entries, "2026-10", "venda"), 280);
+  assert.equal(helpers.goalTotalValue(entries, "2026-10", "venda") + meta("2026-10", "Outros canais"), 295);
+  assert.equal(helpers.goalTotalValue(entries, "2026-11", "venda"), 333);
+  assert.equal(helpers.goalTotalValue(entries, "2026-12", "venda"), 253);
+});
+
 test("the model gives the Outros Canais goal to the Vendas tab and to the PDFs, apart from the total", () => {
   assert.match(
     dashboard,
@@ -141,13 +177,19 @@ test("the Vendas tab badge shows the Outros Canais goal, outside the total", () 
   const goals = { services: 200, vcg: 80, total: 280 };
   const props = { name: "Venda", monthText: "out/26", goals, labels: ["Comercial", "VCG"], tone: "sky" };
   const com = textOf(renderToStaticMarkup(React.createElement(GoalSplitBadge, { ...props, other: 15 })));
-  assert.equal(com, "Meta de Venda (out/26) Comercial 200 VCG 80 Total 280 Outros canais 15 (fora do total)");
+  assert.equal(
+    com,
+    "Meta de Venda (out/26) Comercial 200 VCG 80 Total 280 Outros canais 15 (fora do total) Total geral 295",
+  );
   // Sem meta de outros canais, o selo é o de antes.
   const sem = textOf(renderToStaticMarkup(React.createElement(GoalSplitBadge, { ...props, other: null })));
   assert.equal(sem, "Meta de Venda (out/26) Comercial 200 VCG 80 Total 280");
-  assert.doesNotMatch(renderToStaticMarkup(React.createElement(GoalSplitBadge, props)), /data-goal-other/);
+  assert.doesNotMatch(renderToStaticMarkup(React.createElement(GoalSplitBadge, props)), /data-goal-other|data-goal-general/);
   // A meta zero de Outros Canais aparece como 0 (não some).
-  assert.match(textOf(renderToStaticMarkup(React.createElement(GoalSplitBadge, { ...props, other: 0 }))), /Outros canais 0 /);
+  assert.match(
+    textOf(renderToStaticMarkup(React.createElement(GoalSplitBadge, { ...props, other: 0 }))),
+    /Outros canais 0 .* Total geral 280$/,
+  );
 });
 
 test("the Venda Outros Canais card of the sales tree shows the goal and what is left", () => {
@@ -206,23 +248,27 @@ const comArvores = (extra) => ({
   },
 });
 
-test("PDF 1 shows the Outros canais goal as a row under the Total, and no longer needs the loose line", () => {
+test("PDF 1 shows Outros canais as a regular row, like Comercial and VCG, and the Total adds the three", () => {
   const html = report.buildSummaryReportHtml(dados({ otherChannelGoal: 15 }), "t");
   assert.equal(
     quadroDeVendas(html),
-    "Frente Realizado Meta A Realizar A Realizar (%) Comercial 93 295 202 68,5% Faturável (VCG) 21 80 59 73,8% Total 114 375 261 69,6% Outros canais fora do total 2 15 13 86,7%",
+    "Frente Realizado Meta A Realizar A Realizar (%) Comercial 93 295 202 68,5% Faturável (VCG) 21 80 59 73,8% Outros canais 2 15 13 86,7% Total 116 390 274 70,3%",
   );
-  // A linha vem depois do Total, fora dele (o Total segue 375 = 295 + 80), e a frase solta some.
-  assert.match(html, /<tr class="total"><td>Total<\/td><td class="n">114<\/td><td class="n goal">375<\/td><td class="n v">261<\/td><td class="n">69,6%<\/td><\/tr><tr class="apart"><td>Outros canais <small>fora do total<\/small><\/td><td class="n">2<\/td><td class="n goal">15<\/td><td class="n v">13<\/td><td class="n">86,7%<\/td><\/tr>/);
-  assert.doesNotMatch(html, /<p class="outros">/);
+  // A mesma linha das frentes (sem "fora do total", sem traço pontilhado): o Total vem logo depois dela e soma
+  // as três, no realizado (93 + 21 + 2 = 116) e na meta (295 + 80 + 15 = 390).
+  assert.match(html, /<tr><td>Outros canais<\/td><td class="n">2<\/td><td class="n goal">15<\/td><td class="n v">13<\/td><td class="n">86,7%<\/td><\/tr><tr class="total"><td>Total<\/td><td class="n">116<\/td><td class="n goal">390<\/td><td class="n v">274<\/td><td class="n">70,3%<\/td><\/tr>/);
+  assert.equal(93 + 21 + 2, 116);
+  assert.equal(295 + 80 + 15, 390);
+  // Nada separado: nem a frase solta, nem "fora do total", nem as linhas à parte de antes.
+  assert.doesNotMatch(html, /<p class="outros">|fora do total|<tr class="apart">|<tr class="grand">|Total geral/);
   // Só Vendas tem outros canais: Implantações e Termos ficam como estavam.
-  assert.equal((html.match(/<tr class="apart">/g) ?? []).length, 1);
+  assert.equal((html.match(/Outros canais/g) ?? []).length, 1);
 });
 
 test("PDF 1 without the Outros canais goal is the same as before", () => {
   for (const meta of [undefined, null]) {
     const html = report.buildSummaryReportHtml(dados({ otherChannelGoal: meta }), "t");
-    assert.doesNotMatch(html, /<tr class="apart">/);
+    assert.doesNotMatch(html, /<tr class="apart">|<tr class="grand">/);
     assert.match(html, /<\/table><p class="outros">Outros canais: <b>2<\/b> · fora do total<\/p>/);
     assert.equal(
       quadroDeVendas(html),
@@ -233,26 +279,51 @@ test("PDF 1 without the Outros canais goal is the same as before", () => {
 
 test("a reached Outros canais goal says Meta atingida, and a zero goal shows 0", () => {
   const atingida = report.buildSummaryReportHtml(dados({ otherChannelGoal: 2 }), "t");
-  assert.match(quadroDeVendas(atingida), /Outros canais fora do total 2 2 0 Meta atingida$/);
+  assert.match(quadroDeVendas(atingida), /Outros canais 2 2 0 Meta atingida Total 116 377 261 69,2%$/);
   const acima = report.buildSummaryReportHtml(dados({ otherChannelSales: 20, otherChannelGoal: 15 }), "t");
-  assert.match(quadroDeVendas(acima), /Outros canais fora do total 20 15 0 Meta atingida$/);
+  assert.match(quadroDeVendas(acima), /Outros canais 20 15 0 Meta atingida Total 134 390 256 65,6%$/);
   // Meta zero: mostra 0 e, como nas frentes, não há o que realizar.
   const zero = report.buildSummaryReportHtml(dados({ otherChannelGoal: 0 }), "t");
-  assert.match(quadroDeVendas(zero), /Outros canais fora do total 2 0 — —$/);
+  assert.match(quadroDeVendas(zero), /Outros canais 2 0 — — Total 116 375 259 69,1%$/);
 });
 
-test("PDF 2 has the same Outros canais row under the tree, next to the card that already shows the number", () => {
+test("PDF 2 has the same table under the tree, and the 'fora do total' card goes away when Outros canais is a row", () => {
   const html = report.buildSummaryReportTreesHtml(comArvores({ otherChannelGoal: 15 }), "t");
   const quadros = [...html.matchAll(/<table class="goals-only">.*?<\/table>/gs)].map((m) => textOf(m[0]));
   assert.equal(quadros.length, 3);
-  assert.match(quadros[0], /Total 114 375 261 69,6% Outros canais fora do total 2 15 13 86,7%$/);
+  assert.match(quadros[0], /Faturável \(VCG\) 21 80 59 73,8% Outros canais 2 15 13 86,7% Total 116 390 274 70,3%$/);
   // O mesmo quadro de Vendas do PDF 1.
   assert.equal(quadros[0], quadroDeVendas(report.buildSummaryReportHtml(dados({ otherChannelGoal: 15 }), "t")));
-  assert.doesNotMatch(html, /<p class="outros">/);
-  assert.match(textOf(html), /Venda Outros Canais 2 fora do total/);
-  // Sem a meta, o quadro do PDF 2 é o de antes (sem a linha).
+  // Nada separado: o cartão "Venda Outros Canais · fora do total" sai (o número já está na linha do quadro).
+  assert.doesNotMatch(html, /<p class="outros">|class="t-apart"|fora do total/);
+  // Sem a meta, o PDF 2 é o de antes: o cartão ao lado do quadro, e o quadro sem a linha.
   const sem = report.buildSummaryReportTreesHtml(comArvores({}), "t");
-  assert.doesNotMatch(sem, /<tr class="apart">/);
+  assert.match(sem, /class="t-apart"/);
+  assert.match(textOf(sem), /Venda Outros Canais 2 fora do total/);
+  assert.doesNotMatch(sem, /<td>Outros canais<\/td>/);
+});
+
+test("with the real Metas.xlsx numbers the Total of the PDFs is 295: 200 + 80 + 15", () => {
+  // Os números do Metas.xlsx de out/26 do usuário: Comercial 200, VCG 80, Outros Canais 15 ("Total: 295").
+  // Realizado do print: 93 + 21 = 114 e 2 em outros canais.
+  const out = {
+    goals: { ...base.production.goals, sales: 280 },
+    frontGoals: { ...base.production.frontGoals, sales: { services: 200, vcg: 80 } },
+    otherChannelGoal: 15,
+  };
+  const um = report.buildSummaryReportHtml(dados(out), "t");
+  assert.equal(
+    quadroDeVendas(um),
+    "Frente Realizado Meta A Realizar A Realizar (%) Comercial 93 200 107 53,5% Faturável (VCG) 21 80 59 73,8% Outros canais 2 15 13 86,7% Total 116 295 179 60,7%",
+  );
+  assert.equal(200 + 80 + 15, 295);
+  assert.equal(295 - 116, 179);
+  // O PDF 2 tem o mesmo quadro.
+  const dois = report.buildSummaryReportTreesHtml(comArvores(out), "t");
+  assert.equal([...dois.matchAll(/<table class="goals-only">.*?<\/table>/gs)].map((m) => textOf(m[0]))[0], quadroDeVendas(um));
+  // Sem a meta do Total, a linha de Outros canais segue e o Total diz Sem meta.
+  const semTotal = report.buildSummaryReportHtml(dados({ ...out, goals: { ...base.production.goals, sales: null } }), "t");
+  assert.match(quadroDeVendas(semTotal), /Outros canais 2 15 13 86,7% Total 116 Sem meta — —$/);
 });
 
 test("the WhatsApp text stays short: it does not take the Outros canais goal", () => {
@@ -262,6 +333,8 @@ test("the WhatsApp text stays short: it does not take the Outros canais goal", (
 
 test("the docs record the Outros Canais goal", () => {
   assert.match(claude, /Meta das vendas de Outros Canais/);
-  assert.match(claude, /fora da meta total/);
-  assert.match(readme, /Outros Canais/);
+  assert.match(claude, /Outros canais é uma linha\s+comum, igual a Comercial e VCG/);
+  assert.match(claude, /Total 116 · 295 · 179 · 60,7%/);
+  assert.match(claude, /`goalTotalValue` não a soma/);
+  assert.match(readme, /Outros Canais é uma linha comum do\s+quadro Resultado de Vendas/);
 });

@@ -134,7 +134,7 @@ test("PDF 2 draws the same table under the tree, without the Outros canais line 
   assert.doesNotMatch(html, /<p class="outros">/);
   assert.match(textOf(html), /Venda Outros Canais 2 fora do total/);
   // O quadro do PDF 2 é mais baixo (letra e espaços menores) para a folha seguir em 2 páginas A4.
-  assert.match(reportSource, /table\.goals-only th, table\.goals-only td \{ padding: 1px 6px; line-height: 1\.25; \}/);
+  assert.match(reportSource, /table\.goals-only th, table\.goals-only td \{ padding: 0 6px; line-height: 1\.15; \}/);
   assert.match(reportSource, /table\.goals-only td \{ font-size: 10px; \}/);
 });
 

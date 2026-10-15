@@ -759,9 +759,11 @@ faz o faturável passar a ter duas cidades — e a dedução automática de cida
   painel não inventa frente — e é listada abaixo da tabela, para quem for
   acrescentar o prefixo. As linhas sempre somam os termos aplicados do período.
 - **Meta das vendas de Outros Canais** (pedido do usuário, 15/10/2026): o `Metas.xlsx` traz a linha
-  "Venda | Outros Canais" e o painel a lê como uma frente própria de Vendas, **fora da meta total** (a meta total de
-  Vendas é Comercial + VCG, como o total de vendas). Aparece no selo de meta e no cartão da Venda Outros Canais da
-  aba Vendas, e numa linha embaixo do Total do quadro Resultado de Vendas dos dois PDFs. Antes dessa mudança o painel
+  "Venda | Outros Canais" e o painel a lê como uma frente própria de Vendas. A meta total do painel segue
+  Comercial + VCG (200 + 80 = 280), e a de Outros Canais aparece à parte no selo de meta e no cartão da Venda
+  Outros Canais da aba Vendas (com "Total geral 295" no selo). **Nos dois PDFs, Outros Canais é uma linha comum do
+  quadro Resultado de Vendas, igual a Comercial e VCG, e o Total soma as três** (ex.: meta 200 + 80 + 15 = 295;
+  realizado 93 + 21 + 2 = 116); sem a meta no `Metas.xlsx`, os PDFs são os de antes. Antes dessa mudança o painel
   não conhecia a frente e lia a linha como o Total da Venda.
 - **Copiar Resumo / Baixar Resumo** (texto para o grupo do WhatsApp, `.txt`): sai dos
   **mesmos dados do PDF** (`summaryReportData()`), montado por `lib/summary-text.ts`, com os
