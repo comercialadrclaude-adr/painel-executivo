@@ -412,6 +412,7 @@ test("the matrícula of such an implantation O.S. is counted with desdobro, and 
   assert.equal(h.hasDesdobro(comCodigo), true);
   assert.equal(h.hasDesdobro(semResposta), false);
   assert.equal(h.hasDesdobro(termo), false);
-  // A regra é só da contagem: a leitura da pasta não mudou, então não há novo PARSER_VERSION.
-  assert.match(source, /const PARSER_VERSION = 23;/);
+  // A regra é só da contagem: a leitura da pasta não mudou por causa dela, então ela não exigiu novo
+  // PARSER_VERSION (a versão subiu depois por outro motivo: o serviço 117007 de Outros canais, na 24).
+  assert.ok(Number(source.match(/const PARSER_VERSION = (\d+);/)[1]) >= 23);
 });

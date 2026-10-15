@@ -60,7 +60,8 @@ const debitos = (...itens) => `<debitos>${itens.join("")}</debitos>`;
 // A leitura das duas marcas novas (PARSER_VERSION 23).
 
 test("the parser version was bumped so the folder is read again with the new marks", () => {
-  assert.match(dashboard, /const PARSER_VERSION = 23;/);
+  // A versão 23 trouxe as duas marcas; a 24 (serviço 117007 de Outros canais) não as tira.
+  assert.ok(Number(dashboard.match(/const PARSER_VERSION = (\d+);/)[1]) >= 23);
   assert.match(dashboard, /A versão 23 marca, já na leitura/);
 });
 

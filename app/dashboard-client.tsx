@@ -564,9 +564,13 @@ function dailyProductionSeries(
     .map((row) => ({ ...row, total: row.services + row.vcg }));
 }
 
+// Os serviços de implantação que contam como venda de outros canais. O 117007 (3/4" - TERRA, o par do
+// 117002 - ASFALTO) entrou em 15/10/2026: o usuário mostrou quatro O.S. de loja executadas em out/26, duas
+// delas 117007, e o painel só contava as outras duas ("tem mais do que o painel está mostrando").
 const OTHER_CHANNEL_SERVICES = new Set(
   [
     '117002 - IMPLANTAÇÃO DE LIGAÇÃO DE ÁGUA 3/4" - ASFALTO',
+    '117007 - IMPLANTAÇÃO DE LIGAÇÃO DE ÁGUA 3/4" - TERRA',
     "117081 - IMPLANTAÇÃO DE LIGAÇÃO DE ÁGUA SOCIAL - BLOCO/PARALELO",
     "117076 - IMPLANTAÇÃO DE LIGAÇÃO DE ÁGUA SOCIAL - TERRA",
     '117045 - IMPLANTAÇÃO DE LIGAÇÃO DE ÁGUA 3/4" - BLOCO/PARALELO',
@@ -575,6 +579,7 @@ const OTHER_CHANNEL_SERVICES = new Set(
 );
 const OTHER_CHANNEL_SERVICE_CODES = new Set([
   "117002",
+  "117007",
   "117081",
   "117076",
   "117045",
@@ -1716,7 +1721,12 @@ function resolveTermSourceKind(rows: Row[], path: string): SourceKind {
 // mensais em aberto do XML de "Dados dos Débitos" (quantas, valor e referência mais
 // antiga). As duas colunas não sobrevivem à leitura, então sem reler a pasta o
 // "Clientes sem cadastro" da VCG não conseguiria se abrir.
-const PARSER_VERSION = 23;
+//
+// A versão 24 acrescenta o serviço 117007 (implantação 3/4" - TERRA) aos serviços de Outros
+// canais. A linha de Atendimento que não é desses serviços é descartada já na leitura
+// (isOtherChannelAttendanceRow) e nem chega ao cache, então sem reler a pasta as O.S. 117007
+// que o painel nunca guardou não apareceriam.
+const PARSER_VERSION = 24;
 
 function appendRows<T>(target: T[], rows: T[]) {
   rows.forEach((row) => target.push(row));

@@ -615,9 +615,9 @@ faz o faturável passar a ter duas cidades — e a dedução automática de cida
   quantidade numa coluna à parte, separada por um traço ("Outros canais · fora do
   total"); o Total e a Meta continuam sendo só Comercial + Faturável.
 - Conta linhas da base Atendimento com ocorrência `0-Executado` e número de ligação preenchido.
-- Considera somente os cinco serviços informados, as 12 cidades e exclui Elba Silva Gregorio, Beatriz Tavares Magalhaes e Yandra da Silva Flor.
+- Considera somente os seis serviços informados (os cinco de antes mais o 117007, "3/4\" - TERRA", acrescentado em 15/10/2026 a pedido do usuário), as 12 cidades e exclui Elba Silva Gregorio, Beatriz Tavares Magalhaes e Yandra da Silva Flor.
 - A base Atendimento tem prioridade na identificação dos arquivos para não ser confundida com a base de Faturamento.
-- O leitor procura a base Atendimento em todas as abas do arquivo e aceita os códigos 117002, 117081, 117076, 117045 e 117006 mesmo quando a descrição tiver diferenças de pontuação.
+- O leitor procura a base Atendimento em todas as abas do arquivo e aceita os códigos 117002, 117007, 117081, 117076, 117045 e 117006 mesmo quando a descrição tiver diferenças de pontuação.
 - Arquivos de Atendimento com centenas de milhares de linhas são adicionados sem expansão de argumentos, evitando o erro `Maximum call stack size exceeded`.
 
 ### Como não perder uma melhoria

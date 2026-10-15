@@ -254,6 +254,17 @@ sai da máquina. O site fica hospedado na Cloudflare Workers.
     outra decisão dele. O cabeçalho das matrizes "por dia" e o texto do WhatsApp **não mudaram** (a meta diária é de
     Comercial e VCG; o texto segue curto). O quadro do PDF 2 foi compactado (`padding: 0 6px; line-height: 1.15`)
     para a folha seguir em **2 páginas A4** (medido com 30 dias de produção em cada matriz, ~22 px de folga).
+- **Serviços de Outros canais** (a "Venda Outros Canais": O.S. do Atendimento/loja; pedido do usuário, 15/10/2026:
+  "Reveja as vendas de outros canais pois, tem mais do que o painel está mostrando", com quatro O.S. de out/26
+  coladas — 103492196, 103492143, 103492140 e 103492132 —, duas delas do serviço 117007). A regra é a de sempre
+  (Atendimento, `0-Executado`, Nº ligação preenchido, uma das 12 cidades, sem Elba, Beatriz e Yandra), mas a lista de
+  serviços tinha só **117002 (3/4" asfalto), 117081, 117076, 117045 e 117006**, sem o **117007 (3/4" - TERRA, o par do
+  117002)**, então o painel mostrava 2 das 4. **Agora são seis serviços**, com o **117007** (`OTHER_CHANNEL_SERVICES` e
+  `OTHER_CHANNEL_SERVICE_CODES`); nenhum outro código entrou, e as demais regras não mudaram. **`PARSER_VERSION` 24**:
+  a linha de Atendimento fora desses serviços é descartada já na leitura e nem chega ao cache, então a pasta tem de
+  ser relida (o primeiro carregamento depois da atualização demora mais). O número da Venda Outros Canais sobe no
+  painel, no PDF e na árvore; o Total de vendas do painel não muda (Outros canais fica fora dele). Se faltar outro
+  código de serviço, é só acrescentar à lista (e subir a versão da leitura).
 - **Card do faturamento das implantações** (aba Vendas e Implantação, dentro de "Situação das
   implantações finalizadas"; pedido do usuário, 14/10/2026: "o faturamento total deve estar em
   destaque"): o **destaque é o total faturado no período**, "Implantações Faturadas no Mês / R$
