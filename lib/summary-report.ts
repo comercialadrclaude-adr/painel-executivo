@@ -527,6 +527,15 @@ td.goal { color: #475569; }
 }
 `;
 
+// O PDF 1 numa folha A4 só (pedido do usuário, 15/10/2026: "Coloque tudo em uma folha só"). Sem as matrizes
+// por dia, os três blocos ocupam 1040 px contra 1032 px úteis da folha: o último (Termos) ia inteiro para a
+// segunda página. Na impressão o conteúdo todo encolhe 12% (zoom, que refaz o layout, então o texto continua
+// nítido): cabe com folga até com 13 frentes de termos e 5 equipes sem frente (o pior caso medido cabia em
+// 0,88; com 0,95 já passava). Só na impressão: a prévia na tela não muda. O PDF 2 (árvores) não leva isto.
+const ONE_SHEET_STYLES = `
+@media print { main { zoom: 0.88; } }
+`;
+
 // O desenho das árvores do "Baixar PDF 2", só nele.
 const TREE_STYLES = `
 .tree { display: flex; align-items: center; margin: 4px 0 6px; break-inside: avoid; page-break-inside: avoid; }
@@ -574,7 +583,7 @@ function renderReport(data: SummaryReportData, title: string, asTrees: boolean) 
   const heading = asTrees ? "Resumo executivo · versão em árvores" : "Resumo executivo";
   return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>${escapeHtml(
     title,
-  )}</title><style>${STYLES}${asTrees ? TREE_STYLES : ""}</style></head><body><nav class="toolbar" aria-label="Ações do relatório"><strong>${heading}</strong><button type="button" data-action="print">Imprimir / Salvar PDF</button><button type="button" data-action="close">Voltar ao painel</button></nav><main><header><p class="brand">Interior Lagos · Painel Executivo</p><h1>Resumo executivo</h1><p>${data.filters
+  )}</title><style>${STYLES}${asTrees ? TREE_STYLES : ONE_SHEET_STYLES}</style></head><body><nav class="toolbar" aria-label="Ações do relatório"><strong>${heading}</strong><button type="button" data-action="print">Imprimir / Salvar PDF</button><button type="button" data-action="close">Voltar ao painel</button></nav><main><header><p class="brand">Interior Lagos · Painel Executivo</p><h1>Resumo executivo</h1><p>${data.filters
     .map(escapeHtml)
     .join(" · ")}</p><p>Gerado em ${escapeHtml(
     data.generatedAt.toLocaleString("pt-BR"),

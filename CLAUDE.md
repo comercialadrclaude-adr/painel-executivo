@@ -33,9 +33,15 @@ sai da máquina. O site fica hospedado na Cloudflare Workers.
   com o bloco, e o texto do WhatsApp segue com o bloco do VCG. Os dados (`summaryReportData().daily` e `.vcg`)
   continuam, só não são desenhados; o código que desenhava a matriz e o bloco (`dailyMatrix`, `goalBanner`,
   `vcgSection` em `lib/summary-report.ts`) saiu, e está no histórico do git (commit anterior a este) se o usuário
-  pedir de volta. Sem as matrizes, o PDF 1 ocupa ~1,05 folha: o bloco Termos não cabe por poucos pixels (8 px
-  na medição com 30 dias) e vai inteiro para a página 2; se o usuário quiser uma folha só, é um aperto de
-  espaçamento.
+  pedir de volta. **O PDF 1 sai numa folha A4 só** (pedido do usuário, 15/10/2026, "Coloque tudo em uma folha só", depois de
+  eu avisar que sem as matrizes ele passava por 8 px — 1040 px de conteúdo contra 1032 px úteis — e o bloco
+  Termos ia sozinho para a página 2): na impressão o conteúdo encolhe 12% (`@media print { main { zoom: 0.88 } }`,
+  `ONE_SHEET_STYLES` em `lib/summary-report.ts`; o zoom refaz o layout, o texto continua nítido e a prévia na tela
+  não muda). **0,88 vem da medição do pior caso**: com 13 frentes de termos (em vez de 8) e 5 equipes sem
+  frente na nota o PDF 1 só cabia em 0,88 (0,90 já passava para 2 páginas); com os dados normais sobra ~11% da
+  folha. **O PDF 2 não leva o zoom** e segue em 2 páginas: com as árvores ele só cabe numa folha a ~72%, e aí o
+  texto das folhas das árvores vai para ~5 pt (ilegível); para uma folha só seria preciso tirar conteúdo (ex.:
+  a tabela "Termos aplicados por frente de serviço") ou redesenhar as árvores, e isso é decisão do usuário.
   **O PDF voltou à versão anterior ao PR #121 (14/10/2026), a pedido do usuário: "Eu não dei o aval
   para modificar o PDF. Volte para a versão anterior".** O #121 o tinha encurtado e esticado numa
   folha só; isso foi desfeito. **Não mude o PDF (conteúdo nem layout) sem o usuário pedir isso
@@ -213,7 +219,7 @@ sai da máquina. O site fica hospedado na Cloudflare Workers.
   colunas **Meta · Comercial/Serviços**, **Meta · VCG** e **Meta · Total** — **depois substituído pelo
   "Modelo A" (15/10/2026, veja "A Realizar por frente" abaixo)**; (b) o banner de cada matriz "por dia"
   dizia "Meta de out/26: Serviços 215 · VCG 270 · Total 485 ÷ 22 dias úteis" — **saiu dos PDFs em 15/10/2026
-  junto com as matrizes** (segue no painel). Tem de continuar em **no máximo 2 páginas A4** (prévia com Playwright).
+  junto com as matrizes** (segue no painel). Tem de continuar em **uma página (PDF 1) e no máximo 2 (PDF 2)** (prévia com Playwright).
 - **"A Realizar" por frente no PDF — "Modelo A"** (pedido do usuário, 15/10/2026, com o print do
   quadro Resultado de Vendas: "Me mostre um modelo que separa o que falta para atingir a meta de cada
   um. Aqui está tudo junto." e, vendo dois modelos, "Esse! Pode implementar nos dois PDF"): o quadro
@@ -394,8 +400,8 @@ sai da máquina. O site fica hospedado na Cloudflare Workers.
    check `Workers Builds: painel-executivo` do commit tiver conclusão
    `success`. Mesmo assim, deixe claro se você não abriu o site.
 10. **PDF**: depois de mudar o layout, gere uma prévia com Playwright e o
-    Chromium pré-instalado, olhe a imagem e confira se continua com 2 páginas
-    A4.
+    Chromium pré-instalado, olhe a imagem e confira as páginas A4 (PDF 1: uma
+    folha; PDF 2: no máximo 2). Teste também um caso pesado (13 frentes de termos).
 
 ## Fluxo de trabalho com o GitHub
 
@@ -728,8 +734,8 @@ sai da máquina. O site fica hospedado na Cloudflare Workers.
   No PDF a palavra é **A Realizar**, nunca "Falta". O **faturamento** de
   Implantações e de Termos é um cartão em destaque (valor grande, na cor do
   bloco). Cada bloco fica num quadro com borda e cor própria e nunca é cortado
-  entre duas páginas. Sem as matrizes por dia, o PDF 1 fica em 2 páginas A4 com a
-  página 2 quase vazia (Vendas e Implantações na 1, Termos na 2); o PDF 2, em 2 páginas.
+  entre duas páginas. Sem as matrizes por dia, o PDF 1 cabe em **uma** folha A4 (zoom 0,88 na impressão, veja
+  acima) e o PDF 2 fica em 2 páginas (Vendas e Implantações na 1, Termos na 2).
   **Meça com dados reais**, não
   só com um exemplo curto (foi assim que uma versão anterior prometeu 2 páginas
   e saiu com 3).

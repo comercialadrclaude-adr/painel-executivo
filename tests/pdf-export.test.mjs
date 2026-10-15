@@ -278,6 +278,25 @@ test("keeps the implantation situation per front, with Social as a share of what
   assert.doesNotMatch(dashboard.slice(dashboard.indexOf("  function summaryReportData()"), dashboard.indexOf("  async function exportPdf()")), /model\.teams/);
 });
 
+test("PDF 1 is printed on a single A4 sheet: the content shrinks 12% in print, and PDF 2 is not touched", () => {
+  // Pedido do usuário (15/10/2026): "Coloque tudo em uma folha só". Sem as matrizes por dia, o PDF 1 passava de
+  // uma folha por 8 px (1040 contra 1032) e o bloco Termos ia sozinho para a página 2. O zoom de impressão
+  // (0,88, o que o pior caso medido exigiu: 13 frentes de termos e 5 equipes sem frente) refaz o layout e
+  // cabe tudo; a prévia na tela não muda (só a regra de impressão).
+  const { buildSummaryReportHtml, buildSummaryReportTreesHtml } = loadSummaryReport();
+  const um = buildSummaryReportHtml(reportData(), "t");
+  const dois = buildSummaryReportTreesHtml(reportData(), "t");
+  assert.match(um, /@media print \{ main \{ zoom: 0\.88; \} \}/);
+  assert.doesNotMatch(dois, /zoom:/);
+  // O zoom só vale na impressão: a regra está dentro de @media print, e a folha é A4 retrato com 12 mm de margem.
+  assert.equal((um.match(/zoom:/g) ?? []).length, 1);
+  assert.match(um, /@page \{ size: A4 portrait; margin: 12mm; \}/);
+  // Os três blocos seguem inteiros (nada foi tirado para caber).
+  assert.deepEqual([...um.matchAll(/<h2>([^<]+)<\/h2>/g)].map((m) => m[1]), ["Vendas", "Implantações", "Termos"]);
+  assert.match(textOf(um), /Situação das implantações finalizadas/);
+  assert.match(textOf(um), /Termos aplicados por frente de serviço/);
+});
+
 test("escapes everything that comes from the spreadsheets", () => {
   const { buildSummaryReportHtml } = loadSummaryReport();
   const html = buildSummaryReportHtml(
