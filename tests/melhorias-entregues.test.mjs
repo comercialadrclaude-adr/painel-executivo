@@ -509,7 +509,8 @@ const MELHORIAS = [
     presente: () =>
       contem(
         dashboard,
-        "<SalesTreeView tree={model.salesTree} />",
+        "<SalesTreeView",
+        "tree={model.salesTree}",
         "buildSalesTree({",
         'indicator: "Árvore das vendas"',
       ),

@@ -260,7 +260,9 @@ type SharedUpdate = {
   updatedBy: string;
 };
 type GoalIndicator = "venda" | "implantacao" | "termos";
-type GoalFront = "Comercial" | "Serviços" | "VCG" | "Total";
+// "Outros canais" é a meta das vendas de outros canais (pedido do usuário, 15/10/2026): fica FORA do
+// total, como a própria Venda Outros Canais, então nunca entra na soma da meta total.
+type GoalFront = "Comercial" | "Serviços" | "VCG" | "Total" | "Outros canais";
 type GoalEntry = {
   month: string;
   indicator: GoalIndicator;
@@ -1193,11 +1195,15 @@ function goalMonthKey(value: unknown, fallbackYear = new Date().getFullYear()) {
     ? referenceMonthKey(value)
     : "";
 }
+// "Outros canais" / "Outro canal" / "Outros": a venda de outros canais, em qualquer escrita.
+const OTHER_CHANNELS_PATTERN = /(?:^| )OUTROS?(?: CANAIS?)?(?: |$)/;
 function goalIndicator(value: unknown): GoalIndicator | null {
   const descriptor = norm(value);
   if (descriptor.includes("TERMO")) return "termos";
   if (descriptor.includes("IMPLANT")) return "implantacao";
   if (descriptor.includes("VENDA")) return "venda";
+  // A linha só diz "Outros canais": é a meta de venda de outros canais.
+  if (/(?:^| )OUTROS? CANAIS?(?: |$)/.test(descriptor)) return "venda";
   return null;
 }
 function goalFront(
@@ -1205,6 +1211,9 @@ function goalFront(
   indicator: GoalIndicator | null,
 ): GoalFront {
   const descriptor = norm(value);
+  // A meta de outros canais é só de vendas, e vem antes das outras frentes para uma linha "Venda Outros
+  // Canais" não cair no Total (que é a meta que vale para a soma de Comercial + VCG).
+  if (indicator === "venda" && OTHER_CHANNELS_PATTERN.test(descriptor)) return "Outros canais";
   if (descriptor.includes("VCG")) return "VCG";
   if (
     indicator === "venda" &&
@@ -1325,7 +1334,8 @@ function goalEntriesFromRows(rows: Row[]): GoalEntry[] {
         normalizedKey.includes("VCG") ||
         normalizedKey.includes("SERVICO") ||
         normalizedKey.includes("COMERCIAL") ||
-        normalizedKey.includes("TOTAL");
+        normalizedKey.includes("TOTAL") ||
+        OTHER_CHANNELS_PATTERN.test(normalizedKey);
       if (!goalIndicator(key) && !hasFrontInColumn) return;
       add(
         explicitMonth,
@@ -1368,7 +1378,9 @@ function goalTotalValue(
     (entry) =>
       entry.month === month &&
       entry.indicator === indicator &&
-      entry.front !== "Total",
+      entry.front !== "Total" &&
+      // A meta de outros canais fica fora do total, como a venda de outros canais.
+      entry.front !== "Outros canais",
   );
   return specific.length
     ? specific.reduce((sum, entry) => sum + entry.value, 0)
@@ -9646,6 +9658,11 @@ export default function DashboardClient() {
       ),
       vcg: goalValue(goalEntries, goalReferenceMonth, indicator, "VCG"),
       total: goalReferenceTotals[indicator],
+      // A meta das vendas de outros canais (só Vendas), fora do total.
+      other:
+        indicator === "venda"
+          ? goalValue(goalEntries, goalReferenceMonth, indicator, "Outros canais")
+          : null,
     });
     const goalReferenceFronts = {
       venda: goalFronts("venda", "Comercial"),
@@ -10203,6 +10220,8 @@ export default function DashboardClient() {
           total: model.termsProduced,
         },
         otherChannelSales: model.otherSales,
+        // A meta das vendas de outros canais (do Metas.xlsx), fora da meta total.
+        otherChannelGoal: model.goalReferenceFronts.venda.other,
         goals: {
           sales: model.goalReferenceTotals.venda,
           implantation: model.goalReferenceTotals.implantacao,
@@ -12926,6 +12945,7 @@ export default function DashboardClient() {
                     goals={model.goalReferenceFronts.venda}
                     labels={["Comercial", "VCG"]}
                     tone="sky"
+                    other={model.goalReferenceFronts.venda.other}
                   />
                 </div>
               <div
@@ -12937,7 +12957,10 @@ export default function DashboardClient() {
                     ser cobrada. Quanto disso vira cobrança é a abertura em Faturadas,
                     Social e Backlog (e as etapas do Backlog): as partes somam o número
                     de cima. Os detalhes de cada caixinha ficam logo abaixo da árvore. */}
-                <SalesTreeView tree={model.salesTree} />
+                <SalesTreeView
+                  tree={model.salesTree}
+                  otherGoal={model.goalReferenceFronts.venda.other}
+                />
                 {model.salesTree.consistent ? null : (
                   <p className="mt-3 text-xs font-medium text-red-700">
                     Atenção: as partes ou as cidades não fecham com o total de vendas.

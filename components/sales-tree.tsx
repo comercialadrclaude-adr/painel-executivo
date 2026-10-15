@@ -126,8 +126,12 @@ function Branch({
 export function SalesTreeView({
   tree,
   defaultOpen = [],
+  otherGoal = null,
 }: {
   tree: SalesTree;
+  // A meta das vendas de outros canais, do Metas.xlsx (pedido do usuário, 15/10/2026): aparece no cartão
+  // da Venda Outros Canais, que fica fora do total. Sem meta cadastrada, o cartão é o de antes.
+  otherGoal?: number | null;
   // Os nós que já começam abertos (usado nos testes e na prévia).
   defaultOpen?: string[];
 }) {
@@ -199,6 +203,17 @@ export function SalesTreeView({
             />
           </div>
           <p className="text-[11px] text-slate-500">fora do total</p>
+          {otherGoal === null ? null : (
+            <p className="mt-1 text-[11px] font-semibold text-slate-600" data-other-goal>
+              Meta {count(otherGoal)} ·{" "}
+              {tree.otherChannels.value >= otherGoal
+                ? "Meta atingida"
+                : `A realizar ${count(otherGoal - tree.otherChannels.value)} (${(
+                    ((otherGoal - tree.otherChannels.value) / otherGoal) *
+                    100
+                  ).toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%)`}
+            </p>
+          )}
           {otherOpen ? <CityList id="otherChannels" cities={tree.otherChannels.cities} /> : null}
         </div>
       </div>

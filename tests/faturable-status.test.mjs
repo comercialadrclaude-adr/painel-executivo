@@ -314,7 +314,7 @@ test("the sales card shows the same figure the total adds up", () => {
     source.indexOf("data-sales-tree-card"),
     source.indexOf('title="Vendas por dia"'),
   );
-  assert.match(tela, /<SalesTreeView tree=\{model\.salesTree\} \/>/);
+  assert.match(tela, /<SalesTreeView\s+tree=\{model\.salesTree\}/);
   assert.doesNotMatch(tela, /\bnote=/);
   const modelo = readFileSync(new URL("../lib/sales-tree.ts", import.meta.url), "utf8");
   assert.match(modelo, /input\.commercial \+ faturable\.total === input\.total/);

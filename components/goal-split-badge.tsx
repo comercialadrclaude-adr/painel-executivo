@@ -39,12 +39,15 @@ export function GoalSplitBadge({
   goals,
   labels,
   tone,
+  other,
 }: {
   name: string;
   monthText: string;
   goals: { services: number | null; vcg: number | null; total: number | null };
   labels: [string, string];
   tone: "sky" | "emerald";
+  // A meta das vendas de outros canais (só na aba Vendas; pedido do usuário, 15/10/2026): fora do total.
+  other?: number | null;
 }) {
   if (goals.total === null) return null;
   const hasFronts = goals.services !== null || goals.vcg !== null;
@@ -67,6 +70,12 @@ export function GoalSplitBadge({
       <span className="text-xs font-bold" data-goal-total>
         Total <span className="tabular-nums">{count(goals.total)}</span>
       </span>
+      {other !== null && other !== undefined ? (
+        <span className="text-xs font-semibold text-slate-600" data-goal-other>
+          Outros canais <b className="tabular-nums">{count(other)}</b>
+          <span className="ml-1 font-normal text-slate-500">(fora do total)</span>
+        </span>
+      ) : null}
     </div>
   );
 }

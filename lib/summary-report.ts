@@ -83,6 +83,9 @@ export type SummaryReportData = {
     implantation: SummaryFrontSplit;
     terms: SummaryFrontSplit;
     otherChannelSales: number;
+    // A meta das vendas de outros canais (Metas.xlsx; pedido do usuário, 15/10/2026): fora da meta
+    // total, como a própria venda de outros canais. null/ausente = sem meta cadastrada.
+    otherChannelGoal?: number | null;
     // A meta total do mês de cada indicador (Metas.xlsx); null sem meta.
     goals: { sales: number | null; implantation: number | null; terms: number | null };
     // A meta do mês de cada frente, só para o texto do WhatsApp dizer "Serviços 215 · VCG 270 ·
@@ -183,11 +186,17 @@ const table = (
 // "A Realizar" (—); a de meta zero mostra 0 e também não tem "A Realizar". O Total segue sendo a meta
 // total menos o total realizado (como o painel conta): se uma frente passa da própria meta, a linha dela
 // diz "Meta atingida" e o que passou abate no Total, então a soma das linhas pode ficar acima do Total.
+// As vendas de outros canais, quando o Metas.xlsx traz a meta delas (pedido do usuário, 15/10/2026: "Coloquei
+// nas metas também a meta de Vendas de Outros canais. Coloque no Painel e nos pdf"), ganham uma linha embaixo do
+// Total, fora dele: o realizado, a meta e o que falta, como as frentes. Sem meta, nada muda (o PDF 1 segue
+// com a linha "Outros canais: N · fora do total" embaixo do quadro).
+type SummaryOtherChannels = { label: string; value: number; goal?: number | null };
 function goalRows(
   labels: [string, string],
   split: SummaryFrontSplit,
   goal: number | null,
   frontGoals?: SummaryFrontGoals,
+  other?: SummaryOtherChannels,
 ) {
   const frontRow = (label: string, realized: number, frontGoal: number | null | undefined) => {
     const missing = missingToGoal(realized, frontGoal ?? null);
@@ -196,13 +205,25 @@ function goalRows(
     )}</td><td class="n v">${escapeHtml(missing.missing)}</td><td class="n">${escapeHtml(missing.share)}</td></tr>`;
   };
   const total = missingToGoal(split.total, goal);
+  const otherGoal = other?.goal ?? null;
+  const otherRow =
+    other && otherGoal !== null
+      ? (() => {
+          const missing = missingToGoal(other.value, otherGoal);
+          return `<tr class="apart"><td>${escapeHtml(other.label)} <small>fora do total</small></td><td class="n">${escapeHtml(
+            number(other.value),
+          )}</td><td class="n goal">${escapeHtml(number(otherGoal))}</td><td class="n v">${escapeHtml(
+            missing.missing,
+          )}</td><td class="n">${escapeHtml(missing.share)}</td></tr>`;
+        })()
+      : "";
   return `${frontRow(labels[0], split.services, frontGoals?.services)}${frontRow(
     labels[1],
     split.vcg,
     frontGoals?.vcg,
   )}<tr class="total"><td>Total</td><td class="n">${escapeHtml(number(split.total))}</td><td class="n goal">${escapeHtml(
     total.goal,
-  )}</td><td class="n v">${escapeHtml(total.missing)}</td><td class="n">${escapeHtml(total.share)}</td></tr>`;
+  )}</td><td class="n v">${escapeHtml(total.missing)}</td><td class="n">${escapeHtml(total.share)}</td></tr>${otherRow}`;
 }
 function goalTable(
   labels: [string, string],
@@ -210,12 +231,14 @@ function goalTable(
   goal: number | null,
   frontGoals?: SummaryFrontGoals,
   className = "",
+  other?: SummaryOtherChannels,
 ) {
   return `<table${className ? ` class="${className}"` : ""}><thead><tr><th>Frente</th><th class="n">Realizado</th><th class="n">Meta</th><th class="n">A Realizar</th><th class="n">A Realizar (%)</th></tr></thead><tbody>${goalRows(
     labels,
     split,
     goal,
     frontGoals,
+    other,
   )}</tbody></table>`;
 }
 
@@ -371,8 +394,9 @@ function goalsTable(
   split: SummaryFrontSplit,
   goal: number | null,
   frontGoals?: SummaryFrontGoals,
+  other?: SummaryOtherChannels,
 ) {
-  return goalTable(labels, split, goal, frontGoals, "goals-only");
+  return goalTable(labels, split, goal, frontGoals, "goals-only", other);
 }
 
 // O quadro do serviço no PDF 2: a árvore (o nome dela já é o título) e, embaixo, a meta e o que falta
@@ -383,6 +407,7 @@ function treePart(
   split: SummaryFrontSplit,
   goal: number | null,
   frontGoals?: SummaryFrontGoals,
+  other?: SummaryOtherChannels,
 ) {
   const drawn = treeHtml(tree);
   return `<div class="part">${drawn.tree}<div class="t-foot">${drawn.apart}${goalsTable(
@@ -390,6 +415,7 @@ function treePart(
     split,
     goal,
     frontGoals,
+    other,
   )}</div></div>`;
 }
 
@@ -397,12 +423,13 @@ function resultPart(
   labels: [string, string],
   split: SummaryFrontSplit,
   goal: number | null,
-  other?: { label: string; value: number },
+  other?: SummaryOtherChannels,
   frontGoals?: SummaryFrontGoals,
 ) {
-  // O número fora do total (hoje, as vendas de outros canais) fica numa linha embaixo do quadro.
-  return `<div class="part"><h3>Resultado</h3>${goalTable(labels, split, goal, frontGoals)}${
-    other
+  // O número fora do total (hoje, as vendas de outros canais) fica numa linha embaixo do quadro; quando
+  // o Metas.xlsx traz a meta dele, vira uma linha do próprio quadro (realizado, meta e A Realizar).
+  return `<div class="part"><h3>Resultado</h3>${goalTable(labels, split, goal, frontGoals, "", other)}${
+    other && (other.goal ?? null) === null
       ? `<p class="outros">${escapeHtml(other.label)}: <b>${escapeHtml(number(other.value))}</b> · fora do total</p>`
       : ""
   }</div>`;
@@ -418,13 +445,15 @@ function salesSection(data: SummaryReportData, asTrees = false) {
           production.sales,
           production.goals.sales,
           production.frontGoals?.sales,
+          // O número fora do total já está no quadro ao lado da árvore; só a meta dele entra na tabela.
+          { label: "Outros canais", value: production.otherChannelSales, goal: production.otherChannelGoal },
         )
       : resultPart(
           ["Comercial", "Faturável (VCG)"],
           production.sales,
           production.goals.sales,
           // As vendas de outros canais ficam numa coluna à parte: não somam no total.
-          { label: "Outros canais", value: production.otherChannelSales },
+          { label: "Outros canais", value: production.otherChannelSales, goal: production.otherChannelGoal },
           production.frontGoals?.sales,
         );
   return `<section class="block s-sales"><h2>Vendas</h2>${result}${dailyMatrix(
@@ -633,6 +662,9 @@ td.v { font-weight: 700; color: #0b3b66; }
 td.goal { color: #475569; }
 .outros { margin: 3px 0 0; font-size: 9px; color: #64748b; }
 .outros b { color: #475569; }
+tr.apart td { border-top: 1px dashed #cbd5e1; color: #64748b; }
+tr.apart td small { font-size: 8px; font-weight: 400; }
+tr.apart td.v { font-weight: 700; color: #475569; }
 .part + .part { margin-top: 6px; }
 .part-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; }
 .goal-banner { display: flex; align-items: center; gap: 8px; margin: 6px 0 3px; padding: 2px 8px; border: 1px solid #bfdbfe; border-radius: 6px; background: #eff6ff; color: #334155; font-size: 9px; line-height: 1.25; }

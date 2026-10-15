@@ -227,6 +227,22 @@ sai da máquina. O site fica hospedado na Cloudflare Workers.
   `align-items: stretch`). Fora esse quadro,
   nada mudou nos dois PDFs (conferido comparando o HTML de antes e o de agora). **O texto do WhatsApp
   não mudou** (a linha "A Realizar" dele segue a do total).
+- **Meta das vendas de Outros Canais** (pedido do usuário, 15/10/2026, com o print do `Metas.xlsx`, que ganhou a
+  linha "Venda | Outros Canais | 15" em set/26, out/26 e dez/26: "Coloquei nas metas também a meta de Vendas de
+  Outros canais. Coloque no Painel e nos pdf"). É uma **frente própria, só de Vendas, e fica fora da meta total**
+  (como a Venda Outros Canais fica fora do total de vendas): `GoalFront` ganhou "Outros canais"
+  (`OTHER_CHANNELS_PATTERN`: "Outros Canais", "Outro canal", "Outros", em qualquer caixa; a linha que só diz
+  "Outros Canais" também é de Vendas) e `goalTotalValue` **não a soma**. **Erro de antes, corrigido**: o painel não
+  conhecia a frente e lia essa linha como "Total" da Venda, então a meta total de Vendas virava 15 (e não
+  Comercial + VCG, ex.: 200 + 80 = 280 em out/26). Onde aparece: (a) **Painel, aba Vendas**: o selo "Meta de Venda
+  (out/26): Comercial 200 · VCG 80 · Total 280" ganha **"Outros canais 15 (fora do total)"** (`other` do
+  `GoalSplitBadge`) e o cartão **Venda Outros Canais** da árvore ganha "Meta 15 · A realizar 13 (86,7%)" ou "Meta
+  atingida" (`otherGoal` do `SalesTreeView`); (b) **nos dois PDFs**, uma **linha embaixo do Total** do quadro
+  Resultado de Vendas — "Outros canais fora do total · Realizado · Meta · A Realizar · A Realizar (%)", em cinza,
+  com traço pontilhado (`tr.apart`; `production.otherChannelGoal`) — e, no PDF 1, essa linha **substitui** a frase
+  solta "Outros canais: N · fora do total" (sem a meta, o PDF é o de antes). O cabeçalho das matrizes "por dia" e o
+  texto do WhatsApp **não mudaram** (a meta diária é de Comercial e VCG; o texto segue curto). Os dois PDFs
+  seguem em 2 páginas A4.
 - **Card do faturamento das implantações** (aba Vendas e Implantação, dentro de "Situação das
   implantações finalizadas"; pedido do usuário, 14/10/2026: "o faturamento total deve estar em
   destaque"): o **destaque é o total faturado no período**, "Implantações Faturadas no Mês / R$

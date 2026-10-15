@@ -183,7 +183,7 @@ test("the Vendas tab shows the tree instead of the four cards, with the Base Fat
   );
   assert.ok(secao.length > 0, "a seção de Vendas foi encontrada");
   assert.doesNotMatch(secao, /<KpiCard/);
-  assert.match(secao, /<SalesTreeView tree=\{model\.salesTree\} \/>/);
+  assert.match(secao, /<SalesTreeView\s+tree=\{model\.salesTree\}/);
   // A árvore diz quando não fecha (como a mini árvore das implantações).
   assert.match(secao, /model\.salesTree\.consistent \? null/);
   // Os detalhes da Base Faturável ficam embaixo, na mesma ordem de antes.
