@@ -163,7 +163,12 @@ sai da máquina. O site fica hospedado na Cloudflare Workers.
   período em destaque** (R$ 208.670,28), a quantidade ("74 termos faturados") e, embaixo e menores,
   as partes que o somam, **cada uma com a quantidade antes do valor**: "Aplicados no próprio mês 6 ·
   R$ 11.625,74" e "Aplicados em meses anteriores 68 · R$ 197.044,54" (e "Sem data de aplicação
-  localizada", só quando existe). **Não tem número próprio**: lê a árvore "Faturamento ocorrido no
+  localizada", só quando existe). **Desenho (corrigido em 15/10/2026, "Essa informação está
+  conflitante! Afinal, foram 9 de meses anteriores ou 68?")**: **cada parte é um bloco só, com o
+  rótulo em cima e a quantidade e o valor dela logo embaixo, com uma barra à esquerda**. Não volte a
+  pôr rótulo na ponta esquerda e valor na direita da linha: o valor de uma parte ficava colado no
+  rótulo da vizinha ("9 · R$ 18.241,32" ao lado de "Aplicados em meses anteriores") e parecia ser dele.
+  Os números nunca estiveram errados (9 + 68 = 77; R$ 18.241,32 + R$ 197.044,54 = R$ 215.285,86). **Não tem número próprio**: lê a árvore "Faturamento ocorrido no
   período" (`model.termBillingTrees.billedInPeriod`), cujo total é o do card "Termos faturados no mês"
   do Resumo e o do PDF (`termDashboardNegotiatedValue`), e que se confere sozinha. O total do card é
   o mesmo número da raiz da segunda árvore (a raiz "Faturamento ocorrido no período"); foi pedido

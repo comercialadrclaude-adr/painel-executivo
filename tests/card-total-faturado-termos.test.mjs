@@ -88,6 +88,54 @@ test("shows the total billed in highlight, the number of terms and the two parts
   assert.equal(Math.round((11625.74 + 197044.54) * 100), Math.round(208670.28 * 100));
 });
 
+test("each part is one block, with its label over its own quantity and value, never value beside the neighbour's label", () => {
+  // Pedido do usuário (15/10/2026), com o print do card em out/26: "Essa informação está conflitante!
+  // Afinal, foram 9 de meses anteriores ou 68?". Os números estavam certos (9 + 68 = 77 e
+  // R$ 18.241,32 + R$ 197.044,54 = R$ 215.285,86), mas cada parte era uma linha com o rótulo na ponta
+  // esquerda e o valor na direita (justify-between): o "9 · R$ 18.241,32" da primeira ficava colado
+  // no rótulo "Aplicados em meses anteriores" da segunda e parecia ser dele.
+  const html = render(OUT26);
+  // Rótulo em cima, quantidade e valor dela logo embaixo, no mesmo bloco.
+  assert.match(
+    html,
+    /data-term-billed-part="sameMonth"[^>]*><p[^>]*>Aplicados no próprio mês<\/p><p[^>]*>6 · R\$\s11\.625,74<\/p><\/li>/,
+  );
+  assert.match(
+    html,
+    /data-term-billed-part="earlierMonths"[^>]*><p[^>]*>Aplicados em meses anteriores<\/p><p[^>]*>68 · R\$\s197\.044,54<\/p><\/li>/,
+  );
+  // Nenhuma parte volta a espalhar rótulo e valor pelas pontas da linha, e cada bloco tem a sua barra.
+  assert.doesNotMatch(cardSource, /justify-between gap-3 text-sm/);
+  const partes = html.slice(html.indexOf("<ul"), html.indexOf("</ul>"));
+  assert.doesNotMatch(partes, /justify-between/);
+  assert.equal((partes.match(/border-l-2/g) ?? []).length, 2, "uma barra por parte");
+  // Os números do print de out/26 continuam fechando: as partes somam o total, em quantidade e em valor.
+  const out = JSON.parse(JSON.stringify(buildTermBillingTrees({
+    ...OUT26,
+    billedInPeriod: {
+      count: 77,
+      value: 215285.86,
+      sameMonth: { count: 9, value: 18241.32 },
+      earlierMonths: { count: 68, value: 197044.54 },
+      withoutApplication: { count: 0, value: 0 },
+    },
+  }).billedInPeriod));
+  assert.equal(out.consistent, true);
+  const texto = nbsp(textOf(render({
+    ...OUT26,
+    billedInPeriod: {
+      count: 77,
+      value: 215285.86,
+      sameMonth: { count: 9, value: 18241.32 },
+      earlierMonths: { count: 68, value: 197044.54 },
+      withoutApplication: { count: 0, value: 0 },
+    },
+  })));
+  assert.match(texto, /Aplicados no próprio mês 9 · R\$ 18\.241,32/);
+  assert.match(texto, /Aplicados em meses anteriores 68 · R\$ 197\.044,54/);
+  assert.match(texto, /R\$ 215\.285,86 77 termos faturados/);
+});
+
 test("the card reads the same tree as the panel, so its total is the one of the Termos faturados no mês card and the PDF", () => {
   const { billedInPeriod } = JSON.parse(JSON.stringify(buildTermBillingTrees(OUT26)));
   assert.deepEqual(billedInPeriod.total, { count: 74, value: 208670.28 });
