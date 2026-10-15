@@ -220,7 +220,10 @@ sai da máquina. O site fica hospedado na Cloudflare Workers.
   (a linha dela diz "Meta atingida"), o que passou abate no Total e **a soma das linhas pode ficar acima
   do Total** (o usuário foi avisado e não pediu outra conta; se pedir, é decisão dele). O PDF 2 usa o
   mesmo quadro, mais baixo (letra e espaços menores) para **continuar em 2 páginas A4: meça com 30 dias
-  de produção em cada matriz** (com o quadro "alto" o PDF 2 passava a 3 páginas). Fora esse quadro,
+  de produção em cada matriz** (com o quadro "alto" o PDF 2 passava a 3 páginas). **No PDF 2 o quadro vai até a borda do bloco**
+  (pedido do usuário, 15/10/2026, "Ajuste essas partes até o final da borda"): sem largura máxima, ocupando
+  o que sobra ao lado do cartão "Venda Outros Canais", que tem a mesma altura do quadro (`.t-foot` com
+  `align-items: stretch`). Fora esse quadro,
   nada mudou nos dois PDFs (conferido comparando o HTML de antes e o de agora). **O texto do WhatsApp
   não mudou** (a linha "A Realizar" dele segue a do total).
 - **Card do faturamento das implantações** (aba Vendas e Implantação, dentro de "Situação das

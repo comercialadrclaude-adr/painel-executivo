@@ -138,6 +138,16 @@ test("PDF 2 draws the same table under the tree, without the Outros canais line 
   assert.match(reportSource, /table\.goals-only td \{ font-size: 10px; \}/);
 });
 
+test("PDF 2: the Outros canais card and the goals table go all the way to the end of the block border", () => {
+  // Pedido do usuário (15/10/2026), com o print do rodapé da árvore de Vendas no PDF 2: "Ajuste essas partes
+  // até o final da borda". O quadro parava em 480 px e deixava um vazio à direita; agora ele ocupa o resto
+  // da largura do bloco e o cartão do número fora do total tem a mesma altura do quadro.
+  assert.doesNotMatch(reportSource, /max-width: 480px/);
+  assert.match(reportSource, /table\.goals-only \{ width: auto; flex: 1; margin: 0; \}/);
+  assert.match(reportSource, /\.t-foot \{ display: flex; align-items: stretch; gap: 14px; margin-top: 4px; \}/);
+  assert.match(reportSource, /\.t-apart \{ flex: 0 0 auto; display: flex; flex-direction: column; justify-content: center;/);
+});
+
 test("the WhatsApp text stays short and does not take the per-front A Realizar", () => {
   const texto = text.buildSummaryText(doPrint());
   assert.doesNotMatch(texto, /Frente Realizado|A Realizar \(%\)/);

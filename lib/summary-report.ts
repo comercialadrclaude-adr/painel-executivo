@@ -708,12 +708,12 @@ const TREE_STYLES = `
 .t-sub { margin: 1px 0 1px 10px; padding: 0 0 0 8px; list-style: none; border-left: 2px solid #e2e8f0; }
 .t-sub li { display: flex; justify-content: space-between; gap: 8px; font-size: 8.5px; color: #64748b; }
 .t-sub b { color: #334155; font-variant-numeric: tabular-nums; }
-.t-foot { display: flex; align-items: flex-end; gap: 14px; margin-top: 4px; }
-.t-apart { flex: 0 0 auto; padding: 3px 10px; border: 1px solid #e2e8f0; border-radius: 8px; background: #fff; }
+.t-foot { display: flex; align-items: stretch; gap: 14px; margin-top: 4px; }
+.t-apart { flex: 0 0 auto; display: flex; flex-direction: column; justify-content: center; padding: 3px 10px; border: 1px solid #e2e8f0; border-radius: 8px; background: #fff; }
 .t-apart span { display: block; font-size: 9px; font-weight: 700; color: #334155; }
 .t-apart b { font-size: 16px; color: #0b3b66; font-variant-numeric: tabular-nums; }
 .t-apart small { display: block; font-size: 8px; color: #64748b; }
-table.goals-only { width: auto; flex: 1; max-width: 480px; margin: 0; }
+table.goals-only { width: auto; flex: 1; margin: 0; }
 /* No PDF 2 o quadro de metas fica mais baixo (letra e espaços menores): com uma linha por frente ele é
    mais alto que a faixa de antes, e a folha tem de continuar fechando em 2 páginas A4. */
 table.goals-only th, table.goals-only td { padding: 1px 6px; line-height: 1.25; }
