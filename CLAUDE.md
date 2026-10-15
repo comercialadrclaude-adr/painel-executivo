@@ -176,7 +176,8 @@ sai da máquina. O site fica hospedado na Cloudflare Workers.
   de aplicação e se sobrepõe ao faturado do mês (os 6 aplicados e faturados no mesmo mês estão nos
   dois), então somar contaria duas vezes.
 - **Copiar/Baixar Resumo** (texto do WhatsApp), em `lib/summary-text.ts`. Lê os mesmos
-  dados do PDF (`summaryReportData()`), com os mesmos blocos na mesma ordem, e usa os mesmos
+  dados do PDF (`summaryReportData()`), com os mesmos blocos (na ordem de antes: nos PDFs o Cadastro e
+  Venda VCG passou para cima de Termos em 15/10/2026, o texto não), e usa os mesmos
   formatadores e a mesma conta da meta (`lib/summary-format.ts`). **O texto é curto** (cerca de 30 linhas; eram cerca de 50), a
   pedido do usuário (09/10/2026: "Esse resumo está trazendo muito informação desnecessária…").
   **Só o texto ficou curto: o PDF voltou à versão anterior** (veja "PDF" abaixo), então o texto
@@ -662,7 +663,9 @@ sai da máquina. O site fica hospedado na Cloudflare Workers.
   existe nos dias úteis (uma linha "Meta X/dia", com um ponto por dia útil). O
   "Total do dia" é uma linha de células cinza-claro, sem cor forte. No topo vai a meta do mês ÷ dias úteis = quanto cada dia
   útil precisa render. **Sem legenda de cores** (o usuário pediu para tirar).
-- **PDF**, um bloco por serviço, nesta ordem:
+- **PDF**, um bloco por serviço, nesta ordem (**o "Cadastro e Venda VCG" fica em cima de Termos, nos
+  dois PDFs**: pedido do usuário, 15/10/2026, com o print do bloco, "Coloque essa parte em cima dos
+  termos nos pdf"; o texto do WhatsApp **não mudou de ordem**):
   1. **Vendas**: Resultado (o "Modelo A": uma linha por frente e o Total, com
      Realizado, Meta, A Realizar e A Realizar %; e, embaixo, a linha **Outros
      canais**, à parte e **fora do total**) + Vendas por dia (matriz)
@@ -670,9 +673,9 @@ sai da máquina. O site fica hospedado na Cloudflare Workers.
      TOTAL faturado, não só o do mês) + Situação das implantações (Frente,
      Implantadas, Faturadas, **% Faturadas**, Social, % Social,
      Sem cadastro; as duas % são sobre o que foi implantado na frente)
-  3. **Termos**: Resultado + Termos aplicados por dia + Termos aplicados por
+  3. **Cadastro e Venda VCG** (sem a tabela de Equipes)
+  4. **Termos**: Resultado + Termos aplicados por dia + Termos aplicados por
      frente de serviço + Faturamento (valor total faturado)
-  4. **Cadastro e Venda VCG** (sem a tabela de Equipes)
 
   O bloco "Oportunidades e plano de ação" **saiu do PDF** (a pedido). Ele segue
   na aba Insights do painel e no Excel.

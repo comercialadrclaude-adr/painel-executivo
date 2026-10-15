@@ -28,21 +28,25 @@ const block = (text, title) => {
   return text.slice(start, end < 0 ? undefined : end);
 };
 
-test("follows the PDF: the same blocks, in the same order", () => {
+test("follows the PDF: the same blocks (the PDFs put the VCG block above Termos; the text keeps its order)", () => {
   const text = buildSummaryText(reportData());
   const html = buildSummaryReportHtml(reportData(), "t");
   const pdfBlocks = [...html.matchAll(/<h2>([^<]+)<\/h2>/g)].map((match) => match[1].toUpperCase());
+  // Desde 15/10/2026 os PDFs põem o "Cadastro e Venda VCG" em cima de Termos ("Coloque essa parte em cima
+  // dos termos nos pdf"); o texto do WhatsApp não foi pedido e segue na ordem de antes.
   assert.deepEqual(pdfBlocks, [
     "VENDAS",
     "IMPLANTAÇÕES",
-    "TERMOS",
     "CADASTRO E VENDA VCG",
+    "TERMOS",
   ]);
   // Os títulos do texto são as linhas só em negrito, sem ":".
   const titles = lines(text)
     .filter((item) => /^\*[^*:]+\*$/.test(item))
     .map((item) => item.slice(1, -1));
-  assert.deepEqual(titles, ["ACOMPANHAMENTO EXECUTIVO", ...pdfBlocks]);
+  assert.deepEqual(titles, ["ACOMPANHAMENTO EXECUTIVO", "VENDAS", "IMPLANTAÇÕES", "TERMOS", "CADASTRO E VENDA VCG"]);
+  // Os mesmos blocos, só a ordem do VCG e de Termos difere.
+  assert.deepEqual([...pdfBlocks].sort(), titles.slice(1).sort());
   // Os filtros ativos e a data aparecem no topo, como no cabeçalho do PDF.
   const [header, filters, generated] = lines(text);
   assert.equal(header, "*ACOMPANHAMENTO EXECUTIVO*");

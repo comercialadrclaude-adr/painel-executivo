@@ -731,7 +731,7 @@ function renderReport(data: SummaryReportData, title: string, asTrees: boolean) 
   )} · ${escapeHtml(number(data.businessDaysRemaining))} dias úteis restantes no mês</p></header>${salesSection(
     data,
     asTrees,
-  )}${implantationSection(data, asTrees)}${termsSection(data, asTrees)}${vcgSection(data.vcg)}</main></body></html>`;
+  )}${implantationSection(data, asTrees)}${vcgSection(data.vcg)}${termsSection(data, asTrees)}</main></body></html>`;
 }
 
 export function buildSummaryReportHtml(data: SummaryReportData, title: string) {

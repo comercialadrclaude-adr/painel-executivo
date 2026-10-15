@@ -9,7 +9,7 @@ import { loadSummaryReport, loadSummaryTrees, reportData } from "./support/summa
 //
 // O PDF 1 (o botão "Baixar PDF") NÃO muda: ele voltou à versão anterior ao PR #121 a pedido do
 // usuário, que não deu aval para mexer nele. O PDF 2 é uma segunda versão, ao lado: os mesmos
-// blocos (Vendas, Implantações, Termos, Cadastro e Venda VCG), os mesmos números, com o quadro
+// blocos (Vendas, Implantações, Cadastro e Venda VCG, Termos), os mesmos números, com o quadro
 // "Resultado" de cada serviço trocado pela árvore do total e uma faixa com as metas separadas.
 
 const read = (path) => readFile(new URL(path, import.meta.url), "utf8");
@@ -167,7 +167,7 @@ test("PDF 2 keeps the blocks, the daily matrices and the VCG block of PDF 1", ()
   const html = report.buildSummaryReportTreesHtml(withTrees(), "t");
   assert.deepEqual(
     [...html.matchAll(/<h2>([^<]+)<\/h2>/g)].map((m) => m[1]),
-    ["Vendas", "Implantações", "Termos", "Cadastro e Venda VCG"],
+    ["Vendas", "Implantações", "Cadastro e Venda VCG", "Termos"],
   );
   for (const titulo of ["Vendas por dia", "Implantações por dia", "Termos aplicados por dia", "Termos aplicados por frente de serviço"])
     assert.ok(html.includes(`<h3>${titulo}</h3>`), titulo);

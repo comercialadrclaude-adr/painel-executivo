@@ -760,7 +760,8 @@ faz o faturável passar a ter duas cidades — e a dedução automática de cida
   acrescentar o prefixo. As linhas sempre somam os termos aplicados do período.
 - **Copiar Resumo / Baixar Resumo** (texto para o grupo do WhatsApp, `.txt`): sai dos
   **mesmos dados do PDF** (`summaryReportData()`), montado por `lib/summary-text.ts`, com os
-  mesmos blocos na mesma ordem — Vendas, Implantações, Termos e Cadastro e Venda VCG — e os
+  mesmos blocos — Vendas, Implantações, Termos e Cadastro e Venda VCG (nos PDFs o Cadastro e Venda VCG
+  vem antes de Termos desde 15/10/2026; o texto manteve a ordem de antes) — e os
   mesmos formatos de número e a mesma conta da meta (`lib/summary-format.ts`). **É curto, para a
   diretoria** (pedido do usuário, 09/10/2026: "Esse resumo está trazendo muito informação
   desnecessária…"), e **só o texto ficou curto: o PDF voltou à versão anterior** (14/10/2026,

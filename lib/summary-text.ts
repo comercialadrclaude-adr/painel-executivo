@@ -3,9 +3,9 @@
 // são o negrito e o itálico do próprio WhatsApp, não Markdown).
 //
 // Ele é montado a partir dos MESMOS dados do PDF (`SummaryReportData`), com os
-// mesmos blocos na mesma ordem — Vendas, Implantações, Termos, Cadastro e Venda
-// VCG — e os mesmos formatos de número, então o texto, o PDF e os cards da tela
-// sempre batem.
+// mesmos blocos — Vendas, Implantações, Termos, Cadastro e Venda VCG — e os mesmos
+// formatos de número, então o texto, o PDF e os cards da tela sempre batem. (Nos PDFs o
+// Cadastro e Venda VCG passou para cima de Termos em 15/10/2026; o texto manteve a ordem.)
 //
 // É um resumo para a diretoria (pedido do usuário, 09/10/2026: "somente o
 // principal de forma que meu Diretor entenda"): o resultado de cada serviço

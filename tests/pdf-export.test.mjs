@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 import vm from "node:vm";
 import ts from "typescript";
-import { loadSummaryReport, reportData } from "./support/summary-report-fixture.mjs";
+import { loadSummaryReport, loadSummaryText, reportData } from "./support/summary-report-fixture.mjs";
 
 const dashboard = await readFile(new URL("../app/dashboard-client.tsx", import.meta.url), "utf8");
 const printing = await readFile(new URL("../lib/print-dashboard.ts", import.meta.url), "utf8");
@@ -21,8 +21,8 @@ test("builds the PDF as a numbers summary, one block per service", () => {
   assert.deepEqual(headings, [
     "Vendas",
     "Implantações",
-    "Termos",
     "Cadastro e Venda VCG",
+    "Termos",
   ]);
   assert.match(html, /<title>Resumo_Executivo_2026-09<\/title>/);
   assert.match(html, /@page \{ size: A4 portrait/);
@@ -75,8 +75,8 @@ test("frames each subject in its own bordered block, with a colored title band",
   assert.deepEqual(blocks, [
     ["s-sales", "Vendas"],
     ["s-impl", "Implantações"],
-    ["s-terms", "Termos"],
     ["s-vcg", "Cadastro e Venda VCG"],
+    ["s-terms", "Termos"],
   ]);
   assert.match(html, /section\.block \{[^}]*border: 1px solid[^}]*border-left: 5px solid var\(--accent\)/);
   assert.match(html, /section\.block > h2 \{[^}]*background: var\(--band\)/);
@@ -84,6 +84,26 @@ test("frames each subject in its own bordered block, with a colored title band",
   // duas páginas: cabe todo no que sobrou ou vai inteiro para a seguinte.
   assert.match(html, /box-decoration-break: clone/);
   assert.match(html, /section\.block \{ break-inside: avoid/);
+});
+
+test("both PDFs put Cadastro e Venda VCG above Termos, and the WhatsApp text keeps its order", () => {
+  // Pedido do usuário (15/10/2026), com o print do bloco "Cadastro e Venda VCG": "Coloque essa parte em cima
+  // dos termos nos pdf." Só os PDFs mudam de ordem; o texto do WhatsApp segue como era.
+  const { buildSummaryReportHtml, buildSummaryReportTreesHtml } = loadSummaryReport();
+  const { buildSummaryText } = loadSummaryText();
+  const ordem = ["Vendas", "Implantações", "Cadastro e Venda VCG", "Termos"];
+  for (const build of [buildSummaryReportHtml, buildSummaryReportTreesHtml]) {
+    const html = build(reportData(), "t");
+    assert.deepEqual([...html.matchAll(/<h2>([^<]+)<\/h2>/g)].map((m) => m[1]), ordem);
+    // O quadro do VCG termina antes de o de Termos começar: um não está dentro do outro.
+    assert.ok(html.indexOf("</section>", html.indexOf('<section class="block s-vcg"')) < html.indexOf('<section class="block s-terms"'));
+  }
+  const texto = buildSummaryText(reportData()).toUpperCase();
+  const posicao = (titulo) => texto.indexOf(`*${titulo}*`);
+  assert.ok(posicao("VENDAS") >= 0);
+  assert.ok(posicao("VENDAS") < posicao("IMPLANTAÇÕES"));
+  assert.ok(posicao("IMPLANTAÇÕES") < posicao("TERMOS"));
+  assert.ok(posicao("TERMOS") < posicao("CADASTRO E VENDA VCG"));
 });
 
 // Uma parte do bloco vai do seu título até o próximo título ou o fim do quadro.
