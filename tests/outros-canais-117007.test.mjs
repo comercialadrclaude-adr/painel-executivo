@@ -78,4 +78,29 @@ test("the docs record the services of Outros canais, the 117007 included", () =>
   assert.match(readme, /dez serviços/);
   assert.match(claude, /Serviços de Outros canais/);
   assert.match(claude, /117007/);
+  // Decisão do usuário (17/10/2026): o 117007 fica no painel mesmo que a medida do Power BI não o tenha.
+  assert.match(claude, /Mantém o 117007 no painel/);
+  assert.match(claude, /Não tire o 117007/);
+  // O "time externo" é quem não é Elba, Beatriz ou Yandra; a regra vale pelo usuário que emitiu a O.S.
+  assert.match(claude, /Quem conta é o time externo, não o nosso/);
+  assert.match(claude, /Não se exclui pelo USUÁRIO CONCLUIU O\.S\./);
+});
+
+test("the O.S. opened by store staff but concluded by Beatriz still count, the ones opened by her do not", () => {
+  const concluidaPelaBeatriz = linha({
+    "Nº LIGAÇÃO": "103492140",
+    "DESCRIÇÃO DO SERVIÇO": TERRA,
+    "USUÁRIO EMITIU O.S.": "AMANDA GUIMARAES CORREA",
+    "USUÁRIO ABRIU O.S.": "AMANDA GUIMARAES CORREA",
+    "USUÁRIO CONCLUIU O.S.": "BEATRIZ TAVARES MAGALHAES (BEATRIZ.MAGALHAES)",
+    "EXECUTADO POR": "ORACLE FIELD SERVICE",
+  });
+  assert.equal(h.isOtherChannelAttendanceRow(concluidaPelaBeatriz), true);
+  const abertaPelaBeatriz = linha({
+    "DESCRIÇÃO DO SERVIÇO": TERRA,
+    "USUÁRIO EMITIU O.S.": "BEATRIZ TAVARES MAGALHAES",
+    "USUÁRIO ABRIU O.S.": "BEATRIZ TAVARES MAGALHAES",
+    "USUÁRIO CONCLUIU O.S.": "BEATRIZ TAVARES MAGALHAES (BEATRIZ.MAGALHAES)",
+  });
+  assert.equal(h.isOtherChannelAttendanceRow(abertaPelaBeatriz), false);
 });

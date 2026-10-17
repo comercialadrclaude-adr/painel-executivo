@@ -309,6 +309,17 @@ sai da máquina. O site fica hospedado na Cloudflare Workers.
   quatro códigos novos estão escritos sem espaço no hífen ("117071-IMPLANTAÇÃO…") e as descrições do arquivo vêm
   com espaço ("117002 - IMPLANTAÇÃO…"); o `IN` do DAX compara o texto inteiro, então, se o sistema escrever esses
   quatro com espaço, a medida não os conta (o painel conta pelo código).
+  **Decisão do usuário (17/10/2026, "Mantém o 117007 no painel")**: o **117007 fica** nos serviços de Outros
+  canais; o painel segue com as dez linhas de serviço e **não se tira o 117007 para bater com a medida**. Quem
+  ajusta a medida (acrescentar o 117007 à lista) é ele, no Power BI; nada muda no código nem em `PARSER_VERSION`.
+  **Não tire o 117007** sem o usuário pedir.
+  **Quem conta é o time externo, não o nosso (17/10/2026, "Tem que contar as implantações executadas e
+  abertas pelo time externo e não o nosso time"; confirmou "Manter como está")**: a regra de hoje já faz isso,
+  porque o "nosso time" é **Elba, Beatriz e Yandra** (`EXCLUDED_ATTENDANCE_USERS`, pelo **USUÁRIO EMITIU O.S.**),
+  e a O.S. aberta por elas fica fora. **Não se exclui pelo USUÁRIO CONCLUIU O.S.**: as quatro O.S. de out/26 que
+  o usuário quer contar (103492196, 103492143, 103492140, 103492132) foram abertas por balconistas e **concluídas
+  pela Beatriz** no sistema (`EXECUTADO POR` é sempre "ORACLE FIELD SERVICE"); excluir quem concluiu derrubaria o
+  card de 4 para 0. **Não mude a regra** sem o usuário pedir.
 - **Card do faturamento das implantações** (aba Vendas e Implantação, dentro de "Situação das
   implantações finalizadas"; pedido do usuário, 14/10/2026: "o faturamento total deve estar em
   destaque"): o **destaque é o total faturado no período**, "Implantações Faturadas no Mês / R$
