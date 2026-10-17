@@ -294,8 +294,21 @@ sai da máquina. O site fica hospedado na Cloudflare Workers.
   **Data de Encerramento** (a medida não filtra data, o Power BI usa o calendário dele) e **tira a O.S. repetida**
   (mesma matrícula, mesmo serviço e mesma data de encerramento, `attendanceKey`), enquanto `COUNTROWS` conta toda
   linha, inclusive a de arquivos de Atendimento que se sobrepõem. O Excel do painel tem a aba `Outros_Canais` com as linhas
-  contadas, para conferir uma a uma com o Power BI. **Não apurado**: o total de out/26 pela medida (não tenho o
-  arquivo de Atendimento).
+  contadas, para conferir uma a uma com o Power BI. **Apurado com o arquivo de Atendimento de
+  out/26 que o usuário mandou no mesmo dia (69 linhas)**: todas executadas, de cidades do interior e dos serviços
+  117002, 117007, 117045 e 117030. **63 foram emitidas por Beatriz Tavares Magalhães**, excluída pelas duas regras:
+  são o lançamento, no sistema, de vendas que as equipes de campo já fizeram (as observações dizem "VENDA
+  FACTÍVEL", "RIORECIN-024", "RIOVCGVENIN 002", "O.S DE VENDA REALIZADA DIA …"), contadas na Venda comercial e na
+  Base Faturável; **não as conte em Outros canais**. **As 6 restantes**: duas 117002 (103492143 e 103492132), duas
+  117007 (103492196, que diz "VEIO EM LOJA E SOLICITOU UMA LIGAÇÃO NOVA", e 103492140) e duas 117030, de
+  **retrabalho** (103491754 e 102747106, esta o retrabalho de uma venda de 06/10 que a Beatriz já lançou), que não
+  são venda e ficam fora das duas regras. **Painel = 4, medida = 2**: a única diferença de out/26 é o **117007**,
+  que a medida não tem (as duas O.S. 117007 são vendas de loja de verdade); os quatro serviços acrescentados em
+  17/10 não aparecem nesse arquivo e não mudam out/26. Para o Power BI bater com o painel, é só acrescentar
+  `"117007 - IMPLANTAÇÃO DE LIGAÇÃO DE ÁGUA 3/4"" - TERRA"` à lista da medida. **Cuidado com a grafia dela**: os
+  quatro códigos novos estão escritos sem espaço no hífen ("117071-IMPLANTAÇÃO…") e as descrições do arquivo vêm
+  com espaço ("117002 - IMPLANTAÇÃO…"); o `IN` do DAX compara o texto inteiro, então, se o sistema escrever esses
+  quatro com espaço, a medida não os conta (o painel conta pelo código).
 - **Card do faturamento das implantações** (aba Vendas e Implantação, dentro de "Situação das
   implantações finalizadas"; pedido do usuário, 14/10/2026: "o faturamento total deve estar em
   destaque"): o **destaque é o total faturado no período**, "Implantações Faturadas no Mês / R$
