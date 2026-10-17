@@ -250,6 +250,19 @@ const MELHORIAS = [
   },
   {
     area: "Faturamento",
+    nome: "Venda Outros Canais conta os mesmos nove serviços da medida do Power BI (mais o 117007)",
+    porque:
+      "a medida 'Vendas Outros Canais' do usuário conta nove serviços e o painel não contava o 117071, 117099, 117090 e 117053: o número do painel ficava menor que o real (17/10/2026)",
+    presente: () =>
+      contem(
+        dashboard,
+        '"117071 - IMPLANTAÇÃO DE LIGAÇÃO DE ÁGUA SOCIAL - ASFALTO"',
+        '"117053"',
+        "A versão 25 acrescenta os serviços 117071, 117099, 117090 e 117053",
+      ),
+  },
+  {
+    area: "Faturamento",
     nome: "Faturamento dos termos em árvores: aplicados e já faturados, e faturamento ocorrido no período",
     porque:
       "os dois cards do painel Faturamento dos termos misturavam contagens e valores em eixos opostos (mês de aplicação × mês de faturamento): o usuário pediu o mesmo formato de árvore do faturamento das implantações (09/10/2026)",

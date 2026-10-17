@@ -280,6 +280,22 @@ sai da máquina. O site fica hospedado na Cloudflare Workers.
   ser relida (o primeiro carregamento depois da atualização demora mais). O número da Venda Outros Canais sobe no
   painel, no PDF e na árvore; o Total de vendas do painel não muda (Outros canais fica fora dele). Se faltar outro
   código de serviço, é só acrescentar à lista (e subir a versão da leitura).
+  **17/10/2026, "Porque Vendas de outros canais não está trazendo o número real? Investigue a fundo"**: o usuário
+  colou a medida DAX "Vendas Outros Canais" do Power BI dele e seis linhas de Atendimento de out/26. Comparação
+  regra a regra com `isOtherChannelAttendanceRow`: **ocorrência `0-Executado`, Nº ligação preenchido, as 12 cidades e
+  os três usuários excluídos são iguais**; a diferença está na **lista de serviços**. A medida tem **nove** serviços e
+  não tem o 117007; o painel tinha seis (os cinco da medida + o 117007) e **não contava o 117071, 117099, 117090 e
+  117053** (SOCIAL asfalto, SOCIAL concreto, SOCIAL passeio e 3/4" com extensão), cujas O.S. eram descartadas já na
+  leitura. **Agora são dez serviços** (os nove da medida + o 117007) e `PARSER_VERSION` 25 (a pasta é relida). Com as
+  seis linhas coladas o painel conta 4 (as duas 117002 e as duas 117007) e a medida conta 2: **a medida não tem o
+  117007, que o usuário pediu em 15/10**; se ele quiser que o painel bata com a medida, é só tirar o 117007 (e
+  subir a versão). As linhas de retrabalho (117030, "RETRABALHO LIGAÇÃO NOVA ÁGUA") não são venda e não entram em
+  nenhuma das duas. **Outras diferenças que o painel tem em relação à medida, sem mudança**: ele conta o mês pela
+  **Data de Encerramento** (a medida não filtra data, o Power BI usa o calendário dele) e **tira a O.S. repetida**
+  (mesma matrícula, mesmo serviço e mesma data de encerramento, `attendanceKey`), enquanto `COUNTROWS` conta toda
+  linha, inclusive a de arquivos de Atendimento que se sobrepõem. O Excel do painel tem a aba `Outros_Canais` com as linhas
+  contadas, para conferir uma a uma com o Power BI. **Não apurado**: o total de out/26 pela medida (não tenho o
+  arquivo de Atendimento).
 - **Card do faturamento das implantações** (aba Vendas e Implantação, dentro de "Situação das
   implantações finalizadas"; pedido do usuário, 14/10/2026: "o faturamento total deve estar em
   destaque"): o **destaque é o total faturado no período**, "Implantações Faturadas no Mês / R$

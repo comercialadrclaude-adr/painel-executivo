@@ -53,8 +53,8 @@ test("the rest of the Outros canais rule is the same as before", () => {
   // Os outros serviços de antes continuam.
   for (const codigo of ["117002", "117081", "117076", "117045", "117006"])
     assert.equal(h.isOtherChannelAttendanceRow(linha({ "DESCRIÇÃO DO SERVIÇO": `${codigo} - IMPLANTAÇÃO` })), true, codigo);
-  // Um serviço que não é de Outros canais continua fora (só o 117007 entrou).
-  for (const codigo of ["117001", "117003", "117008", "118007", "110013"])
+  // Um serviço que não é de Outros canais continua fora (o 117007 e os quatro da medida do usuário entraram).
+  for (const codigo of ["117001", "117003", "117008", "118007", "110013", "117030"])
     assert.equal(h.isOtherChannelAttendanceRow(linha({ "DESCRIÇÃO DO SERVIÇO": `${codigo} - OUTRO SERVIÇO` })), false, codigo);
   // Só executada, com matrícula, em cidade do interior e sem os três usuários excluídos.
   assert.equal(h.isOtherChannelAttendanceRow(linha({ OCORRENCIA_ENCERRAMENTO: "1-Cancelado" })), false);
@@ -73,9 +73,9 @@ test("the folder is read again, because the discarded Atendimento rows never rea
   assert.match(dashboard, /117007 - IMPLANTAÇÃO DE LIGAÇÃO DE ÁGUA 3\/4" - TERRA/);
 });
 
-test("the docs record the sixth service of Outros canais", () => {
-  assert.match(readme, /117002, 117007, 117081, 117076, 117045 e 117006/);
-  assert.match(readme, /seis serviços/);
+test("the docs record the services of Outros canais, the 117007 included", () => {
+  assert.match(readme, /117002, 117007, 117081, 117076, 117045, 117006, 117071, 117099, 117090 e 117053/);
+  assert.match(readme, /dez serviços/);
   assert.match(claude, /Serviços de Outros canais/);
   assert.match(claude, /117007/);
 });

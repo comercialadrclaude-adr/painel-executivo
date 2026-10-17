@@ -566,7 +566,10 @@ function dailyProductionSeries(
 
 // Os serviços de implantação que contam como venda de outros canais. O 117007 (3/4" - TERRA, o par do
 // 117002 - ASFALTO) entrou em 15/10/2026: o usuário mostrou quatro O.S. de loja executadas em out/26, duas
-// delas 117007, e o painel só contava as outras duas ("tem mais do que o painel está mostrando").
+// delas 117007, e o painel só contava as outras duas ("tem mais do que o painel está mostrando"). Os quatro
+// últimos (117071, 117099, 117090 e 117053) entraram em 17/10/2026: a medida "Vendas Outros Canais" do
+// usuário (Power BI) conta os nove serviços dela, e o painel só tinha cinco deles ("Porque Vendas de outros
+// canais não está trazendo o número real?"). O código decide, então a grafia do hífen não importa.
 const OTHER_CHANNEL_SERVICES = new Set(
   [
     '117002 - IMPLANTAÇÃO DE LIGAÇÃO DE ÁGUA 3/4" - ASFALTO',
@@ -575,6 +578,10 @@ const OTHER_CHANNEL_SERVICES = new Set(
     "117076 - IMPLANTAÇÃO DE LIGAÇÃO DE ÁGUA SOCIAL - TERRA",
     '117045 - IMPLANTAÇÃO DE LIGAÇÃO DE ÁGUA 3/4" - BLOCO/PARALELO',
     "117006 - IMPLANTAÇÃO DE LIGAÇÃO DE ÁGUA - MEDIÇÃO INDIVIDUALIZADA",
+    "117071 - IMPLANTAÇÃO DE LIGAÇÃO DE ÁGUA SOCIAL - ASFALTO",
+    "117099 - IMPLANTAÇÃO DE LIGAÇÃO DE ÁGUA SOCIAL - CONCRETO",
+    "117090 - IMPLANTAÇÃO DE LIGAÇÃO DE ÁGUA SOCIAL - PASSEIO",
+    "117053 - IMPLANTAÇÃO DE LIGAÇÃO DE ÁGUA 3/4 COM EXTENSÃO - BLOCO/PARALELO",
   ].map(norm),
 );
 const OTHER_CHANNEL_SERVICE_CODES = new Set([
@@ -584,6 +591,10 @@ const OTHER_CHANNEL_SERVICE_CODES = new Set([
   "117076",
   "117045",
   "117006",
+  "117071",
+  "117099",
+  "117090",
+  "117053",
 ]);
 const INTERIOR_CITY_ZONES = [
   { city: "Aperibé", zone: "2" },
@@ -1726,7 +1737,12 @@ function resolveTermSourceKind(rows: Row[], path: string): SourceKind {
 // canais. A linha de Atendimento que não é desses serviços é descartada já na leitura
 // (isOtherChannelAttendanceRow) e nem chega ao cache, então sem reler a pasta as O.S. 117007
 // que o painel nunca guardou não apareceriam.
-const PARSER_VERSION = 24;
+//
+// A versão 25 acrescenta os serviços 117071, 117099, 117090 e 117053 aos de Outros canais (os
+// três "SOCIAL" de asfalto, concreto e passeio e o 3/4" com extensão), que a medida do usuário
+// já contava. Pelo mesmo motivo da 24, a pasta é relida: essas linhas de Atendimento eram
+// descartadas na leitura e nunca chegaram ao cache.
+const PARSER_VERSION = 25;
 
 function appendRows<T>(target: T[], rows: T[]) {
   rows.forEach((row) => target.push(row));
