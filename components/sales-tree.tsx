@@ -141,29 +141,70 @@ export function SalesTreeView({
   const otherOpen = open.includes("otherChannels");
   return (
     <TreeScope.Provider value={{ idPrefix: "vendas-", noCitiesText: "Nenhuma venda por cidade." }}>
-      <div className="space-y-4" data-sales-tree>
+      <div data-sales-tree>
         <div
           className="flex flex-col gap-4 lg:flex-row lg:items-center lg:gap-0"
           role="group"
           aria-label="Árvore das vendas"
         >
-          <div
-            className={`rounded-2xl border border-[#0B3B66]/25 bg-[#EAF2F8] px-6 py-5 lg:shrink-0 ${
-              totalOpen ? "lg:w-64" : "text-center lg:w-44"
-            }`}
-            data-sales-total
-          >
-            <p className="text-xs font-bold tracking-[0.18em] text-[#0B3B66]">{tree.label}</p>
-            <div className={`mt-1 flex items-center gap-2 ${totalOpen ? "" : "justify-center"}`}>
-              <p className="text-4xl leading-tight font-bold text-[#0B3B66] tabular-nums">
-                {count(tree.total)}
-              </p>
-              <CityToggle id="total" name={tree.label} isOpen={totalOpen} onToggle={onToggle} />
+          {/* O cartão da Venda Outros Canais fica no alto da coluna do TOTAL, no espaço vazio ao lado das
+              frentes (pedido do usuário, 19/10/2026: "Mova esse card para cima para ganharmos espaço");
+              antes ocupava uma linha inteira embaixo da árvore. Em tela estreita (`contents`) não há
+              espaço a ganhar e ele segue no fim da pilha. O traço do TOTAL vai junto com ele, para
+              continuar saindo do meio do cartão. */}
+          <div className="contents lg:flex lg:shrink-0 lg:flex-col lg:gap-3 lg:self-stretch">
+            <div
+              className={`order-last rounded-2xl border border-slate-200 bg-white px-5 py-3 lg:order-none lg:mr-7 ${
+                otherOpen ? "lg:w-64" : "w-fit"
+              }`}
+              data-other-channels
+            >
+              <p className="text-sm font-bold text-slate-700">{tree.otherChannels.label}</p>
+              <div className="flex items-center gap-2">
+                <p className="text-3xl leading-tight font-bold text-[#0B3B66] tabular-nums">
+                  {count(tree.otherChannels.value)}
+                </p>
+                <CityToggle
+                  id="otherChannels"
+                  name={tree.otherChannels.label}
+                  isOpen={otherOpen}
+                  onToggle={onToggle}
+                />
+              </div>
+              <p className="text-[11px] text-slate-500">fora do total</p>
+              {otherGoal === null ? null : (
+                <p className="mt-1 text-[11px] font-semibold text-slate-600" data-other-goal>
+                  Meta {count(otherGoal)} ·{" "}
+                  {tree.otherChannels.value >= otherGoal
+                    ? "Meta atingida"
+                    : `A realizar ${count(otherGoal - tree.otherChannels.value)} (${(
+                        ((otherGoal - tree.otherChannels.value) / otherGoal) *
+                        100
+                      ).toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%)`}
+                </p>
+              )}
+              {otherOpen ? <CityList id="otherChannels" cities={tree.otherChannels.cities} /> : null}
             </div>
-            {totalOpen ? <CityList id="total" cities={tree.cities} /> : null}
+            <div className="contents lg:my-auto lg:flex lg:items-center">
+              <div
+                className={`rounded-2xl border border-[#0B3B66]/25 bg-[#EAF2F8] px-6 py-5 lg:shrink-0 ${
+                  totalOpen ? "lg:w-64" : "text-center lg:w-44"
+                }`}
+                data-sales-total
+              >
+                <p className="text-xs font-bold tracking-[0.18em] text-[#0B3B66]">{tree.label}</p>
+                <div className={`mt-1 flex items-center gap-2 ${totalOpen ? "" : "justify-center"}`}>
+                  <p className="text-4xl leading-tight font-bold text-[#0B3B66] tabular-nums">
+                    {count(tree.total)}
+                  </p>
+                  <CityToggle id="total" name={tree.label} isOpen={totalOpen} onToggle={onToggle} />
+                </div>
+                {totalOpen ? <CityList id="total" cities={tree.cities} /> : null}
+              </div>
+              <Link className="lg:grow" />
+            </div>
           </div>
-          <Link />
-          <div className="flex min-w-0 flex-1 flex-col gap-5 border-l-2 border-slate-300 pl-4 lg:gap-6 lg:pl-0">
+          <div className="flex min-w-0 flex-1 flex-col gap-5 border-l-2 border-slate-300 pl-4 lg:gap-6 lg:self-stretch lg:justify-center lg:pl-0">
             <Branch
               branchKey="commercial"
               style="services"
@@ -183,38 +224,6 @@ export function SalesTreeView({
               onToggle={onToggle}
             />
           </div>
-        </div>
-        <div
-          className={`rounded-2xl border border-slate-200 bg-white px-5 py-3 ${
-            otherOpen ? "lg:w-64" : "w-fit"
-          }`}
-          data-other-channels
-        >
-          <p className="text-sm font-bold text-slate-700">{tree.otherChannels.label}</p>
-          <div className="flex items-center gap-2">
-            <p className="text-3xl leading-tight font-bold text-[#0B3B66] tabular-nums">
-              {count(tree.otherChannels.value)}
-            </p>
-            <CityToggle
-              id="otherChannels"
-              name={tree.otherChannels.label}
-              isOpen={otherOpen}
-              onToggle={onToggle}
-            />
-          </div>
-          <p className="text-[11px] text-slate-500">fora do total</p>
-          {otherGoal === null ? null : (
-            <p className="mt-1 text-[11px] font-semibold text-slate-600" data-other-goal>
-              Meta {count(otherGoal)} ·{" "}
-              {tree.otherChannels.value >= otherGoal
-                ? "Meta atingida"
-                : `A realizar ${count(otherGoal - tree.otherChannels.value)} (${(
-                    ((otherGoal - tree.otherChannels.value) / otherGoal) *
-                    100
-                  ).toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%)`}
-            </p>
-          )}
-          {otherOpen ? <CityList id="otherChannels" cities={tree.otherChannels.cities} /> : null}
         </div>
       </div>
     </TreeScope.Provider>

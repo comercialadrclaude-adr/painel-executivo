@@ -209,7 +209,7 @@ test("the Venda Outros Canais card of the sales tree shows the goal and what is 
   // Sem meta cadastrada, o cartão é o de antes; o total e a árvore não mudam.
   const sem = html(null);
   assert.doesNotMatch(sem, /data-other-goal/);
-  assert.match(textOf(sem), /Venda Outros Canais 2 \+ fora do total$/);
+  assert.match(textOf(sem), /^Venda Outros Canais 2 \+ fora do total TOTAL DE VENDAS/);
   assert.equal(tree.total, 101);
 });
 

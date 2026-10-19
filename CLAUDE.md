@@ -84,6 +84,14 @@ sai da máquina. O site fica hospedado na Cloudflare Workers.
   Os detalhes da Base Faturável (onde estão as Social e as Faturadas, Venda × Tratativa
   cadastral, "Por que o Backlog ainda não faturou") **seguem logo abaixo da árvore**, sem frases
   novas. O card "Base Faturável" da aba Cadastro - VCG continua card.
+- **Card "Venda Outros Canais" no alto da árvore** (pedido do usuário, 19/10/2026, com o print do card: "Mova esse card
+  para cima para ganharmos espaço"): em tela larga (`lg`) o cartão fica **no alto da coluna do TOTAL DE VENDAS, ao lado
+  das frentes**, no espaço vazio que a coluna tinha, em vez de numa linha inteira embaixo da árvore (`SalesTreeView`,
+  `components/sales-tree.tsx`; ganhou ~120 px de altura). O TOTAL continua no meio da coluna, com o traço dele chegando
+  até a linha das frentes (o traço cresce quando o cartão abre as cidades). **Só a posição mudou**: número, "+", "fora
+  do total" e a meta ("Meta 15 · A realizar 11") são os mesmos, e Outros canais segue fora do Total de vendas. Em tela
+  estreita não há espaço a ganhar e o cartão continua no fim da pilha (`contents` + `order-last`). Não o devolva para
+  baixo da árvore sem o usuário pedir.
 - **A árvore das vendas que cruzava a venda com a implantação (a dos faturáveis) continua
   retirada** (pedido do usuário, 05/10/2026: "vamos retirar por enquanto a árvore das vendas e
   deixar somente as de implantações; depois, vamos nos estruturar melhor e fazer a árvore dos

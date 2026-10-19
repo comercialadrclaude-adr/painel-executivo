@@ -331,6 +331,26 @@ test("draws the \"+\" on Total, Comercial and Outros Canais only, never on the B
   for (const numero of ["101", "85", "16"]) assert.ok(aberta.includes(`>${numero}<`), numero);
 });
 
+test("puts the Venda Outros Canais card at the top of the tree, beside the fronts, instead of in a row of its own below it", () => {
+  // Pedido do usuário (19/10/2026): "Mova esse card para cima para ganharmos espaço".
+  const html = renderToStaticMarkup(React.createElement(SalesTreeView, { tree: buildSalesTree(EXEMPLO), otherGoal: 15 }));
+  const grupo = html.slice(html.indexOf('role="group"'));
+  const outros = grupo.indexOf("data-other-channels");
+  const total = grupo.indexOf("data-sales-total");
+  const frentes = grupo.indexOf('data-branch="commercial"');
+  // Está dentro da linha da árvore, antes do TOTAL e das frentes (no pé da árvore não sobra nada).
+  assert.ok(outros > 0 && outros < total && total < frentes, "Outros Canais vem antes do TOTAL e das frentes");
+  assert.doesNotMatch(html, /<div class="space-y-4" data-sales-tree>/);
+  // Em tela estreita (sem espaço a ganhar) ele segue no fim da pilha, e o traço do TOTAL sai do meio do TOTAL.
+  assert.match(html, /class="order-last [^"]*lg:order-none[^"]*" data-other-channels/);
+  // Aberto, o cartão traz as cidades no lugar e o TOTAL continua inteiro.
+  const aberta = renderToStaticMarkup(
+    React.createElement(SalesTreeView, { tree: buildSalesTree(COM_CIDADES), defaultOpen: ["otherChannels"] }),
+  );
+  assert.ok(aberta.indexOf('data-cities="otherChannels"') < aberta.indexOf("data-sales-total"));
+  assert.match(aberta, /data-sales-total/);
+});
+
 test("feeds the cities from the same records as the sales ranking by city, and a check in Conferências", () => {
   assert.match(dashboard, /total: cityCountsOf\(countedSalesRecords\.map\(\(record\) => record\.city\)\),/);
   assert.match(dashboard, /commercial: cityCountsOf\(commercialSalesRecords\.map\(\(record\) => record\.city\)\),/);
