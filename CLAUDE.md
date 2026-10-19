@@ -199,6 +199,32 @@ sai da máquina. O site fica hospedado na Cloudflare Workers.
   assim. **Não somou** a coorte "Aplicados no período e já faturados" (R$ 12.112,10): ela olha o mês
   de aplicação e se sobrepõe ao faturado do mês (os 6 aplicados e faturados no mesmo mês estão nos
   dois), então somar contaria duas vezes.
+- **Reincidentes faturáveis** (aba Termos, seção "Fila faturável e previsão"; pedido do usuário, 19/10/2026, com o print da seção e o
+  Excel dos liberados: "Preciso criar mais uma métrica. Quero que traga a quantidade de termos reincidentes ativos e cortados.
+  Quando tem reincidência, o termo só fatura com aval da gerencia. Deixe-os como faturável mas, traga essa separação com um botão
+  próprio para baixar em excel. 'Reincidentes Faturáveis'. Tem que ser duas no mesmo contrato. E, é possível conferir a reincidência
+  pela matricula."). **Regra** (`lib/term-recurrence.ts`): a **matrícula é reincidente quando tem duas ou mais O.S. de termo
+  (distintas) no histórico inteiro lido** (`allTermCases`: qualquer mês, cidade ou frente; entram faturados, isentos, em aberto e
+  **cancelados**; a mesma O.S. em duas datas conta uma vez; a matrícula é comparada só pelos dígitos). O **"reincidente faturável"
+  é o termo da fila faturável (`termDashboardBillableQueue`) que tem outra O.S. MAIS ANTIGA na mesma matrícula**: o primeiro termo da
+  matrícula não é reincidência, e com três ou mais termos valem todos os que vêm depois do primeiro (cada um repete o anterior). Três
+  decisões do usuário, ao ver o PR #146 com as dúvidas (19/10/2026): **"1 - Mais novo! 2 - Conta! 3 - Cortados"** — (1) só o termo
+  **mais novo** depende do aval da gerência (o par não entra inteiro); (2) o termo **cancelado conta** como ocorrência anterior;
+  (3) **"Corte pedido" entra em cortados**. **Eles continuam dentro do Total faturáveis, dos Liberados e dos Futuros** (o card novo é
+  um recorte, nada sai da fila; a frase "Os dois cards ao lado somam este total" segue valendo para Futuros + Liberados). O card
+  **"Reincidentes faturáveis"** fica depois do Liberados e antes da Previsão: o número grande são os termos, e embaixo **Ativos** e
+  **Cortados** (mais "Sem situação informada" só quando existe, para as partes somarem o total) e "N matrículas". **Ativo/cortado é a
+  situação da LIGAÇÃO** (a matrícula): vale a da O.S. mais recente da matrícula que informa a situação ("Situação Ligação" do Status
+  Termos), então o termo "Sem Status", que não traz a dele, herda a da O.S. irmã; "Cortada" e "Corte Pedido" são cortados, "Ativa" é
+  ativo, e a matrícula sem situação em nenhuma O.S. fica em "sem situação". O botão **Baixar Excel** do card
+  (`exportRecurrentTermsExcel`, arquivo `termos_reincidentes_faturaveis_*.xlsx`) traz três abas: `Resumo`,
+  `Reincidentes_Faturaveis` (as colunas de sempre dos termos mais "Situação da matrícula", "Termos na matrícula", "Ordem do termo na
+  matrícula" ("2º de 2"), "Outros termos da matrícula", "Aval da gerência: Necessário" e "Onde está na fila") e
+  `Termos_da_Matricula` (todas as O.S. de cada matrícula reincidente, com "Na fila faturável" e "Exige aval da gerência", para
+  **conferir a reincidência pela matrícula**; o termo mais antigo aparece ali com "Não"). A grade da seção passou a ter 5 cards em
+  "todos os meses" e 6 com mês escolhido (`data-cards`, 3+3 em CSS). Os outros Excel da fila (faturáveis, liberados, futuros)
+  **não ganharam coluna de reincidência** (não foi pedido). **Pendente de conferir com a base real** (se o 3º termo em diante deve
+  mesmo exigir aval, e se o cancelado como ocorrência anterior bate com o que a gerência entende por reincidência).
 - **Copiar/Baixar Resumo** (texto do WhatsApp), em `lib/summary-text.ts`. Lê os mesmos
   dados do PDF (`summaryReportData()`), com os mesmos blocos de Vendas, Implantações e Termos, **mais o Cadastro e Venda VCG, que só o texto
   mantém** (saiu dos PDFs em 15/10/2026, junto com as matrizes por dia), e usa os mesmos

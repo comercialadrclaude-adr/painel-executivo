@@ -163,7 +163,7 @@ test("gives the billable queue its own section, hidden when there is no month", 
   assert.match(source, /\{month === "all" \? null : \(\s*<KpiCard\s+label="Faturáveis acumulados no ano"/);
   // E a grade acompanha a contagem de cards da seção, que ganhou o card de
   // liberados para faturar e o de faturáveis futuros.
-  assert.match(source, /data-cards=\{month === "all" \? "4" : "5"\}/);
+  assert.match(source, /data-cards=\{month === "all" \? "5" : "6"\}/);
 });
 
 test("breaks the queue down by month and by the situation each one is in today", () => {

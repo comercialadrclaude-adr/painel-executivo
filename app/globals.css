@@ -209,6 +209,14 @@ button {
   }
 }
 
+/* Seis cards (a fila faturável com o mês escolhido): 3+3 em qualquer largura a partir de 960px, em vez de
+   seis colunas estreitas demais para o texto dos cards. */
+@media (min-width: 960px) {
+  .dashboard-kpi-grid[data-cards="6"] {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
 /* Grade das faixas de quatro e oito cards da aba Vendas e Implantação: as
    duas usam a mesma classe para que os cards das duas faixas tenham a mesma
    largura na mesma tela. A quarta coluna entra em 1024px — antes só em

@@ -26,6 +26,7 @@ import {
   MapPin,
   RefreshCw,
   SearchCheck,
+  ShieldAlert,
   Target,
   TrendingUp,
   UploadCloud,
@@ -70,6 +71,12 @@ import {
 } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { openPrintPreview } from "@/lib/print-dashboard";
+import {
+  buildRecurrenceIndex,
+  recurrentQueueItems,
+  recurrenceSituationLabel,
+  summarizeRecurrence,
+} from "@/lib/term-recurrence";
 import {
   buildDailyMatrix,
   goalPerBusinessDay,
@@ -8475,6 +8482,15 @@ export default function DashboardClient() {
         sum + (termForecastReferenceCountsByIrregularity[irregularity] ?? 0),
       0,
     );
+    // Reincidentes faturáveis (pedido do usuário, 19/10/2026): termos da fila faturável cuja
+    // matrícula tem duas ou mais O.S. de termo no histórico inteiro (lib/term-recurrence.ts).
+    // Continuam na fila e nos cards ao lado; só aparecem separados, porque faturam apenas com
+    // aval da gerência. A reincidência é da matrícula, então olha allTermCases (sem filtro).
+    const termRecurrenceItems = recurrentQueueItems(
+      termDashboardBillableQueue,
+      buildRecurrenceIndex(allTermCases),
+    );
+    const termRecurrence = summarizeRecurrence(termRecurrenceItems);
     // A fila faturável dos dois cards acima é só do mês filtrado: termCases
     // recorta pela data de APLICAÇÃO. Um termo aplicado em março e ainda
     // aguardando comparecimento continua faturável hoje, mas some da tela
@@ -9932,6 +9948,7 @@ export default function DashboardClient() {
       termDashboardNoStatus: termDashboardNoStatus.length,
       termDashboardNonBillable: termDashboardNonBillable.length,
       termDashboardBillableQueue: termDashboardBillableQueue.length,
+      termRecurrence,
       termBillableReleased: termBillableReleased.length,
       termBillableExpired: termBillableExpired.length,
       termBillableNoStatus: termBillableNoStatus.length,
@@ -10040,6 +10057,7 @@ export default function DashboardClient() {
         ),
         termCases,
         termBillableQueue: termDashboardBillableQueue,
+        termRecurrenceItems,
         termBillableReleasedQueue: termBillableReleased,
         termBillableWithinDeadlineQueue: termBillableWithinDeadline,
         vcgProvisionalSaleRecords,
@@ -11008,6 +11026,157 @@ export default function DashboardClient() {
       );
     } catch {
       setMessage("Não foi possível gerar o Excel dos termos liberados.");
+    } finally {
+      setExportingExcel(false);
+    }
+  }
+
+  // Reincidentes faturáveis: os termos da fila faturável que têm outra O.S. de termo MAIS ANTIGA na mesma
+  // matrícula (só o mais novo depende do aval; o cancelado conta como ocorrência anterior). Continuam
+  // faturáveis, mas só faturam com aval da gerência. A planilha traz, em cada linha, a posição do termo na
+  // matrícula e as outras O.S. dela; a aba "Termos_da_Matricula" lista todas, para conferir a reincidência
+  // matrícula por matrícula.
+  async function exportRecurrentTermsExcel() {
+    const XLSX = window.XLSX;
+    if (!XLSX) {
+      setMessage(
+        "O gerador de Excel ainda está carregando. Aguarde alguns segundos e tente novamente.",
+      );
+      return;
+    }
+    const items = model.exportData.termRecurrenceItems;
+    if (!items.length) {
+      setMessage("Nenhum reincidente faturável com os filtros atuais.");
+      return;
+    }
+    setExportingExcel(true);
+    setMessage(null);
+    await new Promise<void>((resolve) => window.setTimeout(resolve, 0));
+    try {
+      const workbook = XLSX.utils.book_new();
+      const recurrence = model.termRecurrence;
+      const potential = items.reduce(
+        (sum, { term }) =>
+          sum +
+          (model.termForecastAverageByIrregularity[termIrregularityCode(term)] ??
+            0),
+        0,
+      );
+      const summary = XLSX.utils.json_to_sheet(
+        [
+          { Indicador: "Data da exportação", Valor: new Date() },
+          { Indicador: "Período", Valor: periodLabel },
+          {
+            Indicador: "Cidade",
+            Valor: city === "all" ? "Todas as 12 cidades" : city,
+          },
+          {
+            Indicador: "Frente",
+            Valor: front === "all" ? "Todas as frentes" : front,
+          },
+          {
+            Indicador: "Dia",
+            Valor: day === "all" ? "Todos os dias" : dateLabel(parseDate(day)),
+          },
+          { Indicador: "Reincidentes faturáveis (termos)", Valor: recurrence.terms },
+          { Indicador: "Matrículas reincidentes", Valor: recurrence.matriculas },
+          { Indicador: "Ativos (ligação ativa)", Valor: recurrence.active },
+          { Indicador: "Cortados (ligação cortada ou corte pedido)", Valor: recurrence.cut },
+          {
+            Indicador: "Sem situação informada",
+            Valor: recurrence.other,
+          },
+          {
+            Indicador: "Fila faturável completa (os reincidentes estão dentro dela)",
+            Valor: model.termDashboardBillableQueue,
+          },
+          {
+            Indicador: "Potencial estimado dos reincidentes",
+            Valor: potential,
+          },
+          {
+            Indicador: "Critério",
+            Valor:
+              "Termos da fila faturável (Aguardando comparecimento ou Sem Status, ainda não faturados e sem isenção) que têm outra O.S. de termo mais antiga na mesma matrícula, no histórico carregado, de qualquer período, cidade ou frente; só o termo mais novo depende do aval, o termo cancelado conta como ocorrência anterior e a mesma O.S. conta uma vez. Seguem como faturáveis, mas só faturam com aval da gerência. Ativo ou cortado é a situação da ligação na O.S. mais recente da matrícula que a informa (corte pedido conta como cortado).",
+          },
+        ],
+        { cellDates: true, dateNF: "dd/mm/yyyy" },
+      );
+      XLSX.utils.book_append_sheet(workbook, summary, "Resumo");
+      const detail = XLSX.utils.json_to_sheet(
+        items.map(({ term, entry, order }) => {
+          const irregularity = termIrregularityCode(term);
+          const average =
+            model.termForecastAverageByIrregularity[irregularity] ?? 0;
+          return {
+            ...exportableTermCase(term),
+            "Situação da matrícula": recurrenceSituationLabel(entry),
+            "Termos na matrícula": entry.terms.length,
+            "Ordem do termo na matrícula": `${order}º de ${entry.terms.length}`,
+            "Outros termos da matrícula": entry.terms
+              .filter((other) => other.os !== term.os)
+              .map(
+                (other) =>
+                  `O.S. ${other.os} · ${dateLabel(other.application)} · ${
+                    other.billed
+                      ? "Faturado"
+                      : other.nonBillable
+                        ? `Isento (${other.nonBillableReason})`
+                        : other.status
+                  }`,
+              )
+              .join(" | "),
+            "Aval da gerência": "Necessário",
+            "Onde está na fila":
+              term.status === "Sem Status"
+                ? "Liberado · sem status"
+                : term.range === "Aguardando no prazo"
+                  ? "Ainda no prazo"
+                  : "Liberado · vencido",
+            "Irregularidade de referência": irregularity,
+            "Potencial estimado do termo": average,
+            "Base disponível": average > 0 ? "Sim" : "Não",
+          };
+        }),
+        { cellDates: true, dateNF: "dd/mm/yyyy" },
+      );
+      XLSX.utils.book_append_sheet(workbook, detail, "Reincidentes_Faturaveis");
+      // Quem exige o aval são os termos reincidentes da fila; o termo mais antigo da matrícula (e os já
+      // faturados) aparecem na aba só para conferir a ordem.
+      const avalOs = new Set(items.map(({ term }) => term.os));
+      const queueOs = new Set(model.exportData.termBillableQueue.map((term) => term.os));
+      const byMatricula = [
+        ...new Map(items.map(({ entry }) => [entry.matricula, entry])).values(),
+      ];
+      const history = XLSX.utils.json_to_sheet(
+        byMatricula.flatMap((entry) =>
+          entry.terms.map((term, position) => ({
+            Matrícula: entry.matricula,
+            "Nº O.S.": term.os,
+            "Ordem na matrícula": `${position + 1}º de ${entry.terms.length}`,
+            "Data de aplicação": term.application,
+            Frente: term.front,
+            Cidade: term.city,
+            "Tipo de atividade": term.activityType,
+            "Situação do termo": term.status,
+            Faturado: term.billed ? "Sim" : "Não",
+            Valor: term.value,
+            "Situação da ligação": term.connectionStatus,
+            "Na fila faturável": queueOs.has(term.os) ? "Sim" : "Não",
+            "Exige aval da gerência": avalOs.has(term.os) ? "Sim" : "Não",
+          })),
+        ),
+        { cellDates: true, dateNF: "dd/mm/yyyy" },
+      );
+      XLSX.utils.book_append_sheet(workbook, history, "Termos_da_Matricula");
+      const period = month === "all" ? "todos-periodos" : month;
+      XLSX.writeFile(
+        workbook,
+        `termos_reincidentes_faturaveis_${period}_${new Date().toISOString().slice(0, 10)}.xlsx`,
+        { compression: true, cellDates: true },
+      );
+    } catch {
+      setMessage("Não foi possível gerar o Excel dos reincidentes faturáveis.");
     } finally {
       setExportingExcel(false);
     }
@@ -14398,7 +14567,7 @@ export default function DashboardClient() {
                 </div>
                 <div
                   className="dashboard-kpi-grid grid gap-3"
-                  data-cards={month === "all" ? "4" : "5"}
+                  data-cards={month === "all" ? "5" : "6"}
                 >
                   <KpiCard
                     label="Total faturáveis"
@@ -14518,6 +14687,69 @@ export default function DashboardClient() {
                         onClick={() => void exportReleasedTermsExcel()}
                         disabled={exportingExcel || !model.termBillableReleased}
                         aria-label="Baixar Excel dos termos liberados para faturar"
+                      >
+                        {exportingExcel ? (
+                          <RefreshCw className="animate-spin" />
+                        ) : (
+                          <FileSpreadsheet />
+                        )}
+                        {exportingExcel ? "Gerando Excel..." : "Baixar Excel"}
+                      </Button>
+                    }
+                  />
+                  <KpiCard
+                    label="Reincidentes faturáveis"
+                    value={brNumber(model.termRecurrence.terms)}
+                    note="Termo que repete outro da mesma matrícula · só fatura com aval da gerência"
+                    icon={ShieldAlert}
+                    tone="yellow"
+                    detail={
+                      <div className="space-y-1.5 text-xs" data-recurrence-detail>
+                        <div className="flex items-baseline justify-between gap-3">
+                          <span className="text-slate-600">Ativos</span>
+                          <span
+                            className="shrink-0 font-bold text-emerald-700 tabular-nums"
+                            data-recurrence-active
+                          >
+                            {brNumber(model.termRecurrence.active)}
+                          </span>
+                        </div>
+                        <div className="flex items-baseline justify-between gap-3">
+                          <span className="text-slate-600">Cortados</span>
+                          <span
+                            className="shrink-0 font-bold text-red-700 tabular-nums"
+                            data-recurrence-cut
+                          >
+                            {brNumber(model.termRecurrence.cut)}
+                          </span>
+                        </div>
+                        {model.termRecurrence.other ? (
+                          <div className="flex items-baseline justify-between gap-3">
+                            <span className="text-slate-600">
+                              Sem situação informada
+                            </span>
+                            <span
+                              className="shrink-0 font-bold text-amber-700 tabular-nums"
+                              data-recurrence-other
+                            >
+                              {brNumber(model.termRecurrence.other)}
+                            </span>
+                          </div>
+                        ) : null}
+                        <p className="border-t border-slate-200/80 pt-1.5 leading-relaxed text-slate-500">
+                          {brNumber(model.termRecurrence.matriculas)} matrículas
+                          · seguem dentro do Total faturáveis
+                        </p>
+                      </div>
+                    }
+                    action={
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="h-8 w-full border-amber-200 bg-amber-50 text-xs text-amber-800 hover:bg-amber-100"
+                        onClick={() => void exportRecurrentTermsExcel()}
+                        disabled={exportingExcel || !model.termRecurrence.terms}
+                        aria-label="Baixar Excel dos reincidentes faturáveis"
                       >
                         {exportingExcel ? (
                           <RefreshCw className="animate-spin" />

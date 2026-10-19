@@ -98,8 +98,8 @@ test("shows the split on the card and offers the download", () => {
   assert.match(source, /model\.termBillableReleasedForecast/);
   assert.match(source, /void exportReleasedTermsExcel\(\)/);
   assert.match(source, /aria-label="Baixar Excel dos termos liberados para faturar"/);
-  // A seção passou a ter cinco cards com mês filtrado.
-  assert.match(source, /data-cards=\{month === "all" \? "4" : "5"\}/);
+  // A seção passou a ter cinco cards em "todos os meses" e seis com mês filtrado (com o de reincidentes faturáveis).
+  assert.match(source, /data-cards=\{month === "all" \? "5" : "6"\}/);
 });
 
 test("carries the reason into the workbook", () => {
