@@ -43,13 +43,16 @@ function caso(os, applicationMonth, status, extra = {}) {
   };
 }
 
-function calcular(month, casos) {
+function calcular(month, casos, reincidentes = new Set()) {
   const context = vm.createContext({
     Date,
     Number,
     String,
     month,
     termCasesAllPeriods: casos,
+    // Os reincidentes (pelo nº da O.S.) saem das três situações e ganham coluna própria.
+    termRecurrenceIndex: "indice",
+    isRecurrentTerm: (row) => reincidentes.has(row.os),
     termForecastAverageByIrregularity: { HID: 100, OUTRA: 40 },
     termIrregularityCode: (row) => row.irregularity,
     monthKey: (date) =>
@@ -226,4 +229,30 @@ test("shows the month table only when there is a year to break down", () => {
   assert.match(source, /model\.termBillableByMonth\.length \? \(/);
   // A tabela larga rola no seu proprio container, nunca o corpo da pagina.
   assert.match(source, /<div className="overflow-x-auto">\s*<table/);
+});
+
+test("takes the reincident terms out of the three situations and gives them a column of their own", () => {
+  const resultado = calcular(
+    "2026-09",
+    [
+      caso("1", "2026-09", "Aguardando comparecimento"),
+      caso("2", "2026-09", "Aguardando comparecimento", { range: "Aguardando no prazo" }),
+      caso("3", "2026-09", "Sem Status"),
+      // Os três reincidentes: um vencido, um no prazo e um sem status.
+      caso("4", "2026-09", "Aguardando comparecimento"),
+      caso("5", "2026-09", "Aguardando comparecimento", { range: "Aguardando no prazo" }),
+      caso("6", "2026-09", "Sem Status"),
+    ],
+    new Set(["4", "5", "6"]),
+  );
+  const [setembro] = Array.from(resultado.termBillableByMonth);
+  assert.deepEqual(
+    { onTime: setembro.onTime, expired: setembro.expired, noStatus: setembro.noStatus, recurrent: setembro.recurrent, count: setembro.count },
+    { onTime: 1, expired: 1, noStatus: 1, recurrent: 3, count: 6 },
+  );
+  // As quatro colunas somam o total, como as três somavam antes.
+  assert.equal(setembro.onTime + setembro.expired + setembro.noStatus + setembro.recurrent, setembro.count);
+  // O total do ano e o valor projetado não mudam: o reincidente continua faturável.
+  assert.equal(resultado.termBillableYearTotal.count, 6);
+  assert.equal(resultado.termBillableYearTotal.value, 600);
 });

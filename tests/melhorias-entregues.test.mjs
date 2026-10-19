@@ -614,7 +614,7 @@ const MELHORIAS = [
         'label="Faturáveis futuros"',
         "termBillableWithinDeadlineForecast",
         "exportUpcomingTermsExcel",
-        "Os dois cards ao lado somam este total",
+        "Os três cards ao lado somam este total",
       ),
   },
   {

@@ -21,7 +21,11 @@ const bloco = source.slice(
 assert.ok(bloco.includes("termBillableReleased"), "trecho não encontrado");
 
 function calcular(casos) {
-  const context = vm.createContext({ termDashboardBillableQueue: casos });
+  // Sem reincidentes aqui: a fila "comum" é a fila inteira.
+  const context = vm.createContext({
+    termDashboardBillableQueue: casos,
+    termBillableOrdinaryQueue: casos,
+  });
   vm.runInContext(
     ts.transpileModule(bloco, {
       compilerOptions: {

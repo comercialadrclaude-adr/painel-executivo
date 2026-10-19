@@ -146,24 +146,97 @@ test("the summary splits the reincident terms in ativos, cortados and others, an
   assert.equal(resumo.active + resumo.cut + resumo.other, resumo.terms);
 });
 
+// O trecho do painel que parte a fila (reincidentes, no prazo, liberados), rodado com termos de mentira.
+const trecho = dashboard.slice(
+  dashboard.indexOf("    const termRecurrenceIndex ="),
+  dashboard.indexOf("    const termAverageBilledValue ="),
+);
+assert.ok(trecho.includes("termBillableOrdinaryQueue"), "trecho da partição não encontrado");
+
+function particionar(fila, historico = fila) {
+  const contexto = vm.createContext({
+    allTermCases: historico,
+    termDashboardBillableQueue: fila,
+    termIrregularityCode: () => "HID",
+    buildRecurrenceIndex,
+    recurrentQueueItems,
+    summarizeRecurrence,
+    Map,
+    Object,
+    Set,
+  });
+  vm.runInContext(
+    ts.transpileModule(trecho, {
+      compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.None },
+    }).outputText +
+      "\nglobalThis.__out = { termRecurrence, termBillableOrdinaryQueue, termBillableWithinDeadline," +
+      " termBillableExpired, termBillableNoStatus, termBillableReleased };",
+    contexto,
+  );
+  return contexto.__out;
+}
+const caso = (os, matricula, application, status, range) => ({
+  ...term(os, matricula, application, status),
+  key: `${os}|k`,
+  range,
+  billed: false,
+  value: 0,
+});
+
+test("the queue splits in three without overlap: reincidentes + no prazo + liberados = total faturáveis", () => {
+  const VENCIDO = "Aguardando vencido";
+  const PRAZO = "Aguardando no prazo";
+  const fila = [
+    // Matrícula 1: o termo antigo é comum (vencido) e o novo é reincidente (vencido).
+    caso("1", "1", "2026-07-01", "Aguardando comparecimento", VENCIDO),
+    caso("2", "1", "2026-08-01", "Aguardando comparecimento", VENCIDO),
+    // Matrícula 2: o reincidente ainda está no prazo — não é "futuro", é reincidente.
+    caso("3", "2", "2026-07-01", "Aguardando comparecimento", VENCIDO),
+    caso("4", "2", "2026-10-15", "Aguardando comparecimento", PRAZO),
+    // Matrícula 3: reincidente sem status.
+    caso("5", "3", "2026-07-01", "Aguardando comparecimento", VENCIDO),
+    caso("6", "3", "2026-10-16", "Sem Status", "Sem Status"),
+    // Sem reincidência.
+    caso("7", "4", "2026-10-10", "Aguardando comparecimento", PRAZO),
+    caso("8", "5", "2026-09-10", "Sem Status", "Sem Status"),
+    caso("9", "6", "2026-09-11", "Aguardando comparecimento", VENCIDO),
+  ];
+  const r = particionar(fila);
+  const os = (lista) => Array.from(lista, (linha) => linha.os).sort();
+  assert.equal(r.termRecurrence.terms, 3);
+  assert.deepEqual(os(r.termBillableWithinDeadline), ["7"]);
+  assert.deepEqual(os(r.termBillableExpired), ["1", "3", "5", "9"]);
+  assert.deepEqual(os(r.termBillableNoStatus), ["8"]);
+  // Os reincidentes (2, 4 e 6) não estão em nenhum dos grupos "liberados" nem em "futuros".
+  const reincidentes = ["2", "4", "6"];
+  for (const grupo of [r.termBillableWithinDeadline, r.termBillableReleased])
+    assert.equal(os(grupo).some((numero) => reincidentes.includes(numero)), false);
+  // E a soma fecha com a fila inteira: nada fica de fora nem conta duas vezes.
+  assert.equal(
+    r.termRecurrence.terms + r.termBillableWithinDeadline.length + r.termBillableReleased.length,
+    fila.length,
+  );
+  assert.equal(r.termBillableOrdinaryQueue.length, fila.length - r.termRecurrence.terms);
+});
+
 test("the reincident terms stay in the billable queue: the card is a cut of it, never a removal", () => {
-  // A fila (e com ela o Total faturáveis, os liberados e os futuros) é calculada como sempre.
+  // A fila (e com ela o Total faturáveis e a previsão) é calculada como sempre.
   assert.match(
     dashboard,
     /const termDashboardBillableQueue = termCases\.filter\(\s*\(row\) =>\s*!row\.billed &&\s*!row\.nonBillable &&\s*\(row\.status === "Aguardando comparecimento" \|\|\s*row\.status === "Sem Status"\),\s*\);/,
   );
-  // Os reincidentes saem DELA (recurrentQueueItems só olha, não filtra) e o histórico é o inteiro.
+  // Os reincidentes saem DELA (recurrentQueueItems só olha) e o histórico é o inteiro.
+  assert.match(dashboard, /const termRecurrenceIndex = buildRecurrenceIndex\(allTermCases\);/);
   assert.match(
     dashboard,
-    /recurrentQueueItems\(\s*termDashboardBillableQueue,\s*buildRecurrenceIndex\(allTermCases\),?\s*\)/,
+    /recurrentQueueItems\(\s*termDashboardBillableQueue,\s*termRecurrenceIndex,?\s*\)/,
   );
   assert.match(dashboard, /value=\{brNumber\(model\.termDashboardBillableQueue\)\}/);
-  // O cálculo mora fora do trecho que os testes da fila isolam (do prazo à média de faturados).
-  const trecho = dashboard.slice(
-    dashboard.indexOf("    const termBillableWithinDeadline ="),
-    dashboard.indexOf("    const termAverageBilledValue ="),
-  );
-  assert.doesNotMatch(trecho, /Recurrence/);
+  // Só liberados e no prazo olham a fila SEM os reincidentes; a previsão segue olhando a fila inteira.
+  assert.match(dashboard, /const termBillableWithinDeadline = termBillableOrdinaryQueue\.filter\(/);
+  assert.match(dashboard, /const termBillableExpired = termBillableOrdinaryQueue\.filter\(/);
+  assert.match(dashboard, /const termBillableNoStatus = termBillableOrdinaryQueue\.filter\(/);
+  assert.match(dashboard, /termBillableQueueProjections = termDashboardBillableQueue\.map\(/);
 });
 
 test("the Fila faturável section has the Reincidentes faturáveis card with ativos, cortados and its own Excel button", () => {
@@ -183,12 +256,15 @@ test("the Fila faturável section has the Reincidentes faturáveis card with ati
   assert.match(secao, /Termo que repete outro da mesma matrícula · só fatura com aval da gerência/);
   assert.match(secao, /Sem situação informada/);
   assert.doesNotMatch(secao, /Corte pedido ou sem situação/);
-  assert.match(secao, /seguem dentro do Total faturáveis/);
+  assert.match(secao, /fora dos Liberados e dos Futuros/);
+  assert.match(secao, /Reincidentes · só com aval da gerência/);
+  assert.match(secao, /Sem os reincidentes, que dependem de aval/);
   assert.match(secao, /void exportRecurrentTermsExcel\(\)/);
   assert.match(secao, /aria-label="Baixar Excel dos reincidentes faturáveis"/);
   assert.match(secao, /disabled=\{exportingExcel \|\| !model\.termRecurrence\.terms\}/);
-  // O Total faturáveis segue dizendo que Futuros + Liberados o somam (o card novo não entra nessa conta).
-  assert.match(secao, /Os dois cards ao lado somam este total/);
+  // O Total faturáveis diz que os três cards ao lado o somam (futuros, liberados e reincidentes).
+  assert.match(secao, /Os três cards ao lado somam este total/);
+  assert.doesNotMatch(secao, /Os dois cards ao lado/);
 });
 
 test("the grid follows the number of cards: five without a month, six with one (3+3)", () => {

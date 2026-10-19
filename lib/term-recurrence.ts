@@ -132,6 +132,16 @@ export function buildRecurrenceIndex<T extends RecurrenceTerm>(
   return index;
 }
 
+// Este termo tem outra O.S. mais antiga na mesma matrícula? É o teste de "reincidente" de um termo qualquer
+// (da fila, do acumulado do ano…): a mesma regra de recurrentQueueItems, sem montar a lista.
+export function isRecurrentTerm<T extends RecurrenceTerm>(
+  term: T,
+  index: Map<string, RecurrenceEntry<T>>,
+) {
+  const entry = index.get(recurrenceMatricula(term.matricula));
+  return !!entry && entry.terms.findIndex((item) => item.os === term.os) >= 1;
+}
+
 // Os termos da fila faturável que repetem uma ocorrência anterior da matrícula (ou seja, têm outra O.S. mais
 // antiga na mesma matrícula), com as matrículas juntas.
 export function recurrentQueueItems<T extends RecurrenceTerm>(

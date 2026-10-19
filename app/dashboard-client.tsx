@@ -73,6 +73,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { openPrintPreview } from "@/lib/print-dashboard";
 import {
   buildRecurrenceIndex,
+  isRecurrentTerm,
   recurrentQueueItems,
   recurrenceSituationLabel,
   summarizeRecurrence,
@@ -8369,6 +8370,25 @@ export default function DashboardClient() {
         (row.status === "Aguardando comparecimento" ||
           row.status === "Sem Status"),
     );
+    // Reincidentes faturáveis (pedido do usuário, 19/10/2026; lib/term-recurrence.ts): o termo da fila
+    // que tem outra O.S. mais antiga na mesma matrícula só fatura com aval da gerência. Continua
+    // FATURÁVEL (fica no total da fila e na previsão), mas NÃO está liberado nem é "futuro": quem
+    // trabalha a fila não pode cobrá-lo sem o aval, e mostrá-lo também em Liberados faria a soma dos
+    // cards passar do total ("dá a entender que tem mais de 186 termos", 19/10/2026). Por isso a fila
+    // se parte em TRÊS, sem sobreposição: reincidentes + futuros + liberados = total faturáveis.
+    // A reincidência é da matrícula, então olha allTermCases (sem filtro de mês, cidade ou frente).
+    const termRecurrenceIndex = buildRecurrenceIndex(allTermCases);
+    const termRecurrenceItems = recurrentQueueItems(
+      termDashboardBillableQueue,
+      termRecurrenceIndex,
+    );
+    const termRecurrence = summarizeRecurrence(termRecurrenceItems);
+    const termRecurrentKeys = new Set(
+      termRecurrenceItems.map(({ term }) => term.key),
+    );
+    const termBillableOrdinaryQueue = termDashboardBillableQueue.filter(
+      (row) => !termRecurrentKeys.has(row.key),
+    );
     // A fila inteira inclui quem ainda está dentro dos 10 dias de
     // comparecimento — esse cliente tem prazo e não há o que cobrar dele
     // ainda. Separa-se então o que já está liberado.
@@ -8379,13 +8399,13 @@ export default function DashboardClient() {
     // localizada na pasta Status Termos — não há prazo correndo a favor do
     // cliente, mas também não há confirmação de que ele foi notificado.
     // Somar as duas num rótulo só esconderia essa diferença de quem decide.
-    const termBillableWithinDeadline = termDashboardBillableQueue.filter(
+    const termBillableWithinDeadline = termBillableOrdinaryQueue.filter(
       (row) => row.range === "Aguardando no prazo",
     );
-    const termBillableExpired = termDashboardBillableQueue.filter(
+    const termBillableExpired = termBillableOrdinaryQueue.filter(
       (row) => row.range === "Aguardando vencido",
     );
-    const termBillableNoStatus = termDashboardBillableQueue.filter(
+    const termBillableNoStatus = termBillableOrdinaryQueue.filter(
       (row) => row.status === "Sem Status",
     );
     const termBillableReleased = [
@@ -8482,15 +8502,6 @@ export default function DashboardClient() {
         sum + (termForecastReferenceCountsByIrregularity[irregularity] ?? 0),
       0,
     );
-    // Reincidentes faturáveis (pedido do usuário, 19/10/2026): termos da fila faturável cuja
-    // matrícula tem duas ou mais O.S. de termo no histórico inteiro (lib/term-recurrence.ts).
-    // Continuam na fila e nos cards ao lado; só aparecem separados, porque faturam apenas com
-    // aval da gerência. A reincidência é da matrícula, então olha allTermCases (sem filtro).
-    const termRecurrenceItems = recurrentQueueItems(
-      termDashboardBillableQueue,
-      buildRecurrenceIndex(allTermCases),
-    );
-    const termRecurrence = summarizeRecurrence(termRecurrenceItems);
     // A fila faturável dos dois cards acima é só do mês filtrado: termCases
     // recorta pela data de APLICAÇÃO. Um termo aplicado em março e ainda
     // aguardando comparecimento continua faturável hoje, mas some da tela
@@ -8585,13 +8596,20 @@ export default function DashboardClient() {
         const rows = termBillableYearQueue.filter(
           (row) => monthKey(row.application) === applicationMonth,
         );
+        // Os reincidentes têm coluna própria e ficam fora das três situações (mesma partição dos cards:
+        // no prazo + vencidos + sem status + reincidentes = total).
+        const ordinary = rows.filter(
+          (row) => !isRecurrentTerm(row, termRecurrenceIndex),
+        );
         return {
           month: applicationMonth,
-          onTime: rows.filter((row) => row.range === "Aguardando no prazo")
+          onTime: ordinary.filter((row) => row.range === "Aguardando no prazo")
             .length,
-          expired: rows.filter((row) => row.range === "Aguardando vencido")
+          expired: ordinary.filter((row) => row.range === "Aguardando vencido")
             .length,
-          noStatus: rows.filter((row) => row.status === "Sem Status").length,
+          noStatus: ordinary.filter((row) => row.status === "Sem Status")
+            .length,
+          recurrent: rows.length - ordinary.length,
           count: rows.length,
           value: rows.reduce(
             (sum, row) =>
@@ -10058,6 +10076,7 @@ export default function DashboardClient() {
         termCases,
         termBillableQueue: termDashboardBillableQueue,
         termRecurrenceItems,
+        termRecurrenceIndex,
         termBillableReleasedQueue: termBillableReleased,
         termBillableWithinDeadlineQueue: termBillableWithinDeadline,
         vcgProvisionalSaleRecords,
@@ -10881,6 +10900,18 @@ export default function DashboardClient() {
             Valor: model.termDashboardBillableQueue,
           },
           {
+            Indicador: "Já liberados para faturar (sem os reincidentes)",
+            Valor: model.termBillableReleased,
+          },
+          {
+            Indicador: "Ainda no prazo (sem os reincidentes)",
+            Valor: model.termBillableWithinDeadline,
+          },
+          {
+            Indicador: "Reincidentes (só faturam com aval da gerência)",
+            Valor: model.termRecurrence.terms,
+          },
+          {
             Indicador: "Ticket médio ponderado usado na estimativa",
             Valor: model.termAverageBilledValue,
           },
@@ -10899,7 +10930,7 @@ export default function DashboardClient() {
           {
             Indicador: "Critério",
             Valor:
-              "Aguardando comparecimento ou Sem Status, ainda não faturado e sem isenção; cada termo é projetado pela média dos já faturados da mesma irregularidade",
+              "Aguardando comparecimento ou Sem Status, ainda não faturado e sem isenção; cada termo é projetado pela média dos já faturados da mesma irregularidade. A fila se parte em liberados, ainda no prazo e reincidentes (que dependem de aval da gerência), sem sobreposição",
           },
         ],
         { cellDates: true, dateNF: "dd/mm/yyyy" },
@@ -10912,6 +10943,12 @@ export default function DashboardClient() {
             model.termForecastAverageByIrregularity[irregularity] ?? 0;
           return {
             ...exportableTermCase(record),
+            "Reincidente (exige aval da gerência)": isRecurrentTerm(
+              record,
+              model.exportData.termRecurrenceIndex,
+            )
+              ? "Sim"
+              : "Não",
             "Irregularidade de referência": irregularity,
             "Termos faturados na base":
               model.termForecastReferenceCountsByIrregularity[irregularity] ??
@@ -10987,13 +11024,17 @@ export default function DashboardClient() {
             Valor: model.termBillableWithinDeadline,
           },
           {
+            Indicador: "Reincidentes (fora desta lista)",
+            Valor: model.termRecurrence.terms,
+          },
+          {
             Indicador: "Potencial estimado dos liberados",
             Valor: model.termBillableReleasedForecast,
           },
           {
             Indicador: "Critério",
             Valor:
-              "Fila faturável menos quem ainda está dentro dos 10 dias de comparecimento. Os 10 dias correm da notificação e só existem para Aguardando comparecimento; Sem Status não tem prazo a vencer, mas também não confirma que o cliente foi notificado.",
+              "Fila faturável menos quem ainda está dentro dos 10 dias de comparecimento e menos os reincidentes (termo com outra O.S. mais antiga na mesma matrícula), que só faturam com aval da gerência e têm planilha própria. Os 10 dias correm da notificação e só existem para Aguardando comparecimento; Sem Status não tem prazo a vencer, mas também não confirma que o cliente foi notificado.",
           },
         ],
         { cellDates: true, dateNF: "dd/mm/yyyy" },
@@ -11087,7 +11128,7 @@ export default function DashboardClient() {
             Valor: recurrence.other,
           },
           {
-            Indicador: "Fila faturável completa (os reincidentes estão dentro dela)",
+            Indicador: "Fila faturável completa (liberados + no prazo + reincidentes)",
             Valor: model.termDashboardBillableQueue,
           },
           {
@@ -11097,7 +11138,7 @@ export default function DashboardClient() {
           {
             Indicador: "Critério",
             Valor:
-              "Termos da fila faturável (Aguardando comparecimento ou Sem Status, ainda não faturados e sem isenção) que têm outra O.S. de termo mais antiga na mesma matrícula, no histórico carregado, de qualquer período, cidade ou frente; só o termo mais novo depende do aval, o termo cancelado conta como ocorrência anterior e a mesma O.S. conta uma vez. Seguem como faturáveis, mas só faturam com aval da gerência. Ativo ou cortado é a situação da ligação na O.S. mais recente da matrícula que a informa (corte pedido conta como cortado).",
+              "Termos da fila faturável (Aguardando comparecimento ou Sem Status, ainda não faturados e sem isenção) que têm outra O.S. de termo mais antiga na mesma matrícula, no histórico carregado, de qualquer período, cidade ou frente; só o termo mais novo depende do aval, o termo cancelado conta como ocorrência anterior e a mesma O.S. conta uma vez. Seguem como faturáveis (dentro do Total faturáveis), mas só faturam com aval da gerência e por isso ficam fora de Liberados para faturar e de Faturáveis futuros. Ativo ou cortado é a situação da ligação na O.S. mais recente da matrícula que a informa (corte pedido conta como cortado).",
           },
         ],
         { cellDates: true, dateNF: "dd/mm/yyyy" },
@@ -11222,6 +11263,10 @@ export default function DashboardClient() {
           {
             Indicador: "Já liberados (fora desta lista)",
             Valor: model.termBillableReleased,
+          },
+          {
+            Indicador: "Reincidentes (fora desta lista)",
+            Valor: model.termRecurrence.terms,
           },
           { Indicador: "Fila faturável completa", Valor: model.termDashboardBillableQueue },
           {
@@ -11695,6 +11740,7 @@ export default function DashboardClient() {
             "No prazo": item.onTime,
             Vencidos: item.expired,
             "Sem status": item.noStatus,
+            Reincidentes: item.recurrent,
             Total: item.count,
             "Valor projetado": item.value,
           })),
@@ -11712,6 +11758,10 @@ export default function DashboardClient() {
             ),
             "Sem status": model.termBillableByMonth.reduce(
               (sum, item) => sum + item.noStatus,
+              0,
+            ),
+            Reincidentes: model.termBillableByMonth.reduce(
+              (sum, item) => sum + item.recurrent,
               0,
             ),
             Total: model.termBillableYearTotal.count,
@@ -11745,6 +11795,11 @@ export default function DashboardClient() {
               "Os 10 dias correm da notificação (aplicação como reserva) e só existem para Aguardando comparecimento; Sem Status não tem prazo a vencer",
           },
           {
+            Indicador: "Reincidentes",
+            Valor:
+              "O termo que tem outra O.S. mais antiga na mesma matrícula só fatura com aval da gerência; tem coluna própria e não entra em No prazo, Vencidos nem Sem status",
+          },
+          {
             Indicador: "Filtro de dia",
             Valor: "Não se aplica: um dia específico não recorta um ano",
           },
@@ -11759,6 +11814,12 @@ export default function DashboardClient() {
             model.termForecastAverageByIrregularity[irregularity] ?? 0;
           return {
             ...exportableTermCase(record),
+            "Reincidente (exige aval da gerência)": isRecurrentTerm(
+              record,
+              model.exportData.termRecurrenceIndex,
+            )
+              ? "Sim"
+              : "Não",
             "Irregularidade de referência": irregularity,
             "Ticket médio da mesma irregularidade": average,
             "Potencial estimado do termo": average,
@@ -14593,8 +14654,19 @@ export default function DashboardClient() {
                             {brNumber(model.termBillableWithinDeadline)}
                           </span>
                         </div>
+                        <div className="flex items-baseline justify-between gap-3">
+                          <span className="text-slate-600">
+                            Reincidentes · só com aval da gerência
+                          </span>
+                          <span
+                            className="shrink-0 font-bold text-amber-700 tabular-nums"
+                            data-total-recurrent
+                          >
+                            {brNumber(model.termRecurrence.terms)}
+                          </span>
+                        </div>
                         <p className="border-t border-slate-200/80 pt-1.5 leading-relaxed text-slate-500">
-                          Os dois cards ao lado somam este total
+                          Os três cards ao lado somam este total
                         </p>
                       </div>
                     }
@@ -14677,6 +14749,9 @@ export default function DashboardClient() {
                             {brNumber(model.termBillableNoStatus)}
                           </span>
                         </div>
+                        <p className="border-t border-slate-200/80 pt-1.5 leading-relaxed text-slate-500">
+                          Sem os reincidentes, que dependem de aval
+                        </p>
                       </div>
                     }
                     action={
@@ -14738,7 +14813,7 @@ export default function DashboardClient() {
                         ) : null}
                         <p className="border-t border-slate-200/80 pt-1.5 leading-relaxed text-slate-500">
                           {brNumber(model.termRecurrence.matriculas)} matrículas
-                          · seguem dentro do Total faturáveis
+                          · fora dos Liberados e dos Futuros
                         </p>
                       </div>
                     }
@@ -14846,6 +14921,7 @@ export default function DashboardClient() {
                             <th className="py-2 pr-3 text-right">No prazo</th>
                             <th className="py-2 pr-3 text-right">Vencidos</th>
                             <th className="py-2 pr-3 text-right">Sem status</th>
+                            <th className="py-2 pr-3 text-right">Reincidentes</th>
                             <th className="py-2 pr-3 text-right">Total</th>
                             <th className="py-2 text-right">Valor projetado</th>
                           </tr>
@@ -14868,6 +14944,9 @@ export default function DashboardClient() {
                               </td>
                               <td className="py-2 pr-3 text-right text-amber-700">
                                 {item.noStatus ? brNumber(item.noStatus) : "—"}
+                              </td>
+                              <td className="py-2 pr-3 text-right text-slate-600">
+                                {item.recurrent ? brNumber(item.recurrent) : "—"}
                               </td>
                               <td className="py-2 pr-3 text-right font-bold text-[#072F55]">
                                 {brNumber(item.count)}
@@ -14901,6 +14980,14 @@ export default function DashboardClient() {
                               {brNumber(
                                 model.termBillableByMonth.reduce(
                                   (sum, item) => sum + item.noStatus,
+                                  0,
+                                ),
+                              )}
+                            </td>
+                            <td className="py-2 pr-3 text-right font-bold text-slate-700">
+                              {brNumber(
+                                model.termBillableByMonth.reduce(
+                                  (sum, item) => sum + item.recurrent,
                                   0,
                                 ),
                               )}

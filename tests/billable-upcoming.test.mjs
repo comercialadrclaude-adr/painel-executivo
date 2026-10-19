@@ -41,6 +41,9 @@ const FATURADOS = [
 function calcular(casos) {
   const context = vm.createContext({
     termDashboardBillableQueue: casos,
+    // Sem reincidentes aqui: a fila "comum" é a fila inteira (os reincidentes têm teste próprio, em
+    // termos-reincidentes-faturaveis.test.mjs).
+    termBillableOrdinaryQueue: casos,
     allTermCases: FATURADOS,
     termIrregularityCode: (row) => row.irregularity,
     Map,
@@ -121,10 +124,11 @@ test("puts the three numbers on screen as cards, not as a footnote", () => {
   assert.match(secao, /label="Faturáveis futuros"/);
   assert.match(secao, /label="Liberados para faturar"/);
 
-  // O card do total abre nos dois que o compõem, para a conta ficar visível.
+  // O card do total abre nos três que o compõem (liberados, no prazo e reincidentes), para a conta ficar visível.
   assert.match(secao, /Já liberados para faturar/);
   assert.match(secao, /Ainda no prazo · liberam depois/);
-  assert.match(secao, /Os dois cards ao lado somam este total/);
+  assert.match(secao, /Reincidentes · só com aval da gerência/);
+  assert.match(secao, /Os três cards ao lado somam este total/);
 
   // O card novo carrega valor projetado e diz por que ninguém ali pode ser
   // cobrado hoje.
