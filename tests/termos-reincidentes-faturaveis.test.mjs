@@ -253,7 +253,14 @@ test("the Fila faturável section has the Reincidentes faturáveis card with ati
   assert.match(secao, /value=\{brNumber\(model\.termRecurrence\.terms\)\}/);
   assert.match(secao, /data-recurrence-active[\s\S]*?model\.termRecurrence\.active/);
   assert.match(secao, /data-recurrence-cut[\s\S]*?model\.termRecurrence\.cut/);
-  assert.match(secao, /Termo que repete outro da mesma matrícula · só fatura com aval da gerência/);
+  // Sem legenda embaixo do número (pedido do usuário, 19/10/2026: "Tire isso"): o card não tem `note`.
+  const card = secao.slice(
+    secao.indexOf('label="Reincidentes faturáveis"'),
+    secao.indexOf('label="Previsão de faturamento"'),
+  );
+  assert.doesNotMatch(card, /note=/);
+  assert.doesNotMatch(secao, /Termo que repete outro da mesma matrícula/);
+  assert.doesNotMatch(secao, /só fatura com aval da gerência/);
   assert.match(secao, /Sem situação informada/);
   assert.doesNotMatch(secao, /Corte pedido ou sem situação/);
   assert.match(secao, /fora dos Liberados e dos Futuros/);

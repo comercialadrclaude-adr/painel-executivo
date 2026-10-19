@@ -234,7 +234,10 @@ sai da máquina. O site fica hospedado na Cloudflare Workers.
   matrícula" ("2º de 2"), "Outros termos da matrícula", "Aval da gerência: Necessário" e "Onde está na fila") e
   `Termos_da_Matricula` (todas as O.S. de cada matrícula reincidente, com "Na fila faturável" e "Exige aval da gerência", para
   **conferir a reincidência pela matrícula**; o termo mais antigo aparece ali com "Não"). A grade da seção passou a ter 5 cards em
-  "todos os meses" e 6 com mês escolhido (`data-cards`, 3+3 em CSS). **Pendente de conferir com a base real** (se o 3º termo em diante deve
+  "todos os meses" e 6 com mês escolhido (`data-cards`, 3+3 em CSS). **O card não tem legenda embaixo do número** (pedido do
+  usuário, 19/10/2026, apontando "Termo que repete outro da mesma matrícula · só fatura com aval da gerência": "Tire isso"; `note`
+  do `KpiCard` é opcional): **não recoloque**. A explicação da regra fica aqui, no Excel (aba `Resumo`, "Critério") e na linha
+  "Reincidentes · só com aval da gerência" do card Total faturáveis. **Pendente de conferir com a base real** (se o 3º termo em diante deve
   mesmo exigir aval, e se o cancelado como ocorrência anterior bate com o que a gerência entende por reincidência).
 - **Copiar/Baixar Resumo** (texto do WhatsApp), em `lib/summary-text.ts`. Lê os mesmos
   dados do PDF (`summaryReportData()`), com os mesmos blocos de Vendas, Implantações e Termos, **mais o Cadastro e Venda VCG, que só o texto

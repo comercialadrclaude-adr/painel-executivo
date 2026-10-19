@@ -14775,7 +14775,6 @@ export default function DashboardClient() {
                   <KpiCard
                     label="Reincidentes faturáveis"
                     value={brNumber(model.termRecurrence.terms)}
-                    note="Termo que repete outro da mesma matrícula · só fatura com aval da gerência"
                     icon={ShieldAlert}
                     tone="yellow"
                     detail={
