@@ -548,12 +548,14 @@ sai da máquina. O site fica hospedado na Cloudflare Workers.
   exemplo: Pendente de Implantação: 02"). Cada matrícula do Backlog tem um motivo, e cada
   motivo pertence a uma etapa; as três somam o Backlog (a aba Conferências confere):
   - **Pendente de Implantação**: não houve implantação finalizada (Ligação de Água
-    finalizada em qualquer dos meses lidos). Inclui a matrícula provisória (926…), que não
+    finalizada **ou Instalação de HD executada**, em qualquer dos meses lidos; veja o item
+    logo abaixo). Inclui a matrícula provisória (926…), que não
     cruza com a implantação porque esta sai com a matrícula definitiva.
   - **Pendente de Tratativa**: houve implantação finalizada, mas **ainda
     falta nome válido, ou a ligação está inativa/desativada, ou está provisória** no
     Consulta Cliente (`UNTREATED_CONNECTION_STATUSES`). Na VCG, a implantação com serviço
-    adicional também (nas Implantações ela conta em Clientes sem cadastro).
+    adicional também (nas Implantações ela conta em Clientes sem cadastro), **a menos que o
+    Consulta Cliente mostre a ligação Ativa e com titular válido** (veja o item logo abaixo).
   - **Aguardando faturamento**: tudo certo para faturar, só falta a cobrança (em Serviços o
     serviço adicional continua aqui, como nas Implantações).
   A situação da implantação é a do registro das Implantações quando ela é do período
@@ -569,6 +571,46 @@ sai da máquina. O site fica hospedado na Cloudflare Workers.
   instalada em` e `Motivo de ainda não ter faturado`. O PDF e o texto não levam as etapas
   nem os motivos. **Sem frases explicativas nos cards** (o usuário mandou tirar a do Social e
   a de Venda × Tratativa cadastral, 07/10/2026): não recoloque.
+- **Serviço adicional liberado pelo Consulta Cliente e Instalação de HD** (pedido do usuário,
+  20/10/2026, com duas matrículas do Excel das faturáveis de out/26). Duas regras novas, nas respostas
+  dele às perguntas "Ativa + titular válido libera" e "Só nas matrículas faturáveis":
+  1. **VCG: Ativa + titular válido libera o serviço adicional.** A **102931617** (VCG, Rio Bonito)
+     estava em Pendente de Tratativa só porque a O.S. de implantação trazia serviço adicional
+     (em set/26 o `310013`, irregularidade), embora o Consulta Cliente a mostrasse `Ativa`, com titular de
+     verdade (set/26 era `Cortada` com o nome genérico "REALIZE SEU CADASTRO…") e instalada em
+     05/10/2026. Usuário: "Porque esse cliente está como tratativa pendente se já está tudo certo com
+     ele?" e "Essa não teve nenhum serviço que fosse impeditivo". **Agora, na VCG, a implantação com
+     serviço adicional só fica "Com serviço adicional" (Clientes sem cadastro nas Implantações,
+     Pendente de Tratativa nas faturáveis) se o Consulta Cliente NÃO mostrar a ligação `Ativa` com nome
+     válido**; mostrando, ela é **Backlog** (Aguardando faturamento nas faturáveis). A regra está em
+     `buildRealizedImplantationRecords` e vale **na Base Faturável e nas Implantações da VCG** (os
+     números dos cards, da mini árvore, do Excel do Backlog e do "Clientes sem cadastro" mudam juntos,
+     porque todos usam a mesma conta). **Só a VCG**: em Serviços o serviço adicional já era Backlog.
+     **Não libera** ligação `Inativa`, `Desativada`, `Provisória`, `Cortada` ou `Corte Pedido`, nem `Ativa`
+     com nome genérico, nem matrícula sem registro no Consulta Cliente (nada prova que esteja pronta).
+     **Mês encerrado não muda**: a coorte guardada fica como estava (`closedImplantationStatus` só deixa
+     o Backlog diminuir). O tipo do serviço adicional não é olhado: o que libera é o Consulta Cliente
+     provar que a ligação está pronta. O número informativo "Com serviço adicional" cai pelas liberadas.
+  2. **Instalação de HD executada vale como implantação nas matrículas faturáveis.** A **103122699**
+     (venda "Lote não cadastrado" de 14/10, Triagem e Instalação de HD executadas em 15/10, ligação
+     ainda `Inativa` com titular válido, medidor instalado em 15/10) estava em **Pendente de
+     Implantação** porque nenhuma O.S. de Ligação de Água foi finalizada. Usuário: "teve Instalação de HD
+     mas está inativa e deveria contar como Pendente de Tratativa. Isso deve contar como implantação
+     também". **Agora**, para a matrícula da Base Faturável, a O.S. **"INSTALAÇÃO DE HD"** (Hidrometria,
+     204001/104001, **finalizada**; `isHdInstallation`) vale como implantação finalizada **quando a
+     matrícula não tem nenhuma Ligação de Água finalizada** (se tem, a data da Ligação de Água é a que
+     vale): `implantationTrailByConnection` põe a data da HD em `finalizedAt` (com `finalizedByHd`) e o
+     motivo diz "Instalação de HD executada em dd/mm/aaaa (vale como implantação)". Com a ligação
+     **Inativa** (ou sem titular válido, ou provisória) ela é **Pendente de Tratativa**; `Ativa` com
+     titular válido (ou sem registro no Consulta Cliente), **Aguardando faturamento**. **A SUBSTITUIÇÃO de
+     HD (204005) não vale, nem a Instalação de HD cancelada ou paralisada.** **Só nas matrículas
+     faturáveis**: o usuário escolheu essa opção e **a aba Implantações NÃO conta a Instalação de HD**
+     (`isImplantation` segue só Ligação de Água finalizada; em set/26 foram 271 Instalações de HD, a maioria
+     de ligações que já existiam). **Não estenda à aba Implantações** sem o usuário pedir. Em set/26 nenhuma
+     das 60 faturáveis sem Ligação de Água finalizada tinha Instalação de HD, então nenhum número de
+     setembro muda. Sem novo `PARSER_VERSION` (as O.S. de Hidrometria já vêm no cache). **Não apurado
+     com a pasta do usuário**: só tenho o Consulta Cliente de out/26 e o print do histórico da
+     103122699, não as atividades de out/26.
 - **62 × 60 faturáveis** (decisão do usuário, 08/10/2026: "Mantém 60 mesmo"). O usuário falou em
   "voltar para 62", mas o painel e o Excel de set/26 mostram **60** matrículas únicas (45 sem
   desdobro + 15 com desdobro), e ele mandou manter. Minha hipótese é que o 62 vinha de contar
@@ -676,7 +718,8 @@ sai da máquina. O site fica hospedado na Cloudflare Workers.
   com desdobro (já contadas)" no Resumo do Excel das faturáveis. Se a contagem fica em zero,
   a coluna não está vindo preenchida nos arquivos. No Backlog em etapas, a matrícula com
   desdobro cai onde o serviço adicional sempre caiu: Pendente de Tratativa na VCG,
-  Aguardando faturamento em Serviços.
+  Aguardando faturamento em Serviços (**na VCG, só se o Consulta Cliente não mostrar a ligação
+  Ativa e com titular válido**; veja "Serviço adicional liberado pelo Consulta Cliente").
 - **Social da venda faturável não soma com o Social das implantações, e os dois
   números não precisam ser iguais**: são etapas diferentes (a venda vira implantação)
   e somar contaria duas vezes. O card "Base Faturável" conta o Social das 60
@@ -729,7 +772,8 @@ sai da máquina. O site fica hospedado na Cloudflare Workers.
     adicional e Clientes sem cadastro.
   - **Backlog** = finalizada, não Social, com nome válido e sem faturamento.
     **Em Serviços inclui as com serviço adicional**; na VCG elas contam em
-    Clientes sem cadastro (a árvore e os cards batem, a pedido do usuário).
+    Clientes sem cadastro (a árvore e os cards batem, a pedido do usuário), **menos a
+    que o Consulta Cliente mostra Ativa e com titular válido, que é Backlog** (20/10/2026).
   - **Social conta só como Social**: matrícula Social (O.S./Cadastro ou Consulta
     Cliente) que já tem cobrança continua com o registro "Faturada" (o valor
     dela segue no valor faturado), mas é contada só em Social, não em Faturadas

@@ -2767,7 +2767,20 @@ function buildRealizedImplantationRecords(
               ? // Só é Backlog com a coluna "Serviço adicionais resposta"
                 // vazia: um serviço adicional ali (vistoria pós-varredura,
                 // substituição de HD…) impede o faturamento da implantação.
-                additionalServiceKeys.has(key)
+                //
+                // Na VCG a exceção é a ligação que o Consulta Cliente mostra
+                // Ativa e com titular de verdade: nada ficou impeditivo, então o
+                // serviço adicional não a segura e ela segue como Backlog, pronta
+                // para cobrar (pedido do usuário, 20/10/2026, com a matrícula
+                // 102931617: "Porque esse cliente está como tratativa pendente se
+                // já está tudo certo com ele?" e "Essa não teve nenhum serviço que
+                // fosse impeditivo"). Em Serviços ele já era Backlog.
+                additionalServiceKeys.has(key) &&
+                !(
+                  record.front === "VCG" &&
+                  consulta?.connectionStatus === "ATIVA" &&
+                  isValidImplantationCustomerName(consulta.customerName)
+                )
                 ? "Com serviço adicional"
                 : "Backlog"
               : "Clientes sem cadastro";
@@ -3602,28 +3615,59 @@ function faturableKeyItems(
 // ocorrência, cancelada) — mais a data de instalação do Consulta Cliente.
 type ImplantationTrail = {
   finalizedAt: Date | null;
+  // A implantação finalizada é uma Instalação de HD executada, e não uma Ligação de
+  // Água finalizada (a matrícula não tem nenhuma).
+  finalizedByHd?: boolean;
   attempt: { date: Date | null; status: string } | null;
 };
+// A Instalação de HD (Hidrometria, 204001/104001) executada: o hidrômetro da venda foi
+// instalado. A substituição de HD não é instalação.
+function isHdInstallation(row: Row) {
+  return (
+    activityStatus(row) === "FINALIZADA" &&
+    norm(val(row, "Código/Descrição", "Codigo Descricao", "Serviço")).includes(
+      "INSTALACAO DE HD",
+    )
+  );
+}
 function implantationTrailByConnection(
   rows: Row[],
   connections: Set<string>,
 ) {
   const trails = new Map<string, ImplantationTrail>();
+  // A Instalação de HD executada de cada matrícula (a mais recente).
+  const hdInstalledAt = new Map<string, Date>();
   rows.forEach((row) => {
-    if (activityType(row) !== "LIGACAO DE AGUA") return;
+    const waterConnection = activityType(row) === "LIGACAO DE AGUA";
+    if (!waterConnection && !isHdInstallation(row)) return;
     const connection = implantationMatricula(row);
     if (!connection || !connections.has(connection)) return;
     const trail = trails.get(connection) ?? { finalizedAt: null, attempt: null };
     const date = activityDate(row);
     const later = (current: Date | null) =>
       !current || Boolean(date && date.getTime() > current.getTime());
-    if (isImplantation(row)) {
+    if (!waterConnection) {
+      const current = hdInstalledAt.get(connection) ?? null;
+      if (date && later(current)) hdInstalledAt.set(connection, date);
+    } else if (isImplantation(row)) {
       if (later(trail.finalizedAt)) trail.finalizedAt = date;
     } else if (activityStatus(row) !== "FINALIZADA") {
       if (!trail.attempt || later(trail.attempt.date))
         trail.attempt = { date, status: activityStatus(row) };
     }
     trails.set(connection, trail);
+  });
+  // Pedido do usuário, 20/10/2026, com a matrícula 103122699 (venda de 14/10, Instalação de
+  // HD executada em 15/10, ligação ainda Inativa): para a matrícula da venda faturável, a
+  // Instalação de HD executada vale como implantação finalizada quando ela não tem nenhuma
+  // Ligação de Água finalizada. Só a trilha do Backlog lê isso; a aba Implantações segue
+  // contando só a Ligação de Água finalizada.
+  hdInstalledAt.forEach((date, connection) => {
+    const trail = trails.get(connection);
+    if (trail && !trail.finalizedAt) {
+      trail.finalizedAt = date;
+      trail.finalizedByHd = true;
+    }
   });
   return trails;
 }
@@ -3637,7 +3681,9 @@ function implantationTrailByConnection(
 //   Aguardando faturamento  · tudo certo para faturar: só falta a cobrança.
 //
 // A matrícula com desdobro (na VCG, a implantação com serviço adicional) cai em
-// Pendente de Tratativa; em Serviços o serviço adicional segue em Aguardando faturamento.
+// Pendente de Tratativa, salvo se o Consulta Cliente a mostrar Ativa e com titular
+// válido; em Serviços o serviço adicional segue em Aguardando faturamento. A Instalação
+// de HD executada vale como implantação finalizada (implantationTrailByConnection).
 type BacklogStage = "pendingImplantation" | "pendingTreatment" | "awaitingBilling";
 const BACKLOG_STAGES: { key: BacklogStage; label: string }[] = [
   { key: "pendingImplantation", label: "Pendente de Implantação" },
@@ -3762,7 +3808,9 @@ function backlogReason(input: {
   };
   const finalizedAt = trail?.finalizedAt ?? null;
   if (finalizedAt) {
-    const done = `Implantação finalizada em ${dateLabel(finalizedAt)}`;
+    const done = trail?.finalizedByHd
+      ? `Instalação de HD executada em ${dateLabel(finalizedAt)} (vale como implantação)`
+      : `Implantação finalizada em ${dateLabel(finalizedAt)}`;
     const noRegistration =
       situation === "Clientes sem cadastro" ||
       (situation === null &&
@@ -11411,7 +11459,7 @@ export default function DashboardClient() {
           {
             Indicador: "Critério do Backlog",
             Valor:
-              "O Backlog se abre em três etapas, que o somam. Pendente de Implantação: não houve implantação finalizada (O.S. de Ligação de Água finalizada em qualquer dos meses lidos); o motivo traz a última O.S. de implantação que não terminou (paralisada, encerrada com ocorrência ou cancelada) e a data de instalação do Consulta Cliente (instalada no mês da venda ou depois, ou antes dele). Pendente de Tratativa: houve implantação finalizada, mas o cliente ainda está sem cadastro (nome genérico), a ligação está inativa ou provisória no Consulta Cliente ou, na VCG, a O.S. tem serviço adicional. Aguardando faturamento: tudo certo para faturar, só falta a cobrança. A coluna Situação do Backlog, o Motivo e as colunas Implantação finalizada e Situação nas Implantações trazem isso por matrícula.",
+              "O Backlog se abre em três etapas, que o somam. Pendente de Implantação: não houve implantação finalizada (O.S. de Ligação de Água finalizada ou Instalação de HD executada, em qualquer dos meses lidos); o motivo traz a última O.S. de implantação que não terminou (paralisada, encerrada com ocorrência ou cancelada) e a data de instalação do Consulta Cliente (instalada no mês da venda ou depois, ou antes dele). Pendente de Tratativa: houve implantação finalizada, mas o cliente ainda está sem cadastro (nome genérico), a ligação está inativa ou provisória no Consulta Cliente ou, na VCG, a O.S. tem serviço adicional (a não ser que o Consulta Cliente mostre a ligação ativa e com titular válido). Aguardando faturamento: tudo certo para faturar, só falta a cobrança. A coluna Situação do Backlog, o Motivo e as colunas Implantação finalizada e Situação nas Implantações trazem isso por matrícula.",
           },
           {
             Indicador: "Critério da situação",

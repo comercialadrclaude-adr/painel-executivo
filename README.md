@@ -78,7 +78,10 @@ cadastral (o usuário mandou tirar, 07/10/2026).
 matrícula do Backlog é lida com as O.S. de **Ligação de Água de todos os meses lidos** (a
 implantação de uma venda de setembro pode ser de outubro) e com o Consulta Cliente:
 
-- **Pendente de Implantação**: não houve implantação finalizada. O motivo diz a última O.S.
+- **Pendente de Implantação**: não houve implantação finalizada (Ligação de Água finalizada
+  ou, só para a matrícula da venda faturável, **Instalação de HD executada**: pedido do usuário,
+  20/10/2026; a substituição de HD não vale e a aba Implantações não conta a Instalação de HD).
+  O motivo diz a última O.S.
   de implantação que não terminou (paralisada, encerrada com ocorrência ou cancelada) e a
   coluna **Instalado em** do Consulta Cliente — ligação instalada no mês da venda ou depois,
   sem O.S. finalizada nos arquivos lidos, ou instalada **antes** do mês da venda (a
@@ -88,8 +91,11 @@ implantação de uma venda de setembro pode ser de outubro) e com o Consulta Cli
 - **Pendente de Tratativa**: houve implantação finalizada, mas **falta nome de cliente
   válido**, ou a ligação está **inativa/desativada** ou **provisória** no Consulta Cliente.
   Na VCG, a implantação com serviço adicional também (nas Implantações ela conta em Clientes
-  sem cadastro). Fora do mês filtrado, a situação da implantação é calculada das O.S. da
-  matrícula pela mesma regra das Implantações.
+  sem cadastro), **a menos que o Consulta Cliente mostre a ligação Ativa e com titular válido:
+  aí o serviço adicional não segura e ela é Backlog / Aguardando faturamento** (pedido do usuário,
+  20/10/2026; vale na Base Faturável e nas Implantações da VCG, e não muda mês encerrado). A
+  Instalação de HD executada numa ligação ainda Inativa cai aqui. Fora do mês filtrado, a situação
+  da implantação é calculada das O.S. da matrícula pela mesma regra das Implantações.
 - **Aguardando faturamento**: tudo certo para faturar, só falta a cobrança. Em Serviços o
   serviço adicional continua aqui, como nas Implantações. Sem registro no Consulta Cliente
   nada prova que a ligação esteja inativa, então a matrícula com nome válido segue aqui.

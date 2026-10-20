@@ -57,7 +57,8 @@ Antes de alterar qualquer cálculo:
 - Backlog: finalizada, não Social, nome válido e ainda sem faturamento. A
   implantação com serviço adicional preenchido ("Serviço adicionais resposta") conta
   no Backlog em Serviços e em Clientes sem cadastro na VCG, para os cards e a
-  árvore baterem. Ordens judiciais ficam no Backlog.
+  árvore baterem (na VCG, **menos a que o Consulta Cliente mostra Ativa e com titular válido, que é
+  Backlog**: pedido do usuário, 20/10/2026). Ordens judiciais ficam no Backlog.
 - Clientes sem cadastro: finalizadas sem faturamento e sem nome válido.
 - A cobrança só conta até o mês selecionado: a situação das implantações de um mês
   olha as referências até ele, sem as posteriores (uma implantação de 30/09 cobrada
@@ -120,8 +121,10 @@ Antes de alterar qualquer cálculo:
 - Backlog da venda faturável (pedido do usuário, 07/10/2026): abre embaixo em três etapas
   que o somam — Pendente de Implantação (não houve implantação finalizada), Pendente de
   Tratativa (houve, mas falta nome válido, ou está inativa ou provisória; na
-  VCG, também com serviço adicional) e Aguardando faturamento (tudo certo, só falta a
-  cobrança). Cada matrícula traz o motivo, cruzando com as O.S. de Ligação de Água de todos
+  VCG, também com serviço adicional, salvo se o Consulta Cliente mostrar a ligação Ativa e com
+  titular válido) e Aguardando faturamento (tudo certo, só falta a cobrança). A Instalação de HD
+  executada vale como implantação finalizada só para a matrícula faturável sem Ligação de Água
+  finalizada (20/10/2026); a aba Implantações não a conta. Cada matrícula traz o motivo, cruzando com as O.S. de Ligação de Água de todos
   os meses lidos e com o Consulta Cliente. Lista recolhida nos dois cards e colunas
   `Situação do Backlog` e `Motivo de ainda não ter faturado` no Excel; o PDF e o texto não
   levam as etapas. Os cards não têm frases explicativas (o usuário mandou tirar).
