@@ -217,7 +217,8 @@ test("o PDF, o texto do resumo e o que os alimenta não dependem de nada desta m
 });
 
 test("a mudança visível sobe o APP_BUILD e está explicada nos documentos", () => {
-  assert.match(page, /const APP_BUILD = "2026-10-21-melhorias-de-leitura";/);
+  // O APP_BUILD sobe a cada mudança visível; quem fixa o valor atual é o teste da mudança mais recente.
+  assert.match(page, /const APP_BUILD = "\d{4}-\d{2}-\d{2}-[a-z0-9-]+";/);
   assert.match(claude, /Melhorias de leitura \(21\/10\/2026\)/);
   assert.match(claude, /Não mexa no pdf/);
   assert.match(readme, /Melhorias de leitura/);

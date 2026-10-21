@@ -132,6 +132,10 @@ Antes de alterar qualquer cálculo:
   os meses lidos e com o Consulta Cliente. Lista recolhida nos dois cards e colunas
   `Situação do Backlog` e `Motivo de ainda não ter faturado` no Excel; o PDF e o texto não
   levam as etapas. Os cards não têm frases explicativas (o usuário mandou tirar).
+- Termos que não faturam (pedido do usuário, 21/10/2026): as O.S. de `lib/non-billing-terms.ts` (8, do Excel que ele
+  mandou) saem da fila faturável como termo isento (motivo "Não fatura (análise da comissão)"); os termos
+  aplicados não mudam. Tabela de metas da Resumo com a linha Vendas · Outros canais (fora do total) e sem
+  legenda nos três cards de produção.
 - Desdobro (pedido do usuário, 07/10/2026): é a coluna "Serviço adicionais resposta"
   preenchida com qualquer frase ou serviço (campo vazio = sem desdobro; não há palavra
   fixa; exceto resposta com código de termo/VCG que o painel já reconhece). **A matrícula com

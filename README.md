@@ -707,6 +707,11 @@ faz o faturável passar a ter duas cidades — e a dedução automática de cida
 - Valores faturados continuam consolidados uma única vez por NUMERO_OS.
 - Precedência: Negociação, Cancelada, Aguardando comparecimento e Outro.
 - Prazo: até 10 dias ou acima de 10 dias.
+- **Termos que não faturam** (pedido do usuário, 21/10/2026): as O.S. que a comissão já
+  respondeu que não faturam (`lib/non-billing-terms.ts`, 8 O.S. do Excel "Termos que não
+  faturam") entram como termo **isento**, com o motivo "Não fatura (análise da comissão)":
+  saem da fila faturável (Liberados, Futuros, Reincidentes, previsão e os Excel dessas listas) e
+  aparecem em Isentos e em Motivos de Isenção. Os termos aplicados não mudam.
 - **Faturáveis** (card de Situação e prazos): termos ainda não faturados, com
   status Aguardando comparecimento ou Sem Status, e sem motivo de isenção —
   é a mesma regra do rótulo "Faturável" exibido na fila de ação, mas contando
@@ -842,6 +847,9 @@ texto do WhatsApp mudou.**
   total do `Metas.xlsx` contra a soma do realizado das frentes; com uma frente
   filtrada não há linha de Total). O gráfico único vem logo abaixo e os
   gráficos por frente ficaram **recolhidos** em "Evolução mês a mês por frente".
+  Em 21/10/2026 a tabela ganhou a linha **Vendas · Outros canais (fora do total)** logo depois do
+  Total de vendas (que segue Comercial + Faturável), e os três cards de produção da Resumo
+  perderam a legenda abaixo do número.
 - **Gráficos mensais**: linhas retas (`type="linear"`; a curva suave sugeria
   valores entre os meses que não existem) e o **mês corrente marcado como
   "(parcial)"**, com uma linha tracejada, para o último ponto não parecer queda

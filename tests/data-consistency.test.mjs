@@ -89,7 +89,7 @@ test("keeps term billing and term status in separate folder sources", async () =
   assert.match(dashboard, /appendRows\(parsed\.termStatus, rows\)/);
   assert.match(
     dashboard,
-    /buildTermCases\(\s*scopedActivities,\s*store\.termStatus,\s*store\.termBilling,\s*store\.termReference,\s*\)/,
+    /buildTermCases\(\s*scopedActivities,\s*store\.termStatus,\s*store\.termBilling,\s*store\.termReference,\s*NON_BILLING_TERM_OS,\s*\)/,
   );
   assert.match(dashboard, /const negotiations = billingItems/);
   assert.match(dashboard, /const notifications = statusItems/);

@@ -299,6 +299,32 @@ real" da caixa de troca vão ao servidor, veja "Trocar a matrícula provisória 
   frente", os três rankings de cidade e a tabela "Desempenho e efetividade por equipe" / "Ranking de vendas por equipe" (repetem
   números), e mostrar "Revisão dos casos VCG" como tabela; ideias ainda em aberto: ritmo por dia útil, faixa "Atenção hoje" e variação
   contra o mês anterior.
+- **Ajustes de 21/10/2026 depois das melhorias de leitura (feitas por outra conta)** (pedido do usuário, com o print da tabela de
+  metas e dos cards da Resumo: "Fizemos mudanças no painel usando outra conta. Preciso que ajuste alguns pontos."):
+  1. **Venda Outros Canais na tabela de metas** ("Faltou vendas de outros canais"): a tabela "Metas e realizado por frente" ganhou a
+     linha **"Vendas · Outros canais (fora do total)"** (O.S. do Atendimento do mês × a meta "Outros canais" do `Metas.xlsx`, 5 × 15 em
+     out/26), **logo depois do "Vendas · Total"**. **Ela fica FORA do Total de vendas**, como no card e no selo da aba Vendas: o Total
+     segue **Comercial + Faturável (VCG)** (197 × 280); **não some Outros canais nele sem o usuário pedir** (só os PDFs somam, 15/10/2026).
+     A frente é a definição `salesOther` de `evolutionDefinitions` (`outsideTotal: true`; `goalTableRows` não a soma e a põe depois do
+     Total; `attendanceClosingMonth` dá o mês de encerramento, o mesmo do card). Os gráficos mensais de `Evolução mês a mês por frente`
+     ganharam o dela. Sem meta de Outros canais no `Metas.xlsx`, a linha mostra "Sem meta".
+  2. **Sem legendas nos três cards da Resumo** ("Pode tirar essas legendas"): **Total de vendas, Implantações e Termos aplicados** não têm
+     mais a linha abaixo do número ("out/26 · 142 Comercial + 55 Faturável · Outros 5 fora do total", "107 serviços · 155 VCG", "166
+     Comercial · 27 VCG"). **Não recoloque.** Os dois cards de faturamento embaixo seguem como estavam.
+  3. **Termos que não faturam** ("Temos que tirar eles da lista de termos faturáveis para que não fiquemos enviando eles para a comissão
+     e eles sempre dando a mesma resposta"): o usuário mandou o Excel `Termos que não faturam.xlsx` (as colunas do Excel dos
+     faturáveis mais "Status - Comissão", "Comparativo" e "Status - Hoje"), com **8 O.S.**: 776573, 2620777, 359754, 359755, 2414189,
+     2633173, 2742535 e 2660361 (7 com "SEM NILA" no Comparativo e a 776573 com "LOTE - ATIVA" e "PROCEDENTE"; todas estavam em
+     Liberados: 1 "Aguardando vencido" e 7 "Sem Status"). **A lista fica no código** (`lib/non-billing-terms.ts`, `NON_BILLING_TERMS`,
+     chave = número da O.S.): `buildTermCases` marca o termo como **ISENTO** com o motivo **"Não fatura (análise da comissão)"**
+     (`COMMISSION_NON_BILLING_REASON`), **por último na precedência** (Nome Genérico, Categoria Social e Situação da ligação continuam
+     vindo antes, então nenhum termo que já era isento troca de motivo; um termo já FATURADO segue Faturado). Efeito, pelo mecanismo
+     que já existia (`nonBillable`): **sai da fila faturável** (Total faturáveis, Liberados para faturar, Futuros, Reincidentes, Previsão e
+     os Excel dessas listas, a fila de ação e a tabela "Faturáveis por mês de aplicação"), cai nos **Isentos** (cards, árvore dos
+     termos, matriz do ciclo) e aparece como barra no gráfico **Motivos de Isenção**. **Os termos aplicados não mudam** (o termo foi
+     aplicado, só não é cobrável) e o Excel traz "Isento: Sim" e o motivo. **Para incluir outro termo, o usuário manda o arquivo e a O.S.
+     entra na lista** (não há leitura de pasta para isso; se ele quiser uma planilha na pasta do OneDrive, é outro pedido). O primeiro
+     carregamento depois da atualização já traz o efeito; **sem novo `PARSER_VERSION`** (nada na leitura das planilhas mudou).
 - **Copiar/Baixar Resumo** (texto do WhatsApp), em `lib/summary-text.ts`. Lê os mesmos
   dados do PDF (`summaryReportData()`), com os mesmos blocos de Vendas, Implantações e Termos, **mais o Cadastro e Venda VCG, que só o texto
   mantém** (saiu dos PDFs em 15/10/2026, junto com as matrizes por dia), e usa os mesmos
@@ -460,7 +486,8 @@ real" da caixa de troca vão ao servidor, veja "Trocar a matrícula provisória 
   aplicados, Serviços, VCG) **não têm a legenda abaixo do número** (`note` do `KpiCard`
   é opcional), e o gráfico "Vendas por origem" saiu. **Não recoloque** sem o usuário
   pedir; as legendas dos outros cards (Social, Backlog…) ficam como estavam. (Em 14/10/2026 os
-  cards de Vendas e de Termos viraram árvores, veja acima.)
+  cards de Vendas e de Termos viraram árvores, veja acima; em 21/10/2026 saíram também as legendas dos três cards de produção da
+  Resumo, veja "Ajustes de 21/10/2026".)
 - **Termos: a tabela "mês de aplicação × faturamento" na tela é só a do ciclo 21 a 20**
   (aba Termos, `TermBillingMatrixPanel`). **Nome na tela (pedido do usuário, 14/10/2026: "Troque o
   Ciclo de faturamento por Mês de Faturamento")**: o painel se chama **"Mês de aplicação × mês de

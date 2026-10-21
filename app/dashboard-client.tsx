@@ -153,6 +153,7 @@ import {
   type WithoutRegistrationSplit,
 } from "@/lib/base-implantation-bridge";
 import { groupTermsByServiceFront, termFrontForTeam } from "@/lib/service-fronts";
+import { NON_BILLING_TERM_OS } from "@/lib/non-billing-terms";
 import {
   buildSummaryReportHtml,
   buildSummaryReportTreesHtml,
@@ -295,6 +296,7 @@ type GoalEntry = {
 type EvolutionActualKey =
   | "salesCommercial"
   | "salesVcg"
+  | "salesOther"
   | "salesTotal"
   | "implantationServices"
   | "implantationVcg"
@@ -307,6 +309,8 @@ type EvolutionDefinition = {
   indicator: GoalIndicator;
   front: GoalFront;
   actual: EvolutionActualKey;
+  // A frente que fica fora do Total do indicador (Venda Outros Canais).
+  outsideTotal?: boolean;
 };
 type TermRecord = {
   os: string;
@@ -1201,6 +1205,8 @@ type GoalTableCard = {
   actual: number;
   goal: number | null;
   percentage: number | null;
+  // Fica fora do Total do indicador (Venda Outros Canais): a linha vem depois do Total e não entra na soma.
+  outsideTotal?: boolean;
 };
 function goalTableRows(
   cards: GoalTableCard[],
@@ -1210,16 +1216,17 @@ function goalTableRows(
   const rows: Array<GoalTableCard & { isTotal: boolean }> = [];
   for (const indicator of [...new Set(cards.map((card) => card.indicator))]) {
     const group = cards.filter((card) => card.indicator === indicator);
-    group
+    const inTotal = group.filter((card) => !card.outsideTotal);
+    inTotal
       .filter((card) => card.front !== "Total")
       .forEach((card) => rows.push({ ...card, isTotal: false }));
     const own = group.find((card) => card.front === "Total");
     if (own) rows.push({ ...own, isTotal: true });
-    else if (withTotals && group.length > 1) {
-      const actual = group.reduce((sum, card) => sum + card.actual, 0);
+    else if (withTotals && inTotal.length > 1) {
+      const actual = inTotal.reduce((sum, card) => sum + card.actual, 0);
       const goal = totals[indicator] ?? null;
       rows.push({
-        label: `${group[0].label.split(" · ")[0]} · Total`,
+        label: `${inTotal[0].label.split(" · ")[0]} · Total`,
         indicator,
         front: "Total",
         actual,
@@ -1228,8 +1235,27 @@ function goalTableRows(
         isTotal: true,
       });
     }
+    // Venda Outros Canais (pedido do usuário, 21/10/2026: "Faltou vendas de outros canais"): a linha
+    // da frente que fica fora do Total vem logo depois dele.
+    group
+      .filter((card) => card.outsideTotal)
+      .forEach((card) => rows.push({ ...card, isTotal: false }));
   }
   return rows;
+}
+// O mês (AAAA-MM) em que a O.S. do Atendimento foi encerrada: o mês da Venda Outros Canais.
+function attendanceClosingMonth(row: Row) {
+  return monthKey(
+    parseDate(
+      val(
+        row,
+        "DATA DE ENCERRAMENTO",
+        "Data Encerramento",
+        "Data Encerramento Data",
+        "DT_ENCERRAMENTO",
+      ),
+    ),
+  );
 }
 function currentMonthKey() {
   return monthKey(new Date());
@@ -3097,6 +3123,8 @@ function compareTermStatusRecency(a: Row, b: Row) {
 function latestTermStatusRow(rows: Row[]) {
   return rows.length ? rows.slice().sort(compareTermStatusRecency)[0] : null;
 }
+// O motivo de isenção do termo que a comissão já respondeu que não fatura.
+const COMMISSION_NON_BILLING_REASON = "Não fatura (análise da comissão)";
 function buildTermCases(
   activities: Row[],
   statusRows: Row[],
@@ -3105,6 +3133,8 @@ function buildTermCases(
   // De set/26 em diante, a fonte exclusiva volta a ser os exports correntes
   // de Atividades. Status e faturamento continuam sendo cruzados por O.S.
   referenceRows: Row[] = [],
+  // As O.S. que a comissão já respondeu que não faturam (lib/non-billing-terms.ts): viram termo isento.
+  nonBillingOs: ReadonlySet<string> = new Set(),
 ): TermCase[] {
   const appliedCases: Array<{
     key: string;
@@ -3281,13 +3311,17 @@ function buildTermCases(
     const genericRequester = isGenericTermRequester(requester);
     const socialCategory = norm(category).includes("SOCIAL");
     const invalidConnection = isNonBillableConnection(connectionStatus);
+    // Os três motivos de sempre vêm primeiro (nenhum termo que já era isento muda de motivo); a O.S. que a
+    // comissão respondeu que não fatura é o último (pedido do usuário, 21/10/2026).
     const nonBillableReason = genericRequester
       ? "Nome Genérico"
       : socialCategory
         ? "Categoria Social"
         : invalidConnection
           ? "Situação da ligação"
-          : "";
+          : nonBillingOs.has(os)
+            ? COMMISSION_NON_BILLING_REASON
+            : "";
     const negotiatedValues = billingItems
       .map((row) => numeric(val(row, "Total", "VAL_TOTAL", "VALOR_TOTAL")));
     return {
@@ -6638,6 +6672,7 @@ export default function DashboardClient() {
       store.termStatus,
       store.termBilling,
       store.termReference,
+      NON_BILLING_TERM_OS,
     );
     const termBillingCandidates = store.termBilling.filter(
       (row) => termBillingDate(row) && isInteriorCity(termBillingCity(row)),
@@ -7387,17 +7422,7 @@ export default function DashboardClient() {
     // parecer um erro de cadastro.
     const consultaClienteCityCount = consultaClienteCities.size;
     const otherRows = otherChannelRows.filter((row) => {
-      const key = monthKey(
-        parseDate(
-          val(
-            row,
-            "DATA DE ENCERRAMENTO",
-            "Data Encerramento",
-            "Data Encerramento Data",
-            "DT_ENCERRAMENTO",
-          ),
-        ),
-      );
+      const key = attendanceClosingMonth(row);
       const location = norm(val(row, "LOCALIDADE"));
       return (
         (month === "all" || key === month) &&
@@ -9158,6 +9183,7 @@ export default function DashboardClient() {
       "Nome Genérico",
       "Categoria Social",
       "Situação da ligação",
+      COMMISSION_NON_BILLING_REASON,
     ].map((name) => ({
       name,
       value: termDashboardNonBillable.filter(
@@ -9455,6 +9481,11 @@ export default function DashboardClient() {
       );
       const salesCommercial = periodActivities.filter(isCommercialSale).length;
       const salesVcg = vcgSaleKeys.size;
+      // Venda Outros Canais do mês (as O.S. do Atendimento, sem repetidas, pelo mês de encerramento);
+      // fica fora de salesTotal, como o card Total de vendas.
+      const salesOther = otherChannelRows.filter(
+        (row) => attendanceClosingMonth(row) === key,
+      ).length;
       const implantationServices = implantationMeasure(
         periodActivities.filter(
           (row) =>
@@ -9475,6 +9506,7 @@ export default function DashboardClient() {
         month: key,
         salesCommercial,
         salesVcg,
+        salesOther,
         salesTotal: salesCommercial + salesVcg,
         implantationServices,
         implantationVcg,
@@ -9496,6 +9528,13 @@ export default function DashboardClient() {
         indicator: "venda",
         front: "VCG",
         actual: "salesVcg",
+      },
+      {
+        label: "Vendas · Outros canais (fora do total)",
+        indicator: "venda",
+        front: "Outros canais",
+        actual: "salesOther",
+        outsideTotal: true,
       },
       {
         label: "Implantações · Serviços",
@@ -10173,6 +10212,7 @@ export default function DashboardClient() {
           goal,
           percentage: goal ? actual / goal : null,
           values,
+          outsideTotal: definition.outsideTotal ?? false,
         };
       });
     // Cidade e dia recortam pela ATIVIDADE, como no resto do painel. O mês não
@@ -12919,20 +12959,17 @@ export default function DashboardClient() {
                   <KpiCard
                     label="Total de vendas"
                     value={brNumber(model.salesTotal)}
-                    note={`${periodLabel} · ${brNumber(model.commercial)} Comercial + ${brNumber(model.vcgSales)} Faturável · Outros ${brNumber(model.otherSales)} fora do total`}
                     icon={TrendingUp}
                   />
                   <KpiCard
                     label="Implantações"
                     value={brNumber(model.implantationTotal)}
-                    note={`${brNumber(model.implServices)} serviços · ${brNumber(model.implVcg)} VCG`}
                     icon={Building2}
                     tone="green"
                   />
                   <KpiCard
                     label="Termos aplicados"
                     value={brNumber(model.termsProduced)}
-                    note={`${brNumber(model.termServices)} Comercial · ${brNumber(model.termVcg)} VCG${model.adjustedAppliedEnabled ? " · histórico ajustado" : ""}`}
                     icon={ClipboardCheck}
                   />
                 </div>
@@ -15472,7 +15509,7 @@ export default function DashboardClient() {
               <div className="grid gap-5">
                 <Panel
                   title="Motivos de Isenção"
-                  subtitle="Uma O.S. por motivo principal; Nome Genérico, Social e situação da ligação não se duplicam"
+                  subtitle="Uma O.S. por motivo principal; Nome Genérico, Social, situação da ligação e os termos que a comissão já respondeu que não faturam não se duplicam"
                 >
                   <div className="h-[210px] sm:h-[230px]">
                     <ResponsiveContainer width="100%" height="100%">
@@ -15511,7 +15548,9 @@ export default function DashboardClient() {
                   </div>
                   <p className="text-xs leading-relaxed text-slate-500">
                     Inclui Nome Genérico, categoria com variação de
-                    Social e ligação Desativada, Inativa ou Provisória.
+                    Social, ligação Desativada, Inativa ou Provisória e os
+                    termos que a comissão já respondeu que não faturam
+                    (lista fixa do painel).
                   </p>
                 </Panel>
                 <Panel

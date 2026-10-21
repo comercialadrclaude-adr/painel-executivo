@@ -28,11 +28,14 @@ const billingKind = (() => {
   return own.exports;
 })();
 
-export function loadDashboardHelpers(names) {
+// `extraContext`: o que as funções puras importam de lib/ além da classificação de R$ 600 (por exemplo
+// termFrontForTeam, de lib/service-fronts.ts, que buildTermCases usa).
+export function loadDashboardHelpers(names, extraContext = {}) {
   const context = vm.createContext({
     console, Map, Set, Date, Number, String, Math, JSON, RegExp, Intl, Array, Object, Boolean,
     parseInt, parseFloat, isNaN, Symbol, Promise,
     ...billingKind,
+    ...extraContext,
   });
   vm.runInContext(
     ts.transpileModule(`${region}\nglobalThis.__helpers = { ${names.join(", ")} };`, {
