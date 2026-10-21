@@ -348,8 +348,8 @@ real" da caixa de troca vão ao servidor, veja "Trocar a matrícula provisória 
   soma a meta de Outros canais, e `withOther = false` dá só Comercial + VCG (a linha "Total" do `Metas.xlsx`, quando existe, manda nos dois casos). **O que
   NÃO mudou**: os **dois PDFs** (`lib/summary-report.ts` não foi tocado; a conta do painel entrega a eles só o que as equipes de campo venderam,
   `model.commercial + model.vcgSales`, e a meta `model.salesFieldGoal`, e o PDF soma Outros canais por conta própria na linha do quadro Resultado quando há a meta;
-  a raiz da árvore do PDF 2 segue "TOTAL DE VENDAS 114" acima do quadro, que diz Total 116: ela foi mantida igual ao que o usuário já viu; se ele quiser a raiz
-  em 116, é um ajuste só em `salesTreeForReport`), a **matriz "por dia"** (Outros canais não tem produção por dia; a meta do mês dela segue
+  a raiz da árvore do PDF 2 segue "TOTAL DE VENDAS 114" acima do quadro, que diz Total 116: ela foi mantida igual ao que o usuário já viu, e ele, ao ser
+  avisado, respondeu **"Não precisa colocar no pdf"** (21/10/2026), então **a raiz fica em 114 e os PDFs não mudam**; só se ele pedir a raiz em 116 é um ajuste em `salesTreeForReport`), a **matriz "por dia"** (Outros canais não tem produção por dia; a meta do mês dela segue
   Comercial + VCG) e os rankings por cidade e por equipe ("Outros Canais não entram"). **Diferença com o PDF que sobra**: sem a linha "Outros canais" no `Metas.xlsx`
   o PDF soma só as equipes de campo (e diz "fora do total"), enquanto o painel soma sempre a venda de Outros canais; num mês assim a meta total do painel
   fica sem a parcela dele. A marca `outsideTotal` e a frente "fora do total" saíram do painel (`goalTableRows`, `EvolutionDefinition`, `GoalTableCard`).
