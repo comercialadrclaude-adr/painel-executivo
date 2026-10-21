@@ -852,7 +852,13 @@ texto do WhatsApp mudou.**
   gráficos por frente ficaram **recolhidos** em "Evolução mês a mês por frente".
   Em 21/10/2026 a tabela ganhou a linha **Vendas · Outros canais (fora do total)** logo depois do
   Total de vendas (que segue Comercial + Faturável), e os três cards de produção da Resumo
-  perderam a legenda abaixo do número.
+  perderam a legenda abaixo do número. Ainda em 21/10/2026 ("Faça uma separação pois está tudo
+  muito igual ao outro") a tabela ganhou uma **faixa de título por indicador** (Vendas em azul,
+  Implantações em verde, Termos em violeta, `data-goal-group`), uma barra lateral na mesma cor em
+  cada linha, e as linhas deixaram de repetir o nome do indicador ("Comercial", não "Vendas ·
+  Comercial"); a linha **Outros canais (fora do total)** fica com a barra lateral cinza e letra em
+  itálico, para não parecer uma frente do Total. Só o desenho mudou: números, ordem das linhas e
+  `goalTableRows` são os de antes.
 - **Gráficos mensais**: linhas retas (`type="linear"`; a curva suave sugeria
   valores entre os meses que não existem) e o **mês corrente marcado como
   "(parcial)"**, com uma linha tracejada, para o último ponto não parecer queda

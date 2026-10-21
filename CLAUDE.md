@@ -325,6 +325,14 @@ real" da caixa de troca vão ao servidor, veja "Trocar a matrícula provisória 
      aplicado, só não é cobrável) e o Excel traz "Isento: Sim" e o motivo. **Para incluir outro termo, o usuário manda o arquivo e a O.S.
      entra na lista** (não há leitura de pasta para isso; se ele quiser uma planilha na pasta do OneDrive, é outro pedido). O primeiro
      carregamento depois da atualização já traz o efeito; **sem novo `PARSER_VERSION`** (nada na leitura das planilhas mudou).
+- **Tabela de metas separada por indicador (21/10/2026)** (pedido do usuário, com o print da tabela "Metas e realizado por frente": "Faça uma
+  separação pois está tudo muito igual ao outro"): a tabela da Resumo (`data-goal-table`) ganhou uma **faixa de título por indicador**
+  (`data-goal-group`: **Vendas** azul, **Implantações** verde, **Termos** violeta; `GOAL_GROUP_STYLES`, `goalGroupStyle`) com um respiro branco
+  entre os blocos, uma **barra lateral colorida** em cada linha do bloco, e as linhas **não repetem mais o nome do indicador** ("Comercial",
+  "Total", em vez de "Vendas · Comercial"; `goalRowLabel`, só na tela). A linha **Outros canais (fora do total)** tem a barra lateral cinza e letra em
+  itálico para não parecer uma frente do Total. **Só o desenho mudou**: números, ordem das linhas, `goalTableRows` e os rótulos que ela devolve
+  (usados nos testes e nos gráficos) são os de antes; PDFs, texto do WhatsApp e Excel não foram tocados. Não volte a uma tabela corrida sem
+  separação sem o usuário pedir.
 - **Copiar/Baixar Resumo** (texto do WhatsApp), em `lib/summary-text.ts`. Lê os mesmos
   dados do PDF (`summaryReportData()`), com os mesmos blocos de Vendas, Implantações e Termos, **mais o Cadastro e Venda VCG, que só o texto
   mantém** (saiu dos PDFs em 15/10/2026, junto com as matrizes por dia), e usa os mesmos

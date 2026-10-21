@@ -192,7 +192,8 @@ test("the visible change raised the APP_BUILD and the docs record the new nomenc
   const page = await readFile(new URL("../app/page.tsx", import.meta.url), "utf8");
   const claude = await readFile(new URL("../CLAUDE.md", import.meta.url), "utf8");
   const readme = await readFile(new URL("../README.md", import.meta.url), "utf8");
-  assert.match(page, /const APP_BUILD = "2026-10-21-rc-das-equipes-em-fiscalizacao";/);
+  // O APP_BUILD sobe a cada mudança visível; quem fixa o valor atual é o teste da mudança mais recente.
+  assert.match(page, /const APP_BUILD = "\d{4}-\d{2}-\d{2}-[a-z0-9-]+";/);
   assert.match(claude, /Nomenclaturas novas \(21\/10\/2026\)/);
   assert.match(claude, /RIOCERIN → RIOCRSIN/);
   assert.match(claude, /RIORCDIN e RIORCSIN passam a ser Fiscalização/);

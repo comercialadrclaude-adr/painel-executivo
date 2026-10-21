@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import {
   Activity,
   AlertTriangle,
@@ -1242,6 +1242,32 @@ function goalTableRows(
       .forEach((card) => rows.push({ ...card, isTotal: false }));
   }
   return rows;
+}
+// Cada indicador da tabela de metas tem uma faixa de título e uma barra lateral na própria cor, para Vendas,
+// Implantações e Termos não se confundirem (pedido do usuário, 21/10/2026, com o print da tabela: "Faça uma
+// separação pois está tudo muito igual ao outro"). As cores são as das abas: azul, verde e violeta.
+const GOAL_GROUP_STYLES: Record<string, { title: string; band: string; accent: string }> = {
+  venda: { title: "Vendas", band: "bg-sky-50 text-sky-800", accent: "border-l-sky-500" },
+  implantacao: {
+    title: "Implantações",
+    band: "bg-emerald-50 text-emerald-800",
+    accent: "border-l-emerald-500",
+  },
+  termos: { title: "Termos", band: "bg-violet-50 text-violet-800", accent: "border-l-violet-500" },
+};
+function goalGroupStyle(indicator: string) {
+  return (
+    GOAL_GROUP_STYLES[indicator] ?? {
+      title: indicator,
+      band: "bg-slate-100 text-slate-700",
+      accent: "border-l-slate-400",
+    }
+  );
+}
+// Com a faixa do indicador em cima, a linha não repete o nome dele: "Vendas · Comercial" vira "Comercial".
+function goalRowLabel(label: string) {
+  const parts = label.split(" · ");
+  return parts.length > 1 ? parts.slice(1).join(" · ") : label;
 }
 // O mês (AAAA-MM) em que a O.S. do Atendimento foi encerrada: o mês da Venda Outros Canais.
 function attendanceClosingMonth(row: Row) {
@@ -13035,46 +13061,68 @@ export default function DashboardClient() {
                           ).map((card, index, cards) => {
                             const isTotal = card.isTotal;
                             const newGroup =
-                              index > 0 && cards[index - 1].indicator !== card.indicator;
+                              index === 0 || cards[index - 1].indicator !== card.indicator;
+                            const group = goalGroupStyle(card.indicator);
                             const reached = card.goal !== null && card.actual >= card.goal;
                             const pct = card.percentage;
                             return (
-                              <tr
-                                key={`${card.indicator}-${card.front}`}
-                                className={`border-b border-slate-100 last:border-0 ${
-                                  newGroup ? "border-t-2 border-t-slate-200" : ""
-                                } ${isTotal ? "bg-slate-50/70 font-bold" : ""}`}
-                              >
-                                <td className="px-4 py-2 text-[#0B3B66]">{card.label}</td>
-                                <td className="px-3 py-2 text-right tabular-nums">{brNumber(card.actual)}</td>
-                                <td className="px-3 py-2 text-right tabular-nums">
-                                  {card.goal === null ? "Sem meta" : brNumber(card.goal)}
-                                </td>
-                                <td className="px-3 py-2 text-right tabular-nums">
-                                  {card.goal === null
-                                    ? "—"
-                                    : reached
-                                      ? "Meta atingida"
-                                      : brNumber(card.goal - card.actual)}
-                                </td>
-                                <td className="px-4 py-2">
-                                  {pct === null ? (
-                                    <span className="text-slate-400">—</span>
-                                  ) : (
-                                    <div className="flex items-center gap-2">
-                                      <div className="h-2 flex-1 overflow-hidden rounded-full bg-slate-200">
-                                        <div
-                                          className={`h-full rounded-full ${pct >= 1 ? "bg-emerald-600" : "bg-teal-600"}`}
-                                          style={{ width: `${Math.min(pct * 100, 100)}%` }}
-                                        />
+                              <Fragment key={`${card.indicator}-${card.front}`}>
+                                {newGroup ? (
+                                  <tr
+                                    data-goal-group={card.indicator}
+                                    className={`${index > 0 ? "border-t-8 border-t-white" : ""} ${group.band}`}
+                                  >
+                                    <th
+                                      colSpan={5}
+                                      className="px-4 py-1.5 text-left text-[11px] font-bold uppercase tracking-[0.08em]"
+                                    >
+                                      {group.title}
+                                    </th>
+                                  </tr>
+                                ) : null}
+                                <tr
+                                  data-goal-row={card.indicator}
+                                  className={`border-b border-slate-100 border-l-4 last:border-b-0 ${
+                                    card.outsideTotal ? "border-l-slate-300" : group.accent
+                                  } ${isTotal ? "bg-slate-50/70 font-bold" : ""}`}
+                                >
+                                  <td
+                                    className={`px-4 py-2 ${
+                                      card.outsideTotal ? "italic text-slate-600" : "text-[#0B3B66]"
+                                    }`}
+                                  >
+                                    {goalRowLabel(card.label)}
+                                  </td>
+                                  <td className="px-3 py-2 text-right tabular-nums">{brNumber(card.actual)}</td>
+                                  <td className="px-3 py-2 text-right tabular-nums">
+                                    {card.goal === null ? "Sem meta" : brNumber(card.goal)}
+                                  </td>
+                                  <td className="px-3 py-2 text-right tabular-nums">
+                                    {card.goal === null
+                                      ? "—"
+                                      : reached
+                                        ? "Meta atingida"
+                                        : brNumber(card.goal - card.actual)}
+                                  </td>
+                                  <td className="px-4 py-2">
+                                    {pct === null ? (
+                                      <span className="text-slate-400">—</span>
+                                    ) : (
+                                      <div className="flex items-center gap-2">
+                                        <div className="h-2 flex-1 overflow-hidden rounded-full bg-slate-200">
+                                          <div
+                                            className={`h-full rounded-full ${pct >= 1 ? "bg-emerald-600" : "bg-teal-600"}`}
+                                            style={{ width: `${Math.min(pct * 100, 100)}%` }}
+                                          />
+                                        </div>
+                                        <span className="w-14 text-right text-xs tabular-nums text-slate-600">
+                                          {brGoalPercent(pct)}
+                                        </span>
                                       </div>
-                                      <span className="w-14 text-right text-xs tabular-nums text-slate-600">
-                                        {brGoalPercent(pct)}
-                                      </span>
-                                    </div>
-                                  )}
-                                </td>
-                              </tr>
+                                    )}
+                                  </td>
+                                </tr>
+                              </Fragment>
                             );
                           })}
                         </tbody>
