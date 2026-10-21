@@ -65,7 +65,8 @@ test("shows Forms improvements as the requested horizontal ranking", async () =>
   // origem. A origem responde "de onde veio", e quem lê o ranking quer saber
   // "quanto disso vai faturar" — a repartição por fonte continua no Excel.
   assert.match(panel, /faturadas · .*social · .*backlog/);
-  assert.match(panel, /model\.formServicesVisible\.map/);
+  // Na tela, o texto livre raro do Forms se junta em "Outros" (groupFreeTextFormServices); o Excel segue com cada um.
+  assert.match(panel, /groupFreeTextFormServices\(model\.formServicesVisible\)\.map/);
   assert.match(
     dashboard,
     /formServicesVisible: formServices[\s\S]*\.filter\(\(item\) => item\.name !== "Ajuste de Endereço"/,

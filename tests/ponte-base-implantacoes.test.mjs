@@ -265,8 +265,8 @@ test("both Base Faturável views open the Faturadas by where the implantation is
   assert.ok(vendas.length > 0, "árvore da aba Vendas não encontrada");
   assert.match(vendas, /<BilledSplitNote\s+split=\{model\.vcgSalesBilledSplit\}/);
   const vcg = dashboard.slice(
-    dashboard.indexOf('label="Base Faturável"\n                  value={brNumber(model.vcgFaturable)}'),
-    dashboard.indexOf('label="Efetividade"'),
+    dashboard.search(/label="Base Faturável"\s+value=\{brNumber\(model\.vcgFaturable\)\}/),
+    dashboard.indexOf('title="Trocar a matrícula provisória pela real"'),
   );
   assert.ok(vcg.length > 0, "card da aba Cadastro VCG não encontrado");
   assert.match(vcg, /<BilledSplitNote\s+split=\{model\.vcgFaturableBilledSplit\}/);

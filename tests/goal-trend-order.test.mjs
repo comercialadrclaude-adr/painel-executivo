@@ -22,16 +22,19 @@ test("shows the combined sales/implantation chart above the goal cards grid", as
   const panel = dashboard.slice(panelStart, panelEnd);
 
   const chartIndex = panel.indexOf("data={model.salesImplantationTrend}");
-  const cardsGridIndex = panel.indexOf(
-    '{model.goalCards.length ? (\n                    <div className="grid gap-4 xl:grid-cols-2">',
-  );
+  // Desde 21/10/2026 os cards por frente ficam recolhidos em "Evolução mês a mês por frente" (<details>), depois
+  // da tabela de metas e do gráfico único.
+  const cardsGridIndex = panel.indexOf("data-goal-evolution");
+  const tableIndex = panel.indexOf("data-goal-table");
 
   assert.ok(chartIndex > 0);
   assert.ok(cardsGridIndex > 0);
+  assert.ok(tableIndex > 0);
   assert.ok(
     chartIndex < cardsGridIndex,
     "combined chart must render before the goal cards grid",
   );
-  assert.match(panel, /logo acima dos cards/);
+  assert.ok(tableIndex < chartIndex, "a tabela de metas vem antes do gráfico único");
+  assert.match(panel, /logo acima desta lista/);
   assert.doesNotMatch(panel, /logo abaixo dos cards/);
 });

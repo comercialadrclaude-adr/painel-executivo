@@ -140,6 +140,15 @@ Dashboard Executivo Interior/
 As outras pastas podem ter qualquer nome: o que vale é a combinação de
 colunas do arquivo.
 
+### Como o painel mostra as metas na tela inicial?
+
+Na aba **Resumo executivo** as metas aparecem primeiro numa **tabela de metas**:
+uma linha por frente (Realizado, Meta, A realizar e % da meta) e, ao fim de
+cada indicador, a linha do **Total**. A meta continua vindo só do `Metas.xlsx`.
+Logo abaixo ficam o gráfico geral e, recolhida (é só clicar), a evolução mês a
+mês de cada frente. Os gráficos mensais usam linhas retas e o mês que ainda não
+terminou aparece como "(parcial)". Os PDFs não mudaram.
+
 ### Um número parece errado. Como eu descubro o porquê?
 
 Abra a aba **Auditoria** (o link fica no cabeçalho do painel). Ela mostra,
@@ -168,7 +177,7 @@ O código está no GitHub. Toda mudança passa por um **Pull Request**, e todo
 Pull Request roda uma bateria automática de verificações: o código precisa
 compilar e os testes precisam passar.
 
-Hoje são **608 testes**. Eles não testam a aparência — testam as contas.
+Hoje são **621 testes**. Eles não testam a aparência — testam as contas.
 Cada regra de negócio que já causou confusão virou um teste, justamente para
 não voltar a causar.
 
@@ -196,4 +205,4 @@ levados a sério aqui.
    provisória → matrícula real" da caixa de troca vai ao servidor).
 4. Funciona no **Chrome e no Edge**, porque só eles têm o recurso necessário.
 5. Está hospedada na **Cloudflare** e o código vive no **GitHub**, com
-   608 testes automáticos protegendo as contas.
+   621 testes automáticos protegendo as contas.

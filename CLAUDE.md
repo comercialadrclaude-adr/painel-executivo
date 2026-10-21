@@ -283,6 +283,22 @@ real" da caixa de troca vão ao servidor, veja "Trocar a matrícula provisória 
   vendas VCG (as 926 do Comercial não entram); **só troca provisória por real** (não serve para corrigir matrícula
   digitada errada). **Não mude `isProvisionalConnectionNumber`/a lista sem lembrar que o painel "Matrículas
   provisórias de venda" (idade das 926) lê as linhas JÁ trocadas**: a 926 trocada sai daquela contagem de propósito.
+- **Melhorias de leitura (21/10/2026)** (pedido do usuário, depois de eu varrer todas as abas e mostrar imagens do antes e do
+  depois: **"Pode fazer os seguros. Não mexa no pdf."**). **Só a tela mudou: PDFs, texto do WhatsApp, Excel e contas ficaram
+  como estavam** (`lib/summary-*.ts` e `lib/print-dashboard.ts` não foram tocados; um teste confere). (1) **Resumo
+  executivo**: a **tabela de metas** (`data-goal-table`, `goalTableRows`: Frente · Realizado · Meta · A realizar · % da meta, uma linha
+  por frente e o **Total** ao fim de cada indicador, que é a meta total do `Metas.xlsx` contra a soma do realizado das frentes; com uma
+  frente filtrada não há Total) vem antes do gráfico único (`salesImplantationTrend`), e os gráficos por frente ficaram dentro do
+  `<details data-goal-evolution>` **recolhido** ("Evolução mês a mês por frente"). (2) **Gráficos mensais com linha reta**
+  (`type="linear"`, nada de `monotone`) e **mês corrente marcado "(parcial)"** com `ReferenceLine` tracejada (`currentMonthKey`,
+  `trendMonthLabel`). (3) **"A realizar"** no lugar de "Faltam" nas frases de meta do painel (o PDF já dizia "A Realizar"). (4) **Cadastro -
+  VCG**: O.S. percorridas, Resultados do Forms e Efetividade empilhados à esquerda e a Base Faturável na coluna larga à direita
+  (`data-vcg-top`). (5) **Respostas do Forms**: só na tela, o texto livre **raro** (até 2 respostas e fora de `KNOWN_FORM_TYPES`)
+  vira "Outros (N respostas diferentes)" (`groupFreeTextFormServices`); o Excel segue com todas as respostas. (6) Plural
+  "implantações". **O que NÃO foi feito e depende de decisão do usuário** (não faça sem ele pedir): tirar "Percentual faturado por
+  frente", os três rankings de cidade e a tabela "Desempenho e efetividade por equipe" / "Ranking de vendas por equipe" (repetem
+  números), e mostrar "Revisão dos casos VCG" como tabela; ideias ainda em aberto: ritmo por dia útil, faixa "Atenção hoje" e variação
+  contra o mês anterior.
 - **Copiar/Baixar Resumo** (texto do WhatsApp), em `lib/summary-text.ts`. Lê os mesmos
   dados do PDF (`summaryReportData()`), com os mesmos blocos de Vendas, Implantações e Termos, **mais o Cadastro e Venda VCG, que só o texto
   mantém** (saiu dos PDFs em 15/10/2026, junto com as matrizes por dia), e usa os mesmos

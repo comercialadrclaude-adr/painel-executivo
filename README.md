@@ -830,6 +830,36 @@ faz o faturável passar a ter duas cidades — e a dedução automática de cida
 - Finalizadas e Encerradas com Ocorrência são concluídas.
 - Canceladas não entram como atraso.
 
+### Melhorias de leitura (21/10/2026)
+
+Pedido do usuário, depois de uma varredura em todas as abas ("Pode fazer os
+seguros. Não mexa no pdf."). **Só a tela mudou; nenhuma conta, Excel, PDF ou
+texto do WhatsApp mudou.**
+
+- **Resumo executivo**: no lugar dos cards de meta (um gráfico por frente), uma
+  **tabela de metas** com Frente, Realizado, Meta, A realizar e % da meta, uma
+  linha por frente e o Total ao fim de cada indicador (`goalTableRows`: meta
+  total do `Metas.xlsx` contra a soma do realizado das frentes; com uma frente
+  filtrada não há linha de Total). O gráfico único vem logo abaixo e os
+  gráficos por frente ficaram **recolhidos** em "Evolução mês a mês por frente".
+- **Gráficos mensais**: linhas retas (`type="linear"`; a curva suave sugeria
+  valores entre os meses que não existem) e o **mês corrente marcado como
+  "(parcial)"**, com uma linha tracejada, para o último ponto não parecer queda
+  (`trendMonthLabel`).
+- **"A realizar"** no lugar de "Faltam" nas mensagens de meta do painel, a mesma
+  palavra do PDF.
+- **Cadastro - VCG**: os cards pequenos (O.S. percorridas, Resultados do Forms e
+  Efetividade) ficam empilhados à esquerda e a Base Faturável ocupa a coluna
+  larga à direita, para o detalhe dela não ficar espremido.
+- **Respostas do Forms**: o texto livre raro (até 2 respostas e que o painel não
+  reconhece) aparece na tela como uma barra só, "Outros (N respostas
+  diferentes)". O Excel segue com cada resposta (`groupFreeTextFormServices`).
+- **Plural**: "implantações" (havia "implantaçãoões" em duas frases).
+
+Ficaram **para decisão do usuário** (não foram feitas): tirar "Percentual
+faturado por frente", os três rankings por cidade e a tabela/ranking de equipe
+que se repetem, e mostrar "Revisão dos casos VCG" como tabela.
+
 ## Estrutura da interface
 
 1. **Resumo executivo**: seis indicadores e quatro prioridades.

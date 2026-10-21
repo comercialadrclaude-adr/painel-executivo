@@ -44,6 +44,7 @@ import {
   LabelList,
   Legend,
   Line,
+  ReferenceLine,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -1189,6 +1190,52 @@ function monthLabel(key: string) {
   return month && year
     ? `${MONTH_NAMES[month - 1]}/${String(year).slice(-2)}`
     : key;
+}
+// O mês corrente ainda não terminou: o gráfico o marca como parcial para o último ponto não parecer uma queda.
+// As linhas da tabela de metas da Resumo: cada frente e, ao fim de cada indicador, o Total (a meta total do
+// Metas.xlsx contra a soma do realizado das frentes). Com uma frente filtrada não há Total.
+type GoalTableCard = {
+  label: string;
+  indicator: string;
+  front: string;
+  actual: number;
+  goal: number | null;
+  percentage: number | null;
+};
+function goalTableRows(
+  cards: GoalTableCard[],
+  totals: Record<string, number | null>,
+  withTotals: boolean,
+) {
+  const rows: Array<GoalTableCard & { isTotal: boolean }> = [];
+  for (const indicator of [...new Set(cards.map((card) => card.indicator))]) {
+    const group = cards.filter((card) => card.indicator === indicator);
+    group
+      .filter((card) => card.front !== "Total")
+      .forEach((card) => rows.push({ ...card, isTotal: false }));
+    const own = group.find((card) => card.front === "Total");
+    if (own) rows.push({ ...own, isTotal: true });
+    else if (withTotals && group.length > 1) {
+      const actual = group.reduce((sum, card) => sum + card.actual, 0);
+      const goal = totals[indicator] ?? null;
+      rows.push({
+        label: `${group[0].label.split(" · ")[0]} · Total`,
+        indicator,
+        front: "Total",
+        actual,
+        goal,
+        percentage: goal ? actual / goal : null,
+        isTotal: true,
+      });
+    }
+  }
+  return rows;
+}
+function currentMonthKey() {
+  return monthKey(new Date());
+}
+function trendMonthLabel(key: string) {
+  return key === currentMonthKey() ? `${monthLabel(key)} (parcial)` : monthLabel(key);
 }
 const GOAL_MONTH_ALIASES = [
   ["JAN", "JANEIRO"],
@@ -4032,6 +4079,39 @@ function formType(row: Row) {
       return word.charAt(0).toLocaleUpperCase("pt-BR") + word.slice(1);
     })
     .join(" ");
+}
+// As respostas do Forms que o painel reconhece têm nome próprio; o resto é texto livre digitado
+// ("Hd Implantado Não Seria O Que Está Na Os"), uma barra de 1 cada. Na tela elas se juntam em "Outros"
+// (o Excel segue com cada uma).
+const KNOWN_FORM_TYPES = new Set([
+  "Faturável",
+  "Ajuste de Endereço",
+  "Ajuste de Contato",
+  "Troca de Titularidade",
+  "Ajuste de Categoria",
+  "Alteração de Categoria",
+  "Negociação",
+  "Alteração de Economia",
+]);
+function groupFreeTextFormServices<
+  T extends { name: string; value: number; uniqueMatriculas: number | null },
+>(items: T[]): T[] {
+  // Só o texto livre RARO (até 2 respostas) vira "Outros": o que se repete mais ganha o próprio nome na lista,
+  // porque pode ser uma categoria nova que o painel ainda não reconhece.
+  const rare = items.filter(
+    (item) => !KNOWN_FORM_TYPES.has(item.name) && item.value <= 2,
+  );
+  if (!rare.length) return items;
+  const total = rare.reduce((sum, item) => sum + item.value, 0);
+  return [
+    ...items.filter((item) => !rare.includes(item)),
+    {
+      ...rare[0],
+      name: `Outros (${rare.length} ${rare.length === 1 ? "resposta diferente" : "respostas diferentes"})`,
+      value: total,
+      uniqueMatriculas: null,
+    },
+  ].sort((a, b) => b.value - a.value || a.name.localeCompare(b.name));
 }
 function formTeam(row: Row) {
   return norm(val(row, "Equipe", "Recurso"));
@@ -10418,7 +10498,7 @@ export default function DashboardClient() {
         {
           priority: model.realizedBacklog > 0 ? "Alta" : "Monitorar",
           title: "Converter backlog em faturamento",
-          finding: `${brNumber(model.realizedBacklog)} implantação${model.realizedBacklog === 1 ? "" : "ões"} finalizada${model.realizedBacklog === 1 ? "" : "s"}, com cliente válido e ainda sem faturamento.`,
+          finding: `${brNumber(model.realizedBacklog)} implantaç${model.realizedBacklog === 1 ? "ão" : "ões"} finalizada${model.realizedBacklog === 1 ? "" : "s"}, com cliente válido e ainda sem faturamento.`,
           action:
             "Criar uma rotina diária por matrícula, responsável e data de finalização até a confirmação do lançamento.",
           impact:
@@ -12884,7 +12964,7 @@ export default function DashboardClient() {
                       ? monthLabel(model.goalReferenceMonth)
                       : "período atual"
                   }`}
-                  subtitle="O gráfico no topo mostra o TOTAL de cada frente (soma de todas as suas subfrentes). Os cards abaixo detalham a meta de cada subfrente individualmente — some os cards de uma mesma frente para chegar ao total."
+                  subtitle="A tabela mostra a meta, o realizado e o que falta de cada frente e o total; o gráfico e a evolução mês a mês vêm logo abaixo."
                 >
                   {!model.goalsLoaded ? (
                     <Alert className="mb-4 border-amber-200 bg-amber-50/70">
@@ -12894,6 +12974,75 @@ export default function DashboardClient() {
                         Mantenha o arquivo Metas.xlsx dentro da pasta Metas e clique em Atualizar dashboard.
                       </AlertDescription>
                     </Alert>
+                  ) : null}
+                  {model.goalCards.length ? (
+                    <div
+                      className="mb-5 overflow-x-auto rounded-2xl border border-slate-200 bg-white"
+                      data-goal-table
+                    >
+                      <table className="w-full min-w-[620px] text-sm">
+                        <thead>
+                          <tr className="border-b border-slate-200 bg-slate-50/70 text-left text-[11px] uppercase tracking-[0.05em] text-slate-500">
+                            <th className="px-4 py-2.5 font-bold">Frente</th>
+                            <th className="px-3 py-2.5 text-right font-bold">Realizado</th>
+                            <th className="px-3 py-2.5 text-right font-bold">Meta</th>
+                            <th className="px-3 py-2.5 text-right font-bold">A realizar</th>
+                            <th className="w-[28%] px-4 py-2.5 font-bold">% da meta</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {goalTableRows(
+                            model.goalCards,
+                            model.goalReferenceTotals,
+                            front === "all",
+                          ).map((card, index, cards) => {
+                            const isTotal = card.isTotal;
+                            const newGroup =
+                              index > 0 && cards[index - 1].indicator !== card.indicator;
+                            const reached = card.goal !== null && card.actual >= card.goal;
+                            const pct = card.percentage;
+                            return (
+                              <tr
+                                key={`${card.indicator}-${card.front}`}
+                                className={`border-b border-slate-100 last:border-0 ${
+                                  newGroup ? "border-t-2 border-t-slate-200" : ""
+                                } ${isTotal ? "bg-slate-50/70 font-bold" : ""}`}
+                              >
+                                <td className="px-4 py-2 text-[#0B3B66]">{card.label}</td>
+                                <td className="px-3 py-2 text-right tabular-nums">{brNumber(card.actual)}</td>
+                                <td className="px-3 py-2 text-right tabular-nums">
+                                  {card.goal === null ? "Sem meta" : brNumber(card.goal)}
+                                </td>
+                                <td className="px-3 py-2 text-right tabular-nums">
+                                  {card.goal === null
+                                    ? "—"
+                                    : reached
+                                      ? "Meta atingida"
+                                      : brNumber(card.goal - card.actual)}
+                                </td>
+                                <td className="px-4 py-2">
+                                  {pct === null ? (
+                                    <span className="text-slate-400">—</span>
+                                  ) : (
+                                    <div className="flex items-center gap-2">
+                                      <div className="h-2 flex-1 overflow-hidden rounded-full bg-slate-200">
+                                        <div
+                                          className={`h-full rounded-full ${pct >= 1 ? "bg-emerald-600" : "bg-teal-600"}`}
+                                          style={{ width: `${Math.min(pct * 100, 100)}%` }}
+                                        />
+                                      </div>
+                                      <span className="w-14 text-right text-xs tabular-nums text-slate-600">
+                                        {brGoalPercent(pct)}
+                                      </span>
+                                    </div>
+                                  )}
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
                   ) : null}
                   {model.salesImplantationTrend.length ? (
                     <div className="mb-5 rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
@@ -12947,7 +13096,7 @@ export default function DashboardClient() {
                             />
                             <XAxis
                               dataKey="month"
-                              tickFormatter={monthLabel}
+                              tickFormatter={trendMonthLabel}
                               interval={0}
                               minTickGap={4}
                               tick={{ fontSize: 11, fill: "#475569" }}
@@ -12970,6 +13119,14 @@ export default function DashboardClient() {
                               axisLine={{ stroke: COLORS.green }}
                               tickLine={{ stroke: COLORS.green }}
                             />
+                            {model.salesImplantationTrend.some((item) => item.month === currentMonthKey()) ? (
+                              <ReferenceLine
+                                yAxisId="sales"
+                                x={currentMonthKey()}
+                                stroke="#94a3b8"
+                                strokeDasharray="3 3"
+                              />
+                            ) : null}
                             <Tooltip content={<ChartTip />} />
                             <Legend
                               verticalAlign="top"
@@ -13011,7 +13168,7 @@ export default function DashboardClient() {
                             <Line
                               yAxisId="sales"
                               isAnimationActive={false}
-                              type="monotone"
+                              type="linear"
                               dataKey="salesGoal"
                               name="Vendas · Meta"
                               stroke="#F2B134"
@@ -13023,7 +13180,7 @@ export default function DashboardClient() {
                             <Line
                               yAxisId="implantacao"
                               isAnimationActive={false}
-                              type="monotone"
+                              type="linear"
                               dataKey="implantationGoal"
                               name="Implantações · Meta"
                               stroke="#8E44AD"
@@ -13038,7 +13195,14 @@ export default function DashboardClient() {
                     </div>
                   ) : null}
                   {model.goalCards.length ? (
-                    <div className="grid gap-4 xl:grid-cols-2">
+                    <details className="group rounded-2xl border border-slate-200 bg-white" data-goal-evolution>
+                      <summary className="cursor-pointer select-none px-4 py-3 text-sm font-bold text-[#0B3B66]">
+                        Evolução mês a mês por frente
+                        <span className="ml-2 text-xs font-normal text-slate-500">
+                          {model.goalCards.length} gráficos · clique para abrir
+                        </span>
+                      </summary>
+                    <div className="grid gap-4 p-4 xl:grid-cols-2">
                       {model.goalCards.map(
                         ({
                           label,
@@ -13143,14 +13307,14 @@ export default function DashboardClient() {
                                   ? "Meta não localizada no Metas.xlsx para esta frente e mês."
                                   : actual >= goal
                                     ? `Meta superada em ${brNumber(actual - goal)}.`
-                                    : `Faltam ${brNumber(goal - actual)} para atingir a meta.`}
+                                    : `A realizar: ${brNumber(goal - actual)} para atingir a meta.`}
                               </p>
                               {(indicator === "venda" || indicator === "implantacao") &&
                               goalFrontName === "Total" ? (
                                 <p className="mt-4 rounded-xl border border-dashed border-slate-200 bg-slate-50/70 px-3 py-2.5 text-xs text-slate-500">
                                   A evolução mês a mês desta frente está no
                                   gráfico único <strong className="text-slate-600">Vendas × Implantações</strong>,
-                                  logo acima dos cards.
+                                  logo acima desta lista.
                                 </p>
                               ) : (
                                 (() => {
@@ -13190,12 +13354,19 @@ export default function DashboardClient() {
                                           />
                                           <XAxis
                                             dataKey="month"
-                                            tickFormatter={monthLabel}
+                                            tickFormatter={trendMonthLabel}
                                             interval={0}
                                             minTickGap={4}
                                             tick={{ fontSize: 11, fill: "#475569" }}
                                             tickMargin={8}
                                           />
+                                          {values.some((item) => item.month === currentMonthKey()) ? (
+                                            <ReferenceLine
+                                              x={currentMonthKey()}
+                                              stroke="#94a3b8"
+                                              strokeDasharray="3 3"
+                                            />
+                                          ) : null}
                                           <YAxis
                                             allowDecimals={false}
                                             width={46}
@@ -13209,7 +13380,7 @@ export default function DashboardClient() {
                                           />
                                           <Area
                                             isAnimationActive={false}
-                                            type="monotone"
+                                            type="linear"
                                             dataKey="actual"
                                             name="Realizado"
                                             stroke={accent}
@@ -13227,7 +13398,7 @@ export default function DashboardClient() {
                                           </Area>
                                           <Line
                                             isAnimationActive={false}
-                                            type="monotone"
+                                            type="linear"
                                             dataKey="goal"
                                             name="Meta"
                                             stroke="#C77D1E"
@@ -13253,6 +13424,7 @@ export default function DashboardClient() {
                         ),
                       )}
                     </div>
+                    </details>
                   ) : (
                     <p className="py-8 text-center text-sm text-slate-500">
                       Nenhum mês reconhecido nas bases carregadas.
@@ -13960,7 +14132,7 @@ export default function DashboardClient() {
                             {label === "VCG" ? (
                               <p className="mt-3 rounded-xl border border-emerald-200/80 bg-white/75 px-3 py-2 text-sm leading-relaxed text-emerald-950">
                                 {metrics.backlog > 0
-                                  ? `${brNumber(metrics.backlog)} implantação${metrics.backlog === 1 ? "" : "ões"} VCG com nome válido, não Social e sem faturamento.`
+                                  ? `${brNumber(metrics.backlog)} implantaç${metrics.backlog === 1 ? "ão" : "ões"} VCG com nome válido, não Social e sem faturamento.`
                                   : "Nenhuma implantação VCG não Social e sem faturamento possui nome de cliente válido nas fontes carregadas."}
                               </p>
                             ) : null}
@@ -15515,90 +15687,92 @@ export default function DashboardClient() {
                   </Select>
                 </div>
               </div>
-              <div className="dashboard-kpi-grid grid gap-3">
-                <KpiCard
-                  label="O.S. percorridas"
-                  value={brNumber(model.visited)}
-                  note={`Finalizadas ou encerradas com ocorrência · ${month === "all" ? "todos os meses" : monthLabel(month)}`}
-                  icon={ClipboardCheck}
-                />
-                <KpiCard
-                  label="Resultados do Forms"
-                  value={brNumber(model.results)}
-                  note={`${brNumber(model.results)} respostas únicas pela Hora de conclusão · ${periodLabel}`}
-                  icon={Target}
-                  tone="green"
-                />
-                {/* Mesma leitura do card da aba de Vendas: o número grande é o
-                    que entra no Total de vendas, e o detalhe o abre em
-                    Faturadas + Social + Backlog e em Venda + Tratativa
-                    cadastral, cada uma com a sua caixinha. */}
-                <KpiCard
-                  label="Base Faturável"
-                  value={brNumber(model.vcgFaturable)}
-                  note={`apuradas no Forms + Field · ${periodLabel} · entra inteiro no Total de vendas`}
-                  icon={CircleDollarSign}
-                  tone="green"
-                  detail={
-                    <div className="space-y-1.5 text-xs">
-                      <div className="flex items-baseline justify-between gap-3">
-                        <span className="text-slate-600">Faturadas</span>
-                        <span className="shrink-0 font-bold text-emerald-700 tabular-nums">
-                          {brNumber(model.vcgFaturableBilled)}
-                        </span>
+              <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.8fr)]" data-vcg-top>
+                <div className="grid content-start gap-3">
+                  <KpiCard
+                    label="O.S. percorridas"
+                    value={brNumber(model.visited)}
+                    note={`Finalizadas ou encerradas com ocorrência · ${month === "all" ? "todos os meses" : monthLabel(month)}`}
+                    icon={ClipboardCheck}
+                  />
+                  <KpiCard
+                    label="Resultados do Forms"
+                    value={brNumber(model.results)}
+                    note={`${brNumber(model.results)} respostas únicas pela Hora de conclusão · ${periodLabel}`}
+                    icon={Target}
+                    tone="green"
+                  />
+                  <KpiCard
+                    label="Efetividade"
+                    value={brPercent(model.effectiveness)}
+                    note="Resultados do Forms / O.S. percorridas"
+                    icon={Gauge}
+                    tone="green"
+                  />
+                </div>
+                  {/* Mesma leitura do card da aba de Vendas: o número grande é o
+                      que entra no Total de vendas, e o detalhe o abre em
+                      Faturadas + Social + Backlog e em Venda + Tratativa
+                      cadastral, cada uma com a sua caixinha. */}
+                  <KpiCard
+                    label="Base Faturável"
+                    value={brNumber(model.vcgFaturable)}
+                    note={`apuradas no Forms + Field · ${periodLabel} · entra inteiro no Total de vendas`}
+                    icon={CircleDollarSign}
+                    tone="green"
+                    detail={
+                      <div className="space-y-1.5 text-xs">
+                        <div className="flex items-baseline justify-between gap-3">
+                          <span className="text-slate-600">Faturadas</span>
+                          <span className="shrink-0 font-bold text-emerald-700 tabular-nums">
+                            {brNumber(model.vcgFaturableBilled)}
+                          </span>
+                        </div>
+                        <div className="flex items-baseline justify-between gap-3">
+                          <span className="text-slate-600">Social</span>
+                          <span className="shrink-0 font-bold text-amber-700 tabular-nums">
+                            {brNumber(model.vcgFaturableSocial)}
+                          </span>
+                        </div>
+                        <div className="flex items-baseline justify-between gap-3">
+                          <span className="text-slate-600">Backlog</span>
+                          <span className="shrink-0 font-bold text-[#0B3B66] tabular-nums">
+                            {brNumber(model.vcgFaturableBacklog)}
+                          </span>
+                        </div>
+                        <BacklogStages stages={model.vcgFaturableBacklogStages} />
+                        <SocialSplitNote
+                          split={model.vcgFaturableSocialSplit}
+                          periodLabel={periodLabel}
+                        />
+                        <BilledSplitNote
+                          split={model.vcgFaturableBilledSplit}
+                          periodLabel={periodLabel}
+                        />
+                        <FaturableKinds kinds={model.vcgFaturableKindBoxes} />
+                        <FaturableBacklogReasons
+                          reasons={model.vcgFaturableBacklogReasons}
+                        />
                       </div>
-                      <div className="flex items-baseline justify-between gap-3">
-                        <span className="text-slate-600">Social</span>
-                        <span className="shrink-0 font-bold text-amber-700 tabular-nums">
-                          {brNumber(model.vcgFaturableSocial)}
-                        </span>
-                      </div>
-                      <div className="flex items-baseline justify-between gap-3">
-                        <span className="text-slate-600">Backlog</span>
-                        <span className="shrink-0 font-bold text-[#0B3B66] tabular-nums">
-                          {brNumber(model.vcgFaturableBacklog)}
-                        </span>
-                      </div>
-                      <BacklogStages stages={model.vcgFaturableBacklogStages} />
-                      <SocialSplitNote
-                        split={model.vcgFaturableSocialSplit}
-                        periodLabel={periodLabel}
-                      />
-                      <BilledSplitNote
-                        split={model.vcgFaturableBilledSplit}
-                        periodLabel={periodLabel}
-                      />
-                      <FaturableKinds kinds={model.vcgFaturableKindBoxes} />
-                      <FaturableBacklogReasons
-                        reasons={model.vcgFaturableBacklogReasons}
-                      />
-                    </div>
-                  }
-                  action={
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="h-8 w-full border-emerald-200 bg-emerald-50 text-xs text-emerald-800 hover:bg-emerald-100"
-                      onClick={() => void exportFaturableMatriculasExcel()}
-                      disabled={exportingExcel || !model.vcgFaturable}
-                      aria-label="Baixar Excel das matrículas únicas faturáveis"
-                    >
-                      {exportingExcel ? (
-                        <RefreshCw className="animate-spin" />
-                      ) : (
-                        <FileSpreadsheet />
-                      )}
-                      {exportingExcel ? "Gerando Excel..." : "Baixar Excel"}
-                    </Button>
-                  }
-                />
-                <KpiCard
-                  label="Efetividade"
-                  value={brPercent(model.effectiveness)}
-                  note="Resultados do Forms / O.S. percorridas"
-                  icon={Gauge}
-                  tone="green"
-                />
+                    }
+                    action={
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="h-8 w-full border-emerald-200 bg-emerald-50 text-xs text-emerald-800 hover:bg-emerald-100"
+                        onClick={() => void exportFaturableMatriculasExcel()}
+                        disabled={exportingExcel || !model.vcgFaturable}
+                        aria-label="Baixar Excel das matrículas únicas faturáveis"
+                      >
+                        {exportingExcel ? (
+                          <RefreshCw className="animate-spin" />
+                        ) : (
+                          <FileSpreadsheet />
+                        )}
+                        {exportingExcel ? "Gerando Excel..." : "Baixar Excel"}
+                      </Button>
+                    }
+                  />
               </div>
               {provisionalEditor.pending.length ||
               provisionalEditor.edited.length ||
@@ -15680,7 +15854,7 @@ export default function DashboardClient() {
                         </Bar>
                         <Line isAnimationActive={false}
                           yAxisId="percent"
-                          type="monotone"
+                          type="linear"
                           dataKey="effectivenessPct"
                           name="Efetividade"
                           stroke="#E86C2C"
@@ -15712,9 +15886,9 @@ export default function DashboardClient() {
                 >
                   {model.formServicesVisible.length ? (
                     <div className="space-y-4">
-                      {model.formServicesVisible.map((item) => {
+                      {groupFreeTextFormServices(model.formServicesVisible).map((item, _index, grouped) => {
                         const max = Math.max(
-                          ...model.formServicesVisible.map((row) => row.value),
+                          ...grouped.map((row) => row.value),
                           1,
                         );
                         return (
