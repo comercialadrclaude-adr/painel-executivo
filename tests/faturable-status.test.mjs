@@ -173,7 +173,7 @@ test("keeps the two columns the lookup depends on, and bumps the parser", () => 
 function arvoreVendas() {
   const inicio = source.indexOf("const salesTree = buildSalesTree({");
   assert.ok(inicio > 0, "a árvore das vendas não foi encontrada");
-  const marca = source.indexOf("otherChannels: otherSales,", inicio);
+  const marca = source.indexOf("otherChannels: otherInTotal,", inicio);
   const fim = source.indexOf("\n    });", marca);
   assert.ok(marca > inicio && fim > marca, "o fim da montagem da árvore das vendas não foi encontrado");
   return source.slice(inicio, fim);
@@ -300,7 +300,10 @@ test("the sales card shows the same figure the total adds up", () => {
   // O Total de vendas soma as apuradas, não as confirmadas. Enquanto o número
   // grande do card era o confirmado, 110 + 10 não dava os 141 exibidos ao
   // lado, e a conta só fechava para quem lesse a nota em letra miúda.
-  assert.match(source, /const salesTotal = commercial \+ vcgSales;/);
+  // Desde 21/10/2026 ("Pode juntar vendas de outros canais nos totais igual ao pdf") o Total soma também a Venda
+  // Outros Canais; `fieldSales` é só o que as equipes de campo venderam.
+  assert.match(source, /const fieldSales = commercial \+ vcgSales;/);
+  assert.match(source, /const salesTotal = fieldSales \+ otherInTotal;/);
 
   const arvore = arvoreVendas();
   assert.match(arvore, /total: salesTotal,/);
@@ -317,7 +320,7 @@ test("the sales card shows the same figure the total adds up", () => {
   assert.match(tela, /<SalesTreeView\s+tree=\{model\.salesTree\}/);
   assert.doesNotMatch(tela, /\bnote=/);
   const modelo = readFileSync(new URL("../lib/sales-tree.ts", import.meta.url), "utf8");
-  assert.match(modelo, /input\.commercial \+ faturable\.total === input\.total/);
+  assert.match(modelo, /input\.commercial \+ faturable\.total \+ input\.otherChannels === input\.total/);
 });
 
 // Encontramos matrícula que já tinha parcela lançada no Serviço Avulso

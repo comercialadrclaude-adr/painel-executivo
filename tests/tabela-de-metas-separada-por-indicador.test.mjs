@@ -35,7 +35,7 @@ test("cada indicador tem título e cor próprios, e as três cores são diferent
 test("a linha não repete o indicador que a faixa já diz, mas o rótulo de goalTableRows continua o de antes", () => {
   assert.equal(h.goalRowLabel("Vendas · Comercial"), "Comercial");
   assert.equal(h.goalRowLabel("Implantações · Total"), "Total");
-  assert.equal(h.goalRowLabel("Vendas · Outros canais (fora do total)"), "Outros canais (fora do total)");
+  assert.equal(h.goalRowLabel("Vendas · Outros canais"), "Outros canais");
   assert.equal(h.goalRowLabel("Sem separador"), "Sem separador");
 
   const card = (indicator, front, label, actual, goal, extra = {}) => ({
@@ -46,11 +46,11 @@ test("a linha não repete o indicador que a faixa já diz, mas o rótulo de goal
       [
         card("venda", "Comercial", "Vendas · Comercial", 142, 200),
         card("venda", "VCG", "Vendas · VCG", 55, 80),
-        card("venda", "Outros canais", "Vendas · Outros canais (fora do total)", 5, 15, { outsideTotal: true }),
+        card("venda", "Outros canais", "Vendas · Outros canais", 5, 15),
         card("implantacao", "Serviços", "Implantações · Serviços", 107, 215),
         card("implantacao", "VCG", "Implantações · VCG", 155, 270),
       ],
-      { venda: 280, implantacao: 485 },
+      { venda: 295, implantacao: 485 },
       true,
     ),
   );
@@ -59,17 +59,18 @@ test("a linha não repete o indicador que a faixa já diz, mas o rótulo de goal
     [
       "Vendas · Comercial",
       "Vendas · VCG",
+      "Vendas · Outros canais",
       "Vendas · Total",
-      "Vendas · Outros canais (fora do total)",
       "Implantações · Serviços",
       "Implantações · VCG",
       "Implantações · Total",
     ],
   );
-  assert.equal(rows.find((row) => row.front === "Total" && row.indicator === "venda").actual, 197, "o Total segue sem Outros canais");
+  // O Total de Vendas soma Outros canais (pedido de 21/10/2026: "Pode juntar vendas de outros canais nos totais igual ao pdf").
+  assert.equal(rows.find((row) => row.front === "Total" && row.indicator === "venda").actual, 202);
 });
 
-test("a tabela da Resumo desenha uma faixa por indicador, a barra lateral e a linha de Outros canais em cinza", () => {
+test("a tabela da Resumo desenha uma faixa por indicador e uma barra lateral na cor dele em cada linha", () => {
   const tabela = dashboard.slice(
     dashboard.indexOf("data-goal-table"),
     dashboard.indexOf("data-goal-evolution") > 0 ? dashboard.indexOf("{model.salesImplantationTrend.length ? (") : undefined,
@@ -78,9 +79,10 @@ test("a tabela da Resumo desenha uma faixa por indicador, a barra lateral e a li
   assert.match(tabela, /<th\s+colSpan=\{5\}/, "a faixa ocupa as cinco colunas");
   assert.match(tabela, /newGroup =\s*index === 0 \|\| cards\[index - 1\]\.indicator !== card\.indicator/, "faixa também no primeiro bloco");
   assert.match(tabela, /border-l-4/, "barra lateral colorida");
-  assert.match(tabela, /card\.outsideTotal \? "border-l-slate-300" : group\.accent/, "Outros canais com a barra cinza");
+  assert.match(tabela, /border-l-4 last:border-b-0 \$\{group\.accent\}/, "a barra tem a cor do bloco");
   assert.match(tabela, /goalRowLabel\(card\.label\)/, "a linha não repete o indicador");
-  assert.match(tabela, /italic text-slate-600/);
+  // Outros canais é uma linha comum: nada de linha "fora do total" (itálico, barra cinza).
+  assert.doesNotMatch(tabela, /outsideTotal|italic text-slate-600|border-l-slate-300/);
   // As colunas e o resto da tabela são os de antes.
   for (const coluna of ["Frente", "Realizado", "Meta", "A realizar", "% da meta"]) {
     assert.match(tabela, new RegExp(`>${coluna}</th>`), coluna);
@@ -95,7 +97,8 @@ test("só a tela mudou: os PDFs, o texto do WhatsApp e o Excel não conhecem a s
 });
 
 test("the visible change raised the APP_BUILD and the docs record the separation", () => {
-  assert.match(page, /const APP_BUILD = "2026-10-21-tabela-de-metas-separada-por-indicador";/);
+  // O APP_BUILD sobe a cada mudança visível; quem fixa o valor atual é o teste da mudança mais recente.
+  assert.match(page, /const APP_BUILD = "\d{4}-\d{2}-\d{2}-[a-z0-9-]+";/);
   assert.match(claude, /Tabela de metas separada por indicador \(21\/10\/2026\)/);
   assert.match(claude, /Faça uma\s+separação pois está tudo muito igual ao outro/);
   assert.match(readme, /faixa de título por indicador/);

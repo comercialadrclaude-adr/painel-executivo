@@ -46,7 +46,8 @@ export function GoalSplitBadge({
   goals: { services: number | null; vcg: number | null; total: number | null };
   labels: [string, string];
   tone: "sky" | "emerald";
-  // A meta das vendas de outros canais (só na aba Vendas; pedido do usuário, 15/10/2026): fora do total.
+  // A meta das vendas de outros canais (só na aba Vendas; pedido do usuário, 15/10/2026): uma frente a mais, já
+  // dentro do total (21/10/2026: "Pode juntar vendas de outros canais nos totais igual ao pdf").
   other?: number | null;
 }) {
   if (goals.total === null) return null;
@@ -67,20 +68,21 @@ export function GoalSplitBadge({
           <Front label={labels[1]} value={goals.vcg} palette={MATRIX_PALETTE.vcg} />
         </>
       ) : null}
+      {other !== null && other !== undefined ? (
+        <span
+          className="inline-flex items-baseline gap-1 text-xs font-semibold text-slate-700"
+          data-goal-other
+        >
+          <span
+            aria-hidden="true"
+            className="size-2 shrink-0 translate-y-[-1px] self-center rounded-full bg-slate-400"
+          />
+          Outros canais <b className="tabular-nums">{count(other)}</b>
+        </span>
+      ) : null}
       <span className="text-xs font-bold" data-goal-total>
         Total <span className="tabular-nums">{count(goals.total)}</span>
       </span>
-      {other !== null && other !== undefined ? (
-        <span className="text-xs font-semibold text-slate-600" data-goal-other>
-          Outros canais <b className="tabular-nums">{count(other)}</b>
-          <span className="ml-1 font-normal text-slate-500">(fora do total)</span>
-        </span>
-      ) : null}
-      {other !== null && other !== undefined ? (
-        <span className="text-xs font-bold" data-goal-general>
-          Total geral <span className="tabular-nums">{count(goals.total + other)}</span>
-        </span>
-      ) : null}
     </div>
   );
 }

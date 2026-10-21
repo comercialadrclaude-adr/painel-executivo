@@ -29,7 +29,7 @@ test("the old faturáveis tree stays out: the sales tree is only the cards' numb
     dashboard,
     /const salesTree = buildSalesTree\(\{\s*total: salesTotal,\s*commercial,\s*faturable: \{\s*total: vcgSales,\s*billed: vcgSalesStatus\["Faturada"\],\s*social: vcgSalesSocial,\s*backlog: vcgSalesBacklog,/,
   );
-  assert.match(dashboard, /otherChannels: otherSales,/);
+  assert.match(dashboard, /otherChannels: otherInTotal,/);
 });
 
 test("the Árvore tab is gone; the implantation tree is in Vendas e Implantação and the term tree in Termos", async () => {

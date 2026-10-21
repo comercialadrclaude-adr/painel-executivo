@@ -72,7 +72,7 @@ real" da caixa de troca vão ao servidor, veja "Trocar a matrícula provisória 
   Vendas: "Transforme esses cartões em árvore"): os quatro cards (Total de vendas, Venda
   comercial, Base Faturável e Venda Outros Canais) viraram **TOTAL DE VENDAS → Comercial e Base
   Faturável → Faturadas, Social e Backlog (com as três etapas do Backlog embaixo)**, e a **Venda
-  Outros Canais fica à parte, "fora do total"** (`lib/sales-tree.ts` monta,
+  Outros Canais fica à parte, "fora do total"** (até 21/10/2026; hoje ela soma no total, veja "Outros canais nos totais do painel") (`lib/sales-tree.ts` monta,
   `components/sales-tree.tsx` desenha, no mesmo desenho das outras árvores). **Só reúne os números
   dos cards** (nenhum com fonte própria) e confere sozinha que Comercial + Base = Total, Faturadas +
   Social + Backlog = Base, as etapas somam o Backlog e as cidades somam cada número; a aba
@@ -90,7 +90,7 @@ real" da caixa de troca vão ao servidor, veja "Trocar a matrícula provisória 
   das frentes**, no espaço vazio que a coluna tinha, em vez de numa linha inteira embaixo da árvore (`SalesTreeView`,
   `components/sales-tree.tsx`; ganhou ~120 px de altura). O TOTAL continua no meio da coluna, com o traço dele chegando
   até a linha das frentes (o traço cresce quando o cartão abre as cidades). **Só a posição mudou**: número, "+", "fora
-  do total" e a meta ("Meta 15 · A realizar 11") são os mesmos, e Outros canais segue fora do Total de vendas. Em tela
+  do total" (hoje "soma no total") e a meta ("Meta 15 · A realizar 11") são os mesmos, e Outros canais soma no Total de vendas (desde 21/10/2026). Em tela
   estreita não há espaço a ganhar e o cartão continua no fim da pilha (`contents` + `order-last`). Não o devolva para
   baixo da árvore sem o usuário pedir.
 - **A árvore das vendas que cruzava a venda com a implantação (a dos faturáveis) continua
@@ -302,7 +302,7 @@ real" da caixa de troca vão ao servidor, veja "Trocar a matrícula provisória 
 - **Ajustes de 21/10/2026 depois das melhorias de leitura (feitas por outra conta)** (pedido do usuário, com o print da tabela de
   metas e dos cards da Resumo: "Fizemos mudanças no painel usando outra conta. Preciso que ajuste alguns pontos."):
   1. **Venda Outros Canais na tabela de metas** ("Faltou vendas de outros canais"): a tabela "Metas e realizado por frente" ganhou a
-     linha **"Vendas · Outros canais (fora do total)"** (O.S. do Atendimento do mês × a meta "Outros canais" do `Metas.xlsx`, 5 × 15 em
+     linha **"Vendas · Outros canais"** (no dia ela ainda dizia "(fora do total)"; veja "Outros canais nos totais do painel") (O.S. do Atendimento do mês × a meta "Outros canais" do `Metas.xlsx`, 5 × 15 em
      out/26), **logo depois do "Vendas · Total"**. **Ela fica FORA do Total de vendas**, como no card e no selo da aba Vendas: o Total
      segue **Comercial + Faturável (VCG)** (197 × 280); **não some Outros canais nele sem o usuário pedir** (só os PDFs somam, 15/10/2026).
      A frente é a definição `salesOther` de `evolutionDefinitions` (`outsideTotal: true`; `goalTableRows` não a soma e a põe depois do
@@ -329,10 +329,30 @@ real" da caixa de troca vão ao servidor, veja "Trocar a matrícula provisória 
   separação pois está tudo muito igual ao outro"): a tabela da Resumo (`data-goal-table`) ganhou uma **faixa de título por indicador**
   (`data-goal-group`: **Vendas** azul, **Implantações** verde, **Termos** violeta; `GOAL_GROUP_STYLES`, `goalGroupStyle`) com um respiro branco
   entre os blocos, uma **barra lateral colorida** em cada linha do bloco, e as linhas **não repetem mais o nome do indicador** ("Comercial",
-  "Total", em vez de "Vendas · Comercial"; `goalRowLabel`, só na tela). A linha **Outros canais (fora do total)** tem a barra lateral cinza e letra em
-  itálico para não parecer uma frente do Total. **Só o desenho mudou**: números, ordem das linhas, `goalTableRows` e os rótulos que ela devolve
+  "Total", em vez de "Vendas · Comercial"; `goalRowLabel`, só na tela). (No mesmo dia Outros canais passou a somar no Total e a linha virou uma
+  linha comum, veja "Outros canais nos totais do painel".) **Só o desenho mudou**: números, ordem das linhas, `goalTableRows` e os rótulos que ela devolve
   (usados nos testes e nos gráficos) são os de antes; PDFs, texto do WhatsApp e Excel não foram tocados. Não volte a uma tabela corrida sem
   separação sem o usuário pedir.
+- **Outros canais nos totais do painel (21/10/2026)** (pedido do usuário, com os prints do card "Total de vendas 197" e da tabela de metas, onde
+  Outros canais aparecia separado: **"Pode juntar vendas de outros canais nos totais igual ao pdf"**). **No painel, o Total de vendas passa a somar a Venda
+  Outros Canais** (Comercial + Base Faturável + Outros canais, como o Total do PDF) **e a meta total de Vendas soma a meta de Outros canais** (200 + 80 + 15 =
+  295). Vale em: o card **Total de vendas** da Resumo; a **tabela de metas** (Outros canais é uma linha comum antes do Total, sem "fora do total", e o
+  Total soma as três: 202 × 295); os gráficos mensais e a evolução (`monthlyEvolution.salesTotal`); a **árvore das vendas** (a raiz soma as três
+  partes, as cidades do Total incluem as de Outros canais, e o cartão de Outros canais diz "soma no total" em vez de "fora do total"; `buildSalesTree`
+  confere Comercial + Base + Outros canais = Total); o **selo de meta** da aba Vendas ("Comercial 200 · VCG 80 · Outros canais 15 · Total 295", sem "Total
+  geral"); a aba Conferências; o Excel (linha "Total de vendas") e o **texto do WhatsApp** (com a meta de Outros canais no `Metas.xlsx`, ele faz o mesmo
+  que o quadro do PDF: Outros canais é uma linha, soma no Total e na meta, "Meta: Comercial 295 · Faturável (VCG) 80 · Outros canais 15 · Total 390";
+  sem a meta, segue "Outros canais (fora do total)"). **Como está no código**: `otherInTotal = front === "all" ? otherSales : 0` (Outros canais é do
+  Atendimento e não pertence a nenhuma frente do filtro, então só soma com todas as frentes), `fieldSales = commercial + vcgSales` (o que as equipes de
+  campo venderam; "Vendas / dia" segue nele), `salesTotal = fieldSales + otherInTotal`; `goalTotalValue(entries, month, indicator, withOther = true)`
+  soma a meta de Outros canais, e `withOther = false` dá só Comercial + VCG (a linha "Total" do `Metas.xlsx`, quando existe, manda nos dois casos). **O que
+  NÃO mudou**: os **dois PDFs** (`lib/summary-report.ts` não foi tocado; a conta do painel entrega a eles só o que as equipes de campo venderam,
+  `model.commercial + model.vcgSales`, e a meta `model.salesFieldGoal`, e o PDF soma Outros canais por conta própria na linha do quadro Resultado quando há a meta;
+  a raiz da árvore do PDF 2 segue "TOTAL DE VENDAS 114" acima do quadro, que diz Total 116: ela foi mantida igual ao que o usuário já viu; se ele quiser a raiz
+  em 116, é um ajuste só em `salesTreeForReport`), a **matriz "por dia"** (Outros canais não tem produção por dia; a meta do mês dela segue
+  Comercial + VCG) e os rankings por cidade e por equipe ("Outros Canais não entram"). **Diferença com o PDF que sobra**: sem a linha "Outros canais" no `Metas.xlsx`
+  o PDF soma só as equipes de campo (e diz "fora do total"), enquanto o painel soma sempre a venda de Outros canais; num mês assim a meta total do painel
+  fica sem a parcela dele. A marca `outsideTotal` e a frente "fora do total" saíram do painel (`goalTableRows`, `EvolutionDefinition`, `GoalTableCard`).
 - **Copiar/Baixar Resumo** (texto do WhatsApp), em `lib/summary-text.ts`. Lê os mesmos
   dados do PDF (`summaryReportData()`), com os mesmos blocos de Vendas, Implantações e Termos, **mais o Cadastro e Venda VCG, que só o texto
   mantém** (saiu dos PDFs em 15/10/2026, junto com as matrizes por dia), e usa os mesmos
@@ -392,8 +412,8 @@ real" da caixa de troca vão ao servidor, veja "Trocar a matrícula provisória 
   essa linha como o "Total" da Venda, então a meta total de Vendas virava 15 (o PDF dizia "Total 114 · 15 · Meta
   atingida"). **`goalTotalValue` não a soma**: a meta total do painel segue Comercial + VCG (200 + 80 = 280 em
   out/26); `goalReferenceFronts.venda.other` leva a meta de Outros canais, à parte. Onde aparece:
-  - **Painel, aba Vendas** (Outros canais **continua fora do Total de vendas**): o selo "Meta de Venda (out/26):
-    Comercial 200 · VCG 80 · Total 280" ganha **"Outros canais 15 (fora do total)"** e **"Total geral 295"**
+  - **Painel, aba Vendas** (em 15/10 Outros canais ficava fora do Total de vendas; desde 21/10/2026 soma nele, veja "Outros canais nos totais
+    do painel"): o selo "Meta de Venda (out/26): Comercial 200 · VCG 80 · Total 280" ganhava **"Outros canais 15 (fora do total)"** e **"Total geral 295"**
     (`other` do `GoalSplitBadge`, `data-goal-other` e `data-goal-general`), e o cartão **Venda Outros Canais** da
     árvore ganha "Meta 15 · A realizar 13 (86,7%)" ou "Meta atingida" (`otherGoal` do `SalesTreeView`).
   - **Nos dois PDFs** (`production.otherChannelGoal`), no quadro Resultado de Vendas: **Outros canais é uma linha
@@ -404,11 +424,10 @@ real" da caixa de troca vão ao servidor, veja "Trocar a matrícula provisória 
     "Outros canais: N" (PDF 1) nem o cartão ao lado do quadro (PDF 2). **Sem a meta de Outros canais no
     `Metas.xlsx`, os PDFs são os de antes** (Total 114, a frase/cartão "fora do total"). Sem a meta do Total, a linha
     de Outros canais segue e o Total diz "Sem meta".
-  - **Diferença que o usuário tem de saber**: nos PDFs o **Total de Vendas passou a ser 116** (com Outros canais) e
-    a meta 295, enquanto o **painel** (árvore, "Total de vendas", Resumo, texto do WhatsApp) segue **114** com Outros
+  - **Diferença que o usuário tinha de saber** (resolvida em 21/10/2026, veja "Outros canais nos totais do painel"): nos PDFs o **Total de Vendas passou a ser 116** (com Outros canais) e
+    a meta 295, enquanto o **painel** (árvore, "Total de vendas", Resumo, texto do WhatsApp) seguia **114** com Outros
     canais fora do total, e no PDF 2 a árvore do topo diz "TOTAL DE VENDAS 114" acima do quadro (Total 116). Foi o
-    que o usuário pediu para os PDFs ("não separado"); alinhar o painel (Outros canais dentro do Total de vendas) é
-    outra decisão dele. O cabeçalho das matrizes "por dia" e o texto do WhatsApp **não mudaram** (a meta diária é de
+    que o usuário pediu para os PDFs ("não separado"); alinhar o painel (Outros canais dentro do Total de vendas) ele pediu depois. O cabeçalho das matrizes "por dia" e o texto do WhatsApp **não mudaram** (a meta diária é de
     Comercial e VCG; o texto segue curto). O quadro do PDF 2 foi compactado (`padding: 0 6px; line-height: 1.15`)
     para a folha seguir em **2 páginas A4** (medido com 30 dias de produção em cada matriz, ~22 px de folga).
 - **Serviços de Outros canais** (a "Venda Outros Canais": O.S. do Atendimento/loja; pedido do usuário, 15/10/2026:
@@ -420,7 +439,7 @@ real" da caixa de troca vão ao servidor, veja "Trocar a matrícula provisória 
   `OTHER_CHANNEL_SERVICE_CODES`); nenhum outro código entrou, e as demais regras não mudaram. **`PARSER_VERSION` 24**:
   a linha de Atendimento fora desses serviços é descartada já na leitura e nem chega ao cache, então a pasta tem de
   ser relida (o primeiro carregamento depois da atualização demora mais). O número da Venda Outros Canais sobe no
-  painel, no PDF e na árvore; o Total de vendas do painel não muda (Outros canais fica fora dele). Se faltar outro
+  painel, no PDF e na árvore; o Total de vendas do painel não mudava na época (Outros canais ficava fora dele; hoje soma). Se faltar outro
   código de serviço, é só acrescentar à lista (e subir a versão da leitura).
   **17/10/2026, "Porque Vendas de outros canais não está trazendo o número real? Investigue a fundo"**: o usuário
   colou a medida DAX "Vendas Outros Canais" do Power BI dele e seis linhas de Atendimento de out/26. Comparação

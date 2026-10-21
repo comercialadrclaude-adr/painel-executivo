@@ -31,40 +31,48 @@ function goalLine(
   labels: [string, string],
   total: string,
   fronts?: SummaryFrontGoals,
+  other?: { label: string; goal: number },
 ) {
   const parts = [
     fronts?.services != null ? `${labels[0]} ${number(fronts.services)}` : null,
     fronts?.vcg != null ? `${labels[1]} ${number(fronts.vcg)}` : null,
+    other ? `${other.label} ${number(other.goal)}` : null,
   ].filter((part): part is string => part !== null);
   return line("Meta", parts.length ? `${parts.join(" · ")} · Total ${total}` : total);
 }
 
 // O quadro Resultado: realizado por frente, total, meta e o que falta realizar.
-// `other` é um número que NÃO entra no total (vendas de outros canais) e só
-// aparece quando existe.
+// `other` são as vendas de outros canais. Quando o Metas.xlsx traz a meta delas, viram uma linha do quadro e somam
+// no Total, como no PDF (pedido do usuário, 21/10/2026: "Pode juntar vendas de outros canais nos totais igual ao
+// pdf"); sem a meta, ficam "fora do total" e só aparecem quando existem.
 function resultLines(
   labels: [string, string],
   split: SummaryFrontSplit,
   goal: number | null,
   frontGoals: SummaryFrontGoals | undefined,
-  other?: { label: string; value: number },
+  other?: { label: string; value: number; goal?: number | null },
 ) {
-  const missing = missingToGoal(split.total, goal);
+  const otherGoal = other?.goal ?? null;
+  const hasOther = other !== undefined && otherGoal !== null;
+  const realized = split.total + (hasOther ? other.value : 0);
+  const totalGoal = goal !== null && hasOther ? goal + otherGoal : goal;
+  const missing = missingToGoal(realized, totalGoal);
   return [
     line(labels[0], number(split.services)),
     line(labels[1], number(split.vcg)),
-    line("Total", number(split.total)),
-    goalLine(labels, missing.goal, frontGoals),
+    ...(hasOther ? [line(other.label, number(other.value))] : []),
+    line("Total", number(realized)),
+    goalLine(labels, missing.goal, frontGoals, hasOther ? { label: other.label, goal: otherGoal } : undefined),
     // Sem meta no Metas.xlsx não há o que realizar.
-    ...(goal === null || goal <= 0
+    ...(totalGoal === null || totalGoal <= 0
       ? []
       : [
           line(
             "A Realizar",
-            split.total >= goal ? "0 (Meta atingida)" : `${missing.missing} (${missing.share})`,
+            realized >= totalGoal ? "0 (Meta atingida)" : `${missing.missing} (${missing.share})`,
           ),
         ]),
-    ...(other && other.value > 0
+    ...(!hasOther && other && other.value > 0
       ? [line(`${other.label} (fora do total)`, number(other.value))]
       : []),
   ];
@@ -82,6 +90,7 @@ function salesBlock(data: SummaryReportData) {
       {
         label: "Outros canais",
         value: production.otherChannelSales,
+        goal: production.otherChannelGoal,
       },
     ),
   ];

@@ -122,7 +122,9 @@ test("lists the production of the three tabs in a daily matrix, fed by the model
   );
   assert.match(modelo, /goalMonth: goalReferenceMonth,/);
   assert.match(modelo, /businessDays: businessDaysInMonth\(goalReferenceMonth\),/);
-  assert.match(modelo, /salesDailyProduction,\s+dailyGoals\.venda,\s+goalReferenceTotals\.venda,/);
+  // A matriz "por dia" segue na meta só de Comercial + VCG (a meta total do painel soma Outros canais desde 21/10/2026,
+  // mas Outros canais não tem produção por dia).
+  assert.match(modelo, /salesDailyProduction,\s+dailyGoals\.venda,\s+salesFieldGoal,/);
   assert.match(modelo, /implantationDailyProduction,\s+dailyGoals\.implantacao,\s+goalReferenceTotals\.implantacao,/);
   assert.match(modelo, /termDailyProduction,\s+dailyGoals\.termos,\s+goalReferenceTotals\.termos,/);
   // A meta de cada frente vem do Metas.xlsx, pela frente certa.

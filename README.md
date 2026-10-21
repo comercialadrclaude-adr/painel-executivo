@@ -349,7 +349,7 @@ Pedido do usuário (14/10/2026): "Transforme esses cartões em árvore". Os quat
 (Total de vendas, Venda comercial, Base Faturável e Venda Outros Canais) viraram **TOTAL DE
 VENDAS** → **Venda comercial** e **Base Faturável** → **Faturadas**, **Social** e **Backlog**
 (com as três etapas do Backlog embaixo: Pendente de Implantação, Pendente de Tratativa e
-Aguardando faturamento). A **Venda Outros Canais** fica à parte, "fora do total". É só o que os
+Aguardando faturamento). A **Venda Outros Canais** ficava à parte, "fora do total" (desde 21/10/2026 soma no total, veja "Outros canais nos totais do painel"). É só o que os
 cards já mostravam, nos mesmos números: Comercial + Base Faturável = Total, Faturadas + Social +
 Backlog = Base Faturável e as etapas somam o Backlog (a árvore avisa se não fechar e a aba
 Conferências tem a linha "Árvore das vendas"). Os detalhes da Base Faturável (onde estão as Social
@@ -785,7 +785,7 @@ faz o faturável passar a ter duas cidades — e a dedução automática de cida
 - **Meta das vendas de Outros Canais** (pedido do usuário, 15/10/2026): o `Metas.xlsx` traz a linha
   "Venda | Outros Canais" e o painel a lê como uma frente própria de Vendas. A meta total do painel segue
   Comercial + VCG (200 + 80 = 280), e a de Outros Canais aparece à parte no selo de meta e no cartão da Venda
-  Outros Canais da aba Vendas (com "Total geral 295" no selo). **Nos dois PDFs, Outros Canais é uma linha comum do
+  Outros Canais da aba Vendas (com "Total geral 295" no selo; desde 21/10/2026 o Total do selo já é 295). **Nos dois PDFs, Outros Canais é uma linha comum do
   quadro Resultado de Vendas, igual a Comercial e VCG, e o Total soma as três** (ex.: meta 200 + 80 + 15 = 295;
   realizado 93 + 21 + 2 = 116); sem a meta no `Metas.xlsx`, os PDFs são os de antes. Antes dessa mudança o painel
   não conhecia a frente e lia a linha como o Total da Venda.
@@ -850,15 +850,23 @@ texto do WhatsApp mudou.**
   total do `Metas.xlsx` contra a soma do realizado das frentes; com uma frente
   filtrada não há linha de Total). O gráfico único vem logo abaixo e os
   gráficos por frente ficaram **recolhidos** em "Evolução mês a mês por frente".
-  Em 21/10/2026 a tabela ganhou a linha **Vendas · Outros canais (fora do total)** logo depois do
-  Total de vendas (que segue Comercial + Faturável), e os três cards de produção da Resumo
+  Em 21/10/2026 a tabela ganhou a linha **Vendas · Outros canais** (no dia, "(fora do total)"; depois somou no Total) logo depois do
+  Total de vendas, e os três cards de produção da Resumo
   perderam a legenda abaixo do número. Ainda em 21/10/2026 ("Faça uma separação pois está tudo
   muito igual ao outro") a tabela ganhou uma **faixa de título por indicador** (Vendas em azul,
   Implantações em verde, Termos em violeta, `data-goal-group`), uma barra lateral na mesma cor em
   cada linha, e as linhas deixaram de repetir o nome do indicador ("Comercial", não "Vendas ·
-  Comercial"); a linha **Outros canais (fora do total)** fica com a barra lateral cinza e letra em
-  itálico, para não parecer uma frente do Total. Só o desenho mudou: números, ordem das linhas e
+  Comercial"); (a linha de Outros canais virou uma linha comum no mesmo dia, veja abaixo). Só o desenho mudou: números, ordem das linhas e
   `goalTableRows` são os de antes.
+- **Outros canais nos totais do painel (21/10/2026)** ("Pode juntar vendas de outros canais nos totais igual ao
+  pdf"): no painel, o **Total de vendas soma a Venda Outros Canais** (Comercial + Base Faturável + Outros canais, como o
+  Total do PDF) e a **meta total de Vendas soma a meta de Outros canais** (200 + 80 + 15 = 295). Vale no card da Resumo,
+  na tabela de metas (Outros canais é uma linha comum antes do Total: 202 × 295), nos gráficos mensais, na árvore das
+  vendas (o cartão diz "soma no total"), no selo de meta da aba Vendas, na aba Conferências, no Excel e no texto do WhatsApp.
+  Só soma com todas as frentes no filtro (Outros canais é do Atendimento, não de uma frente). **Os PDFs e a matriz "por
+  dia" não mudaram**: o painel entrega ao PDF só o que as equipes de campo venderam (`model.commercial + model.vcgSales`,
+  meta `model.salesFieldGoal`) e o PDF soma Outros canais por conta própria; `goalTotalValue(..., withOther = false)` é a meta
+  só de Comercial + VCG.
 - **Gráficos mensais**: linhas retas (`type="linear"`; a curva suave sugeria
   valores entre os meses que não existem) e o **mês corrente marcado como
   "(parcial)"**, com uma linha tracejada, para o último ponto não parecer queda

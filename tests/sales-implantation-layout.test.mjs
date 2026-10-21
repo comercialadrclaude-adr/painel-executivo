@@ -163,8 +163,9 @@ test("counts Faturável in the executive sales total", async () => {
 
   assert.match(summary, /label="Total de vendas"/);
   assert.match(summary, /value=\{brNumber\(model\.salesTotal\)\}/);
-  // O total é Comercial + Faturável (VCG): a conta continua no modelo (monthlyEvolution e a tabela de metas).
-  assert.match(dashboard, /salesTotal: salesCommercial \+ salesVcg,/);
+  // O total é Comercial + Faturável (VCG) + Venda Outros Canais (21/10/2026: "Pode juntar vendas de outros canais nos
+  // totais igual ao pdf"): a conta continua no modelo (monthlyEvolution e a tabela de metas).
+  assert.match(dashboard, /salesTotal: salesCommercial \+ salesVcg \+ salesOther,/);
   // Pedido do usuário (21/10/2026, "Pode tirar essas legendas"): os três cards de produção do Resumo (Total de
   // vendas, Implantações e Termos aplicados) não têm a legenda abaixo do número. Não recoloque.
   const cartoes = summary.slice(summary.indexOf('data-cards="3"'), summary.indexOf('data-cards="2"'));

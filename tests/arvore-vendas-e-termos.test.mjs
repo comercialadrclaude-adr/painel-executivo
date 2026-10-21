@@ -53,7 +53,8 @@ const { SalesTreeView } = run(viewSource, (name) =>
 );
 const plain = (value) => JSON.parse(JSON.stringify(value));
 
-// Os números do print de out/26: Total 101 = Comercial 85 + Base Faturável 16; a Base abre em
+// Os números do print de out/26: Total 103 = Comercial 85 + Base Faturável 16 + Venda Outros Canais 2 (a Venda Outros
+// Canais soma no total desde 21/10/2026: "Pode juntar vendas de outros canais nos totais igual ao pdf"); a Base abre em
 // Faturadas 2, Social 8 e Backlog 6 (3 pendentes de implantação, 3 de tratativa, 0 aguardando).
 const STAGES = [
   { key: "pendingImplantation", label: "Pendente de Implantação", value: 3 },
@@ -61,16 +62,16 @@ const STAGES = [
   { key: "awaitingBilling", label: "Aguardando faturamento", value: 0 },
 ];
 const EXEMPLO = {
-  total: 101,
+  total: 103,
   commercial: 85,
   faturable: { total: 16, billed: 2, social: 8, backlog: 6, stages: STAGES },
   otherChannels: 2,
 };
 
-test("builds TOTAL DE VENDAS from the card numbers: Comercial + Base Faturável, with Outros Canais apart", () => {
+test("builds TOTAL DE VENDAS from the card numbers: Comercial + Base Faturável + Venda Outros Canais", () => {
   const tree = plain(buildSalesTree(EXEMPLO));
   assert.equal(tree.label, "TOTAL DE VENDAS");
-  assert.equal(tree.total, 101);
+  assert.equal(tree.total, 103);
   assert.deepEqual(tree.commercial, { label: "Venda comercial", value: 85, cities: [] });
   assert.equal(tree.faturable.label, "Base Faturável");
   assert.equal(tree.faturable.value, 16);
@@ -93,9 +94,9 @@ test("builds TOTAL DE VENDAS from the card numbers: Comercial + Base Faturável,
       ["Aguardando faturamento", 0],
     ],
   );
-  // A Venda Outros Canais não entra no total.
+  // A Venda Outros Canais soma no total (antes ficava à parte, fora dele).
   assert.deepEqual(tree.otherChannels, { label: "Venda Outros Canais", value: 2, cities: [] });
-  assert.equal(tree.total, tree.commercial.value + tree.faturable.value);
+  assert.equal(tree.total, tree.commercial.value + tree.faturable.value + tree.otherChannels.value);
   assert.equal(tree.consistent, true);
 });
 
@@ -107,8 +108,8 @@ test("checks by itself that every part adds up, and says which one does not", ()
     stagesAddUpToBacklog: true,
     citiesAddUp: true,
   });
-  // Comercial + Base não dá o total.
-  const totalErrado = plain(buildSalesTree({ ...EXEMPLO, total: 102 }));
+  // Comercial + Base + Outros Canais não dá o total.
+  const totalErrado = plain(buildSalesTree({ ...EXEMPLO, total: 104 }));
   assert.equal(totalErrado.checks.frontsAddUpToTotal, false);
   assert.equal(totalErrado.consistent, false);
   // Faturadas + Social + Backlog não dá a Base.
@@ -158,7 +159,7 @@ test("draws the tree in the same visual language as the other trees, with names 
     "Pendente de Tratativa",
     "Aguardando faturamento",
     "Venda Outros Canais",
-    "fora do total",
+    "soma no total",
   ])
     assert.ok(html.includes(texto), texto);
   assert.match(html, /data-sales-total/);
@@ -173,7 +174,8 @@ test("draws the tree in the same visual language as the other trees, with names 
   // Sem percentuais nem explicações: só nome e número (como as outras árvores).
   assert.doesNotMatch(html, /%/);
   // Os números do print.
-  for (const numero of ["101", "85", "16"]) assert.ok(html.includes(`>${numero}<`), numero);
+  for (const numero of ["103", "85", "16"]) assert.ok(html.includes(`>${numero}<`), numero);
+  assert.doesNotMatch(html, /fora do total/);
 });
 
 test("the Vendas tab shows the tree instead of the four cards, with the Base Faturável details right below it", () => {
@@ -198,8 +200,9 @@ test("the Vendas tab shows the tree instead of the four cards, with the Base Fat
     dashboard,
     /indicator: "Árvore das vendas",\s*displayed: salesTotal,\s*recalculated:\s*salesTree\.commercial\.value \+\s*salesTree\.faturable\.leaves\.reduce\(/,
   );
-  // O Painel e o PDF seguem lendo os mesmos campos: a árvore não mexe neles.
-  assert.match(dashboard, /total: model\.salesTotal,/);
+  // O PDF segue lendo só o que as equipes de campo venderam (Comercial + Base Faturável): ele soma Outros Canais
+  // por conta própria, na linha do quadro Resultado.
+  assert.match(dashboard, /total: model\.commercial \+ model\.vcgSales,/);
 });
 
 test("the Termos tab shows the term tree instead of the three cards, named TERMOS APLICADOS", () => {
@@ -252,7 +255,7 @@ test("the new tree reuses the shared drawing primitives, with the \"+\" by city 
 // ("Faturável não precisa pois sabemos que são todas de Rio Bonito").
 const CIDADES = {
   total: [
-    { name: "Cordeiro", value: 40 },
+    { name: "Cordeiro", value: 42 },
     { name: "Rio Bonito", value: 61 },
   ],
   commercial: [
@@ -267,7 +270,7 @@ test("opens the Total, the Comercial and the Outros Canais by city, ordered from
   const tree = plain(buildSalesTree(COM_CIDADES));
   assert.deepEqual(tree.cities, [
     { name: "Rio Bonito", value: 61 },
-    { name: "Cordeiro", value: 40 },
+    { name: "Cordeiro", value: 42 },
   ]);
   assert.deepEqual(tree.commercial.cities, [
     { name: "Rio Bonito", value: 45 },
@@ -298,7 +301,7 @@ test("says so when the cities do not add up to a number (a sale without city is 
   const faltando = plain(
     buildSalesTree({
       ...EXEMPLO,
-      cities: { ...CIDADES, total: [{ name: "Rio Bonito", value: 60 }, { name: "Cordeiro", value: 40 }] },
+      cities: { ...CIDADES, total: [{ name: "Rio Bonito", value: 60 }, { name: "Cordeiro", value: 42 }] },
     }),
   );
   assert.equal(faltando.checks.citiesAddUp, false);
@@ -328,7 +331,7 @@ test("draws the \"+\" on Total, Comercial and Outros Canais only, never on the B
   assert.match(aberta, /id="tree-cities-vendas-total"/);
   assert.match(aberta, /aria-controls="tree-cities-vendas-total"/);
   // Os números dos cards seguem iguais com o nó aberto.
-  for (const numero of ["101", "85", "16"]) assert.ok(aberta.includes(`>${numero}<`), numero);
+  for (const numero of ["103", "85", "16"]) assert.ok(aberta.includes(`>${numero}<`), numero);
 });
 
 test("puts the Venda Outros Canais card at the top of the tree, beside the fronts, instead of in a row of its own below it", () => {
@@ -352,7 +355,11 @@ test("puts the Venda Outros Canais card at the top of the tree, beside the front
 });
 
 test("feeds the cities from the same records as the sales ranking by city, and a check in Conferências", () => {
-  assert.match(dashboard, /total: cityCountsOf\(countedSalesRecords\.map\(\(record\) => record\.city\)\),/);
+  // As cidades do total são as do ranking mais as da Venda Outros Canais, que soma no total.
+  assert.match(
+    dashboard,
+    /total: cityCountsOf\(\[\s*\.\.\.countedSalesRecords\.map\(\(record\) => record\.city\),\s*\.\.\.otherInTotalCities,\s*\]\),/,
+  );
   assert.match(dashboard, /commercial: cityCountsOf\(commercialSalesRecords\.map\(\(record\) => record\.city\)\),/);
   assert.match(dashboard, /interiorCityLabel\(val\(row, "LOCALIDADE"\)\) \|\| "Cidade não informada"/);
   assert.match(

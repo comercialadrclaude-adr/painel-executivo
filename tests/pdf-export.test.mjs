@@ -344,12 +344,12 @@ test("feeds the PDF from the same fields as the dashboard cards", () => {
   const body = dashboard.slice(start, dashboard.indexOf("  async function exportPdf() {", start));
   assert.doesNotMatch(body, /goalCards/);
   for (const [field, source] of [
-    ["services", "model.commercial"], ["vcg", "model.vcgSales"], ["total", "model.salesTotal"],
+    ["services", "model.commercial"], ["vcg", "model.vcgSales"], ["total", "model.commercial \\+ model.vcgSales"],
     ["services", "model.implServices"], ["vcg", "model.implVcg"], ["total", "model.implantationTotal"],
     ["services", "model.termServices"], ["vcg", "model.termVcg"], ["total", "model.termsProduced"],
     ["implantationValue", "model.billedValue"],
     ["termsValue", "model.termDashboardNegotiatedValue"],
-    ["sales", "model.goalReferenceTotals.venda"],
+    ["sales", "model.salesFieldGoal"],
     ["implantation", "model.goalReferenceTotals.implantacao"],
     ["terms", "model.goalReferenceTotals.termos"],
     ["implanted", "model.implServices"],
@@ -362,7 +362,7 @@ test("feeds the PDF from the same fields as the dashboard cards", () => {
     ["termsByFront", "model.termsByServiceFront"],
     ["termsUnmappedTeams", "model.termsUnmappedTeams"],
   ])
-    assert.match(body, new RegExp(`${field}: ${source.replace(".", "\\.")},`));
+    assert.match(body, new RegExp(`${field}: ${source.replace(/\./g, "\\.")},`));
   // O Social do PDF é o mesmo do card: só o que o Serviço Avulso já constatou.
   assert.doesNotMatch(body, /SocialInBacklog|SocialPending/);
 });

@@ -250,7 +250,12 @@ test("the dashboard has the Baixar PDF 2 button, next to Baixar PDF, reading the
   assert.ok(um > 0 && dois > um, "PDF 2 depois do PDF");
   assert.match(dashboard, /buildSummaryReportHtml\(summaryReportData\(\), title\)/);
   // As árvores vêm do modelo do painel (os mesmos números das abas), sem fonte própria.
-  assert.match(dashboard, /sales: salesTreeForReport\(model\.salesTree\),/);
+  // A raiz da árvore de vendas do PDF 2 segue sem a Venda Outros Canais (que soma no total do painel desde 21/10/2026):
+  // o quadro de metas embaixo dela é que a soma.
+  assert.match(
+    dashboard,
+    /sales: salesTreeForReport\(\{\s*\.\.\.model\.salesTree,\s*total: model\.salesTree\.total - model\.salesTree\.otherChannels\.value,\s*otherChannels: \{ \.\.\.model\.salesTree\.otherChannels, value: model\.otherSales \},\s*\}\),/,
+  );
   assert.match(dashboard, /implantation: treeForReport\(model\.implantationSummaryTree\),/);
   assert.match(dashboard, /terms: treeForReport\(model\.termTree, "TERMOS APLICADOS"\),/);
   // O texto do WhatsApp não lê as árvores: continua curto.

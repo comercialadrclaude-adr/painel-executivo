@@ -284,8 +284,9 @@ type SharedUpdate = {
   updatedBy: string;
 };
 type GoalIndicator = "venda" | "implantacao" | "termos";
-// "Outros canais" é a meta das vendas de outros canais (pedido do usuário, 15/10/2026): fica FORA do
-// total, como a própria Venda Outros Canais, então nunca entra na soma da meta total.
+// "Outros canais" é a meta das vendas de outros canais (pedido do usuário, 15/10/2026). Desde 21/10/2026 ela
+// entra na meta total de Vendas, como a própria Venda Outros Canais entra no Total de vendas (pedido do
+// usuário: "Pode juntar vendas de outros canais nos totais igual ao pdf").
 type GoalFront = "Comercial" | "Serviços" | "VCG" | "Total" | "Outros canais";
 type GoalEntry = {
   month: string;
@@ -309,8 +310,6 @@ type EvolutionDefinition = {
   indicator: GoalIndicator;
   front: GoalFront;
   actual: EvolutionActualKey;
-  // A frente que fica fora do Total do indicador (Venda Outros Canais).
-  outsideTotal?: boolean;
 };
 type TermRecord = {
   os: string;
@@ -1205,8 +1204,6 @@ type GoalTableCard = {
   actual: number;
   goal: number | null;
   percentage: number | null;
-  // Fica fora do Total do indicador (Venda Outros Canais): a linha vem depois do Total e não entra na soma.
-  outsideTotal?: boolean;
 };
 function goalTableRows(
   cards: GoalTableCard[],
@@ -1216,17 +1213,16 @@ function goalTableRows(
   const rows: Array<GoalTableCard & { isTotal: boolean }> = [];
   for (const indicator of [...new Set(cards.map((card) => card.indicator))]) {
     const group = cards.filter((card) => card.indicator === indicator);
-    const inTotal = group.filter((card) => !card.outsideTotal);
-    inTotal
+    group
       .filter((card) => card.front !== "Total")
       .forEach((card) => rows.push({ ...card, isTotal: false }));
     const own = group.find((card) => card.front === "Total");
     if (own) rows.push({ ...own, isTotal: true });
-    else if (withTotals && inTotal.length > 1) {
-      const actual = inTotal.reduce((sum, card) => sum + card.actual, 0);
+    else if (withTotals && group.length > 1) {
+      const actual = group.reduce((sum, card) => sum + card.actual, 0);
       const goal = totals[indicator] ?? null;
       rows.push({
-        label: `${inTotal[0].label.split(" · ")[0]} · Total`,
+        label: `${group[0].label.split(" · ")[0]} · Total`,
         indicator,
         front: "Total",
         actual,
@@ -1235,11 +1231,6 @@ function goalTableRows(
         isTotal: true,
       });
     }
-    // Venda Outros Canais (pedido do usuário, 21/10/2026: "Faltou vendas de outros canais"): a linha
-    // da frente que fica fora do Total vem logo depois dele.
-    group
-      .filter((card) => card.outsideTotal)
-      .forEach((card) => rows.push({ ...card, isTotal: false }));
   }
   return rows;
 }
@@ -1504,10 +1495,15 @@ function goalValue(
     )?.value ?? null
   );
 }
+// A meta total do mês: a linha "Total" do Metas.xlsx ou, sem ela, a soma das frentes. A meta de Outros canais
+// entra na soma (pedido do usuário, 21/10/2026: "Pode juntar vendas de outros canais nos totais igual ao pdf");
+// `withOther = false` dá a meta só das frentes de campo (Comercial + VCG), que o PDF e a matriz "por dia"
+// seguem usando.
 function goalTotalValue(
   entries: GoalEntry[],
   month: string,
   indicator: GoalIndicator,
+  withOther = true,
 ) {
   const total = goalValue(entries, month, indicator, "Total");
   if (total !== null) return total;
@@ -1516,8 +1512,7 @@ function goalTotalValue(
       entry.month === month &&
       entry.indicator === indicator &&
       entry.front !== "Total" &&
-      // A meta de outros canais fica fora do total, como a venda de outros canais.
-      entry.front !== "Outros canais",
+      (withOther || entry.front !== "Outros canais"),
   );
   return specific.length
     ? specific.reduce((sum, entry) => sum + entry.value, 0)
@@ -7456,7 +7451,13 @@ export default function DashboardClient() {
       );
     });
     const otherSales = otherRows.length;
-    const salesTotal = commercial + vcgSales;
+    // O Total de vendas soma a Venda Outros Canais (pedido do usuário, 21/10/2026: "Pode juntar vendas de outros
+    // canais nos totais igual ao pdf"), como o Total do PDF. Só com todas as frentes: Outros Canais é do
+    // Atendimento e não pertence a nenhuma frente do filtro. `fieldSales` é o que as equipes de campo
+    // venderam (Comercial + Base Faturável): o PDF e "Vendas / dia" seguem nele.
+    const otherInTotal = front === "all" ? otherSales : 0;
+    const fieldSales = commercial + vcgSales;
+    const salesTotal = fieldSales + otherInTotal;
     const rowCategory = (row: Row, connection: string) => {
       const sourceCategory = text(
         row,
@@ -7642,7 +7643,7 @@ export default function DashboardClient() {
       ? implServices / implServicesDays
       : 0;
     const avgImplVcgDay = implVcgDays ? implVcg / implVcgDays : 0;
-    const avgSalesDay = finalizedDays ? salesTotal / finalizedDays : 0;
+    const avgSalesDay = finalizedDays ? fieldSales / finalizedDays : 0;
     // As mesmas linhas que os cards contam, cada uma no seu dia: a venda
     // comercial por O.S. e a faturável por chave única (mês + matrícula), na
     // data da O.S. ou da resposta do Forms que a trouxe.
@@ -8319,6 +8320,14 @@ export default function DashboardClient() {
       vcgSalesBacklogReasonList,
     );
     const vcgSalesBacklogStages = backlogStageCounts(vcgSalesBacklogReasonList);
+    // As cidades da Venda Outros Canais que entram no total (nenhuma quando o filtro de frente corta Outros Canais).
+    const otherInTotalCities =
+      front === "all"
+        ? otherRows.map(
+            (row) =>
+              interiorCityLabel(val(row, "LOCALIDADE")) || "Cidade não informada",
+          )
+        : [];
     // A árvore das vendas (aba Vendas e Implantação): os mesmos números dos cards.
     const salesTree = buildSalesTree({
       total: salesTotal,
@@ -8334,19 +8343,18 @@ export default function DashboardClient() {
           value: vcgSalesBacklogStages[stage.key],
         })),
       },
-      otherChannels: otherSales,
+      otherChannels: otherInTotal,
       // O "+" por cidade de cada número, menos o da Base Faturável (pedido do usuário,
       // 14/10/2026: "Faturável não precisa pois sabemos que são todas de Rio Bonito"). As
-      // cidades do total são as mesmas do ranking de vendas por cidade, sem o corte do top 10.
+      // cidades do total são as do ranking de vendas por cidade, sem o corte do top 10, mais as
+      // da Venda Outros Canais, que agora soma no total.
       cities: {
-        total: cityCountsOf(countedSalesRecords.map((record) => record.city)),
+        total: cityCountsOf([
+          ...countedSalesRecords.map((record) => record.city),
+          ...otherInTotalCities,
+        ]),
         commercial: cityCountsOf(commercialSalesRecords.map((record) => record.city)),
-        otherChannels: cityCountsOf(
-          otherRows.map(
-            (row) =>
-              interiorCityLabel(val(row, "LOCALIDADE")) || "Cidade não informada",
-          ),
-        ),
+        otherChannels: cityCountsOf(otherInTotalCities),
       },
     });
     const vcgFaturableRecordsWithReason = vcgFaturableRecords.map((record) => {
@@ -9508,7 +9516,7 @@ export default function DashboardClient() {
       const salesCommercial = periodActivities.filter(isCommercialSale).length;
       const salesVcg = vcgSaleKeys.size;
       // Venda Outros Canais do mês (as O.S. do Atendimento, sem repetidas, pelo mês de encerramento);
-      // fica fora de salesTotal, como o card Total de vendas.
+      // entra em salesTotal, como no card Total de vendas.
       const salesOther = otherChannelRows.filter(
         (row) => attendanceClosingMonth(row) === key,
       ).length;
@@ -9533,7 +9541,7 @@ export default function DashboardClient() {
         salesCommercial,
         salesVcg,
         salesOther,
-        salesTotal: salesCommercial + salesVcg,
+        salesTotal: salesCommercial + salesVcg + salesOther,
         implantationServices,
         implantationVcg,
         implantationTotal: implantationServices + implantationVcg,
@@ -9556,11 +9564,10 @@ export default function DashboardClient() {
         actual: "salesVcg",
       },
       {
-        label: "Vendas · Outros canais (fora do total)",
+        label: "Vendas · Outros canais",
         indicator: "venda",
         front: "Outros canais",
         actual: "salesOther",
-        outsideTotal: true,
       },
       {
         label: "Implantações · Serviços",
@@ -9755,8 +9762,8 @@ export default function DashboardClient() {
       {
         indicator: "Total de vendas",
         displayed: salesTotal,
-        recalculated: commercial + vcgSales,
-        criterion: "Venda comercial + Faturável; Outros Canais fica fora",
+        recalculated: commercial + vcgSales + otherInTotal,
+        criterion: "Venda comercial + Faturável + Venda Outros Canais (com todas as frentes)",
       },
       {
         indicator: "Implantações",
@@ -10071,16 +10078,17 @@ export default function DashboardClient() {
         displayed: salesTotal,
         recalculated:
           salesTree.commercial.value +
-          salesTree.faturable.leaves.reduce((sum, leaf) => sum + leaf.value, 0),
+          salesTree.faturable.leaves.reduce((sum, leaf) => sum + leaf.value, 0) +
+          salesTree.otherChannels.value,
         criterion:
-          "TOTAL DE VENDAS = Venda comercial + Base Faturável (Faturadas + Social + Backlog, e as etapas somam o Backlog); Outros Canais fica fora",
+          "TOTAL DE VENDAS = Venda comercial + Base Faturável (Faturadas + Social + Backlog, e as etapas somam o Backlog) + Venda Outros Canais",
       },
       {
         indicator: "Árvore das vendas: cidades somam o total",
         displayed: salesTotal,
         recalculated: salesTree.cities.reduce((sum, city) => sum + city.value, 0),
         criterion:
-          "As cidades do TOTAL DE VENDAS (Venda comercial + Base Faturável) somam o número do nó; a Base Faturável não abre por cidade",
+          "As cidades do TOTAL DE VENDAS (Venda comercial + Base Faturável + Venda Outros Canais) somam o número do nó; a Base Faturável não abre por cidade",
       },
       {
         indicator: "Árvore dos termos",
@@ -10119,10 +10127,14 @@ export default function DashboardClient() {
     // usada nos "cantinhos" de meta nas próprias abas de Venda, Implantação
     // e Termos, fora do Resumo Executivo.
     const goalReferenceTotals = {
+      // A meta total de Vendas soma a meta de Outros canais, como o Total de vendas soma a venda dele.
       venda: goalTotalValue(goalEntries, goalReferenceMonth, "venda"),
       implantacao: goalTotalValue(goalEntries, goalReferenceMonth, "implantacao"),
       termos: goalTotalValue(goalEntries, goalReferenceMonth, "termos"),
     };
+    // A meta de Vendas só das equipes de campo (Comercial + VCG, sem Outros canais): a da matriz "por dia" e a
+    // do PDF, que soma Outros canais por conta própria.
+    const salesFieldGoal = goalTotalValue(goalEntries, goalReferenceMonth, "venda", false);
     // Meta diária = meta do mês ÷ dias úteis do mês (segunda a sexta), uma
     // para cada frente.
     // A meta do mês de cada frente e o total, do mesmo Metas.xlsx (pedido do usuário,
@@ -10137,7 +10149,7 @@ export default function DashboardClient() {
       ),
       vcg: goalValue(goalEntries, goalReferenceMonth, indicator, "VCG"),
       total: goalReferenceTotals[indicator],
-      // A meta das vendas de outros canais (só Vendas), fora do total.
+      // A meta das vendas de outros canais (só Vendas), que já está dentro do total.
       other:
         indicator === "venda"
           ? goalValue(goalEntries, goalReferenceMonth, indicator, "Outros canais")
@@ -10182,7 +10194,7 @@ export default function DashboardClient() {
         "VCG",
         salesDailyProduction,
         dailyGoals.venda,
-        goalReferenceTotals.venda,
+        salesFieldGoal,
         goalReferenceFronts.venda,
       ),
       implantation: dailyChart(
@@ -10238,7 +10250,6 @@ export default function DashboardClient() {
           goal,
           percentage: goal ? actual / goal : null,
           values,
-          outsideTotal: definition.outsideTotal ?? false,
         };
       });
     // Cidade e dia recortam pela ATIVIDADE, como no resto do painel. O mês não
@@ -10464,6 +10475,7 @@ export default function DashboardClient() {
       goalCards,
       goalReferenceMonth,
       goalReferenceTotals,
+      salesFieldGoal,
       goalReferenceFronts,
       goalsLoaded,
       lastActivity,
@@ -10690,7 +10702,8 @@ export default function DashboardClient() {
         sales: {
           services: model.commercial,
           vcg: model.vcgSales,
-          total: model.salesTotal,
+          // O PDF soma Outros canais por conta própria (a linha do quadro Resultado): aqui só as de campo.
+          total: model.commercial + model.vcgSales,
         },
         implantation: {
           services: model.implServices,
@@ -10706,7 +10719,7 @@ export default function DashboardClient() {
         // A meta das vendas de outros canais (do Metas.xlsx), fora da meta total.
         otherChannelGoal: model.goalReferenceFronts.venda.other,
         goals: {
-          sales: model.goalReferenceTotals.venda,
+          sales: model.salesFieldGoal,
           implantation: model.goalReferenceTotals.implantacao,
           terms: model.goalReferenceTotals.termos,
         },
@@ -10728,7 +10741,12 @@ export default function DashboardClient() {
       },
       // As árvores dos totais das abas, só para o "Baixar PDF 2" (o PDF 1 não as lê).
       trees: {
-        sales: salesTreeForReport(model.salesTree),
+        // A raiz do PDF 2 segue sem Outros canais (o quadro de metas embaixo dela é que os soma).
+        sales: salesTreeForReport({
+          ...model.salesTree,
+          total: model.salesTree.total - model.salesTree.otherChannels.value,
+          otherChannels: { ...model.salesTree.otherChannels, value: model.otherSales },
+        }),
         implantation: treeForReport(model.implantationSummaryTree),
         terms: treeForReport(model.termTree, "TERMOS APLICADOS"),
       },
@@ -13082,17 +13100,11 @@ export default function DashboardClient() {
                                 ) : null}
                                 <tr
                                   data-goal-row={card.indicator}
-                                  className={`border-b border-slate-100 border-l-4 last:border-b-0 ${
-                                    card.outsideTotal ? "border-l-slate-300" : group.accent
-                                  } ${isTotal ? "bg-slate-50/70 font-bold" : ""}`}
+                                  className={`border-b border-slate-100 border-l-4 last:border-b-0 ${group.accent} ${
+                                    isTotal ? "bg-slate-50/70 font-bold" : ""
+                                  }`}
                                 >
-                                  <td
-                                    className={`px-4 py-2 ${
-                                      card.outsideTotal ? "italic text-slate-600" : "text-[#0B3B66]"
-                                    }`}
-                                  >
-                                    {goalRowLabel(card.label)}
-                                  </td>
+                                  <td className="px-4 py-2 text-[#0B3B66]">{goalRowLabel(card.label)}</td>
                                   <td className="px-3 py-2 text-right tabular-nums">{brNumber(card.actual)}</td>
                                   <td className="px-3 py-2 text-right tabular-nums">
                                     {card.goal === null ? "Sem meta" : brNumber(card.goal)}
@@ -13727,7 +13739,7 @@ export default function DashboardClient() {
                         Vendas
                       </h2>
                       <p className="mt-0.5 text-xs text-slate-500">
-                        Comercial e Faturável no período; Outros Canais permanece separado
+                        Comercial, Faturável e Outros Canais no período
                       </p>
                     </div>
                   </div>

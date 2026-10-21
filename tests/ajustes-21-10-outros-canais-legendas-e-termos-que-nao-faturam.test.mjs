@@ -8,8 +8,9 @@ import { appRow, loadDashboardHelpers } from "./support/dashboard-helpers.mjs";
 // Pedido do usuário (21/10/2026), depois de mudanças feitas por outra conta no painel:
 //
 // 1) "Faltou vendas de outros canais" na tabela "Metas e realizado por frente" da Resumo: a linha entra
-//    (meta de Outros canais do Metas.xlsx × O.S. do Atendimento), FORA do Total de vendas, que segue
-//    Comercial + Faturável (VCG).
+//    (meta de Outros canais do Metas.xlsx × O.S. do Atendimento). Primeiro ela ficava FORA do Total de vendas;
+//    no mesmo dia o usuário pediu "Pode juntar vendas de outros canais nos totais igual ao pdf" e ela passou a
+//    ser uma linha comum que soma no Total (Comercial + Faturável (VCG) + Outros canais).
 // 2) "Pode tirar essas legendas": os três cards de produção da Resumo (Total de vendas, Implantações e
 //    Termos aplicados) ficam sem a legenda abaixo do número.
 // 3) "Termos que nunca vão faturar": as 8 O.S. do Excel "Termos que não faturam" saem da fila faturável
@@ -49,22 +50,22 @@ const card = (indicator, front, label, actual, goal, extra = {}) => ({
 const VENDAS = [
   card("venda", "Comercial", "Vendas · Comercial", 142, 200),
   card("venda", "VCG", "Vendas · VCG", 55, 80),
-  card("venda", "Outros canais", "Vendas · Outros canais (fora do total)", 5, 15, { outsideTotal: true }),
+  card("venda", "Outros canais", "Vendas · Outros canais", 5, 15),
   card("implantacao", "Serviços", "Implantações · Serviços", 107, 215),
   card("implantacao", "VCG", "Implantações · VCG", 155, 270),
 ];
-const TOTALS = { venda: 280, implantacao: 485 };
+const TOTALS = { venda: 295, implantacao: 485 };
 
-test("the goals table lists Venda Outros Canais right after the Vendas total, outside the sum", () => {
+test("the goals table lists Venda Outros Canais as a front like the others, and the Vendas total sums it", () => {
   const rows = plain(h.goalTableRows(VENDAS, TOTALS, true));
   assert.deepEqual(
     rows.map((row) => [row.label, row.actual, row.goal, row.isTotal]),
     [
       ["Vendas · Comercial", 142, 200, false],
       ["Vendas · VCG", 55, 80, false],
-      // O Total de vendas segue Comercial + Faturável (VCG): 142 + 55 = 197 contra a meta total de 280.
-      ["Vendas · Total", 197, 280, true],
-      ["Vendas · Outros canais (fora do total)", 5, 15, false],
+      ["Vendas · Outros canais", 5, 15, false],
+      // O Total de vendas soma as três frentes: 142 + 55 + 5 = 202 contra a meta total de 295 (200 + 80 + 15).
+      ["Vendas · Total", 202, 295, true],
       ["Implantações · Serviços", 107, 215, false],
       ["Implantações · VCG", 155, 270, false],
       ["Implantações · Total", 262, 485, true],
@@ -73,25 +74,25 @@ test("the goals table lists Venda Outros Canais right after the Vendas total, ou
   assert.equal(rows.find((row) => row.front === "Outros canais").percentage, 5 / 15);
 });
 
-test("a Total that already comes from the model is kept, and Outros canais still follows it", () => {
+test("a Total that already comes from the model is kept, after the fronts", () => {
   const comTotal = [
     VENDAS[0],
     VENDAS[1],
-    card("venda", "Total", "Vendas · Total", 197, 280),
     VENDAS[2],
+    card("venda", "Total", "Vendas · Total", 202, 295),
   ];
   const rows = plain(h.goalTableRows(comTotal, TOTALS, true));
   assert.deepEqual(rows.map((row) => row.label), [
     "Vendas · Comercial",
     "Vendas · VCG",
+    "Vendas · Outros canais",
     "Vendas · Total",
-    "Vendas · Outros canais (fora do total)",
   ]);
   assert.equal(rows.filter((row) => row.isTotal).length, 1);
 });
 
 test("without a goal for Outros canais the row still shows, with no meta", () => {
-  const semMeta = [VENDAS[0], VENDAS[1], card("venda", "Outros canais", "Vendas · Outros canais (fora do total)", 5, null, { outsideTotal: true })];
+  const semMeta = [VENDAS[0], VENDAS[1], card("venda", "Outros canais", "Vendas · Outros canais", 5, null)];
   const outros = plain(h.goalTableRows(semMeta, TOTALS, true)).find((row) => row.front === "Outros canais");
   assert.equal(outros.goal, null);
   assert.equal(outros.percentage, null);
@@ -101,12 +102,12 @@ test("without a goal for Outros canais the row still shows, with no meta", () =>
 test("Outros canais alone in a group does not create a Total, and the tables of the other indicators are unchanged", () => {
   const sozinha = plain(h.goalTableRows([VENDAS[2]], TOTALS, true));
   assert.deepEqual(sozinha.map((row) => row.isTotal), [false]);
-  // Sem a marca, as tabelas de antes (testes de melhorias-de-leitura) seguem iguais.
+  // Sem Outros canais, as tabelas de antes (testes de melhorias-de-leitura) seguem iguais.
   const antes = plain(h.goalTableRows(VENDAS.slice(0, 2), TOTALS, true));
   assert.deepEqual(antes.map((row) => row.label), ["Vendas · Comercial", "Vendas · VCG", "Vendas · Total"]);
 });
 
-test("the monthly model counts the Atendimento by the closing month and keeps Outros canais out of salesTotal", () => {
+test("the monthly model counts the Atendimento by the closing month and adds Outros canais to salesTotal", () => {
   // O mês é o de encerramento da O.S.: o mesmo da Venda Outros Canais do card.
   const linha = (data) => appRow(h, { "DATA DE ENCERRAMENTO": data });
   assert.equal(h.attendanceClosingMonth(linha("16/10/2026")), "2026-10");
@@ -115,13 +116,14 @@ test("the monthly model counts the Atendimento by the closing month and keeps Ou
   // O card (otherRows) e a evolução mensal (salesOther) usam a mesma função.
   assert.match(dashboard, /const key = attendanceClosingMonth\(row\);/);
   assert.match(dashboard, /\(row\) => attendanceClosingMonth\(row\) === key,/);
-  assert.match(dashboard, /salesTotal: salesCommercial \+ salesVcg,/);
-  // A definição entra depois da VCG, é a única "fora do total" e lê a meta "Outros canais" do Metas.xlsx.
+  assert.match(dashboard, /salesTotal: salesCommercial \+ salesVcg \+ salesOther,/);
+  // A definição entra depois da VCG, como uma frente comum (já não há frente "fora do total"), e lê a meta
+  // "Outros canais" do Metas.xlsx.
   assert.match(
     dashboard,
-    /label: "Vendas · Outros canais \(fora do total\)",\s*indicator: "venda",\s*front: "Outros canais",\s*actual: "salesOther",\s*outsideTotal: true,/,
+    /label: "Vendas · Outros canais",\s*indicator: "venda",\s*front: "Outros canais",\s*actual: "salesOther",\s*\},/,
   );
-  assert.match(dashboard, /outsideTotal: definition\.outsideTotal \?\? false,/);
+  assert.doesNotMatch(dashboard, /outsideTotal/);
 });
 
 // ---------------------------------------------------------------------------------------------------------

@@ -117,7 +117,7 @@ Antes de alterar qualquer cálculo:
 - Árvore das vendas (14/10/2026, "Transforme esses cartões em árvore"; com o "+" por cidade no Total,
   no Comercial e em Outros Canais, nunca na Base Faturável): TOTAL DE VENDAS →
   Comercial e Base Faturável → Faturadas, Social e Backlog (com as etapas); a Venda Outros
-  Canais fica à parte, fora do total; só reúne os números dos cards e os detalhes da Base
+  Canais ficava à parte, fora do total (desde 21/10/2026 soma no total); só reúne os números dos cards e os detalhes da Base
   seguem embaixo dela. A árvore dos faturáveis que cruzava a venda com a implantação continua
   retirada (pedido do usuário, 05/10/2026); não recrie sem ele pedir. A venda do Comercial tem
   matrícula provisória e não cruza com a implantação; a faturável cruza pela matrícula
@@ -134,8 +134,11 @@ Antes de alterar qualquer cálculo:
   levam as etapas. Os cards não têm frases explicativas (o usuário mandou tirar).
 - Termos que não faturam (pedido do usuário, 21/10/2026): as O.S. de `lib/non-billing-terms.ts` (8, do Excel que ele
   mandou) saem da fila faturável como termo isento (motivo "Não fatura (análise da comissão)"); os termos
-  aplicados não mudam. Tabela de metas da Resumo com a linha Vendas · Outros canais (fora do total) e sem
+  aplicados não mudam. Tabela de metas da Resumo com a linha Vendas · Outros canais e sem
   legenda nos três cards de produção.
+- Outros canais nos totais do painel (pedido do usuário, 21/10/2026, "Pode juntar vendas de outros canais nos totais
+  igual ao pdf"): o Total de vendas do painel soma a Venda Outros Canais (e a meta total soma a meta dela, 295); os PDFs e
+  a matriz "por dia" não mudaram. Detalhes no CLAUDE.md.
 - Desdobro (pedido do usuário, 07/10/2026): é a coluna "Serviço adicionais resposta"
   preenchida com qualquer frase ou serviço (campo vazio = sem desdobro; não há palavra
   fixa; exceto resposta com código de termo/VCG que o painel já reconhece). **A matrícula com

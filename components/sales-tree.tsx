@@ -13,8 +13,10 @@ import type { SalesTree, SalesTreeCity, SalesTreeLeaf } from "@/lib/sales-tree";
 
 // A árvore das vendas, no mesmo desenho das outras árvores do painel: TOTAL DE VENDAS à
 // esquerda → Comercial e Base Faturável no meio → Faturadas, Social e Backlog (com as três
-// etapas do Backlog embaixo) à direita, ligados por traços. A Venda Outros Canais fica à parte,
-// fora do total. Só nomes e números; só mostra o que o modelo (lib/sales-tree.ts) entrega.
+// etapas do Backlog embaixo) à direita, ligados por traços. A Venda Outros Canais soma no total e fica
+// no alto da coluna dele, "soma no total" (antes ficava à parte, "fora do total"; 21/10/2026: "Pode juntar
+// vendas de outros canais nos totais igual ao pdf"). Só nomes e números; só mostra o que o modelo
+// (lib/sales-tree.ts) entrega.
 //
 // Cada número, menos o da Base Faturável (e o das caixinhas dela), tem um "+" que abre, no lugar,
 // a contagem daquele nó por cidade (e vira "−" para fechar), como nas árvores das implantações e
@@ -130,7 +132,7 @@ export function SalesTreeView({
 }: {
   tree: SalesTree;
   // A meta das vendas de outros canais, do Metas.xlsx (pedido do usuário, 15/10/2026): aparece no cartão
-  // da Venda Outros Canais, que fica fora do total. Sem meta cadastrada, o cartão é o de antes.
+  // da Venda Outros Canais. Sem meta cadastrada, o cartão traz só o número.
   otherGoal?: number | null;
   // Os nós que já começam abertos (usado nos testes e na prévia).
   defaultOpen?: string[];
@@ -171,7 +173,7 @@ export function SalesTreeView({
                   onToggle={onToggle}
                 />
               </div>
-              <p className="text-[11px] text-slate-500">fora do total</p>
+              <p className="text-[11px] text-slate-500">soma no total</p>
               {otherGoal === null ? null : (
                 <p className="mt-1 text-[11px] font-semibold text-slate-600" data-other-goal>
                   Meta {count(otherGoal)} ·{" "}

@@ -1,20 +1,20 @@
 // A árvore das vendas da aba Vendas e Implantação (pedido do usuário, 14/10/2026: "Transforme
 // esses cartões em árvore"): TOTAL DE VENDAS → Comercial e Base Faturável → Faturadas, Social e
-// Backlog → as três etapas do Backlog. A Venda Outros Canais fica à parte, fora do total, como
-// no card que ela substitui.
+// Backlog → as três etapas do Backlog. A Venda Outros Canais soma no total (desde 21/10/2026, pedido do
+// usuário: "Pode juntar vendas de outros canais nos totais igual ao pdf"; antes ficava à parte, fora do total).
 //
 // É o mesmo número dos cards (Total de vendas, Venda comercial, Base Faturável, Venda Outros
 // Canais) e das caixinhas da Base: o modelo não calcula nada, só reúne e confere sozinho se as
 // partes somam o que está acima delas:
-//   Comercial + Base Faturável = Total de vendas
+//   Comercial + Base Faturável + Venda Outros Canais = Total de vendas
 //   Faturadas + Social + Backlog = Base Faturável
 //   as etapas somam o Backlog
 // (a aba Conferências confere os mesmos números do lado do painel).
 //
 // Cada número, menos o da Base Faturável, tem um "+" que abre a contagem por cidade (pedido do
 // usuário, 14/10/2026: "Faturável não precisa pois sabemos que são todas de Rio Bonito"). As
-// cidades do Total são as do Comercial mais as das faturáveis, e a soma das cidades de cada nó
-// tem de dar o número dele.
+// cidades do Total são as do Comercial, as das faturáveis e as da Venda Outros Canais, e a soma das
+// cidades de cada nó tem de dar o número dele.
 
 export type SalesTreeStage = { key: string; label: string; value: number };
 
@@ -22,7 +22,7 @@ export type SalesTreeStage = { key: string; label: string; value: number };
 export type SalesTreeCity = { name: string; value: number };
 
 export type SalesTreeInput = {
-  // Total de vendas: Comercial + Base Faturável (Outros Canais fica de fora).
+  // Total de vendas: Comercial + Base Faturável + Venda Outros Canais.
   total: number;
   commercial: number;
   faturable: {
@@ -33,7 +33,7 @@ export type SalesTreeInput = {
     // Pendente de Implantação, Pendente de Tratativa e Aguardando faturamento.
     stages: SalesTreeStage[];
   };
-  // Venda Outros Canais: à parte, não entra no total.
+  // Venda Outros Canais: soma no total (zero quando o filtro de frente a deixa de fora).
   otherChannels: number;
   // As cidades de cada número que abre por cidade (a Base Faturável não abre). Sem ela, os nós
   // só não abrem por cidade.
@@ -103,7 +103,8 @@ export function buildSalesTree(input: SalesTreeInput): SalesTree {
     otherChannels: orderedCities(input.cities?.otherChannels),
   };
   const checks = {
-    frontsAddUpToTotal: input.commercial + faturable.total === input.total,
+    frontsAddUpToTotal:
+      input.commercial + faturable.total + input.otherChannels === input.total,
     boxesAddUpToFaturable: sum(leaves.map((leaf) => leaf.value)) === faturable.total,
     stagesAddUpToBacklog: sum(faturable.stages.map((stage) => stage.value)) === faturable.backlog,
     citiesAddUp:
