@@ -254,7 +254,8 @@ test("the dashboard passes the list to buildTermCases and lists the reason in Mo
 });
 
 test("the visible change raised the APP_BUILD and the docs record the three adjustments", () => {
-  assert.match(page, /const APP_BUILD = "2026-10-21-outros-canais-na-tabela-legendas-e-termos-que-nao-faturam";/);
+  // O APP_BUILD sobe a cada mudança visível; quem fixa o valor atual é o teste da mudança mais recente.
+  assert.match(page, /const APP_BUILD = "\d{4}-\d{2}-\d{2}-[a-z0-9-]+";/);
   assert.match(claude, /Termos que não faturam/);
   assert.match(claude, /lib\/non-billing-terms\.ts/);
   assert.match(claude, /Pode tirar essas legendas/);

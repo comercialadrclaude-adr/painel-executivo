@@ -479,6 +479,17 @@ real" da caixa de troca vão ao servidor, veja "Trocar a matrícula provisória 
   Nomenclatura → Frente do repositório `analistafjp-design/pos-corte`
   (prefixo do `Recurso`, o mais longo vence). Equipe sem prefixo fica em
   "Não mapeada".
+  **Nomenclaturas novas (21/10/2026)** (pedido do usuário, com o "Arquivo Logins Equipes - Interior": "algumas
+  nomenclaturas mudaram e precisamos atualizar. As que não tiver nada, não precisa mexer."): a tabela ganhou **4 prefixos**
+  (de 52 para **56**) e **os antigos ficam**, porque os arquivos de meses anteriores ainda trazem os nomes de antes. Cada
+  prefixo novo herda a frente do prefixo de que veio, pelas 32 equipes do arquivo: **RIOCERIN → RIOCRSIN** (Corte - Religa,
+  16 equipes), **RIOPCRIN → RIOPCDIN** (Pós Corte, 5 equipes mais 4 marcadas "CRIAR", que já nascem com o nome novo) e
+  **RIOPCRNT → RIORCDIN** (5) **e RIORCSIN** (2) (Recuperação de Cortados; no arquivo o tipo de serviço dessas equipes é
+  "Fiscalização / Vistoria de irregularidade", mas a frente delas na tabela do Pós-Corte sempre foi Recuperação de Cortados, e
+  o RC do nome novo confirma). **Nenhuma outra linha da tabela foi mexida** (o arquivo não trazia mais nada). O efeito é nos
+  Termos aplicados por frente de serviço: o termo aplicado por RIOCRSIN-009, por exemplo, deixa de cair em "Não mapeada". Os
+  cards Serviços e VCG dos termos não mudam (a equipe nova também é Serviços). **Se uma equipe do arquivo precisar de outra
+  frente, é só trocar a frente do prefixo na tabela.**
 - **Gráficos do painel**: Recharts (os "por dia" viraram matriz).
 - **Cards sem legenda e sem "Vendas por origem"** (pedido do usuário, 07/10/2026): os
   cards de Vendas (Total de vendas, Venda comercial, Base Faturável, Venda Outros

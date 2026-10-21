@@ -5,6 +5,15 @@
 // vale o mais longo. Sem correspondência a equipe fica em "Não mapeada" — o
 // painel não inventa frente; para classificar uma equipe nova, acrescente o
 // prefixo aqui.
+//
+// Nomenclaturas novas (pedido do usuário, 21/10/2026, com o "Arquivo Logins Equipes -
+// Interior"): algumas equipes mudaram de nome e a tabela ganhou os prefixos novos. Os
+// ANTIGOS ficam, porque os arquivos de meses anteriores ainda trazem os nomes de antes:
+//   RIOCERIN (Corte e Religa)             → RIOCRSIN  (Corte - Religa)
+//   RIOPCRIN (Pós Corte)                  → RIOPCDIN  (Pós Corte; as equipes "CRIAR" também)
+//   RIOPCRNT (Recuperação de Cortados)    → RIORCDIN e RIORCSIN (Recuperação de Cortados)
+// A frente de cada prefixo novo é a do prefixo de que ele veio. O que não mudou no arquivo
+// não foi mexido.
 
 export const NOT_MAPPED_FRONT = "Não mapeada";
 
@@ -12,6 +21,7 @@ const SERVICE_FRONT_TABLE: [string, string][] = [
   ["RIOCOBIN", "Cobrança"],
   ["RIOCERIN", "Corte - Religa"],
   ["RIOCERLG", "Corte - Religa"],
+  ["RIOCRSIN", "Corte - Religa"],
   ["RIOCERB1", "Corte - Religa B1"],
   ["RIOEGCIN", "Esgoto"],
   ["RIOEGCTIN", "Esgoto"],
@@ -45,9 +55,12 @@ const SERVICE_FRONT_TABLE: [string, string][] = [
   ["RIOPAVTLG", "Pavimentação"],
   ["RIOPCRIN", "Pós Corte"],
   ["RIOPCRTIN", "Pós Corte"],
+  ["RIOPCDIN", "Pós Corte"],
   ["RIORECIN", "Recadastro"],
   ["RIORECLG", "Recadastro"],
   ["RIOPCRNT", "Recuperação de Cortados"],
+  ["RIORCDIN", "Recuperação de Cortados"],
+  ["RIORCSIN", "Recuperação de Cortados"],
   ["RIOCOMIN", "Serviços - Comerciais"],
   ["RIOCPAIN", "Serviços"],
   ["RIOCPATIN", "Serviços"],

@@ -89,11 +89,17 @@ test("does not invent a front when there are no terms", () => {
   assert.deepEqual(plain(groupTermsByServiceFront([])), { fronts: [], unmappedTeams: [] });
 });
 
-test("keeps the same 52 prefixes as the Pós-Corte table", () => {
+// Os quatro prefixos que o "Arquivo Logins Equipes - Interior" trouxe em 21/10/2026.
+const NOVOS = ["RIOCRSIN", "RIOPCDIN", "RIORCDIN", "RIORCSIN"];
+
+test("keeps the 52 prefixes of the Pós-Corte table and adds the 4 new nomenclatures", () => {
   const prefixos = [...source.matchAll(/\["(RIO[A-Z0-9]+)", "([^"]+)"\]/g)];
-  assert.equal(prefixos.length, 52);
+  assert.equal(prefixos.length, 56);
   // Nenhum prefixo repetido: duas frentes para o mesmo prefixo seriam ambíguas.
-  assert.equal(new Set(prefixos.map((item) => item[1])).size, 52);
+  assert.equal(new Set(prefixos.map((item) => item[1])).size, 56);
+  // Os 52 de antes seguem na tabela (os nomes antigos ainda aparecem nos arquivos de meses anteriores).
+  assert.equal(prefixos.filter((item) => !NOVOS.includes(item[1])).length, 52);
+  for (const novo of NOVOS) assert.ok(prefixos.some((item) => item[1] === novo), novo);
   const frentes = new Set(prefixos.map((item) => item[2]));
   for (const frente of [
     "Fiscalização",
@@ -138,4 +144,54 @@ test("the VCG card and the VCG Rio Bonito row of the table are always the same n
   // E os dois cards somam todos os termos: nenhum fica de fora.
   const servicos = equipes.filter((equipe) => termFrontForTeam(equipe) === "Serviços").length;
   assert.equal(servicos + vcgNoCard, equipes.length);
+});
+
+// Pedido do usuário (21/10/2026), com o "Arquivo Logins Equipes - Interior": "algumas nomenclaturas mudaram e
+// precisamos atualizar. As que não tiver nada, não precisa mexer." Cada nomenclatura nova herda a frente do
+// prefixo de que veio; o que o arquivo não traz não foi mexido.
+const DO_ARQUIVO = [
+  // [nomenclatura nova, frente]: as 32 do arquivo (RIOCERIN → RIOCRSIN, RIOPCRIN → RIOPCDIN, RIOPCRNT → RIORCDIN/RIORCSIN).
+  ...Array.from({ length: 16 }, (_, i) => [`RIOCRSIN-${String(i + 1).padStart(3, "0")}`, "Corte - Religa"]),
+  ...Array.from({ length: 9 }, (_, i) => [`RIOPCDIN-${String(i + 1).padStart(3, "0")}`, "Pós Corte"]),
+  ...["001", "002", "003", "004", "005"].map((n) => [`RIORCDIN-${n}`, "Recuperação de Cortados"]),
+  ...["017", "018"].map((n) => [`RIORCSIN-${n}`, "Recuperação de Cortados"]),
+];
+
+test("the new nomenclatures of the Logins Equipes file map to the front of the prefix they came from", () => {
+  assert.equal(DO_ARQUIVO.length, 32);
+  for (const [equipe, frente] of DO_ARQUIVO) assert.equal(serviceFrontForTeam(equipe), frente, equipe);
+  // Caixa e espaços continuam não importando.
+  assert.equal(serviceFrontForTeam("  riocrsin-009 "), "Corte - Religa");
+});
+
+test("the old nomenclatures still map, so the files of the previous months keep their fronts", () => {
+  assert.equal(serviceFrontForTeam("RIOCERIN-003"), "Corte - Religa");
+  assert.equal(serviceFrontForTeam("RIOPCRIN-008"), "Pós Corte");
+  assert.equal(serviceFrontForTeam("RIOPCRNT-231"), "Recuperação de Cortados");
+  // Os prefixos novos não engolem nem são engolidos pelos vizinhos (RIORECIN é Recadastro, RIOPCRTIN é Pós Corte).
+  assert.equal(serviceFrontForTeam("RIORECIN-001"), "Recadastro");
+  assert.equal(serviceFrontForTeam("RIOPCRTIN-001"), "Pós Corte");
+  assert.equal(serviceFrontForTeam("RIOCERB1-001"), "Corte - Religa B1");
+});
+
+test("a term applied by a renamed team is no longer 'Não mapeada', and still counts as Serviços", () => {
+  const equipes = ["RIOCRSIN-009", "RIOCRSIN-009", "RIOPCDIN-004", "RIORCDIN-002", "RIORCSIN-017", "RIOCERIN-009"];
+  const { fronts, unmappedTeams } = groupTermsByServiceFront(equipes);
+  assert.deepEqual(plain(fronts), [
+    { name: "Corte - Religa", count: 3 },
+    { name: "Recuperação de Cortados", count: 2 },
+    { name: "Pós Corte", count: 1 },
+  ]);
+  assert.deepEqual(plain(unmappedTeams), []);
+  for (const equipe of equipes) assert.equal(termFrontForTeam(equipe), "Serviços", equipe);
+});
+
+test("the visible change raised the APP_BUILD and the docs record the new nomenclatures", async () => {
+  const page = await readFile(new URL("../app/page.tsx", import.meta.url), "utf8");
+  const claude = await readFile(new URL("../CLAUDE.md", import.meta.url), "utf8");
+  const readme = await readFile(new URL("../README.md", import.meta.url), "utf8");
+  assert.match(page, /const APP_BUILD = "2026-10-21-nomenclaturas-novas-das-equipes";/);
+  assert.match(claude, /Nomenclaturas novas \(21\/10\/2026\)/);
+  assert.match(claude, /RIOCERIN → RIOCRSIN/);
+  assert.match(readme, /RIOCRSIN, RIOPCDIN, RIORCDIN e RIORCSIN/);
 });
