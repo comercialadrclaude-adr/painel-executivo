@@ -1,8 +1,9 @@
 {
   // O Worker serve o export estático do Next.js e também mantém o pequeno
   // estado compartilhado usado para avisar os navegadores quando alguém
-  // atualiza o dashboard (/api/dashboard-update). Nenhuma linha das
-  // planilhas é enviada.
+  // atualiza o dashboard (/api/dashboard-update) e as trocas de matrícula
+  // provisória (926...) pela real (/api/matriculas-editadas; só o par de
+  // números). Nenhuma linha das planilhas é enviada.
   //
   // Esta configuração é a mesma que provisionou o namespace do Durable
   // Object "DashboardUpdate" (storage sqlite). Ela foi removida por engano

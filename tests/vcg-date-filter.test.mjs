@@ -128,8 +128,10 @@ test("prepares source joins only when the loaded files change", async () => {
     preparation,
     /buildTermCases\(\s*scopedActivities,\s*store\.termStatus,\s*store\.termBilling,\s*store\.termReference,\s*\)/,
   );
-  assert.match(preparation, /deduplicateForms\(store\.forms\)/);
-  assert.match(preparation, /}, \[store\]\);/);
+  // O preparo lê as linhas do Forms e do Field já com a matrícula provisória trocada (lib/provisional-matricula.ts),
+  // que só mudam quando os arquivos ou as trocas mudam.
+  assert.match(preparation, /deduplicateForms\(editedForms\)/);
+  assert.match(preparation, /}, \[store, editedActivities, editedForms\]\);/);
 });
 
 test("uses the O.S. percorridas terminology throughout the VCG tab", async () => {

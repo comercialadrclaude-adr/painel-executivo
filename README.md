@@ -28,6 +28,15 @@ Pedido do usuário (14/10/2026): quando alguém puser um arquivo novo na pasta o
 - **O que ainda pede um clique:** o Chrome e o Edge pedem a autorização da pasta de novo depois de fechar e reabrir o navegador. Enquanto isso não acontece, o painel mostra a faixa "Nova atualização disponível" e o botão **Atualizar dashboard** (um clique autoriza, e dali em diante volta a ser automático). Abas escondidas não conferem a pasta; ao voltar para a aba, a conferência roda na hora.
 - A atualização automática espera quando o painel está lendo a pasta ou gerando PDF/Excel, para não trocar os dados no meio.
 
+### Trocar a matrícula provisória pela real
+
+Pedido do usuário (21/10/2026). A venda de ligação nova nasce com uma matrícula provisória de 11 dígitos (926…) e só vira matrícula real (9 dígitos, começando em 1) depois da tratativa; o número provisório não fica guardado em nenhum arquivo. Em vez de corrigir a planilha do Forms **e** a do Field todos os dias, a aba **Vendas e Implantação** tem o painel **"Trocar a matrícula provisória pela real"** (logo acima de "Matrículas provisórias de venda"):
+
+- Ele lista cada 926 das vendas VCG do Forms (resposta Faturável) e do Field (O.S. 313001 finalizada), uma vez só, com a fonte (Forms, Field ou as duas), a data, a equipe e a cidade, e um campo para a matrícula real. Só aceita 9 dígitos começando em 1 e avisa quando a matrícula já pertence a outra venda (as duas contam como uma só).
+- A troca é aplicada **nas linhas do Forms e do Field antes de qualquer conta**: vale em todas as abas, nos PDFs, no texto do resumo e nos Excel. Forms e Field viram uma venda só, o Consulta Cliente passa a achar a matrícula e a venda deixa de ser "provisória". O Excel das faturáveis traz a coluna "Matrícula original (provisória)".
+- **A troca é compartilhada**: o par "926… → matrícula real" (só os dois números, quem trocou e quando) fica no servidor (`/api/matriculas-editadas`, no mesmo Durable Object do aviso de atualização) e todo painel o confere a cada 30 segundos. Nenhuma linha de planilha nem nome de cliente vai ao servidor. Sem servidor, a troca vale no navegador e é reenviada sozinha.
+- Os **arquivos do OneDrive não mudam**: quem lê a planilha fora do painel (Power BI, por exemplo) continua vendo 926. Se a planilha for corrigida depois, a troca deixa de ser necessária e aparece como "sem uso", para remover.
+
 Depois da leitura, o painel seleciona automaticamente o mês mais recente encontrado na base de atividades. Isso vale tanto na primeira leitura quanto sempre que **Atualizar dashboard** encontrar um mês mais novo do que qualquer um já carregado antes — mesmo que algum filtro já tenha sido alterado na sessão. Para consultar outro período, escolha-o no filtro de mês; **Todos os meses** consolida todo o histórico carregado.
 
 Para termos, mantenha duas subpastas dentro de `Dashboard Executivo Interior`:

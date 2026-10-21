@@ -88,6 +88,7 @@ import {
 } from "@/lib/daily-matrix";
 import { BillingTreeView } from "@/components/billing-tree";
 import { GoalSplitBadge } from "@/components/goal-split-badge";
+import { ProvisionalMatriculaEditor } from "@/components/provisional-matricula-editor";
 import { TreeView } from "@/components/implantation-tree";
 import { SalesTreeView } from "@/components/sales-tree";
 import { TermBilledTotalCard } from "@/components/term-billed-total-card";
@@ -107,6 +108,19 @@ import {
   isDataFileName,
 } from "@/lib/folder-watch";
 import { buildSalesTree } from "@/lib/sales-tree";
+import {
+  MATRICULA_EDITS_POLL_MS,
+  applyMatriculaEdits,
+  fetchSharedMatriculaEdits,
+  loadCachedMatriculaEdits,
+  matriculaEditTargets,
+  mergeSharedMatriculaEdits,
+  originalsByReal,
+  removeSharedMatriculaEdit,
+  saveCachedMatriculaEdits,
+  saveSharedMatriculaEdit,
+  type MatriculaEdits,
+} from "@/lib/provisional-matricula";
 import { salesTreeForReport, treeForReport } from "@/lib/summary-trees";
 import { buildTermBillingTrees } from "@/lib/term-billing-tree";
 import {
@@ -4073,6 +4087,83 @@ function formFaturableKey(row: Row) {
     ? `${period}|MAT|${connection}`
     : `${period}|FORMS|${formId(row)}`;
 }
+// As vendas VCG (O.S. 313001 do Field e resposta Faturável do Forms) cuja matrícula ainda é provisória, uma
+// entrada por matrícula, para a caixa de troca da aba Cadastro - VCG (pedido do usuário, 21/10/2026). Lê as
+// linhas como vieram dos arquivos, ANTES da troca: a 926 que já foi trocada continua na lista para dar para
+// desfazer. `realSources` diz em que fonte já existe uma venda com cada matrícula real, para avisar que a troca
+// vai juntar as duas num só.
+type ProvisionalSaleSource = "Forms" | "Field";
+type ProvisionalSaleEntry = {
+  matricula: string;
+  sources: ProvisionalSaleSource[];
+  date: Date | null;
+  team: string;
+  city: string;
+};
+function collectProvisionalVcgSales(activities: Row[], forms: Row[]) {
+  const pending = new Map<string, ProvisionalSaleEntry>();
+  const realSources: Record<string, ProvisionalSaleSource[]> = {};
+  const add = (
+    connection: string,
+    source: ProvisionalSaleSource,
+    date: Date | null,
+    team: string,
+    city: string,
+  ) => {
+    if (!connection) return;
+    if (!isProvisionalConnectionNumber(connection)) {
+      const list = (realSources[connection] ??= []);
+      if (!list.includes(source)) list.push(source);
+      return;
+    }
+    const entry = pending.get(connection) ?? {
+      matricula: connection,
+      sources: [],
+      date: null,
+      team: "",
+      city: "",
+    };
+    if (!entry.sources.includes(source)) entry.sources.push(source);
+    if (date && (!entry.date || date.getTime() > entry.date.getTime()))
+      entry.date = date;
+    entry.team ||= team;
+    entry.city ||= city;
+    pending.set(connection, entry);
+  };
+  deduplicateActivities(
+    activities.filter((row) => isInteriorCity(activityCity(row))),
+  )
+    .filter(isVcgSale)
+    .forEach((row) =>
+      add(
+        activityFaturableConnection(row),
+        "Field",
+        activityDate(row),
+        activityTeam(row),
+        interiorCityLabel(activityCity(row)),
+      ),
+    );
+  deduplicateForms(forms)
+    .filter((row) => formType(row) === "Faturável")
+    .forEach((row) =>
+      add(formMatricula(row), "Forms", formDate(row), formTeam(row), ""),
+    );
+  return {
+    pending: [...pending.values()].sort(
+      (a, b) =>
+        (b.date?.getTime() ?? 0) - (a.date?.getTime() ?? 0) ||
+        a.matricula.localeCompare(b.matricula),
+    ),
+    realSources,
+  };
+}
+// Os nomes (já normalizados) das colunas que o painel lê como matrícula nas linhas do Forms e do Field.
+const MATRICULA_COLUMN_KEYS = [
+  "Matrícula",
+  "Matricula",
+  "NUM_LIGACAO",
+  "Nº Ligação",
+].map((alias) => norm(alias));
 function termRecords(rows: Row[]): TermRecord[] {
   const grouped = new Map<string, Row[]>();
   rows.forEach((row) => {
@@ -5440,6 +5531,14 @@ export default function DashboardClient() {
     useState<SharedUpdate | null>(null);
   // Ligada quando o navegador já autorizou a leitura da pasta: aí o painel se atualiza sozinho.
   const [autoSyncActive, setAutoSyncActive] = useState(false);
+  // Trocas das matrículas provisórias (926...) pela real, compartilhadas por todos os painéis
+  // (lib/provisional-matricula.ts): o mapa vale para as contas, a mensagem é da caixa de troca.
+  const [matriculaEdits, setMatriculaEdits] = useState<MatriculaEdits>({});
+  const matriculaEditsRef = useRef<MatriculaEdits>({});
+  // Conta as mudanças feitas aqui: uma leitura do servidor que começou antes de uma troca não pode desfazê-la.
+  const matriculaEditsVersionRef = useRef(0);
+  const [matriculaEditMessage, setMatriculaEditMessage] = useState<string | null>(null);
+  const syncMatriculaEditsRef = useRef<() => Promise<void>>(async () => {});
 
   useEffect(() => {
     const updateBackToTopVisibility = () =>
@@ -5947,6 +6046,133 @@ export default function DashboardClient() {
     };
   }, []);
 
+  function commitMatriculaEdits(next: MatriculaEdits) {
+    matriculaEditsRef.current = next;
+    matriculaEditsVersionRef.current += 1;
+    setMatriculaEdits(next);
+    saveCachedMatriculaEdits(next);
+  }
+  // Busca as trocas no servidor (as de todo mundo), junta com as feitas aqui que ainda não chegaram lá e
+  // reenvia essas. Sem servidor, fica o que já está no navegador.
+  async function syncMatriculaEdits() {
+    const versionAtStart = matriculaEditsVersionRef.current;
+    const server = await fetchSharedMatriculaEdits();
+    if (!server) return;
+    let merged = mergeSharedMatriculaEdits(server, matriculaEditsRef.current);
+    for (const [original, edit] of Object.entries(merged)) {
+      if (!edit.pending) continue;
+      const saved = await saveSharedMatriculaEdit(original, edit.real);
+      if (saved) merged = mergeSharedMatriculaEdits(saved, merged);
+    }
+    // Se houve troca ou desfazer aqui enquanto isto rodava, a leitura (que começou antes) está velha: a próxima
+    // conferência, em 30 s, traz o estado certo.
+    if (matriculaEditsVersionRef.current !== versionAtStart) return;
+    if (JSON.stringify(merged) !== JSON.stringify(matriculaEditsRef.current))
+      commitMatriculaEdits(merged);
+  }
+  async function saveMatriculaEdit(original: string, real: string) {
+    const saved = await saveSharedMatriculaEdit(original, real);
+    if (saved) {
+      setMatriculaEditMessage(null);
+      commitMatriculaEdits(
+        mergeSharedMatriculaEdits(saved, matriculaEditsRef.current),
+      );
+      return true;
+    }
+    commitMatriculaEdits({
+      ...matriculaEditsRef.current,
+      [original]: {
+        real,
+        updatedAt: new Date().toISOString(),
+        updatedBy: "Neste navegador",
+        pending: true,
+      },
+    });
+    setMatriculaEditMessage(
+      "O servidor não respondeu: a troca vale só neste navegador por enquanto e será enviada sozinha quando ele voltar.",
+    );
+    return true;
+  }
+  async function undoMatriculaEdit(original: string) {
+    if (matriculaEditsRef.current[original]?.pending) {
+      const { [original]: _removed, ...rest } = matriculaEditsRef.current;
+      void _removed;
+      commitMatriculaEdits(rest);
+      return true;
+    }
+    const saved = await removeSharedMatriculaEdit(original);
+    if (!saved) {
+      setMatriculaEditMessage(
+        "Não consegui desfazer a troca: o servidor não respondeu. Tente de novo em instantes.",
+      );
+      return false;
+    }
+    setMatriculaEditMessage(null);
+    commitMatriculaEdits(
+      mergeSharedMatriculaEdits(saved, matriculaEditsRef.current),
+    );
+    return true;
+  }
+  useEffect(() => {
+    syncMatriculaEditsRef.current = syncMatriculaEdits;
+  });
+  useEffect(() => {
+    let active = true;
+    // O navegador abre já com as últimas trocas conhecidas; o servidor atualiza em seguida e a cada 30 s.
+    matriculaEditsRef.current = loadCachedMatriculaEdits();
+    const first = window.setTimeout(() => {
+      if (active) setMatriculaEdits(matriculaEditsRef.current);
+    }, 0);
+    const sync = () => {
+      if (active) void syncMatriculaEditsRef.current();
+    };
+    sync();
+    const timer = window.setInterval(sync, MATRICULA_EDITS_POLL_MS);
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "visible") sync();
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    return () => {
+      active = false;
+      window.clearTimeout(first);
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+    };
+  }, []);
+  // As linhas do Forms e do Field com a matrícula provisória já trocada: é DAQUI que saem todas as contas,
+  // então a troca vale em todas as abas, nos PDFs e nos Excel.
+  const matriculaTargets = useMemo(
+    () => matriculaEditTargets(matriculaEdits),
+    [matriculaEdits],
+  );
+  const editedActivities = useMemo(
+    () => applyMatriculaEdits(store.activities, matriculaTargets, MATRICULA_COLUMN_KEYS),
+    [store.activities, matriculaTargets],
+  );
+  const editedForms = useMemo(
+    () => applyMatriculaEdits(store.forms, matriculaTargets, MATRICULA_COLUMN_KEYS),
+    [store.forms, matriculaTargets],
+  );
+  // A caixa de troca lê as linhas como vieram dos arquivos (antes da troca) para a 926 já trocada continuar
+  // na lista e dar para desfazer.
+  const provisionalSales = useMemo(
+    () => collectProvisionalVcgSales(store.activities, store.forms),
+    [store.activities, store.forms],
+  );
+  const provisionalEditor = useMemo(() => {
+    const present = new Set(provisionalSales.pending.map((entry) => entry.matricula));
+    return {
+      pending: provisionalSales.pending.filter((entry) => !matriculaEdits[entry.matricula]),
+      edited: provisionalSales.pending
+        .filter((entry) => matriculaEdits[entry.matricula])
+        .map((entry) => ({ ...entry, edit: matriculaEdits[entry.matricula] })),
+      unused: Object.entries(matriculaEdits)
+        .filter(([original]) => !present.has(original))
+        .map(([original, edit]) => ({ original, edit })),
+      realOriginals: Object.fromEntries(originalsByReal(matriculaEdits)),
+    };
+  }, [provisionalSales, matriculaEdits]);
+
   // O preparo das fontes depende somente dos arquivos carregados. Mantê-lo
   // separado impede que cada clique em mês, cidade, frente ou dia refaça os
   // cruzamentos mais pesados do painel.
@@ -6022,7 +6248,7 @@ export default function DashboardClient() {
         cadastroCategoryByConnection.set(key, registeredCategory);
     });
     const dedupedActivities = deduplicateActivities(
-      store.activities.filter((row) => isInteriorCity(activityCity(row))),
+      editedActivities.filter((row) => isInteriorCity(activityCity(row))),
     );
     // As matrículas com desdobro seguem nas vendas faturáveis; o carimbo vai nas
     // linhas e o conjunto nos Forms, só para contar quantas são.
@@ -6031,7 +6257,7 @@ export default function DashboardClient() {
       dedupedActivities,
       desdobroConnections,
     );
-    const scopedForms = deduplicateForms(store.forms);
+    const scopedForms = deduplicateForms(editedForms);
     const customerCandidatesByConnection = new Map<
       string,
       CustomerNameCandidate[]
@@ -6406,7 +6632,7 @@ export default function DashboardClient() {
       ...new Set(scopedActivities.map(activityFront)),
     ].sort();
     const lastActivity =
-      store.activities
+      editedActivities
         .map(activityDate)
         .filter(Boolean)
         .sort((a, b) => Number(b) - Number(a))[0] ?? null;
@@ -6415,7 +6641,7 @@ export default function DashboardClient() {
         .map(formDate)
         .filter(Boolean)
         .sort((a, b) => Number(b) - Number(a))[0] ?? null;
-    const criticalInvalid = store.activities.filter(
+    const criticalInvalid = editedActivities.filter(
       (row) =>
         !activityDate(row) ||
         !activityTeam(row) ||
@@ -6424,7 +6650,7 @@ export default function DashboardClient() {
     ).length;
     const duplicates = Math.max(
       0,
-      store.activities.length - deduplicateActivities(store.activities).length,
+      editedActivities.length - deduplicateActivities(editedActivities).length,
     );
     return {
       consultaClienteByConnection,
@@ -6469,7 +6695,7 @@ export default function DashboardClient() {
       rawBillingByConnection,
       rawBillingByTrimmedConnection,
     };
-  }, [store]);
+  }, [store, editedActivities, editedForms]);
 
   useEffect(() => {
     if (
@@ -11515,9 +11741,14 @@ export default function DashboardClient() {
         { cellDates: true, dateNF: "dd/mm/yyyy" },
       );
       XLSX.utils.book_append_sheet(workbook, summary, "Resumo");
+      const originalsOfReal = originalsByReal(matriculaEdits);
       const detail = XLSX.utils.json_to_sheet(
         records.map((record) => ({
           Matrícula: record.connection,
+          // A 926... que foi trocada por esta matrícula na caixa de troca (vazia nas demais).
+          "Matrícula original (provisória)": (
+            originalsOfReal.get(record.connection) ?? []
+          ).join(", "),
           Caixinha: {
             billed: "Faturada",
             social: "Social",
@@ -14131,6 +14362,26 @@ export default function DashboardClient() {
                       </Button>
                     </div>
                   ) : null}
+                </Panel>
+              ) : null}
+              {provisionalEditor.pending.length ||
+              provisionalEditor.edited.length ||
+              provisionalEditor.unused.length ? (
+                <Panel
+                  step="O que ainda espera tratativa"
+                  title="Trocar a matrícula provisória pela real"
+                  subtitle="As vendas VCG do Forms e do Field que ainda estão com matrícula 926… · a troca vale para todo mundo, em todas as abas"
+                >
+                  <ProvisionalMatriculaEditor
+                    pending={provisionalEditor.pending}
+                    edited={provisionalEditor.edited}
+                    unused={provisionalEditor.unused}
+                    realSources={provisionalSales.realSources}
+                    realOriginals={provisionalEditor.realOriginals}
+                    message={matriculaEditMessage}
+                    onSave={saveMatriculaEdit}
+                    onUndo={undoMatriculaEdit}
+                  />
                 </Panel>
               ) : null}
               {model.vcgProvisionalSale ? (

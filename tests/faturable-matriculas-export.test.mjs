@@ -30,6 +30,19 @@ const funcao = source.slice(
 );
 assert.ok(funcao.includes("Matriculas_Faturaveis"), "trecho não encontrado");
 
+// O que o Excel lê da caixa de troca das matrículas provisórias (lib/provisional-matricula.ts).
+const provisionalSource = await readFile(new URL("../lib/provisional-matricula.ts", import.meta.url), "utf8");
+const provisional = (() => {
+  const ctx = vm.createContext({ exports: {} });
+  vm.runInContext(
+    ts.transpileModule(provisionalSource, {
+      compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+    }).outputText,
+    ctx,
+  );
+  return ctx.exports;
+})();
+
 const caixinhas = (registros) => ({
   total: registros.length,
   billed: registros.filter((r) => r.box === "billed").length,
@@ -45,13 +58,15 @@ const etapas = (registros) => ({
   awaitingBilling: registros.filter((r) => r.reason?.stage === "awaitingBilling").length,
 });
 
-async function rodar(records, { desdobro = 0 } = {}) {
+async function rodar(records, { desdobro = 0, edits = {} } = {}) {
   const mensagens = [];
   let arquivo = null,
     bytes = null;
   const context = vm.createContext({
     Date,
     Promise,
+    matriculaEdits: edits,
+    originalsByReal: provisional.originalsByReal,
     model: {
       vcgFaturable: records.length,
       vcgFaturableConfirmed: records.filter((r) => r.status === "Faturável").length,
@@ -206,6 +221,26 @@ test("writes every matrícula with the source it came from", async () => {
   // A chave de união vai junto: é ela que define "sem duplicidades".
   assert.match(linhas[0]["Chave de união"], /^2026-09\|MAT\|101$/);
   assert.match(resultado.arquivo, /^matriculas_faturaveis_2026-09_\d{4}-\d{2}-\d{2}\.xlsx$/);
+});
+
+// Pedido do usuário (21/10/2026): "Os arquivos baixados do painel trariam essa edição também". A venda cuja
+// matrícula foi trocada na caixa de troca sai com a matrícula real e, ao lado, a 926 que ela tinha.
+test("writes the real matrícula and, beside it, the provisional one it was swapped from", async () => {
+  const resultado = await rodar(REGISTROS, {
+    edits: { "92602876316": { real: "103", updatedAt: "", updatedBy: "ana@empresa.com" } },
+  });
+  assert.deepEqual(resultado.mensagens, []);
+  const linhas = resultado.linhas(resultado.book, "Matriculas_Faturaveis");
+  assert.deepEqual(Array.from(linhas, (l) => l.Matrícula), ["101", "102", "103"]);
+  assert.deepEqual(
+    Array.from(linhas, (l) => l["Matrícula original (provisória)"] ?? ""),
+    ["", "", "92602876316"],
+  );
+  const semTroca = await rodar(REGISTROS);
+  assert.deepEqual(
+    Array.from(semTroca.linhas(semTroca.book, "Matriculas_Faturaveis"), (l) => l["Matrícula original (provisória)"] ?? ""),
+    ["", "", ""],
+  );
 });
 
 test("records a split that adds up to the total", async () => {

@@ -1,6 +1,12 @@
 import { DurableObject } from "cloudflare:workers";
 
 const UPDATE_KEY = "latest";
+// Trocas das matrículas provisórias de venda (926...) pela matrícula real, compartilhadas por todos os
+// navegadores (pedido do usuário, 21/10/2026: "Deve trocar em todos os painéis que forem acessados. Não só no
+// meu"). Só o par de números e quem trocou: nenhuma linha de planilha, nenhum nome de cliente.
+const MATRICULA_EDITS_KEY = "matricula-edits";
+const MAX_MATRICULA_EDITS = 5000;
+const REAL_MATRICULA = /^1\d{8}$/;
 
 function json(value, init = {}) {
   const headers = new Headers(init.headers);
@@ -32,6 +38,45 @@ export class DashboardUpdate extends DurableObject {
     await this.ctx.storage.put(UPDATE_KEY, update);
     return update;
   }
+
+  async matriculaEdits() {
+    return (await this.ctx.storage.get(MATRICULA_EDITS_KEY)) ?? {};
+  }
+
+  // Leitura e gravação na mesma chamada: o Durable Object atende uma de cada vez, então duas pessoas trocando
+  // matrículas diferentes ao mesmo tempo não se atropelam. Devolve o mapa inteiro, ou null se estourou o limite.
+  async setMatriculaEdit(original, edit) {
+    const edits = (await this.ctx.storage.get(MATRICULA_EDITS_KEY)) ?? {};
+    if (
+      !Object.hasOwn(edits, original) &&
+      Object.keys(edits).length >= MAX_MATRICULA_EDITS
+    )
+      return null;
+    edits[original] = edit;
+    await this.ctx.storage.put(MATRICULA_EDITS_KEY, edits);
+    return edits;
+  }
+
+  async removeMatriculaEdit(original) {
+    const edits = (await this.ctx.storage.get(MATRICULA_EDITS_KEY)) ?? {};
+    delete edits[original];
+    await this.ctx.storage.put(MATRICULA_EDITS_KEY, edits);
+    return edits;
+  }
+}
+
+function digitsOnly(value) {
+  return String(value ?? "").replace(/\D/g, "");
+}
+
+// A provisória tem de ser um número que NÃO é matrícula real (6 a 20 dígitos, fora de 1 + 8 dígitos), e a troca
+// tem de ser uma matrícula real. O servidor confere de novo o que a tela já confere.
+function validMatriculaPair(original, real) {
+  return (
+    /^\d{6,20}$/.test(original) &&
+    !REAL_MATRICULA.test(original) &&
+    REAL_MATRICULA.test(real)
+  );
 }
 
 export default {
@@ -71,6 +116,57 @@ export default {
         };
         await object.publish(update);
         return json({ latest: update }, { status: 201 });
+      }
+
+      return json({ error: "Método não permitido." }, { status: 405 });
+    }
+
+    if (url.pathname === "/api/matriculas-editadas") {
+      const object = env.DASHBOARD_UPDATES.getByName("painel-executivo");
+
+      if (request.method === "GET") {
+        return json({ edits: await object.matriculaEdits() });
+      }
+
+      if (request.method === "POST" || request.method === "DELETE") {
+        let body = {};
+        try {
+          body = await request.json();
+        } catch {
+          return json({ error: "Corpo inválido." }, { status: 400 });
+        }
+        const original = digitsOnly(body.original);
+
+        if (request.method === "DELETE") {
+          if (!/^\d{6,20}$/.test(original))
+            return json({ error: "Matrícula inválida." }, { status: 400 });
+          return json({ edits: await object.removeMatriculaEdit(original) });
+        }
+
+        const real = digitsOnly(body.real);
+        if (!validMatriculaPair(original, real))
+          return json(
+            {
+              error:
+                "A matrícula provisória não pode ser de 9 dígitos começando em 1, e a matrícula real tem de ter 9 dígitos começando em 1.",
+            },
+            { status: 400 },
+          );
+        const accessEmail =
+          request.headers.get("Cf-Access-Jwt-Assertion")
+            ? request.headers.get("Cf-Access-Authenticated-User-Email")
+            : null;
+        const edits = await object.setMatriculaEdit(original, {
+          real,
+          updatedAt: new Date().toISOString(),
+          updatedBy: cleanEmail(accessEmail || body.email),
+        });
+        if (!edits)
+          return json(
+            { error: "Limite de trocas atingido." },
+            { status: 409 },
+          );
+        return json({ edits }, { status: 201 });
       }
 
       return json({ error: "Método não permitido." }, { status: 405 });

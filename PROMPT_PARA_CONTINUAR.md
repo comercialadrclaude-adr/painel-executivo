@@ -100,6 +100,10 @@ Antes de alterar qualquer cálculo:
   minuto e recarrega sozinho quando um arquivo entra, muda ou sai, avisa os outros navegadores, e o aviso
   de outra pessoa também recarrega sozinho (sem clique). Só cai na faixa "Nova atualização disponível" sem
   autorização da pasta. Cada computador lê a própria pasta; nenhum dado de planilha vai ao servidor.
+- Trocar a matrícula provisória pela real (21/10/2026, aba Vendas e Implantação): caixa que lista as 926 das vendas VCG do
+  Forms e do Field e troca cada uma pela matrícula real, **compartilhada com todos os painéis** (par de números no
+  servidor, `/api/matriculas-editadas`; é a única coisa de planilha que sai da máquina) e aplicada antes de qualquer
+  conta (todas as abas, PDFs, texto e Excel). Os arquivos do OneDrive não mudam.
 - Classificação do faturamento (14/10/2026): cobrança menor que R$ 600 é **Parcela**, de R$ 600 para
   cima é **Implantação** (`lib/billing-kind.ts`, limite único; no lugar da mediana); aparece na árvore do
   faturamento, na tabela por mês de implantação, no Excel (`Classificação`) e na aba Conferências.

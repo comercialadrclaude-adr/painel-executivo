@@ -14,9 +14,10 @@ decisão de cálculo.
 
 O painel é **uma página de internet que lê as planilhas direto do computador
 de quem abre**. Ele não tem banco de dados e não tem servidor guardando
-dados. Você aponta uma vez para a pasta do OneDrive, o navegador lê os
+dados de planilha. Você aponta uma vez para a pasta do OneDrive, o navegador lê os
 arquivos ali mesmo, faz as contas na própria máquina e desenha a tela.
-Nenhuma linha de planilha é enviada para lugar nenhum.
+Nenhuma linha de planilha é enviada para lugar nenhum. (O servidor guarda só
+um aviso de atualização e as trocas de matrícula provisória, veja mais abaixo.)
 
 É por isso que ele é rápido, é por isso que não precisa de senha para os
 dados, e é também por isso que só funciona no Chrome ou no Edge.
@@ -75,7 +76,7 @@ o OneDrive.
 
 **Não.** As planilhas não saem.
 
-O painel conversa com a internet em duas ocasiões, e vale saber quais são:
+O painel conversa com a internet em três ocasiões, e vale saber quais são:
 
 - **Para carregar a própria página** (o HTML, o visual, os gráficos). Isso é
   o site em si, e não tem nada de dado seu.
@@ -85,18 +86,23 @@ O painel conversa com a internet em duas ocasiões, e vale saber quais são:
   Cloudflare: um código aleatório, a data e hora, e o e-mail de quem
   atualizou. Só isso — serve para os outros painéis abertos perceberem que
   há dado novo e conferirem a própria pasta.
+- **Para compartilhar a troca de matrícula provisória.** Na aba Vendas e Implantação
+  há uma caixa para trocar a matrícula provisória de venda (a que começa com
+  926) pela matrícula real. Para a troca valer para todos que abrirem o painel,
+  o par de números ("926… vira 1xxxxxxxx"), a data e o e-mail de quem trocou
+  ficam no mesmo servidor da Cloudflare. Autorizado pelo usuário em 21/10/2026.
 
-Nenhuma matrícula, nenhum valor, nenhum nome de cliente, nenhuma linha de
-planilha passa por servidor nenhum.
+Nenhum valor, nenhum nome de cliente, nenhuma linha de planilha passa por
+servidor nenhum. As únicas matrículas que o servidor guarda são essas trocas.
 
 ### Onde o painel está hospedado?
 
 Na **Cloudflare**. O painel é publicado como um site estático — arquivos
 prontos, sem programa rodando no servidor para processar dados.
 
-Existe um programinha de 91 linhas lá (o `worker.js`), e ele faz só duas
-coisas: entrega os arquivos do site e guarda aquele aviso de "fulano
-atualizou às 14h". Ele não lê nem toca em planilha.
+Existe um programinha lá (o `worker.js`), e ele faz só três coisas: entrega os
+arquivos do site, guarda aquele aviso de "fulano atualizou às 14h" e guarda as
+trocas de matrícula provisória. Ele não lê nem toca em planilha.
 
 ### Por que só funciona no Chrome e no Edge?
 
@@ -162,7 +168,7 @@ O código está no GitHub. Toda mudança passa por um **Pull Request**, e todo
 Pull Request roda uma bateria automática de verificações: o código precisa
 compilar e os testes precisam passar.
 
-Hoje são **586 testes**. Eles não testam a aparência — testam as contas.
+Hoje são **608 testes**. Eles não testam a aparência — testam as contas.
 Cada regra de negócio que já causou confusão virou um teste, justamente para
 não voltar a causar.
 
@@ -186,7 +192,8 @@ levados a sério aqui.
 
 1. É uma página de internet feita em **TypeScript**, com React e Next.js.
 2. Ela lê as planilhas **direto do OneDrive da sua máquina**, pelo navegador.
-3. **Nenhum dado de planilha sai do seu computador.**
+3. **Nenhuma linha de planilha sai do seu computador** (só o par "matrícula
+   provisória → matrícula real" da caixa de troca vai ao servidor).
 4. Funciona no **Chrome e no Edge**, porque só eles têm o recurso necessário.
 5. Está hospedada na **Cloudflare** e o código vive no **GitHub**, com
-   586 testes automáticos protegendo as contas.
+   608 testes automáticos protegendo as contas.

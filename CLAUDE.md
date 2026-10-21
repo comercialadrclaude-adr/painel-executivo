@@ -16,7 +16,8 @@ Os outros documentos, por ordem de importância:
 É um dashboard em Next.js (export estático) que lê as planilhas `.xlsx` e
 `.csv` direto da pasta do OneDrive do usuário, no próprio navegador (File
 System Access API, só funciona no Chrome e no Edge). Nenhum dado de planilha
-sai da máquina. O site fica hospedado na Cloudflare Workers.
+sai da máquina (**única exceção, autorizada pelo usuário em 21/10/2026: os pares "matrícula provisória 926… → matrícula
+real" da caixa de troca vão ao servidor, veja "Trocar a matrícula provisória pela real"**). O site fica hospedado na Cloudflare Workers.
 
 - **Lógica e telas**: quase tudo está em `app/dashboard-client.tsx` (arquivo
   grande, com parsing, cálculos e UI).
@@ -239,6 +240,45 @@ sai da máquina. O site fica hospedado na Cloudflare Workers.
   do `KpiCard` é opcional): **não recoloque**. A explicação da regra fica aqui, no Excel (aba `Resumo`, "Critério") e na linha
   "Reincidentes · só com aval da gerência" do card Total faturáveis. **Pendente de conferir com a base real** (se o 3º termo em diante deve
   mesmo exigir aval, e se o cancelado como ocorrência anterior bate com o que a gerência entende por reincidência).
+- **Trocar a matrícula provisória pela real** (aba Vendas e Implantação; pedido do usuário, 21/10/2026: "Eu, todos os
+  dias, tenho que editar as matrículas de venda que começam com 926, tanto no Forms como no Field. Teria algum jeito
+  de eu editar no Forms e o painel já editar no Field?" e, à proposta de uma caixa no painel ("traz todas as
+  matrículas que começam com 926, tanto do Forms como do Field, e é editada por ali mesmo; os arquivos baixados do
+  painel trariam essa edição também"): "Pode fazer assim!"; depois, ao ouvir que a troca ficaria só no navegador
+  dele: **"Deve trocar em todos os painéis que forem acessados. Não só no meu."**). **Como é**: a venda de ligação
+  nova nasce com matrícula provisória (926…, 11 dígitos) e só vira matrícula real (9 dígitos, começando em 1) depois da
+  tratativa; o número provisório não fica guardado em nenhum arquivo. Antes, quem fazia a troca corrigia a planilha
+  do Forms E a do Field (se corrigisse só uma, o painel contava duas vendas: a chave é "mês + matrícula"). **Agora**
+  há o painel **"Trocar a matrícula provisória pela real"**, logo acima de "Matrículas provisórias de venda"
+  (`components/provisional-matricula-editor.tsx`): lista **cada 926 das vendas VCG do Forms (resposta Faturável) e do
+  Field (O.S. 313001 finalizada)** uma vez só (matrícula, onde está — Forms, Field ou os dois —, data, equipe,
+  cidade), com um campo "Matrícula real" e o botão Salvar (ou Enter). **Só aceita 9 dígitos começando em 1**; avisa
+  quando a matrícula digitada já pertence a outra venda ("vão contar como uma só", que é o efeito pedido quando um
+  lado já foi corrigido na planilha); as já trocadas ficam numa lista recolhida, com quem trocou e Desfazer; a troca
+  cuja 926 não aparece mais nos arquivos fica como "sem uso" e dá para Remover. A lista **não depende do filtro de
+  mês** e aparece mesmo quando todas já foram trocadas. **Efeito**: a troca é aplicada **nas linhas do Forms e do
+  Field antes de qualquer conta** (`applyMatriculaEdits` sobre `store.activities` e `store.forms`, na entrada de
+  `prepared`, em `app/dashboard-client.tsx`; nenhuma conta lê as linhas cruas), então vale **em todas as abas, nos dois
+  PDFs, no texto do WhatsApp e em todos os Excel**: Forms e Field viram uma venda só, o Consulta Cliente passa a achar a
+  matrícula (a venda deixa de ser "Provisória" e cai onde realmente está: Social, Pendente de Tratativa, Faturada…) e
+  ela sai da contagem das provisórias. O Excel das faturáveis ganhou a coluna **"Matrícula original (provisória)"**.
+  **Os arquivos do OneDrive não são alterados** (o painel só lê; nenhuma conta nem Excel fora do painel vê a troca).
+  **A troca é compartilhada** (decisão do usuário, "não só no meu"): o par "926… → matrícula real" (só os dois números,
+  quem trocou e quando; **nenhuma linha de planilha, nenhum nome de cliente**) fica no servidor, no mesmo Durable
+  Object do aviso de atualização, pela rota **`/api/matriculas-editadas`** (`worker.js`: GET lista, POST grava
+  `{ original, real }`, DELETE desfaz `{ original }`; o servidor confere de novo os números e limita a 5.000 trocas).
+  Cada painel confere o servidor a cada 30 s e ao voltar para a aba (`MATRICULA_EDITS_POLL_MS`), então a troca de um
+  aparece para os outros em até ~30 s, sem recarregar a pasta. **Isto abriu uma exceção na regra "nenhum dado de
+  planilha sai da máquina"**: saem só esses pares de números (autorizado pelo usuário em 21/10/2026); o resto das
+  planilhas continua só no navegador. Uma cópia fica no `localStorage`
+  (`painel-executivo-interior:matriculas-provisorias-trocadas`) para o painel abrir já com as trocas e para
+  funcionar sem servidor: a troca feita com o servidor fora do ar fica **pendente** ("só neste navegador (envio
+  pendente)") e é reenviada sozinha. Quem acessa o site grava e desfaz troca (a rota não tem proteção própria: vale a que o
+  site já tiver na Cloudflare; com o Cloudflare Access ligado, "quem trocou" é o e-mail, senão "Usuário não identificado"). **Limites**: a troca vale
+  para quem abrir o painel; planilhas lidas fora do painel (Power BI, outro Excel) seguem com 926; a lista só traz
+  vendas VCG (as 926 do Comercial não entram); **só troca provisória por real** (não serve para corrigir matrícula
+  digitada errada). **Não mude `isProvisionalConnectionNumber`/a lista sem lembrar que o painel "Matrículas
+  provisórias de venda" (idade das 926) lê as linhas JÁ trocadas**: a 926 trocada sai daquela contagem de propósito.
 - **Copiar/Baixar Resumo** (texto do WhatsApp), em `lib/summary-text.ts`. Lê os mesmos
   dados do PDF (`summaryReportData()`), com os mesmos blocos de Vendas, Implantações e Termos, **mais o Cadastro e Venda VCG, que só o texto
   mantém** (saiu dos PDFs em 15/10/2026, junto com as matrizes por dia), e usa os mesmos
