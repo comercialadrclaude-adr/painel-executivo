@@ -86,7 +86,7 @@ O painel conversa com a internet em três ocasiões, e vale saber quais são:
   Cloudflare: um código aleatório, a data e hora, e o e-mail de quem
   atualizou. Só isso — serve para os outros painéis abertos perceberem que
   há dado novo e conferirem a própria pasta.
-- **Para compartilhar a troca de matrícula provisória.** Na aba Vendas e Implantação
+- **Para compartilhar a troca de matrícula provisória.** Na aba Cadastro - VCG
   há uma caixa para trocar a matrícula provisória de venda (a que começa com
   926) pela matrícula real. Para a troca valer para todos que abrirem o painel,
   o par de números ("926… vira 1xxxxxxxx"), a data e o e-mail de quem trocou

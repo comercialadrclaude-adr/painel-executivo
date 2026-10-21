@@ -14364,26 +14364,6 @@ export default function DashboardClient() {
                   ) : null}
                 </Panel>
               ) : null}
-              {provisionalEditor.pending.length ||
-              provisionalEditor.edited.length ||
-              provisionalEditor.unused.length ? (
-                <Panel
-                  step="O que ainda espera tratativa"
-                  title="Trocar a matrícula provisória pela real"
-                  subtitle="As vendas VCG do Forms e do Field que ainda estão com matrícula 926… · a troca vale para todo mundo, em todas as abas"
-                >
-                  <ProvisionalMatriculaEditor
-                    pending={provisionalEditor.pending}
-                    edited={provisionalEditor.edited}
-                    unused={provisionalEditor.unused}
-                    realSources={provisionalSales.realSources}
-                    realOriginals={provisionalEditor.realOriginals}
-                    message={matriculaEditMessage}
-                    onSave={saveMatriculaEdit}
-                    onUndo={undoMatriculaEdit}
-                  />
-                </Panel>
-              ) : null}
               {model.vcgProvisionalSale ? (
                 <Panel
                   step="O que ainda espera tratativa"
@@ -15620,6 +15600,28 @@ export default function DashboardClient() {
                   tone="green"
                 />
               </div>
+              {provisionalEditor.pending.length ||
+              provisionalEditor.edited.length ||
+              provisionalEditor.unused.length ? (
+                <div data-no-print>
+                  <Panel
+                    step="Venda faturável VCG"
+                    title="Trocar a matrícula provisória pela real"
+                    subtitle="As vendas VCG do Forms e do Field que ainda estão com matrícula 926… · a troca vale para todo mundo, em todas as abas"
+                  >
+                    <ProvisionalMatriculaEditor
+                      pending={provisionalEditor.pending}
+                      edited={provisionalEditor.edited}
+                      unused={provisionalEditor.unused}
+                      realSources={provisionalSales.realSources}
+                      realOriginals={provisionalEditor.realOriginals}
+                      message={matriculaEditMessage}
+                      onSave={saveMatriculaEdit}
+                      onUndo={undoMatriculaEdit}
+                    />
+                  </Panel>
+                </div>
+              ) : null}
               <div className="grid gap-5 xl:grid-cols-[1.35fr_.65fr]">
                 <Panel
                   title="Produtividade e efetividade por equipe"

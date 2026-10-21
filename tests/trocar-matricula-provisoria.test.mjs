@@ -398,12 +398,22 @@ test("o painel faz TODAS as contas a partir das linhas já trocadas (vale em tod
   assert.match(dashboard, /applyMatriculaEdits\(\s*store\.forms,\s*matriculaTargets,\s*MATRICULA_COLUMN_KEYS/);
 });
 
-test("a caixa fica na aba Vendas e Implantação, antes das provisórias, e não depende do filtro de mês", () => {
+// Pedido do usuário (21/10/2026), ao ver a caixa na aba Vendas e Implantação: "Apareceu, mas tem que ser na aba
+// Cadastro - VCG. Mude para lá."
+test("a caixa fica na aba Cadastro - VCG, abaixo dos cards, e não na Vendas e Implantação", () => {
   const caixa = dashboard.indexOf("<ProvisionalMatriculaEditor");
-  const lista = dashboard.indexOf('title="Matrículas provisórias de venda"');
-  assert.ok(caixa > 0 && lista > caixa, "a caixa vem antes do painel de provisórias");
+  assert.ok(caixa > 0 && dashboard.indexOf("<ProvisionalMatriculaEditor", caixa + 1) < 0, "uma caixa só");
   const aba = dashboard.lastIndexOf("<TabsContent", caixa);
-  assert.match(dashboard.slice(aba, aba + 80), /value="vendas"/, "e é da aba Vendas e Implantação");
+  assert.match(dashboard.slice(aba, aba + 80), /value="vcg"/, "é da aba Cadastro - VCG");
+  // Não fica mais na aba Vendas e Implantação, que segue com o painel das provisórias (a idade das 926).
+  const vendas = dashboard.slice(dashboard.indexOf('<TabsContent\n              value="vendas"'), dashboard.indexOf('<TabsContent\n              value="termos"'));
+  assert.ok(vendas.length > 1000, "achei a aba Vendas e Implantação");
+  assert.doesNotMatch(vendas, /ProvisionalMatriculaEditor/);
+  assert.match(vendas, /title="Matrículas provisórias de venda"/);
+  // Logo abaixo dos cards do topo e antes de "Produtividade e efetividade por equipe"; fora da impressão.
+  assert.ok(dashboard.lastIndexOf('label="Efetividade"', caixa) > aba, "depois dos cards do topo");
+  assert.ok(dashboard.indexOf('title="Produtividade e efetividade por equipe"', caixa) > caixa, "antes da produtividade por equipe");
+  assert.match(dashboard.slice(dashboard.lastIndexOf("<div data-no-print>", caixa), caixa), /Trocar a matrícula provisória pela real/);
   assert.match(dashboard, /collectProvisionalVcgSales\(store\.activities, store\.forms\)/, "a lista lê as linhas como vieram dos arquivos");
   assert.match(dashboard, /onSave=\{saveMatriculaEdit\}/);
   assert.match(dashboard, /onUndo=\{undoMatriculaEdit\}/);
@@ -423,7 +433,7 @@ test("o Excel das faturáveis traz a coluna 'Matrícula original (provisória)'"
 });
 
 test("a mudança visível sobe o APP_BUILD e está explicada nos documentos", () => {
-  assert.match(page, /const APP_BUILD = "2026-10-21-trocar-matricula-provisoria";/);
+  assert.match(page, /const APP_BUILD = "2026-10-21-caixa-troca-na-aba-cadastro-vcg";/);
   for (const [nome, texto] of [["CLAUDE.md", claude], ["README.md", readme]]) {
     assert.match(texto, /Trocar a matrícula provisória pela real/, nome);
     assert.match(texto, /\/api\/matriculas-editadas/, nome);

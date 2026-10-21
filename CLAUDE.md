@@ -240,7 +240,7 @@ real" da caixa de troca vão ao servidor, veja "Trocar a matrícula provisória 
   do `KpiCard` é opcional): **não recoloque**. A explicação da regra fica aqui, no Excel (aba `Resumo`, "Critério") e na linha
   "Reincidentes · só com aval da gerência" do card Total faturáveis. **Pendente de conferir com a base real** (se o 3º termo em diante deve
   mesmo exigir aval, e se o cancelado como ocorrência anterior bate com o que a gerência entende por reincidência).
-- **Trocar a matrícula provisória pela real** (aba Vendas e Implantação; pedido do usuário, 21/10/2026: "Eu, todos os
+- **Trocar a matrícula provisória pela real** (aba **Cadastro - VCG**; pedido do usuário, 21/10/2026: "Eu, todos os
   dias, tenho que editar as matrículas de venda que começam com 926, tanto no Forms como no Field. Teria algum jeito
   de eu editar no Forms e o painel já editar no Field?" e, à proposta de uma caixa no painel ("traz todas as
   matrículas que começam com 926, tanto do Forms como do Field, e é editada por ali mesmo; os arquivos baixados do
@@ -249,7 +249,11 @@ real" da caixa de troca vão ao servidor, veja "Trocar a matrícula provisória 
   nova nasce com matrícula provisória (926…, 11 dígitos) e só vira matrícula real (9 dígitos, começando em 1) depois da
   tratativa; o número provisório não fica guardado em nenhum arquivo. Antes, quem fazia a troca corrigia a planilha
   do Forms E a do Field (se corrigisse só uma, o painel contava duas vendas: a chave é "mês + matrícula"). **Agora**
-  há o painel **"Trocar a matrícula provisória pela real"**, logo acima de "Matrículas provisórias de venda"
+  há o painel **"Trocar a matrícula provisória pela real"**, na aba **Cadastro - VCG, logo abaixo dos cards (O.S. percorridas,
+  Resultados do Forms, Base Faturável e Efetividade) e antes de "Produtividade e efetividade por equipe"**. **Primeiro foi posto na
+  aba Vendas e Implantação e o usuário mandou mudar ("Apareceu, mas tem que ser na aba Cadastro - VCG. Mude para lá", 21/10/2026):
+  não o ponha de volta lá.** O painel "Matrículas provisórias de venda" (idade das 926) **continua na aba Vendas e Implantação**; a
+  caixa não sai na impressão (`data-no-print`) e é o componente
   (`components/provisional-matricula-editor.tsx`): lista **cada 926 das vendas VCG do Forms (resposta Faturável) e do
   Field (O.S. 313001 finalizada)** uma vez só (matrícula, onde está — Forms, Field ou os dois —, data, equipe,
   cidade), com um campo "Matrícula real" e o botão Salvar (ou Enter). **Só aceita 9 dígitos começando em 1**; avisa
