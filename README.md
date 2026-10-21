@@ -777,7 +777,8 @@ faz o faturável passar a ter duas cidades — e a dedução automática de cida
   Serviço"): a Nomenclatura é o **prefixo do `Recurso`**, sem diferenciar caixa,
   e o prefixo mais longo vence. A tabela está em `lib/service-fronts.ts`
   (56 prefixos: os 52 do Pós-Corte e, desde 21/10/2026, os 4 das equipes que mudaram de nome —
-  RIOCRSIN, RIOPCDIN, RIORCDIN e RIORCSIN —, com os nomes antigos mantidos para os meses anteriores).
+  RIOCRSIN (Corte - Religa), RIOPCDIN (Pós Corte), RIORCDIN e RIORCSIN (Fiscalização) —, com os nomes antigos
+  mantidos para os meses anteriores).
   Equipe sem prefixo cadastrado fica em **Não mapeada** — o
   painel não inventa frente — e é listada abaixo da tabela, para quem for
   acrescentar o prefixo. As linhas sempre somam os termos aplicados do período.

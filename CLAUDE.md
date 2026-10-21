@@ -482,11 +482,14 @@ real" da caixa de troca vão ao servidor, veja "Trocar a matrícula provisória 
   **Nomenclaturas novas (21/10/2026)** (pedido do usuário, com o "Arquivo Logins Equipes - Interior": "algumas
   nomenclaturas mudaram e precisamos atualizar. As que não tiver nada, não precisa mexer."): a tabela ganhou **4 prefixos**
   (de 52 para **56**) e **os antigos ficam**, porque os arquivos de meses anteriores ainda trazem os nomes de antes. Cada
-  prefixo novo herda a frente do prefixo de que veio, pelas 32 equipes do arquivo: **RIOCERIN → RIOCRSIN** (Corte - Religa,
+  prefixo novo tem a frente do tipo de serviço das 32 equipes do arquivo: **RIOCERIN → RIOCRSIN** (Corte - Religa,
   16 equipes), **RIOPCRIN → RIOPCDIN** (Pós Corte, 5 equipes mais 4 marcadas "CRIAR", que já nascem com o nome novo) e
-  **RIOPCRNT → RIORCDIN** (5) **e RIORCSIN** (2) (Recuperação de Cortados; no arquivo o tipo de serviço dessas equipes é
-  "Fiscalização / Vistoria de irregularidade", mas a frente delas na tabela do Pós-Corte sempre foi Recuperação de Cortados, e
-  o RC do nome novo confirma). **Nenhuma outra linha da tabela foi mexida** (o arquivo não trazia mais nada). O efeito é nos
+  **RIOPCRNT → RIORCDIN** (5) **e RIORCSIN** (2), que são **Fiscalização**. **RIORCDIN e RIORCSIN passam a ser Fiscalização**
+  (e não Recuperação de Cortados): primeiro pus a frente do prefixo antigo (RIOPCRNT é Recuperação de Cortados na tabela do
+  Pós-Corte), mas o usuário mandou as colunas "Nomenclatura nova" e "Tipo serviço executado" do arquivo, onde essas equipes
+  são FISCALIZAÇÃO ("Vistoria de irregularidade"), e a frente de cada nomenclatura nova é esse **tipo de serviço** (CORTE E RELIGA
+  = Corte - Religa, PÓS CORTE = Pós Corte, FISCALIZAÇÃO = Fiscalização). O nome antigo RIOPCRNT segue Recuperação de Cortados
+  (os meses anteriores ainda o trazem). **Nenhuma outra linha da tabela foi mexida** (o arquivo não trazia mais nada). O efeito é nos
   Termos aplicados por frente de serviço: o termo aplicado por RIOCRSIN-009, por exemplo, deixa de cair em "Não mapeada". Os
   cards Serviços e VCG dos termos não mudam (a equipe nova também é Serviços). **Se uma equipe do arquivo precisar de outra
   frente, é só trocar a frente do prefixo na tabela.**

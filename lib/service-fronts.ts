@@ -11,9 +11,11 @@
 // ANTIGOS ficam, porque os arquivos de meses anteriores ainda trazem os nomes de antes:
 //   RIOCERIN (Corte e Religa)             → RIOCRSIN  (Corte - Religa)
 //   RIOPCRIN (Pós Corte)                  → RIOPCDIN  (Pós Corte; as equipes "CRIAR" também)
-//   RIOPCRNT (Recuperação de Cortados)    → RIORCDIN e RIORCSIN (Recuperação de Cortados)
-// A frente de cada prefixo novo é a do prefixo de que ele veio. O que não mudou no arquivo
-// não foi mexido.
+//   RIOPCRNT (Recuperação de Cortados)    → RIORCDIN e RIORCSIN (Fiscalização)
+// A frente de cada prefixo novo é o "Tipo de serviço executado" do arquivo: CORTE E RELIGA
+// (Corte - Religa), PÓS CORTE (Pós Corte) e FISCALIZAÇÃO (Fiscalização, as equipes RIORCDIN
+// e RIORCSIN; o usuário mostrou essa coluna em 21/10/2026). O que não mudou no arquivo não
+// foi mexido.
 
 export const NOT_MAPPED_FRONT = "Não mapeada";
 
@@ -31,6 +33,8 @@ const SERVICE_FRONT_TABLE: [string, string][] = [
   ["RIOFSCIN", "Fiscalização"],
   ["RIOFSCLG", "Fiscalização"],
   ["RIOFSCB1", "Fiscalização B1"],
+  ["RIORCDIN", "Fiscalização"],
+  ["RIORCSIN", "Fiscalização"],
   ["RIOLTRIN", "Leitura"],
   ["RIOLTRLG", "Leitura"],
   ["RIOLTRLIN", "Leitura"],
@@ -59,8 +63,6 @@ const SERVICE_FRONT_TABLE: [string, string][] = [
   ["RIORECIN", "Recadastro"],
   ["RIORECLG", "Recadastro"],
   ["RIOPCRNT", "Recuperação de Cortados"],
-  ["RIORCDIN", "Recuperação de Cortados"],
-  ["RIORCSIN", "Recuperação de Cortados"],
   ["RIOCOMIN", "Serviços - Comerciais"],
   ["RIOCPAIN", "Serviços"],
   ["RIOCPATIN", "Serviços"],

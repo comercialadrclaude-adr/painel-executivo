@@ -147,17 +147,19 @@ test("the VCG card and the VCG Rio Bonito row of the table are always the same n
 });
 
 // Pedido do usuário (21/10/2026), com o "Arquivo Logins Equipes - Interior": "algumas nomenclaturas mudaram e
-// precisamos atualizar. As que não tiver nada, não precisa mexer." Cada nomenclatura nova herda a frente do
-// prefixo de que veio; o que o arquivo não traz não foi mexido.
+// precisamos atualizar. As que não tiver nada, não precisa mexer." A frente de cada nomenclatura nova é o
+// "Tipo de serviço executado" do arquivo (corte e religa, pós corte, fiscalização); o que o arquivo não traz
+// não foi mexido.
 const DO_ARQUIVO = [
-  // [nomenclatura nova, frente]: as 32 do arquivo (RIOCERIN → RIOCRSIN, RIOPCRIN → RIOPCDIN, RIOPCRNT → RIORCDIN/RIORCSIN).
+  // [nomenclatura nova, frente]: as 32 do arquivo (RIOCERIN → RIOCRSIN, RIOPCRIN → RIOPCDIN, RIOPCRNT → RIORCDIN/RIORCSIN, esta última em Fiscalização).
   ...Array.from({ length: 16 }, (_, i) => [`RIOCRSIN-${String(i + 1).padStart(3, "0")}`, "Corte - Religa"]),
   ...Array.from({ length: 9 }, (_, i) => [`RIOPCDIN-${String(i + 1).padStart(3, "0")}`, "Pós Corte"]),
-  ...["001", "002", "003", "004", "005"].map((n) => [`RIORCDIN-${n}`, "Recuperação de Cortados"]),
-  ...["017", "018"].map((n) => [`RIORCSIN-${n}`, "Recuperação de Cortados"]),
+  // O "Tipo de serviço executado" dessas equipes, no arquivo, é FISCALIZAÇÃO.
+  ...["001", "002", "003", "004", "005"].map((n) => [`RIORCDIN-${n}`, "Fiscalização"]),
+  ...["017", "018"].map((n) => [`RIORCSIN-${n}`, "Fiscalização"]),
 ];
 
-test("the new nomenclatures of the Logins Equipes file map to the front of the prefix they came from", () => {
+test("the new nomenclatures of the Logins Equipes file map to the front given by their service type", () => {
   assert.equal(DO_ARQUIVO.length, 32);
   for (const [equipe, frente] of DO_ARQUIVO) assert.equal(serviceFrontForTeam(equipe), frente, equipe);
   // Caixa e espaços continuam não importando.
@@ -179,7 +181,7 @@ test("a term applied by a renamed team is no longer 'Não mapeada', and still co
   const { fronts, unmappedTeams } = groupTermsByServiceFront(equipes);
   assert.deepEqual(plain(fronts), [
     { name: "Corte - Religa", count: 3 },
-    { name: "Recuperação de Cortados", count: 2 },
+    { name: "Fiscalização", count: 2 },
     { name: "Pós Corte", count: 1 },
   ]);
   assert.deepEqual(plain(unmappedTeams), []);
@@ -190,8 +192,29 @@ test("the visible change raised the APP_BUILD and the docs record the new nomenc
   const page = await readFile(new URL("../app/page.tsx", import.meta.url), "utf8");
   const claude = await readFile(new URL("../CLAUDE.md", import.meta.url), "utf8");
   const readme = await readFile(new URL("../README.md", import.meta.url), "utf8");
-  assert.match(page, /const APP_BUILD = "2026-10-21-nomenclaturas-novas-das-equipes";/);
+  assert.match(page, /const APP_BUILD = "2026-10-21-rc-das-equipes-em-fiscalizacao";/);
   assert.match(claude, /Nomenclaturas novas \(21\/10\/2026\)/);
   assert.match(claude, /RIOCERIN → RIOCRSIN/);
-  assert.match(readme, /RIOCRSIN, RIOPCDIN, RIORCDIN e RIORCSIN/);
+  assert.match(claude, /RIORCDIN e RIORCSIN passam a ser Fiscalização/);
+  assert.match(readme, /RIORCDIN e RIORCSIN \(Fiscalização\)/);
+});
+
+// Print do usuário (21/10/2026), "Equipes sem frente cadastrada (ficam em Não mapeada)": estas 12 equipes de nome novo
+// apareciam sem frente. Com a tabela atual nenhuma fica em Não mapeada.
+test("the 12 teams the panel listed as 'Não mapeada' now have a front", () => {
+  const doPrint = [
+    "RIOCRSIN-003",
+    "RIOPCDIN-002", "RIOPCDIN-003", "RIOPCDIN-004", "RIOPCDIN-005", "RIOPCDIN-006", "RIOPCDIN-008", "RIOPCDIN-009",
+    "RIORCDIN-001", "RIORCDIN-002", "RIORCDIN-003", "RIORCDIN-004",
+  ];
+  assert.equal(doPrint.length, 12);
+  const { fronts, unmappedTeams } = groupTermsByServiceFront(doPrint);
+  assert.deepEqual(plain(unmappedTeams), []);
+  assert.deepEqual(plain(fronts), [
+    { name: "Pós Corte", count: 7 },
+    { name: "Fiscalização", count: 4 },
+    { name: "Corte - Religa", count: 1 },
+  ]);
+  // O nome antigo da Recuperação de Cortados segue como era (os meses anteriores ainda o trazem).
+  assert.equal(serviceFrontForTeam("RIOPCRNT-231"), "Recuperação de Cortados");
 });
