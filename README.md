@@ -87,23 +87,28 @@ cadastral (o usuário mandou tirar, 07/10/2026).
 matrícula do Backlog é lida com as O.S. de **Ligação de Água de todos os meses lidos** (a
 implantação de uma venda de setembro pode ser de outubro) e com o Consulta Cliente:
 
-- **Pendente de Implantação**: não houve implantação finalizada (Ligação de Água finalizada
-  ou, só para a matrícula da venda faturável, **Instalação de HD executada**: pedido do usuário,
-  20/10/2026; a substituição de HD não vale e a aba Implantações não conta a Instalação de HD).
-  O motivo diz a última O.S.
-  de implantação que não terminou (paralisada, encerrada com ocorrência ou cancelada) e a
-  coluna **Instalado em** do Consulta Cliente — ligação instalada no mês da venda ou depois,
-  sem O.S. finalizada nos arquivos lidos, ou instalada **antes** do mês da venda (a
-  implantação não é deste período). A matrícula provisória (926…) também cai aqui: a
+- **Pendente de Implantação**: não houve implantação (Ligação de Água finalizada; ou, só
+  para a matrícula da venda faturável, **Instalação de HD executada**: pedido do usuário,
+  20/10/2026, a substituição de HD não vale e a aba Implantações não conta a Instalação de
+  HD; ou **a coluna "Instalado em" do Consulta Cliente preenchida**: pedido do usuário,
+  23/10/2026, com a 103122847, "teve implantação em 2023", e a 103122699, "teve Instalação
+  de HD"). Ligação instalada é implantada, mesmo sem a O.S. nos arquivos lidos e mesmo que a
+  instalação seja de antes do mês da venda; ela segue para Pendente de Tratativa ou
+  Aguardando faturamento. O motivo diz a última O.S. de implantação que não terminou
+  (paralisada, encerrada com ocorrência ou cancelada). **A ligação provisória no Consulta
+  Cliente não prova implantação** e a matrícula provisória (926…) também cai aqui: a
   implantação sai com a matrícula definitiva. Sem nada disso, não há O.S. de Ligação de
-  Água para a matrícula nos arquivos lidos.
+  Água para a matrícula nos arquivos lidos. O Excel das faturáveis traz a "Prova da
+  implantação (Backlog)": O.S. de Ligação de Água finalizada, Instalação de HD executada ou
+  Instalado em (Consulta Cliente).
 - **Pendente de Tratativa**: houve implantação finalizada, mas **falta nome de cliente
   válido**, ou a ligação está **inativa/desativada** ou **provisória** no Consulta Cliente.
   Na VCG, a implantação com serviço adicional também (nas Implantações ela conta em Clientes
   sem cadastro), **a menos que o Consulta Cliente mostre a ligação Ativa e com titular válido:
   aí o serviço adicional não segura e ela é Backlog / Aguardando faturamento** (pedido do usuário,
   20/10/2026; vale na Base Faturável e nas Implantações da VCG, e não muda mês encerrado). A
-  Instalação de HD executada numa ligação ainda Inativa cai aqui. Fora do mês filtrado, a situação
+  Instalação de HD executada, ou a ligação instalada segundo o Consulta Cliente, numa ligação
+  ainda Inativa (ou sem titular válido) cai aqui. Fora do mês filtrado, a situação
   da implantação é calculada das O.S. da matrícula pela mesma regra das Implantações.
 - **Aguardando faturamento**: tudo certo para faturar, só falta a cobrança. Em Serviços o
   serviço adicional continua aqui, como nas Implantações. Sem registro no Consulta Cliente

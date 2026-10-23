@@ -88,20 +88,21 @@ test("an implantation from another month is read from the Consulta Cliente", () 
 });
 
 test("without a finalized implantation, the installation date and the last O.S. explain it", () => {
+  // Uma ligação PROVISÓRIA não prova implantação (as outras, sim: veja instalada-no-consulta-cliente.test.mjs).
   // Instalada antes do mês da venda: a implantação não é deste período.
-  const antes = motivo({ consulta: consulta({ installedAt: new Date(2025, 8, 30) }) });
+  const antes = motivo({ consulta: consulta({ connectionStatus: "PROVISORIA", installedAt: new Date(2025, 8, 30) }) });
   assert.equal(antes.key, "installedBefore");
   assert.match(antes.detail, /30\/09\/2025/);
   assert.match(antes.detail, /antes do mês da venda/);
 
   // Instalada no mês da venda ou depois, sem O.S. finalizada nos arquivos.
-  const depois = motivo({ consulta: consulta({ installedAt: new Date(2026, 9, 1) }) });
+  const depois = motivo({ consulta: consulta({ connectionStatus: "PROVISORIA", installedAt: new Date(2026, 9, 1) }) });
   assert.equal(depois.key, "installedNoOrder");
   assert.match(depois.detail, /01\/10\/2026/);
   // E a última O.S. de implantação, quando houve, entra no texto.
   const comTentativa = motivo({
     trail: trilha(null, { dia: 30, status: "PARALISADA" }),
-    consulta: consulta({ installedAt: new Date(2026, 9, 1) }),
+    consulta: consulta({ connectionStatus: "PROVISORIA", installedAt: new Date(2026, 9, 1) }),
   });
   assert.equal(comTentativa.key, "installedNoOrder");
   assert.match(comTentativa.detail, /paralisada em 30\/09\/2026/);

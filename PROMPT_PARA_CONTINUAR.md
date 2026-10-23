@@ -128,7 +128,9 @@ Antes de alterar qualquer cálculo:
   VCG, também com serviço adicional, salvo se o Consulta Cliente mostrar a ligação Ativa e com
   titular válido) e Aguardando faturamento (tudo certo, só falta a cobrança). A Instalação de HD
   executada vale como implantação finalizada só para a matrícula faturável sem Ligação de Água
-  finalizada (20/10/2026); a aba Implantações não a conta. Cada matrícula traz o motivo, cruzando com as O.S. de Ligação de Água de todos
+  finalizada (20/10/2026); a aba Implantações não a conta. A data "Instalado em" do Consulta
+  Cliente (ligação que não é provisória) também vale como implantação no Backlog da venda
+  faturável (23/10/2026, matrículas 103122847 e 103122699). Cada matrícula traz o motivo, cruzando com as O.S. de Ligação de Água de todos
   os meses lidos e com o Consulta Cliente. Lista recolhida nos dois cards e colunas
   `Situação do Backlog` e `Motivo de ainda não ter faturado` no Excel; o PDF e o texto não
   levam as etapas. Os cards não têm frases explicativas (o usuário mandou tirar).

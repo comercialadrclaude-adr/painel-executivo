@@ -263,8 +263,9 @@ test("without a finalized implantation, the Backlog is Pendente de Implantação
   for (const [nome, entrada] of [
     ["nada", {}],
     ["só o Consulta Cliente", { consulta: consulta() }],
-    ["instalada sem O.S.", { consulta: consulta({ installedAt: new Date(2026, 9, 1) }) }],
-    ["instalada antes do mês", { consulta: consulta({ installedAt: new Date(2025, 8, 30) }) }],
+    // Só a ligação provisória não prova a instalação (a data do Consulta Cliente das outras vale como implantação).
+    ["provisória instalada sem O.S.", { consulta: consulta({ connectionStatus: "PROVISORIA", installedAt: new Date(2026, 9, 1) }) }],
+    ["provisória instalada antes do mês", { consulta: consulta({ connectionStatus: "PROVISORIA", installedAt: new Date(2025, 8, 30) }) }],
     ["paralisada", { trail: { finalizedAt: null, attempt: { date: new Date(2026, 8, 25), status: "PARALISADA" } }, consulta: consulta() }],
     ["encerrada com ocorrência", { trail: { finalizedAt: null, attempt: { date: new Date(2026, 8, 25), status: "ENCERRADA COM OCORRENCIA" } }, consulta: consulta() }],
     ["cancelada", { trail: { finalizedAt: null, attempt: { date: new Date(2026, 8, 25), status: "CANCELADA" } }, consulta: consulta() }],
@@ -320,7 +321,7 @@ test("implanted with everything right is Aguardando faturamento", () => {
 test("the three stages add up to the Backlog, and every reason belongs to one stage", () => {
   const motivos = [
     motivo({}),
-    motivo({ consulta: consulta({ installedAt: new Date(2026, 9, 1) }) }),
+    motivo({ consulta: consulta({ connectionStatus: "PROVISORIA", installedAt: new Date(2026, 9, 1) }) }),
     motivo({ trail, situation: "Clientes sem cadastro", front: "VCG" }),
     motivo({ trail, situation: "Backlog", front: "VCG", consulta: consulta({ connectionStatus: "INATIVA" }) }),
     motivo({ trail, situation: "Backlog", front: "VCG", consulta: consulta() }),

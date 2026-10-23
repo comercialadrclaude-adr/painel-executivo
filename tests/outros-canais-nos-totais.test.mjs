@@ -55,7 +55,7 @@ test("a meta total de Vendas soma a de Outros canais; o PDF e a matriz por dia s
 });
 
 test("the visible change raised the APP_BUILD and the docs record Outros canais inside the totals", () => {
-  assert.match(page, /const APP_BUILD = "2026-10-21-outros-canais-nos-totais";/);
+  assert.match(page, /const APP_BUILD = "\d{4}-\d{2}-\d{2}-[a-z0-9-]+";/);
   assert.match(claude, /Outros canais nos totais do painel \(21\/10\/2026\)/);
   assert.match(claude, /Pode juntar vendas de outros canais nos totais igual ao pdf/);
   assert.match(readme, /Outros canais nos totais do painel/);

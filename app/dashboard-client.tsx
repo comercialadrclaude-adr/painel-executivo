@@ -3824,6 +3824,9 @@ type BacklogReason = {
   label: string;
   stage: BacklogStage;
   detail: string;
+  // Só quando a matrícula já foi implantada: a data e o que prova isso (para o Excel).
+  implantedAt?: Date;
+  implantedProof?: string;
 };
 // Os motivos na ordem em que o card os lista, cada um com a etapa a que pertence:
 // primeiro quem já teve implantação finalizada (e o que falta para faturar),
@@ -3913,6 +3916,23 @@ function backlogReason(input: {
   connection?: string;
 }): BacklogReason {
   const { saleMonth, trail, situation, consulta } = input;
+  // Pedido do usuário, 23/10/2026 (103122847: "Esse teve implantação em 2023"; 103122699: "teve
+  // Instalação de HD e ainda está como pendente de implantação"): sem O.S. finalizada nos arquivos
+  // lidos, a data de instalação do Consulta Cliente prova que a ligação foi instalada, e instalada
+  // é implantada. A ligação provisória não entra (ela segue sem implantação).
+  const finalizedAt = trail?.finalizedAt ?? null;
+  const installedByConsulta =
+    !finalizedAt &&
+    Boolean(consulta?.installedAt) &&
+    consulta?.connectionStatus !== "PROVISORIA";
+  const implantedAt = finalizedAt ?? (installedByConsulta ? consulta?.installedAt ?? null : null);
+  const implantedProof = finalizedAt
+    ? trail?.finalizedByHd
+      ? "Instalação de HD executada"
+      : "O.S. de Ligação de Água finalizada"
+    : installedByConsulta
+      ? "Instalado em (Consulta Cliente)"
+      : "";
   const reason = (key: BacklogReasonKey, detail: string): BacklogReason => {
     const info = BACKLOG_REASON_INFO.get(key);
     return {
@@ -3920,13 +3940,15 @@ function backlogReason(input: {
       label: info?.label ?? key,
       stage: info?.stage ?? "pendingImplantation",
       detail,
+      ...(implantedAt ? { implantedAt, implantedProof } : {}),
     };
   };
-  const finalizedAt = trail?.finalizedAt ?? null;
-  if (finalizedAt) {
-    const done = trail?.finalizedByHd
-      ? `Instalação de HD executada em ${dateLabel(finalizedAt)} (vale como implantação)`
-      : `Implantação finalizada em ${dateLabel(finalizedAt)}`;
+  if (implantedAt) {
+    const done = installedByConsulta
+      ? `Ligação instalada em ${dateLabel(implantedAt)} (Consulta Cliente; vale como implantação)`
+      : trail?.finalizedByHd
+        ? `Instalação de HD executada em ${dateLabel(implantedAt)} (vale como implantação)`
+        : `Implantação finalizada em ${dateLabel(implantedAt)}`;
     const noRegistration =
       situation === "Clientes sem cadastro" ||
       (situation === null &&
@@ -11849,7 +11871,7 @@ export default function DashboardClient() {
           {
             Indicador: "Critério do Backlog",
             Valor:
-              "O Backlog se abre em três etapas, que o somam. Pendente de Implantação: não houve implantação finalizada (O.S. de Ligação de Água finalizada ou Instalação de HD executada, em qualquer dos meses lidos); o motivo traz a última O.S. de implantação que não terminou (paralisada, encerrada com ocorrência ou cancelada) e a data de instalação do Consulta Cliente (instalada no mês da venda ou depois, ou antes dele). Pendente de Tratativa: houve implantação finalizada, mas o cliente ainda está sem cadastro (nome genérico), a ligação está inativa ou provisória no Consulta Cliente ou, na VCG, a O.S. tem serviço adicional (a não ser que o Consulta Cliente mostre a ligação ativa e com titular válido). Aguardando faturamento: tudo certo para faturar, só falta a cobrança. A coluna Situação do Backlog, o Motivo e as colunas Implantação finalizada e Situação nas Implantações trazem isso por matrícula.",
+              "O Backlog se abre em três etapas, que o somam. Pendente de Implantação: não houve implantação (O.S. de Ligação de Água finalizada, Instalação de HD executada ou ligação instalada segundo o Consulta Cliente, em qualquer dos meses lidos); o motivo traz a última O.S. de implantação que não terminou (paralisada, encerrada com ocorrência ou cancelada); a ligação provisória não conta como instalada. Pendente de Tratativa: houve implantação finalizada, mas o cliente ainda está sem cadastro (nome genérico), a ligação está inativa ou provisória no Consulta Cliente ou, na VCG, a O.S. tem serviço adicional (a não ser que o Consulta Cliente mostre a ligação ativa e com titular válido). Aguardando faturamento: tudo certo para faturar, só falta a cobrança. A coluna Situação do Backlog, o Motivo e as colunas Implantação finalizada e Situação nas Implantações trazem isso por matrícula.",
           },
           {
             Indicador: "Critério da situação",
@@ -11924,8 +11946,12 @@ export default function DashboardClient() {
                 ?.label ?? "")
             : "",
           Situação: record.status,
-          "Implantação finalizada": record.implantationFinalizedAt ? "Sim" : "Não",
-          "Data da implantação finalizada": record.implantationFinalizedAt,
+          // No Backlog a implantação pode vir do Consulta Cliente (Instalado em), que a O.S. não traz.
+          "Implantação finalizada":
+            record.implantationFinalizedAt || record.reason?.implantedAt ? "Sim" : "Não",
+          "Data da implantação finalizada":
+            record.implantationFinalizedAt ?? record.reason?.implantedAt ?? null,
+          "Prova da implantação (Backlog)": record.reason?.implantedProof ?? "",
           "Situação nas Implantações": record.implantationSituation,
           "Social: onde está": record.socialPlace
             ? SOCIAL_PLACE_LABEL[record.socialPlace]

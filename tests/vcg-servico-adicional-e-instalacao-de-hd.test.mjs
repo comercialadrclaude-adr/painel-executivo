@@ -247,8 +247,9 @@ test("HD installed on an Inativa ligação is Pendente de Tratativa, not Pendent
   assert.equal(inativa.stage, "pendingTreatment");
   assert.equal(inativa.key, "implantedInactive");
   assert.match(inativa.detail, /Instalação de HD executada em 15\/10\/2026 \(vale como implantação\)/);
-  // Antes: sem a HD, a mesma matrícula era Pendente de Implantação.
-  assert.equal(motivo(instalada(), [venda("103122699")]).stage, "pendingImplantation");
+  // Sem a HD e sem data de instalação no Consulta Cliente, a mesma matrícula é Pendente de Implantação
+  // (com a data, o Consulta Cliente prova a instalação: veja instalada-no-consulta-cliente.test.mjs).
+  assert.equal(motivo(instalada({ installedAt: null }), [venda("103122699")]).stage, "pendingImplantation");
   // Sem titular válido: pendente de tratativa pelo cadastro.
   assert.equal(motivo(instalada({ customerName: "LOTE NAO CADASTRADO" })).key, "implantedNoRegistration");
   // Ligação provisória.

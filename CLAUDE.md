@@ -676,9 +676,10 @@ real" da caixa de troca vão ao servidor, veja "Trocar a matrícula provisória 
   exemplo: Pendente de Implantação: 02"). Cada matrícula do Backlog tem um motivo, e cada
   motivo pertence a uma etapa; as três somam o Backlog (a aba Conferências confere):
   - **Pendente de Implantação**: não houve implantação finalizada (Ligação de Água
-    finalizada **ou Instalação de HD executada**, em qualquer dos meses lidos; veja o item
-    logo abaixo). Inclui a matrícula provisória (926…), que não
-    cruza com a implantação porque esta sai com a matrícula definitiva.
+    finalizada, **Instalação de HD executada ou "Instalado em" do Consulta Cliente**, em qualquer dos
+    meses lidos; veja o item logo abaixo). Inclui a matrícula provisória (926…), que não
+    cruza com a implantação porque esta sai com a matrícula definitiva, e a ligação provisória
+    no Consulta Cliente.
   - **Pendente de Tratativa**: houve implantação finalizada, mas **ainda
     falta nome válido, ou a ligação está inativa/desativada, ou está provisória** no
     Consulta Cliente (`UNTREATED_CONNECTION_STATUSES`). Na VCG, a implantação com serviço
@@ -739,6 +740,26 @@ real" da caixa de troca vão ao servidor, veja "Trocar a matrícula provisória 
      setembro muda. Sem novo `PARSER_VERSION` (as O.S. de Hidrometria já vêm no cache). **Não apurado
      com a pasta do usuário**: só tenho o Consulta Cliente de out/26 e o print do histórico da
      103122699, não as atividades de out/26.
+- **"Instalado em" do Consulta Cliente vale como implantação no Backlog** (pedido do usuário, 23/10/2026, com duas
+  matrículas de out/26 em Pendente de Implantação: **103122847**, "Esse teve implantação em 2023" — Consulta Cliente
+  `Ativa`, nome "LOTE NAO CADASTRADO", instalada em 27/09/2023 —, e **103122699**, de novo "teve Instalação de HD e ainda
+  está como pendente de implantação" — Consulta Cliente `Inativa`, titular válido, instalada em 15/10/2026 com medidor novo).
+  **Causa**: a regra da Instalação de HD de 20/10 só funciona se a O.S. de HD estiver nos arquivos lidos, e a de Ligação de
+  Água de 2023 nunca estaria (a pasta não tem 2023); sem O.S., `backlogReason` mandava a matrícula para
+  `installedBefore`/`installedNoOrder` (Pendente de Implantação) mesmo com a ligação instalada. **Agora**: sem O.S. finalizada,
+  a data **"Instalado em"** do Consulta Cliente prova que a ligação foi instalada, e **instalada é implantada** — a matrícula
+  segue as mesmas regras de quem tem O.S.: sem titular válido ou Inativa/Desativada → Pendente de Tratativa (`implantedNoRegistration`
+  / `implantedInactive`); Ativa com titular válido → Aguardando faturamento (`implantedAwaiting`). **A ligação PROVISÓRIA no
+  Consulta Cliente não prova nada** e segue Pendente de Implantação (`installedBefore`/`installedNoOrder` só existem para ela
+  agora); sem data de instalação nada muda (`attempt*`, `noImplantation`). **A O.S. finalizada (ou a HD) continua valendo mais**
+  que a data do Consulta Cliente. **Só o Backlog da venda faturável lê isso** (`backlogReason`): a trilha
+  `implantationTrailByConnection` — que alimenta "Faturada: onde está" — **não ganhou a data**, então Faturadas, Social, a aba
+  Implantações e todos os números validados ficam como estavam; muda só a etapa de quem estava em Pendente de Implantação
+  (o Backlog total é o mesmo). O Excel das faturáveis ganhou a coluna **"Prova da implantação (Backlog)"** (O.S. de Ligação
+  de Água finalizada · Instalação de HD executada · Instalado em (Consulta Cliente)) e "Implantação finalizada"/"Data" mostram a
+  do Consulta Cliente quando é ela a prova. **Não apurado com a pasta do usuário** (não tenho as O.S. de out/26): não sei
+  por que a O.S. de HD da 103122699 não foi reconhecida; com esta regra ela cai em Pendente de Tratativa de qualquer jeito.
+  Se o usuário mandar a linha da O.S. de HD, vale conferir `isHdInstallation` (status `FINALIZADA`, descrição com "INSTALACAO DE HD").
 - **62 × 60 faturáveis** (decisão do usuário, 08/10/2026: "Mantém 60 mesmo"). O usuário falou em
   "voltar para 62", mas o painel e o Excel de set/26 mostram **60** matrículas únicas (45 sem
   desdobro + 15 com desdobro), e ele mandou manter. Minha hipótese é que o 62 vinha de contar
