@@ -644,12 +644,28 @@ real" da caixa de troca vão ao servidor, veja "Trocar a matrícula provisória 
   "retrocedeu" (o usuário reverteu pela Cloudflare). **Não envie nada para
   ele.** A solução combinada é o usuário apagá-lo no GitHub, ou autorizar
   explicitamente que ele seja substituído pelo conteúdo do `main`.
-- **Branch que já teve PR mesclado por squash**: não o reutilize. O `claude/beautiful-wozniak-pbzwxd` volta a ter o
-  histórico antigo, o `git push` é recusado e **force-push não é permitido**. Em 27/10/2026 o caminho foi `git merge -s ours
-  origin/<branch>` e push normal, e **o Workers Builds não rodou** nem para o commit de merge nem para o commit comum que
-  veio depois (mais de uma hora sem o check `Workers Builds: painel-executivo`; causa não confirmada, do lado da
-  Cloudflare). Comece cada pedido num branch novo a partir do `main` (`feature/<descricao>`), como manda o fluxo acima;
-  se o check não aparecer em ~2 minutos, avise o usuário em vez de esperar.
+- **Branch que já teve PR mesclado por squash**: não o reutilize (o `git push` é recusado e **force-push não é
+  permitido**). Comece cada pedido num branch novo a partir do `main` (`feature/<descricao>`), como manda o fluxo acima.
+- **A Cloudflare parou de buildar (27/10/2026)**: desde o build de 23/10 (merge do #159), **nenhum envio gerou build**,
+  nem de branch de PR (`claude/beautiful-wozniak-pbzwxd`, `feature/troca-de-titularidade`) nem da `main` (merge do #161,
+  `9524d13`): sem check `Workers Builds: painel-executivo` e sem item novo em Deployments. As configurações estavam certas
+  (Production branch `main`, "Builds for non-production branches" marcado, "Disable builds" desligado, repositório
+  conectado) e o deploy simulado (`wrangler deploy --dry-run`) passou, então a falha é na ligação Cloudflare ↔ GitHub. O
+  **#161 foi mesclado por ordem do usuário ("Mescle") só com o `build-and-test`**. Depois o usuário desconectou e
+  reconectou o repositório na Cloudflare (Settings → Builds → Git repository); como reconectar não builda sozinho, este
+  envio de documentação serviu de teste: o check voltou a aparecer, mas o build (#7b2794f5) **travou por mais de 27
+  minutos** depois do `next build`. A reconexão tinha trocado o **token de build** pelo "sentinela-ai build token" (de outro
+  Worker da conta) e o comando dos branches por `npx wrangler preview` (beta). O usuário pôs de volta o **"painel-executivo
+  build token"**; a configuração de produção ficou `npm run build` + `npx wrangler deploy`, Root `/`. **Depois de reconectar,
+  confira o token e os comandos das duas abas da seção Builds ("Production" e "Previews Base")**; o comando de branch que
+  funcionava era `npx wrangler versions upload`. Com o token corrigido, o build seguinte (`2a51bcc7`) **falhou no deploy da
+  prévia**: o build passou, e o `npx wrangler preview` parou em "Your Wrangler configuration needs a `previews` block" (e
+  avisou que os Durable Objects não entram na prévia). **Não acrescente `previews` ao `wrangler.jsonc` sem o usuário pedir**
+  (mexe na configuração dos Durable Objects, que já derrubou a produção uma vez); a correção é pôr `npx wrangler versions
+  upload` no Deploy command da aba "Previews Base" (o usuário fez a troca em 27/10/2026). Depois de mudar a configuração,
+  o "Retry" de um build antigo não serve: dispare um build novo com um envio novo ao branch. **Se o check não aparecer em ~2 minutos depois de um push, avise o usuário em vez
+  de esperar**: daqui não há acesso à Cloudflare (nenhuma credencial no ambiente). Saída que independe da integração:
+  um workflow do GitHub Actions com `wrangler deploy` e o segredo `CLOUDFLARE_API_TOKEN` (só se o usuário criar o token).
 - Pendente com o usuário: configurar na Cloudflare que só o `main` vá para
   produção (Settings → Builds → Branch control).
 
