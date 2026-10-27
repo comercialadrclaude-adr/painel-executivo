@@ -47,6 +47,7 @@ const caixinhas = (registros) => ({
   total: registros.length,
   billed: registros.filter((r) => r.box === "billed").length,
   social: registros.filter((r) => r.box === "social").length,
+  ownerChange: registros.filter((r) => r.box === "ownerChange").length,
   backlog: registros.filter((r) => r.box === "backlog").length,
 });
 
@@ -66,11 +67,15 @@ async function rodar(records, { desdobro = 0, edits = {} } = {}) {
     Date,
     Promise,
     matriculaEdits: edits,
+    // A margem da Troca de titularidade, que o Excel cita no critério (constante do painel).
+    OWNER_CHANGE_MIN_AGE_DAYS: 90,
     originalsByReal: provisional.originalsByReal,
     model: {
       vcgFaturable: records.length,
       vcgFaturableConfirmed: records.filter((r) => r.status === "Faturável").length,
       vcgFaturableSocial: records.filter((r) => r.status === "Social").length,
+      // A Troca de titularidade (27/10/2026) é uma caixinha à parte: não fatura e não é Backlog.
+      vcgFaturableOwnerChange: records.filter((r) => r.box === "ownerChange").length,
       // O Backlog é o que ainda não faturou e não é Social.
       vcgFaturableBacklog: records.filter((r) => r.box === "backlog").length,
       vcgFaturableProvisional: records.filter((r) => r.status === "Provisória").length,
@@ -354,7 +359,7 @@ test("carries the real situation of each matrícula into the sheet", async () =>
   assert.match(valor("Critério da situação"), /Já faturada/);
   assert.match(valor("Critério da situação"), /Faturamento Implantação/);
   assert.match(valor("Critério da situação"), /exclusivas e somam as apuradas/);
-  assert.match(valor("Critério da situação"), /Faturadas \+ Social \+ Backlog = total/);
+  assert.match(valor("Critério da situação"), /Faturadas \+ Social \+ Troca de titularidade \+ Backlog = total/);
 });
 
 test("says so instead of writing an empty workbook", async () => {

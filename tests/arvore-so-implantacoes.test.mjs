@@ -27,7 +27,7 @@ test("the old faturáveis tree stays out: the sales tree is only the cards' numb
   // A de hoje só reúne os números dos cards, nenhum com fonte própria.
   assert.match(
     dashboard,
-    /const salesTree = buildSalesTree\(\{\s*total: salesTotal,\s*commercial,\s*faturable: \{\s*total: vcgSales,\s*billed: vcgSalesStatus\["Faturada"\],\s*social: vcgSalesSocial,\s*backlog: vcgSalesBacklog,/,
+    /const salesTree = buildSalesTree\(\{\s*total: salesTotal,\s*commercial,\s*faturable: \{\s*total: vcgSales,\s*billed: vcgSalesStatus\["Faturada"\],\s*social: vcgSalesSocial,\s*ownerChange: vcgSalesOwnerChange,\s*backlog: vcgSalesBacklog,/,
   );
   assert.match(dashboard, /otherChannels: otherInTotal,/);
 });

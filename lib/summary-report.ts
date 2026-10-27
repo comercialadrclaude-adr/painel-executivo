@@ -119,7 +119,10 @@ export type SummaryReportData = {
     billed: number;
     // O que o Serviço Avulso já constatou como Social.
     social: number;
-    // O que ainda não faturou. Faturadas + Social + Backlog = faturable.
+    // Troca de titularidade (27/10/2026): a matrícula já tinha hidrômetro antes da O.S. e o nome foi incluído ou
+    // modificado, então não vai faturar. Fica fora do Backlog; o PDF e o texto não a desenham, só a árvore do PDF 2.
+    ownerChange: number;
+    // O que ainda não faturou. Faturadas + Social + Troca de titularidade + Backlog = faturable.
     backlog: number;
   };
 };

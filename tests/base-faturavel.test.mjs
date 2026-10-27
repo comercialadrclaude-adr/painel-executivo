@@ -91,10 +91,10 @@ test("a Base Faturável tem o mesmo nome e o mesmo resumo na aba Vendas (árvore
     assert.ok(detalhe.includes(parte), `falta "${parte}" embaixo da árvore`);
   // As conferências do card usam o nome novo.
   for (const indicador of [
-    "Base Faturável: Faturadas + Social + Backlog",
+    "Base Faturável: Faturadas + Social + Troca de titularidade + Backlog",
     "Base Faturável: etapas do Backlog",
     "Base Faturável: Venda + Tratativa cadastral",
-    "Base Faturável (Cadastro VCG): Faturadas + Social + Backlog",
+    "Base Faturável (Cadastro VCG): Faturadas + Social + Troca de titularidade + Backlog",
   ])
-    assert.ok(source.includes(`indicator: "${indicador}"`), indicador);
+    assert.ok(source.replace(/indicator:\s+"/g, 'indicator: "').includes(`indicator: "${indicador}"`), indicador);
 });

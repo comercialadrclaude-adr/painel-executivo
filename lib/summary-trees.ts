@@ -45,7 +45,7 @@ type SalesTreeLike = {
     leaves: {
       label: string;
       value: number;
-      tone: "green" | "amber" | "blue";
+      tone: "green" | "amber" | "blue" | "slate";
       stages: { label: string; value: number }[];
     }[];
   };

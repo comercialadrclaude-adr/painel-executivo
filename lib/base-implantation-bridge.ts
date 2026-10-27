@@ -165,7 +165,7 @@ export type ImplantationSituation =
   | "backlog"
   | "withoutRegistration";
 
-export type BaseBox = "billed" | "social" | "backlog";
+export type BaseBox = "billed" | "social" | "ownerChange" | "backlog";
 
 export const IMPLANTATION_SITUATIONS: {
   key: ImplantationSituation;
@@ -180,6 +180,7 @@ export const IMPLANTATION_SITUATIONS: {
 export const BASE_BOXES: { key: BaseBox; label: string }[] = [
   { key: "billed", label: "Faturadas" },
   { key: "social", label: "Social" },
+  { key: "ownerChange", label: "Troca de titularidade" },
   { key: "backlog", label: "Backlog" },
 ];
 
@@ -211,6 +212,7 @@ export function buildBaseImplantationBridge(
     rows: {
       billed: emptyBridgeRow(),
       social: emptyBridgeRow(),
+      ownerChange: emptyBridgeRow(),
       backlog: emptyBridgeRow(),
     },
     baseTotal: emptyBridgeRow(),

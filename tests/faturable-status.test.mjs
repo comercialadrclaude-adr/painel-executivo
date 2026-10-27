@@ -376,7 +376,7 @@ test("classifies each record with the billed flag, so a paid matrícula leaves t
   );
   assert.match(
     source,
-    /faturableStatusCounts\(\s*faturableKeys,\s*consultaClienteByConnection,\s*billedFaturableConnections,\s*socialFaturableConnections,\s*\)/,
+    /faturableStatusCounts\(\s*faturableKeys,\s*consultaClienteByConnection,\s*billedFaturableConnections,\s*socialFaturableConnections,\s*ownerChangeFaturableConnections,\s*\)/,
   );
 });
 
@@ -461,7 +461,7 @@ test("finds Social in the O.S. category and in the Cadastro", () => {
 
 test("the Excel and the cards describe the three caixinhas and the Social rule of the Implantações", () => {
   assert.match(source, /Social \(Consulta Cliente, O\.S\. ou Cadastro\)/);
-  assert.match(source, /Faturadas \+ Social \+ Backlog = total/);
+  assert.match(source, /Faturadas \+ Social \+ Troca de titularidade \+ Backlog = total/);
   assert.match(source, /A matrícula Social que já tem cobrança conta só como Social/);
   assert.doesNotMatch(source, /vcgFaturableSocialPending|vcgFaturableSocialInBacklog|vcgSalesSocialInBacklog/);
   assert.doesNotMatch(source, /"Social a tratar"/);

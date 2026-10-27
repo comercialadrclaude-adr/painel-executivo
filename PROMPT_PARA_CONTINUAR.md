@@ -134,6 +134,12 @@ Antes de alterar qualquer cálculo:
   os meses lidos e com o Consulta Cliente. Lista recolhida nos dois cards e colunas
   `Situação do Backlog` e `Motivo de ainda não ter faturado` no Excel; o PDF e o texto não
   levam as etapas. Os cards não têm frases explicativas (o usuário mandou tirar).
+- Troca de titularidade (pedido do usuário, 27/10/2026): quarta caixinha da Base Faturável (fora do Backlog, não fatura).
+  Entra a matrícula com hidrômetro no Consulta Cliente (N° do Medidor), "Instalado em" mais de 90 dias antes do mês da
+  venda e nome incluído (a rua trouxe nome genérico ou "Lote não cadastrado") ou modificado (a rua trouxe outra pessoa).
+  Precedência: Social > Faturada > Troca de titularidade > Provisória > Sem base > Faturável. Só aparece quando existe;
+  `PARSER_VERSION` 26; o Consulta de 12 cidades traz a Sub-Categoria em código numérico (não o ponha na pasta como está).
+  Detalhes no CLAUDE.md.
 - Termos que não faturam (pedido do usuário, 21/10/2026): as O.S. de `lib/non-billing-terms.ts` (8, do Excel que ele
   mandou) saem da fila faturável como termo isento (motivo "Não fatura (análise da comissão)"); os termos
   aplicados não mudam. Tabela de metas da Resumo com a linha Vendas · Outros canais e sem

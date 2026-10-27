@@ -122,6 +122,20 @@ faturado` e `Categoria do motivo`, e o Resumo conta as etapas e os motivos. O PD
 não levam as etapas nem os motivos. A leitura de "Instalado em" subiu o `PARSER_VERSION`
 para 20 e a do desdobro para 21: a pasta em cache é relida uma vez em cada subida.
 
+**Troca de titularidade** (pedido do usuário, 27/10/2026). Quarta caixinha da Base Faturável, ao lado de
+Faturadas, Social e Backlog: a venda de uma matrícula que **já tinha hidrômetro antes da O.S.** e cujo **nome
+foi incluído ou modificado** quando se compara o que veio da rua (as O.S. de Atividades e a resposta "Lote não
+cadastrado" do Forms) com o Consulta Cliente. **Não fatura**, porque a ligação já existia, então sai do Backlog.
+Três provas juntas: (1) o Consulta Cliente traz o **N° do Medidor**; (2) "Instalado em" é mais de **90 dias**
+antes do mês da venda (a folga evita tirar da cobrança a ligação nova instalada no fim do mês anterior); (3) o
+nome mudou: **incluído** (a rua trouxe nome genérico ou "Lote não cadastrado" e o Consulta tem nome de verdade) ou
+**modificado** (a rua trouxe uma pessoa e o Consulta, outra; o mesmo nome escrito de outro jeito não conta). A
+precedência é Social > Faturada > Troca de titularidade > Provisória > Sem base > Faturável. Aparece no card
+Base Faturável do Cadastro - VCG, na árvore das vendas (folha só quando existe), nas Conferências e no Excel das
+faturáveis (colunas com a prova de cada matrícula); o texto do WhatsApp e o PDF 1 não a desenham. A leitura do
+"N° do Medidor" subiu o `PARSER_VERSION` para 26. **Atenção**: o Consulta Cliente de 12 cidades traz a
+Sub-Categoria como código numérico, e não como texto; não o coloque na pasta como está.
+
 **Desdobro.** O desdobro se acha na coluna `Serviço adicionais resposta`: o usuário
 explicou que ali "aparece alguma frase ou tipo de serviço", que se o campo está vazio não
 houve desdobro e que "toda frase na coluna é desdobro". Então **não há palavra fixa**: a

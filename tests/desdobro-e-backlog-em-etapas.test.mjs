@@ -336,14 +336,16 @@ test("the three stages add up to the Backlog, and every reason belongs to one st
   assert.equal((tabela.match(/stage: "/g) ?? []).length, (tabela.match(/key: "/g) ?? []).length);
 });
 
-test("the box is still Faturadas, Social or Backlog: the stages only open the Backlog", () => {
+test("the box is still Faturadas, Social, Troca de titularidade or Backlog: the stages only open the Backlog", () => {
   assert.equal(h.faturableBox("Faturada"), "billed");
   assert.equal(h.faturableBox("Social"), "social");
+  assert.equal(h.faturableBox("Troca de titularidade"), "ownerChange");
   for (const status of ["Faturável", "Provisória", "Sem base de consulta"])
     assert.equal(h.faturableBox(status), "backlog", status);
   // A quarta caixinha do desenho anterior ("Sem Implantação") não existe mais: o
-  // que não tem implantação é uma etapa do Backlog, não uma caixinha.
-  assert.match(source, /type FaturableBox = "billed" \| "social" \| "backlog";/);
+  // que não tem implantação é uma etapa do Backlog, não uma caixinha. A quarta de hoje é a Troca de
+  // titularidade (27/10/2026), que não fatura e por isso fica fora do Backlog.
+  assert.match(source, /type FaturableBox = "billed" \| "social" \| "ownerChange" \| "backlog";/);
   assert.doesNotMatch(source, /Sem Implantação/);
 });
 

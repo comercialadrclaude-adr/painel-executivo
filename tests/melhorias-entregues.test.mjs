@@ -480,8 +480,8 @@ const MELHORIAS = [
       contem(
         dashboard,
         'label="Base Faturável"',
-        'indicator: "Base Faturável: Faturadas + Social + Backlog"',
-        'indicator: "Base Faturável (Cadastro VCG): Faturadas + Social + Backlog"',
+        'indicator: "Base Faturável: Faturadas + Social + Troca de titularidade + Backlog"',
+        'indicator: "Base Faturável (Cadastro VCG): Faturadas + Social + Troca de titularidade + Backlog"',
       ),
   },
   {

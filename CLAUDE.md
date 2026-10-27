@@ -644,6 +644,12 @@ real" da caixa de troca vão ao servidor, veja "Trocar a matrícula provisória 
   "retrocedeu" (o usuário reverteu pela Cloudflare). **Não envie nada para
   ele.** A solução combinada é o usuário apagá-lo no GitHub, ou autorizar
   explicitamente que ele seja substituído pelo conteúdo do `main`.
+- **Branch que já teve PR mesclado por squash**: não o reutilize. O `claude/beautiful-wozniak-pbzwxd` volta a ter o
+  histórico antigo, o `git push` é recusado e **force-push não é permitido**. Em 27/10/2026 o caminho foi `git merge -s ours
+  origin/<branch>` e push normal, e **o Workers Builds não rodou** nem para o commit de merge nem para o commit comum que
+  veio depois (mais de uma hora sem o check `Workers Builds: painel-executivo`; causa não confirmada, do lado da
+  Cloudflare). Comece cada pedido num branch novo a partir do `main` (`feature/<descricao>`), como manda o fluxo acima;
+  se o check não aparecer em ~2 minutos, avise o usuário em vez de esperar.
 - Pendente com o usuário: configurar na Cloudflare que só o `main` vá para
   produção (Settings → Builds → Branch control).
 
@@ -669,7 +675,9 @@ real" da caixa de troca vão ao servidor, veja "Trocar a matrícula provisória 
   dizer coisas diferentes). A matrícula Social que já tem cobrança conta só como Social,
   não em Faturadas. As caixinhas são três: **Faturadas, Social e Backlog**
   (Backlog = faturável + provisória + sem base), e Faturadas + Social + Backlog =
-  total, nos cards, no PDF, no texto, no Excel e na aba Conferências. **O Backlog se
+  total, nos cards, no PDF, no texto, no Excel e na aba Conferências. **Desde 27/10/2026 há uma
+  quarta, a Troca de titularidade** (só aparece quando existe; veja o item dela mais abaixo), e a
+  soma passa a ser Faturadas + Social + Troca de titularidade + Backlog = total. **O Backlog se
   abre em três etapas** (veja logo abaixo).
 - **Backlog em etapas** (`backlogReason`, `backlogStageCounts`, `BacklogStages`; pedido
   do usuário, 07/10/2026: "no backlog se não houver implantação, abra embaixo por
@@ -760,6 +768,50 @@ real" da caixa de troca vão ao servidor, veja "Trocar a matrícula provisória 
   do Consulta Cliente quando é ela a prova. **Não apurado com a pasta do usuário** (não tenho as O.S. de out/26): não sei
   por que a O.S. de HD da 103122699 não foi reconhecida; com esta regra ela cai em Pendente de Tratativa de qualquer jeito.
   Se o usuário mandar a linha da O.S. de HD, vale conferir `isHdInstallation` (status `FINALIZADA`, descrição com "INSTALACAO DE HD").
+- **Troca de titularidade (Base Faturável; pedido do usuário, 27/10/2026)**. O usuário mandou o `Consulta_Cliente_-_27.10.xlsx`
+  (resumido, 12 cidades) e a ideia de usar a data de instalação e o hidrômetro do Consulta Cliente para classificar melhor
+  as vendas pendentes; depois da minha análise, a regra dele: **"Se já houve implantação na matrícula antes da O.S., se o
+  nome do cliente foi incluído ou modificado depois de comparar o que veio de rua com o Consulta Cliente Rio Bonito, ele
+  deve ser classificado como Troca de titularidade, pois não vai faturar porque já havia instalação de hidrômetro."**
+  **Quarta caixinha da Base Faturável**, ao lado de Faturadas, Social e Backlog: **não fatura e não é Backlog** (como o
+  Social, é uma matrícula que sai da fila de cobrança). **Precedência**: Social > Faturada > **Troca de titularidade** >
+  Provisória > Sem base > Faturável (`faturableStatus`, `ownerChange`); quem já foi faturada continua Faturada e Social
+  continua Social. **Regra** (`ownerChangeEvidence`, `app/dashboard-client.tsx`), as três provas juntas:
+  1. **hidrômetro**: o Consulta Cliente traz o **N° do Medidor** (`hasMeter`; a data "Instalado em" sozinha existe até em
+     ligação inativa sem medidor, 46 mil linhas no arquivo, e essa ainda vai precisar de implantação de verdade);
+  2. **instalado antes da venda, com folga**: "Instalado em" mais de **`OWNER_CHANGE_MIN_AGE_DAYS = 90`** dias antes do dia
+     1º do mês da venda. A folga existe para a ligação nova, instalada no fim do mês anterior e vendida logo depois (a
+     103121399, instalada em 31/08 e faturada em set/26), não virar troca e sair da fila de cobrança. Por isso as duas
+     instalações de ago/26 (103099328 e 103283461) **seguem no Backlog**;
+  3. **o nome mudou entre a rua e o Consulta**: **incluído** (a O.S. de Atividades trouxe nome genérico — "LOTE NAO CADASTRADO",
+     "REALIZE SEU CADASTRO"… — ou a resposta do Forms foi "Lote não cadastrado", e hoje o Consulta tem nome de verdade) ou
+     **modificado** (a rua trouxe o nome de uma pessoa e o Consulta tem o de outra, `sameCustomerName`: o mesmo nome escrito de
+     outro jeito não conta; iguais, ou com pelo menos dois nomes em comum cobrindo 60% do menor, sem DA/DE/DO).
+  A ligação **provisória** no Consulta e o Consulta **sem nome de verdade** não provam nada. "O que veio de rua" são os nomes
+  das O.S. de Atividades da matrícula (`customerCandidatesByConnection`, fontes "Atividades · cliente informado/solicitante") e
+  a resposta "Lote não cadastrado" do Forms (tipo Tratativa cadastral). **`PARSER_VERSION` 26**: "N° do Medidor" passou a ser
+  preservado (`N DO MEDIDOR`) e entra no registro do Consulta (`hasMeter`); a pasta é relida uma vez.
+  **Onde aparece**: card Base Faturável da aba Cadastro - VCG (linha "Troca de titularidade", só quando existe,
+  `data-owner-change-box`), a **árvore das vendas** (folha "Troca de titularidade" entre Social e Backlog, só com valor
+  maior que zero; `lib/sales-tree.ts`, tom `slate`), `FaturableKindLine` ("Faturadas · Social · Troca de titularidade ·
+  Backlog"), a frase do Faturável no ranking do Forms, a **aba Conferências** (as linhas "Faturadas + Social + Troca de
+  titularidade + Backlog", "caixinhas por tipo" e o critério da árvore somam o número grande) e a ponte
+  `lib/base-implantation-bridge.ts` (`BASE_BOXES` tem a quarta linha). **Excel das faturáveis**: `Caixinha` = "Troca de
+  titularidade", o motivo no lugar do Backlog, as colunas "Troca de titularidade: o que mudou / nome que veio da rua / nome no
+  Consulta Cliente" e, no Resumo, as linhas e o "Critério da Troca de titularidade". **PDFs e WhatsApp**: o PDF 1 e o texto
+  não desenham a caixinha (`summaryReportData().vcg.ownerChange` leva o número, para a soma fechar); **o PDF 2 mostra a folha
+  na árvore das vendas** porque ela vem do mesmo modelo (`salesTreeForReport`). Sem nenhuma troca nos dados, tudo é igual
+  ao de antes. **Não mexe**: o tipo "Troca de Titularidade" do Forms (card "Titularidade trocada" do Cadastro - VCG) é outra
+  coisa; a aba Implantações; o Backlog em etapas das demais matrículas.
+  **Limites e cuidados que o usuário tem de saber**: (a) **o arquivo novo do Consulta Cliente (146 mil linhas, 12 cidades, 21
+  colunas) traz a Sub-Categoria como código numérico** e não como texto (as cargas antigas, só de Rio Bonito, 49 colunas, trazem
+  o texto "CAD UNICO", "SOCIAL"…); o painel fica com o arquivo modificado por último de cada matrícula, então **soltar esse
+  arquivo na pasta como está quebraria a detecção de Social**; a regra desta entrega funciona com o que a pasta já tem (o
+  Consulta de Rio Bonito), e usar o arquivo das 12 cidades pede antes traduzir a Sub-Categoria; (b) a margem de 90 dias é
+  escolha minha (conservadora, para não esconder venda que fatura) e **o usuário pode mudá-la**; (c) **não apurado com a pasta
+  real do usuário** (só as planilhas de set/26 e o Consulta de 27/10): em out/26 ele ainda não mandou o Excel das faturáveis
+  para a simulação. Dado que muda de uma extração para outra (corte que tira o medidor, troca de HD que muda a data) pode
+  mover a matrícula entre Troca de titularidade e Backlog.
 - **62 × 60 faturáveis** (decisão do usuário, 08/10/2026: "Mantém 60 mesmo"). O usuário falou em
   "voltar para 62", mas o painel e o Excel de set/26 mostram **60** matrículas únicas (45 sem
   desdobro + 15 com desdobro), e ele mandou manter. Minha hipótese é que o 62 vinha de contar

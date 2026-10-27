@@ -843,8 +843,9 @@ const NORMALIZED_ROW_KEEP_KEYS = new Set([
   // fatura de quem é Social. Sem as duas nesta lista, normalizedRow as
   // descarta na leitura e o cruzamento não encontra nada. "Instalado em" é a
   // data em que a ligação foi instalada: prova de implantação para o motivo do
-  // Backlog da venda faturável.
-  "SITUACAO DA LIGACAO", "SUB CATEGORIA", "INSTALADO EM",
+  // Backlog da venda faturável. "N do Medidor" é o hidrômetro que está lá hoje: com ele a
+  // data prova que houve hidrômetro (a "Troca de titularidade" das faturáveis).
+  "SITUACAO DA LIGACAO", "SUB CATEGORIA", "INSTALADO EM", "N DO MEDIDOR",
   "TIPO", "TIPO DE ATIVIDADE", "TIPO DE MUDANCA", "TIPO DE SOLICITACAO",
   "TIPO SITUACAO", "TOTAL", "USUARIO EMITIU O S", "VAL TOTAL", "VALOR",
   "VALOR DA META", "VALOR DO SERVICO", "VALOR META", "VALOR PARCELA",
@@ -1858,7 +1859,11 @@ function resolveTermSourceKind(rows: Row[], path: string): SourceKind {
 // três "SOCIAL" de asfalto, concreto e passeio e o 3/4" com extensão), que a medida do usuário
 // já contava. Pelo mesmo motivo da 24, a pasta é relida: essas linhas de Atendimento eram
 // descartadas na leitura e nunca chegaram ao cache.
-const PARSER_VERSION = 25;
+//
+// A versão 26 guarda a coluna "N° do Medidor" do Consulta Cliente (N DO MEDIDOR), que a
+// "Troca de titularidade" das faturáveis lê. Ela não sobrevivia à leitura, então sem reler a
+// pasta nenhuma matrícula teria hidrômetro e a regra nunca valeria.
+const PARSER_VERSION = 26;
 
 function appendRows<T>(target: T[], rows: T[]) {
   rows.forEach((row) => target.push(row));
@@ -2422,6 +2427,9 @@ type ConsultaClienteRecord = {
   // Quando a ligação foi instalada (coluna "Instalado em"): é a prova de que
   // houve implantação mesmo quando nenhuma O.S. finalizada traz a matrícula.
   installedAt: Date | null;
+  // Há hidrômetro na ligação (coluna "N° do Medidor" preenchida). A data sozinha não prova:
+  // 46 mil ligações inativas, desativadas ou cortadas têm "Instalado em" e nenhum medidor.
+  hasMeter: boolean;
 };
 
 // As sub-categorias que NÃO faturam. É uma lista, não uma palavra: procurar
@@ -2463,14 +2471,101 @@ type FaturableStatus =
   | "Faturada"
   | "Faturável"
   | "Social"
+  | "Troca de titularidade"
   | "Provisória"
   | "Sem base de consulta";
+
+// Troca de titularidade (pedido do usuário, 27/10/2026: "Se já houve implantação na matrícula antes
+// da O.S. e o nome do cliente foi incluído ou modificado, depois de comparar o que veio de rua com o
+// Consulta Cliente, ele deve ser classificado como Troca de titularidade, pois não vai faturar porque
+// já havia instalação de hidrômetro"). É a ligação que já existia: quem a pediu agora só entrou como
+// titular, e a implantação não é cobrada de novo. Em set/26 foram 5 das 8 matrículas de "Tratativa
+// cadastral" com hidrômetro de 2023 e 2025: a vistoria trouxe "LOTE NAO CADASTRADO" e a O.S. de religação
+// seguinte, o nome da pessoa.
+//
+// Três provas, todas juntas:
+//   1. hidrômetro: o Consulta Cliente mostra medidor (a data "Instalado em" sozinha existe até em ligação
+//      inativa sem medidor, que ainda vai precisar de implantação de verdade);
+//   2. instalado ANTES da venda, com folga: mais de OWNER_CHANGE_MIN_AGE_DAYS dias antes do mês dela. Sem a
+//      folga, a ligação nova instalada no fim do mês anterior e vendida no dia seguinte (a 103121399, instalada
+//      em 31/08 e faturada em set/26) passaria por troca de titularidade e sairia da fila de cobrança;
+//   3. o nome mudou entre a rua e o Consulta: INCLUÍDO (a rua trouxe nome genérico, ou a resposta do Forms
+//      foi "Lote não cadastrado", e hoje o Consulta tem nome de verdade) ou MODIFICADO (a rua trouxe o nome
+//      de uma pessoa e hoje o Consulta tem o de outra).
+// A ligação provisória não prova nada. Quem já foi faturada continua Faturada e Social continua Social.
+const OWNER_CHANGE_MIN_AGE_DAYS = 90;
+type OwnerChangeEvidence = {
+  installedAt: Date;
+  nameChange: "incluído" | "modificado";
+  fieldName: string;
+  consultaName: string;
+};
+// O mesmo nome escrito de outro jeito ("MARIA EUNICE RIBEIRO RODRIGUES" e "MARIA EUNICE RODRIGUES") não é
+// outra pessoa: iguais, ou com pelo menos dois nomes em comum que cubram 60% do menor deles (sem DA, DE, DO).
+function sameCustomerName(a: unknown, b: unknown) {
+  const tokens = (value: unknown) =>
+    new Set(
+      norm(value)
+        .split(" ")
+        .filter((token) => token.length > 1 && !["DA", "DE", "DO", "DAS", "DOS"].includes(token)),
+    );
+  const left = tokens(a);
+  const right = tokens(b);
+  if (!left.size || !right.size) return false;
+  const shared = [...left].filter((token) => right.has(token)).length;
+  if (left.size === 1 || right.size === 1)
+    return left.size === right.size && shared === 1;
+  return shared >= 2 && shared / Math.min(left.size, right.size) >= 0.6;
+}
+function ownerChangeEvidence(input: {
+  saleMonth: string;
+  consulta: ConsultaClienteRecord | undefined;
+  // Os nomes que as O.S. de campo (Atividades) trouxeram para a matrícula.
+  fieldNames: string[];
+  // A resposta do Forms foi "Lote não cadastrado": a rua já disse que não havia cliente.
+  registrationForm: boolean;
+}): OwnerChangeEvidence | null {
+  const { saleMonth, consulta } = input;
+  if (!saleMonth || !consulta?.installedAt || !consulta.hasMeter) return null;
+  if (consulta.connectionStatus === "PROVISORIA") return null;
+  if (!isValidImplantationCustomerName(consulta.customerName)) return null;
+  const saleStart = new Date(`${saleMonth}-01T00:00:00`);
+  if (
+    consulta.installedAt.getTime() >
+    saleStart.getTime() - OWNER_CHANGE_MIN_AGE_DAYS * 86400000
+  )
+    return null;
+  const genericName = input.fieldNames.find(
+    (name) => !isValidImplantationCustomerName(name),
+  );
+  if (input.registrationForm || genericName !== undefined)
+    return {
+      installedAt: consulta.installedAt,
+      nameChange: "incluído",
+      fieldName: genericName ?? "Lote não cadastrado (Forms)",
+      consultaName: consulta.customerName,
+    };
+  const validNames = input.fieldNames.filter((name) =>
+    isValidImplantationCustomerName(name),
+  );
+  if (
+    validNames.length &&
+    !validNames.some((name) => sameCustomerName(name, consulta.customerName))
+  )
+    return {
+      installedAt: consulta.installedAt,
+      nameChange: "modificado",
+      fieldName: validNames[0],
+      consultaName: consulta.customerName,
+    };
+  return null;
+}
 
 // A situação real de uma matrícula faturável, na ordem em que as regras
 // valem. Cada matrícula cai em exatamente uma:
 //
-//   Social > Faturada > Provisória de venda > Sem base > Ligação provisória
-//   > Faturável
+//   Social > Faturada > Troca de titularidade > Provisória de venda > Sem base
+//   > Ligação provisória > Faturável
 //
 // "Social" é a MESMA regra das Implantações (pedido do usuário, 05/10/2026, para a
 // árvore de vendas bater com a de implantação): a sub-categoria do Consulta
@@ -2488,6 +2583,7 @@ function faturableStatus(
   consulta: ConsultaClienteRecord | undefined,
   billed = false,
   socialElsewhere = false,
+  ownerChange = false,
 ): FaturableStatus {
   if (
     socialElsewhere ||
@@ -2495,6 +2591,8 @@ function faturableStatus(
   )
     return "Social";
   if (billed) return "Faturada";
+  // Já havia hidrômetro e só o titular mudou: não fatura, então sai da fila de cobrança.
+  if (ownerChange) return "Troca de titularidade";
   if (isProvisionalConnectionNumber(connection)) return "Provisória";
   if (!consulta) return "Sem base de consulta";
   if (consulta.connectionStatus === "PROVISORIA") return "Provisória";
@@ -2513,6 +2611,7 @@ function faturableKeyStatus(
   lookup: Map<string, ConsultaClienteRecord>,
   billedConnections: Set<string>,
   socialConnections: Set<string>,
+  ownerChangeConnections: Set<string> = new Set(),
 ): FaturableStatus {
   const connection = key.includes("|MAT|") ? key.split("|MAT|")[1] : "";
   return faturableStatus(
@@ -2520,6 +2619,7 @@ function faturableKeyStatus(
     lookup.get(connection),
     billedConnections.has(connection),
     socialConnections.has(connection),
+    ownerChangeConnections.has(connection),
   );
 }
 function faturableStatusCounts(
@@ -2527,17 +2627,25 @@ function faturableStatusCounts(
   lookup: Map<string, ConsultaClienteRecord>,
   billedConnections: Set<string>,
   socialConnections: Set<string>,
+  ownerChangeConnections: Set<string> = new Set(),
 ) {
   const counts: Record<FaturableStatus, number> = {
     Faturada: 0,
     "Faturável": 0,
     Social: 0,
+    "Troca de titularidade": 0,
     "Provisória": 0,
     "Sem base de consulta": 0,
   };
   for (const key of keys) {
     counts[
-      faturableKeyStatus(key, lookup, billedConnections, socialConnections)
+      faturableKeyStatus(
+        key,
+        lookup,
+        billedConnections,
+        socialConnections,
+        ownerChangeConnections,
+      )
     ] += 1;
   }
   return counts;
@@ -3673,7 +3781,7 @@ function faturableKind(hasFieldSale: boolean, formRows: Row[]): FaturableKind {
 // uma cai em exatamente uma caixinha, e Faturadas + Social + Backlog = o total do
 // tipo. A matrícula com desdobro conta como as outras. O Backlog se abre em três
 // etapas (BacklogStage).
-type FaturableBox = "billed" | "social" | "backlog";
+type FaturableBox = "billed" | "social" | "ownerChange" | "backlog";
 type FaturableBoxCounts = { total: number } & Record<FaturableBox, number>;
 type FaturableKindBoxes = {
   sale: FaturableBoxCounts;
@@ -3682,6 +3790,7 @@ type FaturableKindBoxes = {
 function faturableBox(status: FaturableStatus): FaturableBox {
   if (status === "Faturada") return "billed";
   if (status === "Social") return "social";
+  if (status === "Troca de titularidade") return "ownerChange";
   return "backlog";
 }
 function faturableKindBoxes(
@@ -3691,6 +3800,7 @@ function faturableKindBoxes(
     total: 0,
     billed: 0,
     social: 0,
+    ownerChange: 0,
     backlog: 0,
   });
   const boxes: FaturableKindBoxes = { sale: empty(), cadastral: empty() };
@@ -3710,6 +3820,7 @@ function faturableKeyItems(
   lookup: Map<string, ConsultaClienteRecord>,
   billedConnections: Set<string>,
   socialConnections: Set<string>,
+  ownerChangeConnections: Set<string> = new Set(),
 ) {
   return [...keys].map((key) => ({
     key,
@@ -3722,6 +3833,7 @@ function faturableKeyItems(
       lookup,
       billedConnections,
       socialConnections,
+      ownerChangeConnections,
     ),
   }));
 }
@@ -4672,7 +4784,7 @@ const brGoalPercent = (value: number) =>
 
 // O que é venda e o que é tratativa cadastral dentro das faturáveis (as duas
 // somam o número grande do card) e em qual caixinha cada uma caiu: nenhum número
-// fica solto. Faturadas + Social + Backlog = o total do tipo.
+// fica solto. Faturadas + Social + Troca de titularidade + Backlog = o total do tipo.
 function FaturableKindLine({
   label,
   counts,
@@ -4695,6 +4807,9 @@ function FaturableKindLine({
         data-faturable-boxes={kind}
       >
         Faturadas {brNumber(counts.billed)} · Social {brNumber(counts.social)} ·
+        {counts.ownerChange
+          ? ` Troca de titularidade ${brNumber(counts.ownerChange)} ·`
+          : ""}{" "}
         Backlog {brNumber(counts.backlog)}
       </p>
     </div>
@@ -6361,6 +6476,7 @@ export default function DashboardClient() {
         city: text(row, "Localidade"),
         customerName: text(row, "Nome do Cliente"),
         installedAt: parseDate(val(row, "Instalado em")),
+        hasMeter: Boolean(text(row, "N° do Medidor", "N do Medidor")),
       });
     });
     // As localidades que a base cobre. Fora delas o painel NÃO pode
@@ -7144,21 +7260,55 @@ export default function DashboardClient() {
         },
       ]);
     });
+    // Troca de titularidade (pedido do usuário, 27/10/2026): a ligação que já tinha hidrômetro antes
+    // da venda e cujo nome foi incluído ou modificado entre a rua (as O.S. de Atividades e o Forms) e o
+    // Consulta Cliente. Não fatura. A prova de cada matrícula fica guardada para o Excel.
+    const vcgSalesFieldKeys = new Set(vcgSaleRows.map(activityFaturableKey));
+    const vcgSalesFormRowsByKey = groupFaturableFormRows(generalFaturableForms);
+    const ownerChangeByConnection = new Map<string, OwnerChangeEvidence>();
+    [...faturableKeys].sort().forEach((key) => {
+      if (!key.includes("|MAT|")) return;
+      const connection = key.split("|MAT|")[1];
+      if (
+        !connection ||
+        ownerChangeByConnection.has(connection) ||
+        isProvisionalConnectionNumber(connection)
+      )
+        return;
+      const evidence = ownerChangeEvidence({
+        saleMonth: key.split("|")[0],
+        consulta: consultaClienteByConnection.get(connection),
+        fieldNames: (customerCandidatesByConnection.get(connection) ?? [])
+          .filter((item) => item.source.startsWith("Atividades"))
+          .map((item) => item.name),
+        registrationForm:
+          faturableKind(
+            vcgSalesFieldKeys.has(key),
+            vcgSalesFormRowsByKey.get(key) ?? [],
+          ) === "Tratativa cadastral",
+      });
+      if (evidence) ownerChangeByConnection.set(connection, evidence);
+    });
+    const ownerChangeFaturableConnections = new Set(
+      ownerChangeByConnection.keys(),
+    );
     const vcgSalesStatus = faturableStatusCounts(
       faturableKeys,
       consultaClienteByConnection,
       billedFaturableConnections,
       socialFaturableConnections,
+      ownerChangeFaturableConnections,
     );
     // Dentro das faturáveis, o que é venda e o que é tratativa cadastral, e em
-    // qual caixinha (Faturadas, Social ou Backlog) cada tipo caiu.
+    // qual caixinha (Faturadas, Social, Troca de titularidade ou Backlog) cada tipo caiu.
     const vcgSalesItems = faturableKeyItems(
       faturableKeys,
-      new Set(vcgSaleRows.map(activityFaturableKey)),
-      groupFaturableFormRows(generalFaturableForms),
+      vcgSalesFieldKeys,
+      vcgSalesFormRowsByKey,
       consultaClienteByConnection,
       billedFaturableConnections,
       socialFaturableConnections,
+      ownerChangeFaturableConnections,
     );
     const vcgSalesKindBoxes = faturableKindBoxes(vcgSalesItems);
     const vcgFaturableOsKeys = new Set(
@@ -7228,6 +7378,7 @@ export default function DashboardClient() {
             consulta,
             billedFaturableConnections.has(connection),
             socialFaturableConnections.has(connection),
+            ownerChangeFaturableConnections.has(connection),
           ),
           evidence = billingEvidenceByConnection.get(connection) ?? [];
         return {
@@ -7251,6 +7402,8 @@ export default function DashboardClient() {
           consultaConnectionStatus: consulta?.connectionStatus ?? "",
           consultaCustomerName: consulta?.customerName ?? "",
           consultaInstalledAt: consulta?.installedAt ?? null,
+          // A prova da Troca de titularidade (nula nas outras caixinhas).
+          ownerChange: ownerChangeByConnection.get(connection) ?? null,
           // Os mesmos três rótulos do card e do Resumo desta planilha, para
           // que filtrar por Fonte devolva exatamente o número de lá. Antes a
           // coluna dizia "Forms" para a matrícula que só existe no Forms,
@@ -7445,17 +7598,23 @@ export default function DashboardClient() {
     const vcgFaturableBilled = vcgFaturableRecords.filter(
       (record) => record.status === "Faturada",
     ).length;
+    // Troca de titularidade: já havia hidrômetro antes da venda e o nome mudou; não fatura.
+    const vcgFaturableOwnerChange = vcgFaturableRecords.filter(
+      (record) => record.status === "Troca de titularidade",
+    ).length;
     // Dentro das faturáveis do card, o que é venda e o que é tratativa cadastral,
     // cada uma na sua caixinha: as duas somam o número grande.
     const vcgFaturableKindBoxes = faturableKindBoxes(vcgFaturableRecords);
-    // As três caixinhas da venda faturável: Faturadas (já tem cobrança e não é
+    // As caixinhas da venda faturável: Faturadas (já tem cobrança e não é
     // Social), Social (a mesma regra das Implantações: Consulta Cliente, O.S. ou
-    // Cadastro) e Backlog (o que ainda não faturou). Faturadas + Social + Backlog =
+    // Cadastro), Troca de titularidade (já havia hidrômetro; não fatura) e Backlog (o que
+    // ainda não faturou). Faturadas + Social + Troca de titularidade + Backlog =
     // total. O Backlog se abre em três etapas, mais abaixo, pelo motivo de cada
     // matrícula.
     const vcgFaturableBacklog =
       vcgFaturableConfirmed + vcgFaturableProvisional + vcgFaturableNoLookup;
     const vcgSalesSocial = vcgSalesStatus.Social;
+    const vcgSalesOwnerChange = vcgSalesStatus["Troca de titularidade"];
     const vcgSalesBacklog =
       vcgSalesStatus["Faturável"] +
       vcgSalesStatus["Provisória"] +
@@ -8358,6 +8517,7 @@ export default function DashboardClient() {
         total: vcgSales,
         billed: vcgSalesStatus["Faturada"],
         social: vcgSalesSocial,
+        ownerChange: vcgSalesOwnerChange,
         backlog: vcgSalesBacklog,
         stages: BACKLOG_STAGES.map((stage) => ({
           key: stage.key,
@@ -9843,10 +10003,15 @@ export default function DashboardClient() {
       // cadastral, cai em exatamente uma caixinha (Faturadas, Social ou Backlog), e o
       // Backlog se abre em três etapas que o somam.
       {
-        indicator: "Base Faturável: Faturadas + Social + Backlog",
+        indicator: "Base Faturável: Faturadas + Social + Troca de titularidade + Backlog",
         displayed: vcgSales,
-        recalculated: vcgSalesStatus["Faturada"] + vcgSalesSocial + vcgSalesBacklog,
-        criterion: "Card da aba Vendas: Faturadas + Social + Backlog",
+        recalculated:
+          vcgSalesStatus["Faturada"] +
+          vcgSalesSocial +
+          vcgSalesOwnerChange +
+          vcgSalesBacklog,
+        criterion:
+          "Card da aba Vendas: Faturadas + Social + Troca de titularidade + Backlog",
       },
       {
         indicator: "Base Faturável: etapas do Backlog",
@@ -9869,11 +10034,12 @@ export default function DashboardClient() {
         indicator: "Base Faturável: caixinhas por tipo",
         displayed: vcgSales,
         recalculated: [vcgSalesKindBoxes.sale, vcgSalesKindBoxes.cadastral].reduce(
-          (sum, boxes) => sum + boxes.billed + boxes.social + boxes.backlog,
+          (sum, boxes) =>
+            sum + boxes.billed + boxes.social + boxes.ownerChange + boxes.backlog,
           0,
         ),
         criterion:
-          "Card da aba Vendas: Faturadas + Social + Backlog de cada tipo somam o número grande",
+          "Card da aba Vendas: Faturadas + Social + Troca de titularidade + Backlog de cada tipo somam o número grande",
       },
       {
         indicator: "Base Faturável: divisão do Social",
@@ -9945,7 +10111,7 @@ export default function DashboardClient() {
           0,
         ),
         criterion:
-          "Quadro da aba Implantações: cada matrícula da Base (Faturadas + Social + Backlog) cai numa situação das Implantações da VCG ou fora delas, e as linhas somam o card da Base",
+          "Quadro da aba Implantações: cada matrícula da Base (Faturadas + Social + Troca de titularidade + Backlog) cai numa situação das Implantações da VCG ou fora delas, e as linhas somam o card da Base",
       },
       // O faturado do período de cada frente fecha: total = neste mês + de outros meses (só num
       // mês; em "todos os meses" uma matrícula pode ter cobrança no próprio mês e em outro).
@@ -10024,11 +10190,15 @@ export default function DashboardClient() {
           "Aba Implantações: Com conta mensal já emitida + Projeto VCG aguardando tratativa + Outras origens = Clientes sem cadastro da VCG",
       },
       {
-        indicator: "Base Faturável (Cadastro VCG): Faturadas + Social + Backlog",
+        indicator: "Base Faturável (Cadastro VCG): Faturadas + Social + Troca de titularidade + Backlog",
         displayed: vcgFaturable,
         recalculated:
-          vcgFaturableBilled + vcgFaturableSocial + vcgFaturableBacklog,
-        criterion: "Card da aba Cadastro VCG: Faturadas + Social + Backlog",
+          vcgFaturableBilled +
+          vcgFaturableSocial +
+          vcgFaturableOwnerChange +
+          vcgFaturableBacklog,
+        criterion:
+          "Card da aba Cadastro VCG: Faturadas + Social + Troca de titularidade + Backlog",
       },
       {
         indicator: "Base Faturável (Cadastro VCG): etapas do Backlog",
@@ -10047,11 +10217,12 @@ export default function DashboardClient() {
           vcgFaturableKindBoxes.sale,
           vcgFaturableKindBoxes.cadastral,
         ].reduce(
-          (sum, boxes) => sum + boxes.billed + boxes.social + boxes.backlog,
+          (sum, boxes) =>
+            sum + boxes.billed + boxes.social + boxes.ownerChange + boxes.backlog,
           0,
         ),
         criterion:
-          "Card da aba Cadastro VCG: Faturadas + Social + Backlog de cada tipo somam o número grande",
+          "Card da aba Cadastro VCG: Faturadas + Social + Troca de titularidade + Backlog de cada tipo somam o número grande",
       },
       {
         indicator: "Faturamento de termos no período",
@@ -10103,7 +10274,7 @@ export default function DashboardClient() {
           salesTree.faturable.leaves.reduce((sum, leaf) => sum + leaf.value, 0) +
           salesTree.otherChannels.value,
         criterion:
-          "TOTAL DE VENDAS = Venda comercial + Base Faturável (Faturadas + Social + Backlog, e as etapas somam o Backlog) + Venda Outros Canais",
+          "TOTAL DE VENDAS = Venda comercial + Base Faturável (Faturadas + Social + Troca de titularidade + Backlog, e as etapas somam o Backlog) + Venda Outros Canais",
       },
       {
         indicator: "Árvore das vendas: cidades somam o total",
@@ -10312,6 +10483,7 @@ export default function DashboardClient() {
       vcgFaturableProvisional,
       vcgFaturableNoLookup,
       vcgFaturableBilled,
+      vcgFaturableOwnerChange,
       vcgFaturableKindBoxes,
       vcgSalesKindBoxes,
       vcgFaturableBacklogReasons,
@@ -10329,6 +10501,7 @@ export default function DashboardClient() {
       vcgFaturableBacklog,
       vcgSalesBacklog,
       vcgSalesSocial,
+      vcgSalesOwnerChange,
       consultaClienteCityCount,
       otherSales,
       salesTotal,
@@ -10816,6 +10989,7 @@ export default function DashboardClient() {
         faturable: model.vcgFaturable,
         billed: model.vcgFaturableBilled,
         social: model.vcgFaturableSocial,
+        ownerChange: model.vcgFaturableOwnerChange,
         backlog: model.vcgFaturableBacklog,
       },
     };
@@ -11829,6 +12003,10 @@ export default function DashboardClient() {
             Indicador: `Social — ${SOCIAL_PLACE_LABEL.outside}`,
             Valor: model.vcgFaturableSocialSplit.outside,
           },
+          {
+            Indicador: "Troca de titularidade (hidrômetro anterior à venda e nome incluído ou modificado)",
+            Valor: model.vcgFaturableOwnerChange,
+          },
           ...(
             [
               "inPeriodBilled",
@@ -11876,7 +12054,11 @@ export default function DashboardClient() {
           {
             Indicador: "Critério da situação",
             Valor:
-              "Social (a mesma regra das Implantações: sub-categoria do Consulta Cliente SOCIAL, CAD UNICO, PROJETOS ou BAIXA RENDA, ou categoria Social da O.S. ou do Cadastro) > Já faturada (parcela no Serviço Avulso ou lançamento no Faturamento Implantação — a mesma regra da aba de Implantações) > Provisória de venda (matrícula que não é 9 dígitos começando em 1) > Sem base de consulta > Ligação provisória > Faturável. A matrícula Social que já tem cobrança conta só como Social. As situações são exclusivas e somam as apuradas. Faturadas + Social + Backlog = total; o Backlog se abre em três etapas (ver o critério do Backlog).",
+              "Social (a mesma regra das Implantações: sub-categoria do Consulta Cliente SOCIAL, CAD UNICO, PROJETOS ou BAIXA RENDA, ou categoria Social da O.S. ou do Cadastro) > Já faturada (parcela no Serviço Avulso ou lançamento no Faturamento Implantação — a mesma regra da aba de Implantações) > Troca de titularidade (ver o critério dela) > Provisória de venda (matrícula que não é 9 dígitos começando em 1) > Sem base de consulta > Ligação provisória > Faturável. A matrícula Social que já tem cobrança conta só como Social. As situações são exclusivas e somam as apuradas. Faturadas + Social + Troca de titularidade + Backlog = total; o Backlog se abre em três etapas (ver o critério do Backlog).",
+          },
+          {
+            Indicador: "Critério da Troca de titularidade",
+            Valor: `Não fatura, porque a ligação já tinha hidrômetro. Entra quando (1) o Consulta Cliente mostra hidrômetro (N° do Medidor) e a data "Instalado em" é mais de ${OWNER_CHANGE_MIN_AGE_DAYS} dias anterior ao mês da venda, (2) a ligação não é provisória e o Consulta tem nome de verdade e (3) o nome mudou entre o que veio da rua e o Consulta: INCLUÍDO (a O.S. de campo trouxe nome genérico, ou a resposta do Forms foi "Lote não cadastrado", e hoje há nome) ou MODIFICADO (a rua trouxe o nome de uma pessoa e o Consulta tem o de outra). Quem já foi faturada continua Faturada e Social continua Social. As colunas "Troca de titularidade: ..." da aba de detalhe trazem a prova por matrícula.`,
           },
           {
             Indicador: "Venda",
@@ -11889,6 +12071,10 @@ export default function DashboardClient() {
           {
             Indicador: "Venda — Social",
             Valor: model.vcgFaturableKindBoxes.sale.social,
+          },
+          {
+            Indicador: "Venda — Troca de titularidade",
+            Valor: model.vcgFaturableKindBoxes.sale.ownerChange,
           },
           {
             Indicador: "Venda — Backlog",
@@ -11907,13 +12093,17 @@ export default function DashboardClient() {
             Valor: model.vcgFaturableKindBoxes.cadastral.social,
           },
           {
+            Indicador: "Tratativa cadastral — Troca de titularidade",
+            Valor: model.vcgFaturableKindBoxes.cadastral.ownerChange,
+          },
+          {
             Indicador: "Tratativa cadastral — Backlog",
             Valor: model.vcgFaturableKindBoxes.cadastral.backlog,
           },
           {
             Indicador: "Critério venda × tratativa cadastral",
             Valor:
-              "Venda = O.S. de venda VCG (313001) do Field ou resposta \"Venda factível\" do Forms. Tratativa cadastral = resposta \"Lote não cadastrado — novo cliente\" do Forms, sem venda em nenhuma das duas fontes. As duas somam o total e são as mesmas da coluna Tipo na aba de detalhe. Cada matrícula cai em exatamente uma caixinha (coluna Caixinha): Faturadas + Social + Backlog = Venda, e o mesmo para a Tratativa cadastral. ",
+              "Venda = O.S. de venda VCG (313001) do Field ou resposta \"Venda factível\" do Forms. Tratativa cadastral = resposta \"Lote não cadastrado — novo cliente\" do Forms, sem venda em nenhuma das duas fontes. As duas somam o total e são as mesmas da coluna Tipo na aba de detalhe. Cada matrícula cai em exatamente uma caixinha (coluna Caixinha): Faturadas + Social + Troca de titularidade + Backlog = Venda, e o mesmo para a Tratativa cadastral. ",
           },
           { Indicador: "Só no Forms", Valor: model.vcgFaturableFormsOnly },
           { Indicador: "Só no Field", Valor: model.vcgFaturableFieldOnly },
@@ -11938,6 +12128,7 @@ export default function DashboardClient() {
           Caixinha: {
             billed: "Faturada",
             social: "Social",
+            ownerChange: "Troca de titularidade",
             backlog: "Backlog",
           }[record.box],
           // A etapa do Backlog (vazia nas outras caixinhas).
@@ -11960,11 +12151,16 @@ export default function DashboardClient() {
             ? BILLED_PLACE_LABEL[record.billedPlace]
             : "",
           "Ligação instalada em (Consulta Cliente)": record.consultaInstalledAt,
+          "Troca de titularidade: o que mudou": record.ownerChange?.nameChange ?? "",
+          "Troca de titularidade: nome que veio da rua": record.ownerChange?.fieldName ?? "",
+          "Troca de titularidade: nome no Consulta Cliente": record.ownerChange?.consultaName ?? "",
           "Motivo de ainda não ter faturado": record.reason
             ? record.reason.detail
             : record.box === "billed"
               ? `Já faturada (referência ${record.billingReference || "—"}).`
-              : "Social (Consulta Cliente, O.S. ou Cadastro): não entra em Faturadas.",
+              : record.box === "ownerChange"
+                ? "Troca de titularidade: a ligação já tinha hidrômetro antes da venda e o nome foi incluído ou modificado; não fatura."
+                : "Social (Consulta Cliente, O.S. ou Cadastro): não entra em Faturadas.",
           "Categoria do motivo": record.reason ? record.reason.label : "",
           "Cobrança — referência": record.billingReference,
           "Cobrança — valor": record.billingValue || "",
@@ -15859,6 +16055,19 @@ export default function DashboardClient() {
                             {brNumber(model.vcgFaturableSocial)}
                           </span>
                         </div>
+                        {/* A troca de titularidade (27/10/2026) só aparece quando existe: a matrícula já tinha
+                            hidrômetro antes da O.S. e o nome foi incluído ou modificado; não vai faturar. */}
+                        {model.vcgFaturableOwnerChange ? (
+                          <div
+                            className="flex items-baseline justify-between gap-3"
+                            data-owner-change-box
+                          >
+                            <span className="text-slate-600">Troca de titularidade</span>
+                            <span className="shrink-0 font-bold text-slate-700 tabular-nums">
+                              {brNumber(model.vcgFaturableOwnerChange)}
+                            </span>
+                          </div>
+                        ) : null}
                         <div className="flex items-baseline justify-between gap-3">
                           <span className="text-slate-600">Backlog</span>
                           <span className="shrink-0 font-bold text-[#0B3B66] tabular-nums">
@@ -16024,7 +16233,11 @@ export default function DashboardClient() {
                                 {item.name === "Faturável" &&
                                 item.uniqueMatriculas !== null ? (
                                   <span className="mt-0.5 block text-[10px] font-normal text-slate-500">
-                                    {brNumber(model.vcgFaturableBilled)} faturadas · {brNumber(model.vcgFaturableSocial)} social · {brNumber(model.vcgFaturableBacklog)} backlog
+                                    {brNumber(model.vcgFaturableBilled)} faturadas · {brNumber(model.vcgFaturableSocial)} social ·{" "}
+                                    {model.vcgFaturableOwnerChange
+                                      ? `${brNumber(model.vcgFaturableOwnerChange)} troca de titularidade · `
+                                      : ""}
+                                    {brNumber(model.vcgFaturableBacklog)} backlog
                                   </span>
                                 ) : null}
                               </span>

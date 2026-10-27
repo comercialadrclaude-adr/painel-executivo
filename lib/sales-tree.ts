@@ -7,9 +7,13 @@
 // Canais) e das caixinhas da Base: o modelo não calcula nada, só reúne e confere sozinho se as
 // partes somam o que está acima delas:
 //   Comercial + Base Faturável + Venda Outros Canais = Total de vendas
-//   Faturadas + Social + Backlog = Base Faturável
+//   Faturadas + Social + Troca de titularidade + Backlog = Base Faturável
 //   as etapas somam o Backlog
 // (a aba Conferências confere os mesmos números do lado do painel).
+//
+// A "Troca de titularidade" (pedido do usuário, 27/10/2026) é a quarta caixinha da Base Faturável: a venda de uma
+// matrícula que já tinha hidrômetro instalado antes da O.S. e cujo nome foi incluído ou modificado, que não fatura.
+// Ela só aparece na árvore quando existe (valor maior que zero); sem ela a árvore é a de sempre.
 //
 // Cada número, menos o da Base Faturável, tem um "+" que abre a contagem por cidade (pedido do
 // usuário, 14/10/2026: "Faturável não precisa pois sabemos que são todas de Rio Bonito"). As
@@ -29,6 +33,8 @@ export type SalesTreeInput = {
     total: number;
     billed: number;
     social: number;
+    // Troca de titularidade (27/10/2026): fora do Backlog porque não vai faturar. Omitida = zero.
+    ownerChange?: number;
     backlog: number;
     // Pendente de Implantação, Pendente de Tratativa e Aguardando faturamento.
     stages: SalesTreeStage[];
@@ -45,10 +51,10 @@ export type SalesTreeInput = {
 };
 
 export type SalesTreeLeaf = {
-  key: "billed" | "social" | "backlog";
+  key: "billed" | "social" | "ownerChange" | "backlog";
   label: string;
   value: number;
-  tone: "green" | "amber" | "blue";
+  tone: "green" | "amber" | "blue" | "slate";
   // Só o Backlog tem etapas embaixo.
   stages: SalesTreeStage[];
 };
@@ -89,6 +95,18 @@ export function buildSalesTree(input: SalesTreeInput): SalesTree {
   const leaves: SalesTreeLeaf[] = [
     { key: "billed", label: "Faturadas", value: faturable.billed, tone: "green", stages: [] },
     { key: "social", label: "Social", value: faturable.social, tone: "amber", stages: [] },
+    // Só aparece quando existe: a árvore sem troca de titularidade continua igual à de antes.
+    ...((faturable.ownerChange ?? 0) > 0
+      ? [
+          {
+            key: "ownerChange" as const,
+            label: "Troca de titularidade",
+            value: faturable.ownerChange ?? 0,
+            tone: "slate" as const,
+            stages: [],
+          },
+        ]
+      : []),
     {
       key: "backlog",
       label: "Backlog",

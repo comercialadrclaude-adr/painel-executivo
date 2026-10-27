@@ -326,7 +326,11 @@ test("the Excel files carry the bridge columns", () => {
 test("the Base cards keep their big numbers: the bridge only opens them", () => {
   // Nenhuma regra mudou: a precedência da Base e a contagem das Implantações seguem iguais.
   assert.match(dashboard, /const vcgSales = faturableKeys\.size;/);
-  assert.match(dashboard, /recalculated: vcgSalesStatus\["Faturada"\] \+ vcgSalesSocial \+ vcgSalesBacklog/);
+  // A Troca de titularidade (27/10/2026) é a quarta caixinha: a soma das caixinhas continua sendo o número do card.
+  assert.match(
+    dashboard,
+    /recalculated:\s*vcgSalesStatus\["Faturada"\] \+\s*vcgSalesSocial \+\s*vcgSalesOwnerChange \+\s*vcgSalesBacklog/,
+  );
 });
 
 // ---------------------------------------------------------------------------
@@ -387,7 +391,7 @@ test("reads each matrícula of the Base by its box and by its situation in the V
       linha.billed + linha.social + linha.backlog + linha.withoutRegistration + linha.outside,
       linha.total,
     );
-  assert.deepEqual(plain(lib.BASE_BOXES.map((caixa) => caixa.key)), ["billed", "social", "backlog"]);
+  assert.deepEqual(plain(lib.BASE_BOXES.map((caixa) => caixa.key)), ["billed", "social", "ownerChange", "backlog"]);
   assert.deepEqual(plain(lib.IMPLANTATION_SITUATIONS.map((item) => item.key)), [
     "billed",
     "social",

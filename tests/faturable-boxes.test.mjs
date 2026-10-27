@@ -14,9 +14,12 @@ import { appRow, loadDashboardHelpers } from "./support/dashboard-helpers.mjs";
 //                da O.S. ou do Cadastro. Social vem antes de Faturada (pedido do
 //                usuário, 05/10/2026, para a árvore de vendas bater com a de
 //                implantação);
+//   Troca de titularidade · a matrícula já tinha hidrômetro antes da O.S. e o nome foi incluído ou
+//                modificado (27/10/2026): não vai faturar, então sai do Backlog; só existe com a prova do
+//                Consulta Cliente (tests/troca-de-titularidade.test.mjs);
 //   Backlog    · o que falta faturar: faturável confirmada, provisória e sem base.
 //
-// Faturadas + Social + Backlog = o total de cada tipo, e Venda + Tratativa
+// Faturadas + Social + Troca de titularidade + Backlog = o total de cada tipo, e Venda + Tratativa
 // cadastral = o número grande. Cada card mostra "Faturadas 13 · Social 1 ·
 // Backlog 31".
 
@@ -80,22 +83,23 @@ function cenario() {
 test("each status falls into exactly one caixinha", () => {
   assert.equal(h.faturableBox("Faturada"), "billed");
   assert.equal(h.faturableBox("Social"), "social");
+  assert.equal(h.faturableBox("Troca de titularidade"), "ownerChange");
   assert.equal(h.faturableBox("Faturável"), "backlog");
   assert.equal(h.faturableBox("Provisória"), "backlog");
   assert.equal(h.faturableBox("Sem base de consulta"), "backlog");
 });
 
-test("venda and tratativa cadastral each add up to their three caixinhas", () => {
+test("venda and tratativa cadastral each add up to their caixinhas", () => {
   const c = cenario();
   const itens = h.faturableKeyItems(c.chaves, c.campo, c.porChave, c.base, c.faturadas, c.sociaisDoServicoAvulso);
   const caixas = plain(h.faturableKindBoxes(itens));
 
   // Venda: 1 faturada, 2 Social (o Consulta Cliente, mesmo já cobrada, e a O.S.) e
   // 3 no Backlog — a faturável, a provisória e a sem base.
-  assert.deepEqual(caixas.sale, { total: 6, billed: 1, social: 2, backlog: 3 });
-  assert.deepEqual(caixas.cadastral, { total: 3, billed: 1, social: 1, backlog: 1 });
+  assert.deepEqual(caixas.sale, { total: 6, billed: 1, social: 2, ownerChange: 0, backlog: 3 });
+  assert.deepEqual(caixas.cadastral, { total: 3, billed: 1, social: 1, ownerChange: 0, backlog: 1 });
   for (const tipo of [caixas.sale, caixas.cadastral])
-    assert.equal(tipo.billed + tipo.social + tipo.backlog, tipo.total);
+    assert.equal(tipo.billed + tipo.social + tipo.ownerChange + tipo.backlog, tipo.total);
   // Nenhuma matrícula fica de fora: os dois tipos somam o número grande.
   assert.equal(caixas.sale.total + caixas.cadastral.total, c.chaves.length);
 });
@@ -118,19 +122,19 @@ test("the Social of the Consulta Cliente is Social even when it is already bille
   const soConsulta = [chave("103000010")];
   const base = new Map([["103000010", consulta("CAD UNICO")]]);
   let itens = h.faturableKeyItems(soConsulta, new Set(soConsulta), new Map(), base, new Set(), new Set());
-  assert.deepEqual(plain(h.faturableKindBoxes(itens)).sale, { total: 1, billed: 0, social: 1, backlog: 0 });
+  assert.deepEqual(plain(h.faturableKindBoxes(itens)).sale, { total: 1, billed: 0, social: 1, ownerChange: 0, backlog: 0 });
   // Social com cobrança: só Social, não conta em Faturadas (como nas Implantações).
   const cobrada = [chave("103000011")];
   const base2 = new Map([["103000011", consulta("SOCIAL")]]);
   itens = h.faturableKeyItems(cobrada, new Set(cobrada), new Map(), base2, new Set(["103000011"]), new Set());
-  assert.deepEqual(plain(h.faturableKindBoxes(itens)).sale, { total: 1, billed: 0, social: 1, backlog: 0 });
+  assert.deepEqual(plain(h.faturableKindBoxes(itens)).sale, { total: 1, billed: 0, social: 1, ownerChange: 0, backlog: 0 });
 });
 
-test("the cards write each type with its three caixinhas", () => {
+test("the cards write each type with its caixinhas", () => {
   const linha = dashboard.slice(dashboard.indexOf("function FaturableKindLine("), dashboard.indexOf("function FaturableKinds("));
   assert.match(
     linha,
-    /Faturadas \{brNumber\(counts\.billed\)\} · Social \{brNumber\(counts\.social\)\} ·\s*Backlog \{brNumber\(counts\.backlog\)\}/,
+    /Faturadas \{brNumber\(counts\.billed\)\} · Social \{brNumber\(counts\.social\)\} ·\s*\{counts\.ownerChange\s*\?[\s\S]*?Troca de titularidade[\s\S]*?: ""\}\{" "\}\s*Backlog \{brNumber\(counts\.backlog\)\}/,
   );
   // O Social não está mais dentro do Backlog.
   assert.doesNotMatch(linha, /counts\.backlog \+ counts\.social|\(\$\{brNumber\(counts\.social\)\} Social\)/);
@@ -143,16 +147,25 @@ test("the cards write each type with its three caixinhas", () => {
 test("the Conferências tab checks that no number is left loose", () => {
   const bloco = dashboard.slice(dashboard.indexOf("const consistencyChecks = ["), dashboard.indexOf("].map((check) => ({"));
   for (const indicador of [
-    "Base Faturável: Faturadas + Social + Backlog",
+    "Base Faturável: Faturadas + Social + Troca de titularidade + Backlog",
     "Base Faturável: Venda + Tratativa cadastral",
     "Base Faturável: caixinhas por tipo",
-    "Base Faturável (Cadastro VCG): Faturadas + Social + Backlog",
+    "Base Faturável (Cadastro VCG): Faturadas + Social + Troca de titularidade + Backlog",
     "Base Faturável (Cadastro VCG): caixinhas por tipo",
   ])
-    assert.ok(bloco.includes(`indicator: "${indicador}"`), `falta a conferência "${indicador}"`);
+    assert.ok(
+      new RegExp(`indicator:\\s*"${indicador.replace(/[()+]/g, "\\$&")}"`).test(bloco),
+      `falta a conferência "${indicador}"`,
+    );
   // A conferência olha o número do card contra a soma das caixinhas.
-  assert.match(bloco, /recalculated:\s*vcgSalesStatus\["Faturada"\] \+ vcgSalesSocial \+ vcgSalesBacklog/);
-  assert.match(bloco, /recalculated:\s*vcgFaturableBilled \+ vcgFaturableSocial \+ vcgFaturableBacklog/);
+  assert.match(
+    bloco,
+    /recalculated:\s*vcgSalesStatus\["Faturada"\] \+\s*vcgSalesSocial \+\s*vcgSalesOwnerChange \+\s*vcgSalesBacklog/,
+  );
+  assert.match(
+    bloco,
+    /recalculated:\s*vcgFaturableBilled \+\s*vcgFaturableSocial \+\s*vcgFaturableOwnerChange \+\s*vcgFaturableBacklog/,
+  );
 });
 
 test("each record carries its caixinha and the billing that sustains it", () => {
