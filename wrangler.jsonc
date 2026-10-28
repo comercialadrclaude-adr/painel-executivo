@@ -18,6 +18,14 @@
   "name": "painel-executivo",
   "main": "./worker.js",
   "compatibility_date": "2026-09-03",
+  // Prévias dos branches de PR (27/10/2026, autorizado pelo usuário: "Pode acrescentar"). Depois da
+  // reconexão do repositório, a Cloudflare passou a rodar `npx wrangler preview` nos branches que não
+  // são o `main`, e esse comando exige este bloco ("Your Wrangler configuration needs a `previews`
+  // block"). Ele vale só para as prévias: o `npx wrangler deploy` da produção ignora o bloco e segue
+  // com o Durable Object DashboardUpdate abaixo. As prévias não levam o Durable Object (aviso da
+  // própria Cloudflare), então nelas a troca compartilhada de matrículas e o aviso de atualização
+  // não funcionam; a produção não muda.
+  "previews": {},
   "assets": {
     "directory": "./out",
     "binding": "ASSETS",

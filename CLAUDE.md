@@ -613,8 +613,9 @@ real" da caixa de troca vão ao servidor, veja "Trocar a matrícula provisória 
    gravadas em `normalizedRow`): suba `PARSER_VERSION`. Sem isso, a pasta em
    cache não é relida e nada muda para o usuário.
 9. **Nunca diga que algo foi publicado sem conferir.** Só afirme quando o
-   check `Workers Builds: painel-executivo` do commit tiver conclusão
-   `success`. Mesmo assim, deixe claro se você não abriu o site.
+   check `Workers Builds: painel-executivo` do commit **da `main`** tiver conclusão
+   `success` (ou o usuário mostrar a versão nova em "Active deployment"). Mesmo assim,
+   deixe claro se você não abriu o site.
 10. **PDF**: depois de mudar o layout, gere uma prévia com Playwright e o
     Chromium pré-instalado, olhe a imagem e confira as páginas A4 (PDF 1: uma
     folha; PDF 2: no máximo 2). Teste também um caso pesado (13 frentes de termos).
@@ -626,19 +627,25 @@ real" da caixa de troca vão ao servidor, veja "Trocar a matrícula provisória 
   (`feature/<descricao>`), faça commit, envie e abra o PR como **draft**.
 - **Pode mesclar sozinha, sem esperar ordem.** O usuário autorizou em
   05/10/2026 ("Não espere minha ordem para mesclar. Grave isso!") e vale para
-  qualquer sessão. Mescle quando os checks `build-and-test` e
-  `Workers Builds: painel-executivo` do último commit estiverem `success` e não
-  houver conflito nem pergunta sua em aberto para o usuário sobre aquele PR.
-  Antes de mesclar, tire o PR do modo draft e faça squash merge com
-  `expectedHeadSha` (os 40 caracteres do commit). Depois, avise o usuário o que
-  foi mesclado. Check vermelho, conflito ou dúvida sobre o pedido: **não mescle**.
+  qualquer sessão. Mescle quando o check `build-and-test` do último commit estiver
+  `success` e não houver conflito nem pergunta sua em aberto para o usuário sobre
+  aquele PR. **Desde 28/10/2026 os PRs não têm mais o check `Workers Builds`**: o
+  usuário mandou desligar os builds de prévia ("Desliga os builds de prévia, pode
+  mesclar assim"), porque eles falhavam sempre (veja "Publicação"). Antes de mesclar,
+  tire o PR do modo draft e faça squash merge com `expectedHeadSha` (os 40 caracteres
+  do commit). **Depois do merge, confira o build da `main`** (o check `Workers Builds:
+  painel-executivo` do commit do merge) e avise o usuário o que foi mesclado e se
+  foi ao ar. Check vermelho, conflito ou dúvida sobre o pedido: **não mescle**.
 - Mensagens de commit e descrições de PR em português.
 
 ## Publicação (Cloudflare) — atenção
 
-- O Cloudflare Workers Builds **publica em produção qualquer branch
-  enviado**, não só o `main`. Um envio num branch de PR já vai ao ar. O bot
-  comenta "Deployment successful" no PR.
+- **Hoje (28/10/2026) só a `main` builda e publica**: os builds de prévia dos PRs foram desligados a pedido do
+  usuário (Settings → Builds → aba "Previews Base" → "Builds for Preview branches" desligado), e a produção usa
+  `npm run build` + `npx wrangler deploy` (aba "Production"). O texto abaixo é histórico.
+- Antes da reconexão de 27/10/2026, o Cloudflare Workers Builds **publicava em produção qualquer branch
+  enviado**, não só o `main`. Um envio num branch de PR já ia ao ar. O bot
+  comentava "Deployment successful" no PR.
 - **Branch antigo perigoso**: `claude/painel-repositorio-git-75nbqt` tem
   código muito antigo. Já foi publicado por engano uma vez e o painel
   "retrocedeu" (o usuário reverteu pela Cloudflare). **Não envie nada para
@@ -660,14 +667,35 @@ real" da caixa de troca vão ao servidor, veja "Trocar a matrícula provisória 
   confira o token e os comandos das duas abas da seção Builds ("Production" e "Previews Base")**; o comando de branch que
   funcionava era `npx wrangler versions upload`. Com o token corrigido, o build seguinte (`2a51bcc7`) **falhou no deploy da
   prévia**: o build passou, e o `npx wrangler preview` parou em "Your Wrangler configuration needs a `previews` block" (e
-  avisou que os Durable Objects não entram na prévia). **Não acrescente `previews` ao `wrangler.jsonc` sem o usuário pedir**
-  (mexe na configuração dos Durable Objects, que já derrubou a produção uma vez); a correção é pôr `npx wrangler versions
-  upload` no Deploy command da aba "Previews Base" (o usuário fez a troca em 27/10/2026). Depois de mudar a configuração,
-  o "Retry" de um build antigo não serve: dispare um build novo com um envio novo ao branch. **Se o check não aparecer em ~2 minutos depois de um push, avise o usuário em vez
+  avisou que os Durable Objects não entram na prévia). Depois da reconexão a tela de Builds **não tem mais
+  campo de comando para os branches**: a Cloudflare roda `npx wrangler preview` por conta própria nos PRs. A tentativa de
+  trocar o comando acabou pondo `npx wrangler versions upload` no **Deploy command da produção**, que só sobe uma versão e
+  **não publica**; o certo ali é **`npx wrangler deploy`** (o usuário foi avisado para voltar). **Solução, autorizada pelo
+  usuário em 27/10/2026 ("Pode acrescentar")**: o `wrangler.jsonc` ganhou **`"previews": {}`**, que só vale para as prévias
+  (o `wrangler deploy --dry-run` da produção segue igual, com o Durable Object; um teste confere). As prévias de PR não levam
+  o Durable Object, então nelas a troca compartilhada de matrículas e o aviso de atualização não funcionam; a produção não
+  muda. Depois de mudar a configuração, o "Retry" de um build antigo não serve: dispare um build novo com um envio novo.
+  **Build da `main` "Ready" sem mudar o "Active deployment"** = o Deploy command da produção estava em `versions upload` (a
+  versão subiu, mas não foi ao ar). Foi o que houve com o merge do #162 (build `c6cfc5f3`, 27/10/2026): o usuário publicou pelo
+  **"⋯" da linha do build → Deploy version**, e a `c6cfc5f3` passou a ser a versão ativa (a coluna "Traffic %" mostra 0% nos
+  primeiros segundos só porque ainda não houve acesso). As prévias de PR seguiram falhando depois do bloco `previews` (builds
+  `c142f02f`, `524b46cb`, `4b8d30b5` e `5825b715`), mas **não por causa dele**: o log do `5825b715` mostrou que o build do
+  branch rodava `npx wrangler versions upload` e parava em "The name in your wrangler.jsonc file (painel-executivo) must match
+  the name of your Worker". O nome está certo; a mensagem é o teste `WRANGLER_CI_MATCH_TAG` do wrangler
+  (`verifyWorkerMatchesCITag`, que roda no `deploy` e no `versions upload`, não no `preview`): no build de prévia a Cloudflare
+  passa uma marca que não é a do Worker de produção, então **`deploy` e `versions upload` sempre falham nos branches**.
+  **A configuração certa (Settings → Builds) é: aba "Production" com Deploy command `npx wrangler deploy`; aba "Previews
+  Base" com Preview command `npx wrangler preview`** (Build command `npm run build` e Root `/` nas duas, token "painel-executivo
+  build token"). Nunca ponha `npx wrangler deploy` no Preview command: é o comando que publica em produção. Em 28/10/2026 o usuário
+  deixou as duas abas assim (print da aba Previews Base com `npx wrangler preview`). **Se o check não aparecer em ~2 minutos depois de um push, avise o usuário em vez
   de esperar**: daqui não há acesso à Cloudflare (nenhuma credencial no ambiente). Saída que independe da integração:
   um workflow do GitHub Actions com `wrangler deploy` e o segredo `CLOUDFLARE_API_TOKEN` (só se o usuário criar o token).
-- Pendente com o usuário: configurar na Cloudflare que só o `main` vá para
-  produção (Settings → Builds → Branch control).
+- **Builds de prévia desligados (28/10/2026)**. Mesmo com o Preview command em `npx wrangler preview` na aba
+  "Previews Base", os builds dos PRs (`13717809` e `ed2623de`, commit `c97677b`) seguiram rodando `npx wrangler
+  versions upload` e parando no erro do nome. O usuário escolheu desligar "Builds for Preview branches" e mesclar só
+  com o `build-and-test` ("Desliga os builds de prévia, pode mesclar assim"). O bloco `"previews": {}` do
+  `wrangler.jsonc` ficou (não atrapalha a produção e serve se as prévias forem religadas). Para religar as prévias, a
+  causa do `versions upload` nos branches tem de ser achada antes, com o log do build na mão.
 
 ## Regras de negócio que mais causam confusão
 

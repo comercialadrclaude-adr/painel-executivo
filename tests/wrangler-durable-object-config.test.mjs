@@ -42,3 +42,15 @@ test("keeps wrangler.jsonc's Durable Object declaration matching worker.js", asy
   assert.equal(wrangler.exports?.DashboardUpdate?.type, "durable-object");
   assert.equal(wrangler.exports?.DashboardUpdate?.storage, "sqlite");
 });
+
+// Prévias dos branches de PR (27/10/2026, autorizado pelo usuário: "Pode acrescentar"): a Cloudflare passou a rodar
+// `npx wrangler preview` nos branches de PR e ele exige o bloco `previews`. O bloco é só das prévias; o Durable Object
+// da produção tem de continuar declarado igual (o teste de cima confere), e o bloco não pode trazer bindings próprios
+// que apontem para o namespace da produção.
+test("has an empty previews block for the PR previews, without touching the production Durable Object", async () => {
+  const wranglerRaw = await readFile(`${root}/wrangler.jsonc`, "utf8");
+  const wrangler = JSON.parse(wranglerRaw.replace(/^\s*\/\/.*$/gm, ""));
+  assert.deepEqual(wrangler.previews, {});
+  assert.equal(wrangler.durable_objects?.bindings?.length, 1);
+  assert.equal(wrangler.exports?.DashboardUpdate?.type, "durable-object");
+});
