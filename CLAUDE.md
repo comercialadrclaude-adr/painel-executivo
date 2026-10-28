@@ -752,6 +752,12 @@ real" da caixa de troca vão ao servidor, veja "Trocar a matrícula provisória 
   instalada em` e `Motivo de ainda não ter faturado`. O PDF e o texto não levam as etapas
   nem os motivos. **Sem frases explicativas nos cards** (o usuário mandou tirar a do Social e
   a de Venda × Tratativa cadastral, 07/10/2026): não recoloque.
+  **Etapas do Backlog em caixinha à parte (28/10/2026)** (pedido do usuário, com o print de "Backlog 37" e as três
+  etapas no card Base Faturável da aba Cadastro - VCG: "Dá uma diferenciada para o olhar não se perder e pensar que é o
+  mesmo"): `BacklogStages` desenha as etapas **recuadas (`ml-3`), numa caixinha de fundo cinza-claro com a barra na cor
+  do Backlog, mais estreita que o card (`max-w-64`)**, cada etapa com "↳" e o número **sem negrito**; assim os números das
+  etapas não ficam na coluna de Faturadas, Social e Backlog. **Só o desenho mudou** (etapas, números e ordem são os de
+  antes). A árvore das vendas da aba Vendas não mudou (lá o número do Backlog é grande e as etapas já são pequenas).
 - **Serviço adicional liberado pelo Consulta Cliente e Instalação de HD** (pedido do usuário,
   20/10/2026, com duas matrículas do Excel das faturáveis de out/26). Duas regras novas, nas respostas
   dele às perguntas "Ativa + titular válido libera" e "Só nas matrículas faturáveis":

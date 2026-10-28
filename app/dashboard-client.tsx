@@ -5050,10 +5050,13 @@ function WithoutRegistrationOrigins({
 // O Backlog aberto embaixo, nas três etapas que o somam (pedido do usuário,
 // 07/10/2026): Pendente de Implantação, Pendente de Tratativa e Aguardando
 // faturamento.
+// As etapas ficam numa caixinha recuada, com fundo e a barra na cor do Backlog, e mais estreita que o
+// card (pedido do usuário, 28/10/2026, "Dá uma diferenciada para o olhar não se perder e pensar que é
+// o mesmo"): os números das etapas não ficam na coluna de Faturadas, Social e Backlog, e não são em negrito.
 function BacklogStages({ stages }: { stages: Record<BacklogStage, number> }) {
   return (
     <div
-      className="space-y-1 border-l-2 border-slate-200 pl-2.5"
+      className="ml-3 max-w-64 space-y-0.5 rounded-md border-l-2 border-[#0B3B66]/40 bg-slate-50 py-1.5 pr-2.5 pl-2.5"
       data-backlog-stages
     >
       {BACKLOG_STAGES.map((stage) => (
@@ -5062,8 +5065,13 @@ function BacklogStages({ stages }: { stages: Record<BacklogStage, number> }) {
           className="flex items-baseline justify-between gap-3 text-[11px]"
           data-backlog-stage={stage.key}
         >
-          <span className="text-slate-500">{stage.label}</span>
-          <span className="shrink-0 font-semibold text-slate-700 tabular-nums">
+          <span className="text-slate-500">
+            <span aria-hidden="true" className="mr-1 text-slate-400">
+              ↳
+            </span>
+            {stage.label}
+          </span>
+          <span className="shrink-0 text-slate-600 tabular-nums">
             {brNumber(stages[stage.key])}
           </span>
         </div>

@@ -255,5 +255,6 @@ test("o CLAUDE.md, o README e o ARQUITETURA registram a regra, o que NÃO foi fe
 
 test("a versão da tela sobe para o navegador carregar a Troca de titularidade", async () => {
   const page = await readFile(new URL("../app/page.tsx", import.meta.url), "utf8");
-  assert.match(page, /const APP_BUILD = "2026-10-27-troca-de-titularidade";/);
+  // O APP_BUILD sobe a cada mudança visível; quem fixa o valor atual é o teste da mudança mais recente.
+  assert.match(page, /const APP_BUILD = "\d{4}-\d{2}-\d{2}-[a-z0-9-]+";/);
 });
