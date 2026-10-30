@@ -4,25 +4,46 @@ import Script from "next/script";
 // Kept in sync with next.config.ts's basePath so the vendored script resolves
 // correctly both at the domain root and on a GitHub Pages project sub-path.
 const basePath = process.env.NEXT_BASE_PATH ?? "";
-const APP_BUILD = "2026-10-28-etapas-do-backlog";
+const APP_BUILD = "2026-10-30-painel-offline";
 
 export default function Home() {
   return (
     <>
+      {/* Toda abertura apaga caches e service workers antigos do navegador, para ninguém ficar preso numa
+          versão velha. A única exceção é a cópia do painel offline (public/sw.js, caches "painel-offline-"),
+          que só é usada sem internet: com internet o sw.js busca tudo na rede (30/10/2026). */}
       <Script id="dashboard-cache-reset" strategy="beforeInteractive">
         {`
           (() => {
             const version = "${APP_BUILD}";
             try {
+              const offlineWorker = "${basePath}/sw.js";
               if ("caches" in window) {
                 caches.keys().then((keys) =>
-                  Promise.all(keys.map((key) => caches.delete(key)))
+                  Promise.all(
+                    keys
+                      .filter((key) => !key.startsWith("painel-offline-"))
+                      .map((key) => caches.delete(key))
+                  )
                 );
               }
               if ("serviceWorker" in navigator) {
-                navigator.serviceWorker.getRegistrations().then((items) =>
-                  Promise.all(items.map((item) => item.unregister()))
-                );
+                navigator.serviceWorker
+                  .getRegistrations()
+                  .then((items) =>
+                    Promise.all(
+                      items
+                        .filter((item) => {
+                          const worker = item.active || item.waiting || item.installing;
+                          return !worker || new URL(worker.scriptURL).pathname !== offlineWorker;
+                        })
+                        .map((item) => item.unregister())
+                    )
+                  )
+                  .then(() =>
+                    navigator.serviceWorker.register(offlineWorker, { scope: "${basePath}/" })
+                  )
+                  .catch(() => {});
               }
               const key = "painel-executivo:app-build";
               const url = new URL(window.location.href);

@@ -72,6 +72,24 @@ Os dois somem se você limpar os dados do navegador. Nesse caso é só
 reconectar a pasta: nada se perde de verdade, porque a fonte continua sendo
 o OneDrive.
 
+### Funciona sem internet?
+
+**Sim, desde 30/10/2026.** O navegador guarda uma cópia da última versão do
+painel (a página e os arquivos dela, nunca as planilhas). Com internet, o
+painel vem sempre da rede, como antes, e a versão nova aparece na hora. Sem
+internet, ele abre pela cópia guardada, lê a pasta do OneDrive do computador
+normalmente e mostra no cabeçalho "Sem internet · usando a cópia guardada do
+painel". Para isso, o painel precisa ter sido aberto uma vez com internet
+naquele computador.
+
+Sem internet ficam parados só o aviso de atualização para os colegas e o envio
+das trocas de matrícula (a troca fica pendente e vai sozinha quando a internet
+volta). Arquivos novos dos colegas só chegam quando o OneDrive sincroniza. Vale
+marcar a pasta do OneDrive como **"Sempre manter neste dispositivo"**, para
+nenhuma planilha ficar só na nuvem. No Chrome e no Edge dá também para
+**instalar o painel como aplicativo** (ícone na barra de endereço), e ele ganha
+um atalho próprio no computador.
+
 ### Algum dado sai da minha máquina?
 
 **Não.** As planilhas não saem.
@@ -177,7 +195,7 @@ O código está no GitHub. Toda mudança passa por um **Pull Request**, e todo
 Pull Request roda uma bateria automática de verificações: o código precisa
 compilar e os testes precisam passar.
 
-Hoje são **675 testes**. Eles não testam a aparência — testam as contas.
+Hoje são **685 testes**. Eles não testam a aparência — testam as contas.
 Cada regra de negócio que já causou confusão virou um teste, justamente para
 não voltar a causar.
 
@@ -205,4 +223,4 @@ levados a sério aqui.
    provisória → matrícula real" da caixa de troca vai ao servidor).
 4. Funciona no **Chrome e no Edge**, porque só eles têm o recurso necessário.
 5. Está hospedada na **Cloudflare** e o código vive no **GitHub**, com
-   675 testes automáticos protegendo as contas.
+   685 testes automáticos protegendo as contas.

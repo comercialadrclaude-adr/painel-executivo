@@ -574,6 +574,29 @@ real" da caixa de troca vão ao servidor, veja "Trocar a matrícula provisória 
   assinatura (`folderSignatureRef`) quando a leitura termina com sucesso. Testado também com Playwright num
   Chromium real e uma pasta de verdade (OPFS): arquivo novo achado sozinho em ~64 s, aviso de colega
   recarregando em ~20 s sem clique, e sem autorização caindo na faixa.
+- **Painel offline (30/10/2026)** (pedido do usuário: "notei que o painel executivo ele fica offline quando estou sem
+  internet. É possível eu montar alguma coisa para trabalhar com ele sem precisar de internet"; das quatro ideias que dei —
+  painel offline no mesmo endereço, pacote local, HTML único e retrato offline — escolheu **"Pode fazer a opção 1"**). Como
+  as contas já rodavam no navegador, o que faltava era a página: o `dashboard-cache-reset` de `app/page.tsx` apagava todo
+  cache e todo service worker a cada abertura (para ninguém ficar preso numa versão velha). **Agora** há o service worker
+  **`public/sw.js`** (registrado por esse mesmo script, escopo `${basePath}/`) com **uma regra só: com internet tudo vem
+  da rede, como antes; a cópia guardada só entra quando a rede FALHA** (resposta da rede com erro — 500, redirecionamento
+  de login — passa como veio). Ele guarda a página e os arquivos dela (`<script src>` e `<link href>` de `/_next/` lidos
+  do HTML, mais `vendor/xlsx.full.min.js`, `favicon.svg`, `manifest.webmanifest` e os ícones), no cache
+  **`painel-offline-v1`**; **nunca guarda nada de `/api/`** (aviso de atualização e trocas de matrícula, que sem internet
+  já falhavam em silêncio ou ficam pendentes) nem as planilhas. A página só é trocada na cópia quando **todos** os arquivos
+  dela foram guardados (senão fica a versão anterior inteira), e os arquivos de versões antigas saem quando a página nova
+  entra. O `dashboard-cache-reset` **continua apagando** todo outro cache e todo outro service worker, e o recarregamento
+  por versão (`_appv`) segue igual; só a cópia `painel-offline-` e o `/sw.js` ficam. O cabeçalho mostra **"Sem internet ·
+  usando a cópia guardada do painel"** (`data-offline`, `navigator.onLine`). `public/manifest.webmanifest` + `icon-192.png`
+  e `icon-512.png` (o favicon num quadrado azul-escuro) deixam **instalar como aplicativo** no Chrome/Edge. **Testado** com
+  `tests/painel-offline.test.mjs` (o `sw.js` de verdade num `vm`, com rede e Cache Storage simulados) e no Chromium com
+  Playwright, contra um servidor com os mesmos cabeçalhos da produção (`no-store` e `Clear-Site-Data: "cache"`, que **não**
+  apaga a cópia): com o servidor desligado o painel abriu pela cópia, com o React e a biblioteca do Excel. **Limites que o
+  usuário sabe**: precisa abrir uma vez com internet em cada computador; arquivos novos dos colegas só chegam quando o
+  OneDrive sincroniza; recomendei marcar a pasta como "Sempre manter neste dispositivo". **Ao mudar o `sw.js`, suba
+  `CACHE_NAME`** só se o formato da cópia mudar (a ativação apaga as cópias de outro nome); **não volte a apagar todos os
+  caches no `dashboard-cache-reset`** sem o usuário pedir (o painel deixaria de abrir sem internet).
 - **SheetJS**: vendorizado em `public/vendor/xlsx.full.min.js`.
 
 ## Siglas e nomes

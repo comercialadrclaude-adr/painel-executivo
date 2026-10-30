@@ -30,7 +30,8 @@ test("as etapas do Backlog ficam numa caixinha recuada, estreita e sem negrito, 
 });
 
 test("a mudança visível sobe o APP_BUILD e está registrada no CLAUDE.md", async () => {
-  assert.match(page, /const APP_BUILD = "2026-10-28-etapas-do-backlog";/);
+  // O APP_BUILD sobe a cada mudança visível; quem fixa o valor atual é o teste da mudança mais recente.
+  assert.match(page, /const APP_BUILD = "\d{4}-\d{2}-\d{2}-[a-z0-9-]+";/);
   const claude = await readFile(new URL("../CLAUDE.md", import.meta.url), "utf8");
   assert.match(claude, /Etapas do Backlog em caixinha à parte \(28\/10\/2026\)/);
 });

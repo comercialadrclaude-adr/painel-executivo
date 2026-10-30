@@ -13,6 +13,8 @@ export const metadata: Metadata = {
     icon: `${basePath}/favicon.svg`,
     shortcut: `${basePath}/favicon.svg`,
   },
+  // Permite instalar o painel como aplicativo no Chrome/Edge (abre também sem internet; public/sw.js).
+  manifest: `${basePath}/manifest.webmanifest`,
 };
 
 export const viewport: Viewport = {

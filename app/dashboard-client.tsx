@@ -5811,6 +5811,8 @@ export default function DashboardClient() {
     useState<SharedUpdate | null>(null);
   // Ligada quando o navegador já autorizou a leitura da pasta: aí o painel se atualiza sozinho.
   const [autoSyncActive, setAutoSyncActive] = useState(false);
+  // Sem internet o painel abre pela cópia guardada (public/sw.js); o cabeçalho avisa.
+  const [offline, setOffline] = useState(false);
   // Trocas das matrículas provisórias (926...) pela real, compartilhadas por todos os painéis
   // (lib/provisional-matricula.ts): o mapa vale para as contas, a mensagem é da caixa de troca.
   const [matriculaEdits, setMatriculaEdits] = useState<MatriculaEdits>({});
@@ -5819,6 +5821,17 @@ export default function DashboardClient() {
   const matriculaEditsVersionRef = useRef(0);
   const [matriculaEditMessage, setMatriculaEditMessage] = useState<string | null>(null);
   const syncMatriculaEditsRef = useRef<() => Promise<void>>(async () => {});
+
+  useEffect(() => {
+    const updateOffline = () => setOffline(!navigator.onLine);
+    updateOffline();
+    window.addEventListener("online", updateOffline);
+    window.addEventListener("offline", updateOffline);
+    return () => {
+      window.removeEventListener("online", updateOffline);
+      window.removeEventListener("offline", updateOffline);
+    };
+  }, []);
 
   useEffect(() => {
     const updateBackToTopVisibility = () =>
@@ -12825,6 +12838,14 @@ export default function DashboardClient() {
                   data-auto-sync
                 >
                   Atualização automática ligada
+                </p>
+              ) : null}
+              {offline ? (
+                <p
+                  className="max-w-[280px] truncate text-[11px] font-semibold text-amber-300"
+                  data-offline
+                >
+                  Sem internet · usando a cópia guardada do painel
                 </p>
               ) : null}
             </div>
