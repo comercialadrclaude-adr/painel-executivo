@@ -5776,6 +5776,8 @@ export default function DashboardClient() {
   // Carregando, gerando PDF ou Excel: a atualização automática espera, para não trocar os dados no meio.
   const busyRef = useRef(false);
   const autoSyncBusyRef = useRef(false);
+  const syncPausedRef = useRef(false);
+  const syncGenerationRef = useRef(0);
   const autoSyncRef = useRef<(trigger: AutoSyncTrigger) => Promise<AutoSyncOutcome>>(
     async () => "deferred",
   );
@@ -5878,6 +5880,7 @@ export default function DashboardClient() {
 
   useEffect(() => {
     let active = true;
+    const generation = syncGenerationRef.current;
     void (async () => {
       try {
         const [cached, handle] = await Promise.all([
@@ -5886,7 +5889,7 @@ export default function DashboardClient() {
             ? getSavedDirectoryHandle()
             : Promise.resolve(null),
         ]);
-        if (!active) return;
+        if (!active || generation !== syncGenerationRef.current) return;
         if (cached.files.length) {
           // cached.meta.loadedAt is a real Date written by new Date() (see
           // below), preserved as-is by IndexedDB's structured clone — not a
@@ -5916,10 +5919,13 @@ export default function DashboardClient() {
         setSavedFolder(Boolean(handle));
         if (handle) {
           const permission = await handle.queryPermission?.({ mode: "read" });
+          if (generation !== syncGenerationRef.current) return;
           if (permission === "granted" && window.XLSX) {
             setAutoSyncActive(true);
             setCacheStatus("Verificando arquivos novos ou alterados...");
-            await loadFiles(await collectDirectoryFiles(handle), {
+            const files = await collectDirectoryFiles(handle);
+            if (generation !== syncGenerationRef.current) return;
+            await loadFiles(files, {
               rootName: handle.name,
               background: true,
               existingCache: cached,
@@ -5930,9 +5936,9 @@ export default function DashboardClient() {
             setCacheStatus("Dados salvos · clique em Atualizar para sincronizar");
         }
       } catch {
-        if (active) setCacheStatus("Pronto para conectar a pasta");
+        if (active && generation === syncGenerationRef.current) setCacheStatus("Pronto para conectar a pasta");
       } finally {
-        if (active) setLoading(false);
+        if (active && generation === syncGenerationRef.current) setLoading(false);
       }
     })();
     return () => {
@@ -5942,6 +5948,17 @@ export default function DashboardClient() {
     // snapshot persistido obtido por este mesmo efeito.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  function interruptUpdate() {
+    syncPausedRef.current = true;
+    syncGenerationRef.current += 1;
+    autoSyncBusyRef.current = false;
+    busyRef.current = false;
+    setLoading(false);
+    setAutoSyncActive(false);
+    setCacheStatus("Atualização interrompida · dados anteriores mantidos");
+    setMessage("Atualização interrompida. Clique em Atualizar dashboard ou Trocar pasta para retomar.");
+  }
 
   async function loadFiles(
     files: FileList | File[] | SelectedFile[],
@@ -5967,6 +5984,8 @@ export default function DashboardClient() {
       };
     } = {},
   ): Promise<{ ok: boolean; changed: boolean }> {
+    const generation = syncGenerationRef.current;
+    const cancelled = () => generation !== syncGenerationRef.current || syncPausedRef.current;
     const XLSX = window.XLSX;
     if (!XLSX) {
       setMessage(
@@ -5998,6 +6017,7 @@ export default function DashboardClient() {
       const existing = options.resetCache
         ? { files: [] as CachedFileData[], meta: null, staleDropped: false }
         : (options.existingCache ?? (await getCachedDashboard()));
+      if (cancelled()) return { ok: false, changed: false };
       const existingByPath = new Map(
         existing.files.map((cached) => [cached.path, cached]),
       );
@@ -6010,6 +6030,7 @@ export default function DashboardClient() {
         remove: string[],
         clear = false,
       ) {
+        if (cancelled()) return;
         try {
           await syncDashboardCache({
             write,
@@ -6035,6 +6056,7 @@ export default function DashboardClient() {
       let reused = 0;
       let processed = 0;
       for (const [index, input] of selected.entries()) {
+        if (cancelled()) return { ok: false, changed: false };
         const cached = existingByPath.get(input.path);
         const unchanged =
           cached &&
@@ -6055,6 +6077,7 @@ export default function DashboardClient() {
           `Processando arquivo ${index + 1} de ${selected.length} · ${input.file.name}`,
         );
         const parsed = await parseSelectedFile(input, XLSX);
+        if (cancelled()) return { ok: false, changed: false };
         nextFiles.push(parsed);
         pendingWrite.push(parsed);
         processed += 1;
@@ -6068,6 +6091,7 @@ export default function DashboardClient() {
         .filter((cached) => !activePaths.has(cached.path))
         .map((cached) => cached.path);
       await flushCacheBatch(pendingWrite, removed);
+      if (cancelled()) return { ok: false, changed: false };
       void navigator.storage?.persist?.().catch(() => false);
       if (cacheWriteFailed)
         setMessage(
@@ -6101,13 +6125,14 @@ export default function DashboardClient() {
       folderSignatureRef.current = readSignature;
       return { ok: true, changed: !nothingChanged };
     } catch {
+      if (cancelled()) return { ok: false, changed: false };
       setMessage(
         "Não foi possível concluir a atualização. Os últimos dados salvos continuam disponíveis.",
       );
       setCacheStatus("Últimos dados salvos mantidos");
       return { ok: false, changed: false };
     } finally {
-      setLoading(false);
+      if (!cancelled()) setLoading(false);
     }
   }
 
@@ -6119,6 +6144,8 @@ export default function DashboardClient() {
       );
       return;
     }
+    syncPausedRef.current = false;
+    const generation = ++syncGenerationRef.current;
     if (changeFolder) filtersTouchedRef.current = false;
     if (!window.showDirectoryPicker) {
       resetCacheOnInputRef.current = changeFolder;
@@ -6144,10 +6171,16 @@ export default function DashboardClient() {
         selectedNewFolder = true;
       }
       setAutoSyncActive(true);
-      await loadFiles(await collectDirectoryFiles(handle), {
+      setLoading(true);
+      const files = await collectDirectoryFiles(handle);
+      if (generation !== syncGenerationRef.current) return;
+      const result = await loadFiles(files, {
         resetCache: selectedNewFolder,
         rootName: handle.name,
       });
+      if (generation !== syncGenerationRef.current) return;
+      setLoading(false);
+      if (!result.ok) return;
       if (publish) {
         await publishSharedUpdate();
       } else {
@@ -6155,8 +6188,9 @@ export default function DashboardClient() {
         setMessage("Dashboard sincronizado com a atualização compartilhada.");
       }
     } catch (error) {
-      if (error instanceof DOMException && error.name === "AbortError") return;
+      if (generation !== syncGenerationRef.current) return;
       setLoading(false);
+      if (error instanceof DOMException && error.name === "AbortError") return;
       setMessage(
         "Não foi possível acessar a pasta gravada. Clique em Trocar pasta e autorize novamente.",
       );
@@ -6240,11 +6274,14 @@ export default function DashboardClient() {
   async function autoSyncFolder(
     trigger: AutoSyncTrigger,
   ): Promise<AutoSyncOutcome> {
+    if (syncPausedRef.current) return "unavailable";
     if (autoSyncBusyRef.current || busyRef.current) return "deferred";
+    const generation = syncGenerationRef.current;
     if (!window.showDirectoryPicker || !window.XLSX) return "unavailable";
     // Aba escondida não confere a pasta; ao voltar para ela a conferência roda na hora.
     if (document.visibilityState !== "visible") return "deferred";
     autoSyncBusyRef.current = true;
+    setLoading(true);
     try {
       const handle = await getSavedDirectoryHandle();
       const permission = handle
@@ -6252,6 +6289,7 @@ export default function DashboardClient() {
         : null;
       // Sem pasta guardada ou sem autorização (o navegador pede de novo ao ser reaberto, e isso
       // exige um clique): não dá para ler sozinho.
+      if (generation !== syncGenerationRef.current) return "failed";
       if (!handle || permission !== "granted") {
         setAutoSyncActive(false);
         return "unavailable";
@@ -6269,19 +6307,23 @@ export default function DashboardClient() {
         wait: (ms) => new Promise<void>((resolve) => window.setTimeout(resolve, ms)),
         settleMs: FOLDER_SETTLE_MS,
       });
+      if (generation !== syncGenerationRef.current) return "failed";
       if (change.status === "unchanged") return "unchanged";
       if (change.status === "unstable") return "deferred";
       const result = await loadFiles(change.scan.files, {
         rootName: handle.name,
         background: true,
       });
-      if (!result.ok) return "failed";
+      if (generation !== syncGenerationRef.current || !result.ok) return "failed";
       if (trigger === "poll" && result.changed) await publishSharedUpdate();
       return "synced";
     } catch {
       return "failed";
     } finally {
-      autoSyncBusyRef.current = false;
+      if (generation === syncGenerationRef.current) {
+        autoSyncBusyRef.current = false;
+        setLoading(false);
+      }
     }
   }
 
@@ -12870,6 +12912,11 @@ export default function DashboardClient() {
                   ? "Atualizar dashboard"
                   : "Conectar pasta"}
             </Button>
+            {loading ? (
+              <Button variant="outline" className="w-full whitespace-nowrap border-red-300 bg-red-950/40 text-white hover:bg-red-800 xl:w-auto" onClick={interruptUpdate} data-no-print>
+                Interromper atualização
+              </Button>
+            ) : null}
             {hasData ? (
               <>
                 <Button
