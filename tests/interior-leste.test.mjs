@@ -209,7 +209,7 @@ test("the PDF says the region; without it, it is the Lagos PDF of always", () =>
 test("the visible change raised the APP_BUILD and the docs record the two regions", async () => {
   const page = await read("app/page.tsx");
   const claude = await read("CLAUDE.md");
-  assert.match(page, /const APP_BUILD = "2026-12-03-leste-termos-historico";/);
+  assert.match(page, /const APP_BUILD = "2026-12-03-leste-313001-vcg";/);
   assert.match(claude, /Interior Lagos × Interior Leste \(03\/12\/2026\)/);
 });
 

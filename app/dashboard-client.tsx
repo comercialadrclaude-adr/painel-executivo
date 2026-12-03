@@ -3671,16 +3671,15 @@ function isCommercialSale(row: Row) {
 // A venda faturável (O.S. 313001). A matrícula com desdobro CONTA: o usuário pediu
 // em 07/10/2026 para voltar à contagem anterior ("volte para quando os faturáveis
 // eram 62"); o desdobro só é contado à parte (faturablesWithDesdobro).
-// Na Interior Leste (decisão do usuário, 03/12/2026: "Conta como venda VCG"), a O.S. 313001 finalizada das equipes
-// RIOVCGVENLT e RIOTRVLT é venda VCG (Base Faturável), como a das equipes VCG_TEAMS da Lagos. Só o 313001: o 113001 da
-// RIOTRVLT segue venda Comercial.
-const LESTE_VCG_SALE_PREFIXES = ["RIOVCGVENLT", "RIOTRVLT"];
+// Na Interior Leste, TODA O.S. 313001 finalizada é venda VCG (Base Faturável), de qualquer equipe (decisões do usuário,
+// 03/12/2026: "Conta como venda VCG" e, ao ver que a RIOVCGEXTLT, a RIOCMMCM, a RIOSETLT e a RIOCOMLT também tinham 313001,
+// "Sim, toda 313001 conta como venda VCG"). Na Lagos segue só a 313001 das equipes VCG_TEAMS. O 113001 e o 213001 seguem
+// Comercial nas duas.
 function isVcgSale(row: Row) {
   const team = activityTeam(row),
     code = activityCode(row);
   return (
-    (VCG_TEAMS.includes(team) ||
-      LESTE_VCG_SALE_PREFIXES.some((prefix) => team.startsWith(prefix))) &&
+    (ACTIVE_REGION === "leste" || VCG_TEAMS.includes(team)) &&
     code === "313001" &&
     activityStatus(row) === "FINALIZADA"
   );

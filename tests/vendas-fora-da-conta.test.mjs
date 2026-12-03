@@ -50,13 +50,13 @@ const extracted = [
   "activityTeam",
   "activityType",
   "isCommercialSale",
-  "LESTE_VCG_SALE_PREFIXES",
   "isVcgSale",
 ]
   .map(declaration)
   .join("\n");
 
-const context = vm.createContext({ Map, Set, String, Number });
+// A região na tela (lib/regions.ts): a Lagos, salvo nos testes da Leste.
+const context = vm.createContext({ Map, Set, String, Number, ACTIVE_REGION: "lagos" });
 vm.runInContext(
   ts.transpileModule(extracted, {
     compilerOptions: { target: ts.ScriptTarget.ES2020 },
@@ -159,27 +159,33 @@ test("the README spells out the gap instead of leaving it a surprise", async () 
   assert.match(readme, /vendas-fora-da-conta\.test\.mjs/);
 });
 
-// Interior Leste (decisão do usuário, 03/12/2026: "Conta como venda VCG"): a 313001 finalizada da RIOVCGVENLT e da RIOTRVLT
-// é venda VCG (Base Faturável), não Comercial. Sem isso ela contava no Comercial, porque a equipe não é da lista da Lagos.
-test("in the Leste, the 313001 of RIOVCGVENLT and RIOTRVLT is a VCG sale and not a commercial one", () => {
-  for (const equipe of ["RIOVCGVENLT-017", "RIOVCGVENLT-025", "RIOTRVLT-011"]) {
-    const row = linha(equipe, "313001-VENDAS FACTÍVEL ÁGUA");
-    assert.equal(faturavel(row), true, `${equipe} 313001 é venda VCG`);
-    assert.equal(comercial(row), false, `${equipe} 313001 não é Comercial`);
-    // Só a finalizada.
-    assert.equal(faturavel({ ...row, "STATUS DA ATIVIDADE": "Encerrada com Ocorrência" }), false);
+// Interior Leste (decisões do usuário, 03/12/2026: "Conta como venda VCG" e "Sim, toda 313001 conta como venda VCG"): na
+// Leste, a 313001 finalizada de QUALQUER equipe é venda VCG (Base Faturável), não Comercial. Na Lagos nada muda.
+test("in the Leste every finalized 313001 is a VCG sale, whatever the team; the Lagos keeps its rule", () => {
+  context.ACTIVE_REGION = "leste";
+  try {
+    for (const equipe of ["RIOVCGVENLT-017", "RIOTRVLT-011", "RIOVCGEXTLT-038", "RIOCMMCM-002", "RIOSETLT-027", "RIOCOMLT-004"]) {
+      const row = linha(equipe, "313001-VENDAS FACTÍVEL ÁGUA");
+      assert.equal(faturavel(row), true, `${equipe} 313001 é venda VCG`);
+      assert.equal(comercial(row), false, `${equipe} 313001 não é Comercial`);
+      // Só a finalizada.
+      assert.equal(faturavel({ ...row, "STATUS DA ATIVIDADE": "Encerrada com Ocorrência" }), false);
+    }
+    // O 113001 e o 213001 seguem Comercial, de qualquer equipe.
+    for (const [equipe, codigo] of [["RIOVCGVENLT-017", "113001"], ["RIOTRVLT-011", "113001"], ["RIOCMMCM-002", "213001"], ["RIOSETLT-027", "113001"]]) {
+      const row = linha(equipe, `${codigo}-VENDAS FACTÍVEL ÁGUA`);
+      assert.equal(comercial(row), true, `${equipe} ${codigo} é Comercial`);
+      assert.equal(faturavel(row), false);
+    }
+  } finally {
+    context.ACTIVE_REGION = "lagos";
   }
-  // O 113001 delas segue Comercial, como o 113001 de equipe VCG na Lagos.
-  for (const equipe of ["RIOVCGVENLT-017", "RIOTRVLT-011"]) {
-    const row = linha(equipe, "113001-VENDAS FACTÍVEL ÁGUA");
-    assert.equal(comercial(row), true, `${equipe} 113001 é Comercial`);
-    assert.equal(faturavel(row), false);
-  }
-  // Outra equipe da Leste com 313001 não vira venda VCG (a RIOVCGEXTLT implanta, não vende).
-  assert.equal(faturavel(linha("RIOVCGEXTLT-038", "313001-VENDAS FACTÍVEL ÁGUA")), false);
-  assert.equal(faturavel(linha("RIOCMMCM-002", "313001-VENDAS FACTÍVEL ÁGUA")), false);
-  // A Lagos não muda: a VENIN 313001 segue VCG e fora do Comercial.
+  // A Lagos não muda: só a 313001 das equipes VCG de venda é VCG; a de outra equipe VCG fica fora das duas contas.
   const venin = linha("RIOVCGVENIN-002", "313001-VENDAS FACTÍVEL ÁGUA");
   assert.equal(faturavel(venin), true);
   assert.equal(comercial(venin), false);
+  const extin = linha("RIOVCGEXTIN-002", "313001-VENDAS FACTÍVEL ÁGUA");
+  assert.equal(faturavel(extin), false);
+  assert.equal(comercial(extin), false);
+  assert.equal(faturavel(linha("RIOVENIN-003", "313001-VENDAS FACTÍVEL ÁGUA")), false);
 });

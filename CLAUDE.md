@@ -579,7 +579,7 @@ real" da caixa de troca vão ao servidor, veja "Trocar a matrícula provisória 
     **RIOVCGEXTLT implanta na frente VCG** (`isImplantationTeam`, `activityFront` → "VCG - Leste"); depois, com o arquivo anual,
     ele incluiu a RIOVCGVARTLT e a RIOVCGIAGLT e as vendas VCG (veja "Anual Field Leste"). Na tabela de frentes dos termos, RIOVCGEXTLT, RIOVCGVENLT e RIOVCGCALTLT são "VCG Leste". A **aba Cadastro - VCG não aparece na Leste** (é o Forms e as equipes VCG de
     Rio Bonito); as frentes VCG das outras abas aparecem e mostram o que houver. As vendas VCG da Leste (313001 da RIOVCGVENLT e da
-    RIOTRVLT) entram na Base Faturável desde 03/12/2026 (veja "Anual Field Leste").
+    RIOTRVLT, e depois toda 313001 de qualquer equipe) entram na Base Faturável desde 03/12/2026 (veja "Anual Field Leste").
   - **Títulos**: o cabeçalho, o rodapé e o PDF dizem a região (`summaryReportData().regionLabel`; sem ele o PDF diz
     "Interior Lagos", e **o PDF da Lagos é byte a byte o de antes**, um teste confere). Na Leste o título é "Interior Leste ·
     Venda, Implantação e Termos".
@@ -603,9 +603,14 @@ real" da caixa de troca vão ao servidor, veja "Trocar a matrícula provisória 
     "Categoria"** (a categoria Social da O.S.): no histórico da Leste o Social só vem do Consulta Cliente ou do Cadastro.
     **Decisão do usuário (03/12/2026, "Conta como venda VCG e as duas equipes também implantam")**: (1) a O.S. **313001 finalizada
     da RIOVCGVENLT e da RIOTRVLT** (esta de julho a setembro) é **venda VCG** (Base Faturável), não Comercial
-    (`LESTE_VCG_SALE_PREFIXES` em `isVcgSale`; `isCommercialSale` não conta o que `isVcgSale` conta, e na Lagos nada muda
-    porque a VENIN já ficava fora pela equipe); o 113001 delas segue Comercial, e a 313001 de outra equipe da Leste não vira
-    venda VCG. Antes disso elas contavam no Comercial (até 954 por mês). (2) a **RIOVCGVARTLT** e a **RIOVCGIAGLT** **implantam
+    (`isVcgSale`; `isCommercialSale` não conta o que `isVcgSale` conta, e na Lagos nada muda porque a VENIN já ficava fora pela
+    equipe); antes disso elas contavam no Comercial (até 954 por mês). **Depois, ao revalidar as vendas por equipe** (o usuário:
+    "tem outras equipes lá que fazem vendas"), viu-se que de 4.418 vendas finalizadas no ano (113001/213001/313001) havia 313001
+    também da RIOVCGEXTLT (30), RIOCMMCM (6), RIOSETLT (2) e RIOCOMLT (1), e ele decidiu **"Sim, toda 313001 conta como venda
+    VCG"**: **na Leste, toda O.S. 313001 finalizada é venda VCG, de qualquer equipe** (`ACTIVE_REGION === "leste"` em
+    `isVcgSale`); o 113001 e o 213001 seguem Comercial, de qualquer equipe (RIOCMMCM, RIOSETLT, RIOPCRNT, RIOVCGIAGLT…). Na Lagos
+    segue só a 313001 das `VCG_TEAMS`. O "Caminhão pipa - venda de água" (115002/215002, RIOMNBLT, 665 no ano) não é venda de
+    ligação e não entra em nenhuma conta. (2) a **RIOVCGVARTLT** e a **RIOVCGIAGLT** **implantam
     pela frente VCG**, como a RIOVCGEXTLT (`LESTE_VCG_IMPLANTATION_PREFIXES` em `isImplantationTeam`, `activityFront` →
     "VCG - Leste", e "VCG Leste" na tabela de frentes dos termos); na Lagos a RIOVCGVARTIN segue sem implantar.
   - **"Anual Termos - Leste.xlsx" (03/12/2026)** ("Faça os ajustes nele também, igual você fez nesse do field"): 13.601
