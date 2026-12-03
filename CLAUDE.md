@@ -520,6 +520,14 @@ real" da caixa de troca vão ao servidor, veja "Trocar a matrícula provisória 
   Termos aplicados por frente de serviço: o termo aplicado por RIOCRSIN-009, por exemplo, deixa de cair em "Não mapeada". Os
   cards Serviços e VCG dos termos não mudam (a equipe nova também é Serviços). **Se uma equipe do arquivo precisar de outra
   frente, é só trocar a frente do prefixo na tabela.**
+  **Equipes da Interior Leste (03/12/2026)** (pedido do usuário, com o "Grupo de equipe x Projetos" e de novo o "Arquivo
+  Logins Equipes - Interior": "só crie essas equipes aí que eu te enviei e as que já existirem é só descartar"): a tabela
+  ganhou os **11 grupos de equipe da Leste** (de 56 para **67**), com a frente da coluna **"Projeto Frente Descrição"** do
+  arquivo, sem tradução: RIOCRSLT e RIOCRDLT **Corte**; RIOHDDLT e RIOHIDLT **HD - Deslocamento**; RIOFSCLT **Fiscalização de
+  Ativos**; RIOPCRLT e RIOPCDLT **Pós Corte**; RIORCDNT e RIORCSNT **Recuperação de Cortados**; RIOCMSLT e RIOCMDLT
+  **Religação**. Nenhum casa com prefixo da Lagos, então **nenhum número da Interior Lagos muda**. O arquivo Logins não trouxe
+  nada novo (as quatro nomenclaturas e as antigas já estavam na tabela) e foi descartado. **Próximo passo combinado (não
+  feito)**: um botão no painel para trocar entre **Interior Lagos e Interior Leste**; só com o usuário pedindo.
 - **Gráficos do painel**: Recharts (os "por dia" viraram matriz).
 - **Cards sem legenda e sem "Vendas por origem"** (pedido do usuário, 07/10/2026): os
   cards de Vendas (Total de vendas, Venda comercial, Base Faturável, Venda Outros

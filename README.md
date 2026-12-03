@@ -797,7 +797,10 @@ faz o faturável passar a ter duas cidades — e a dedução automática de cida
   e o prefixo mais longo vence. A tabela está em `lib/service-fronts.ts`
   (56 prefixos: os 52 do Pós-Corte e, desde 21/10/2026, os 4 das equipes que mudaram de nome —
   RIOCRSIN (Corte - Religa), RIOPCDIN (Pós Corte), RIORCDIN e RIORCSIN (Fiscalização) —, com os nomes antigos
-  mantidos para os meses anteriores).
+  mantidos para os meses anteriores). Desde 03/12/2026 são **67**: entraram os 11 grupos de equipe da
+  **Interior Leste** (RIOCRSLT e RIOCRDLT Corte; RIOHDDLT e RIOHIDLT HD - Deslocamento; RIOFSCLT Fiscalização de
+  Ativos; RIOPCRLT e RIOPCDLT Pós Corte; RIORCDNT e RIORCSNT Recuperação de Cortados; RIOCMSLT e RIOCMDLT
+  Religação), com a frente do arquivo "Grupo de equipe x Projetos", prontos para o botão Lagos × Leste.
   Equipe sem prefixo cadastrado fica em **Não mapeada** — o
   painel não inventa frente — e é listada abaixo da tabela, para quem for
   acrescentar o prefixo. As linhas sempre somam os termos aplicados do período.

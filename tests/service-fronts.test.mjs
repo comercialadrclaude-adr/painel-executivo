@@ -92,13 +92,31 @@ test("does not invent a front when there are no terms", () => {
 // Os quatro prefixos que o "Arquivo Logins Equipes - Interior" trouxe em 21/10/2026.
 const NOVOS = ["RIOCRSIN", "RIOPCDIN", "RIORCDIN", "RIORCSIN"];
 
+// Os 11 grupos de equipe da Interior Leste ("Grupo de equipe x Projetos", 03/12/2026), com a
+// "Projeto Frente Descrição" do arquivo.
+const LESTE = [
+  ["RIOCRSLT", "Corte"],
+  ["RIOCRDLT", "Corte"],
+  ["RIOHDDLT", "HD - Deslocamento"],
+  ["RIOHIDLT", "HD - Deslocamento"],
+  ["RIOFSCLT", "Fiscalização de Ativos"],
+  ["RIOPCRLT", "Pós Corte"],
+  ["RIOPCDLT", "Pós Corte"],
+  ["RIORCDNT", "Recuperação de Cortados"],
+  ["RIORCSNT", "Recuperação de Cortados"],
+  ["RIOCMSLT", "Religação"],
+  ["RIOCMDLT", "Religação"],
+];
+
 test("keeps the 52 prefixes of the Pós-Corte table and adds the 4 new nomenclatures", () => {
   const prefixos = [...source.matchAll(/\["(RIO[A-Z0-9]+)", "([^"]+)"\]/g)];
-  assert.equal(prefixos.length, 56);
+  // 56 da Interior Lagos + 11 da Interior Leste (03/12/2026).
+  assert.equal(prefixos.length, 67);
   // Nenhum prefixo repetido: duas frentes para o mesmo prefixo seriam ambíguas.
-  assert.equal(new Set(prefixos.map((item) => item[1])).size, 56);
+  assert.equal(new Set(prefixos.map((item) => item[1])).size, 67);
   // Os 52 de antes seguem na tabela (os nomes antigos ainda aparecem nos arquivos de meses anteriores).
-  assert.equal(prefixos.filter((item) => !NOVOS.includes(item[1])).length, 52);
+  const leste = LESTE.map(([prefixo]) => prefixo);
+  assert.equal(prefixos.filter((item) => !NOVOS.includes(item[1]) && !leste.includes(item[1])).length, 52);
   for (const novo of NOVOS) assert.ok(prefixos.some((item) => item[1] === novo), novo);
   const frentes = new Set(prefixos.map((item) => item[2]));
   for (const frente of [
@@ -218,4 +236,42 @@ test("the 12 teams the panel listed as 'Não mapeada' now have a front", () => {
   ]);
   // O nome antigo da Recuperação de Cortados segue como era (os meses anteriores ainda o trazem).
   assert.equal(serviceFrontForTeam("RIOPCRNT-231"), "Recuperação de Cortados");
+});
+
+// Pedido do usuário (03/12/2026), com o "Grupo de equipe x Projetos" (Interior Leste) e o "Arquivo Logins Equipes -
+// Interior": "só crie essas equipes aí que eu te enviei e as que já existirem é só descartar".
+test("the 11 Interior Leste team groups get the front of the file, without touching the Lagos teams", () => {
+  assert.equal(LESTE.length, 11);
+  for (const [prefixo, frente] of LESTE) {
+    assert.equal(serviceFrontForTeam(`${prefixo}-001`), frente, prefixo);
+    assert.equal(serviceFrontForTeam(` ${prefixo.toLowerCase()}-012 `), frente, prefixo);
+    // Nenhuma equipe da Leste é VCG.
+    assert.equal(termFrontForTeam(`${prefixo}-001`), "Serviços", prefixo);
+  }
+  const { unmappedTeams } = groupTermsByServiceFront(LESTE.map(([prefixo]) => `${prefixo}-001`));
+  assert.deepEqual(plain(unmappedTeams), []);
+  // Os vizinhos da Interior Lagos seguem como eram.
+  assert.equal(serviceFrontForTeam("RIOPCRIN-008"), "Pós Corte");
+  assert.equal(serviceFrontForTeam("RIOPCRNT-231"), "Recuperação de Cortados");
+  assert.equal(serviceFrontForTeam("RIOFSCLG-001"), "Fiscalização");
+  assert.equal(serviceFrontForTeam("RIOSETLT-001"), "Setorizada");
+  assert.equal(serviceFrontForTeam("RIOCOMIN-001"), "Serviços - Comerciais");
+});
+
+test("the Interior Leste teams raised the APP_BUILD and are recorded in the docs", async () => {
+  const page = await readFile(new URL("../app/page.tsx", import.meta.url), "utf8");
+  const claude = await readFile(new URL("../CLAUDE.md", import.meta.url), "utf8");
+  const readme = await readFile(new URL("../README.md", import.meta.url), "utf8");
+  assert.match(page, /const APP_BUILD = "2026-12-03-equipes-interior-leste";/);
+  assert.match(claude, /Equipes da Interior Leste \(03\/12\/2026\)/);
+  assert.match(readme, /11 grupos de equipe da\s+\*\*Interior Leste\*\*/);
+});
+
+test("the Logins Equipes file brings no new prefix: every team in it already had its front", () => {
+  // As nomenclaturas novas e as antigas do arquivo (as "CRIAR" já nascem com o nome novo).
+  const doArquivo = [
+    "RIOCRSIN-001", "RIOCRSIN-016", "RIOPCDIN-001", "RIOPCDIN-009", "RIORCDIN-005", "RIORCSIN-017", "RIORCSIN-018",
+    "RIOCERIN-003", "RIOPCRIN-016", "RIOPCRNT-236",
+  ];
+  assert.deepEqual(plain(groupTermsByServiceFront(doArquivo).unmappedTeams), []);
 });

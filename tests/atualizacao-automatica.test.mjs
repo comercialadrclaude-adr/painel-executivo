@@ -171,12 +171,16 @@ test("the automatic read needs the folder authorization, reads only a stable cha
   assert.match(bloco, /settleMs: FOLDER_SETTLE_MS/);
   assert.match(bloco, /if \(change\.status === "unstable"\) return "deferred";/);
   assert.match(bloco, /loadFiles\(change\.scan\.files, \{/);
-  assert.match(bloco, /if \(!result\.ok\) return "failed";/);
+  // Desde a sincronização interrompível (30/11/2026) a mesma linha também confere a geração da leitura.
+  assert.match(bloco, /if \(generation !== syncGenerationRef\.current \|\| !result\.ok\) return "failed";/);
   // A mudança descoberta aqui é avisada aos outros; o recarregamento por aviso de outra pessoa não
   // publica de volta (senão cada recarga viraria um aviso novo para todos).
   assert.match(bloco, /if \(trigger === "poll" && result\.changed\) await publishSharedUpdate\(\);/);
   // A leitura libera a trava mesmo se falhar.
-  assert.match(bloco, /finally \{\s*autoSyncBusyRef\.current = false;/);
+  // Desde a sincronização interrompível (30/11/2026): a leitura da vez libera no finally, e a interrupção
+  // (que avança a geração) libera na hora.
+  assert.match(bloco, /finally \{\s*if \(generation === syncGenerationRef\.current\) \{\s*autoSyncBusyRef\.current = false;/);
+  assert.match(dashboard, /syncGenerationRef\.current \+= 1;\s*autoSyncBusyRef\.current = false;/);
 });
 
 test("a shared update from someone else reloads by itself, and only falls back to the banner when it cannot", () => {
@@ -218,7 +222,8 @@ test("the header says when the automatic update is on, and the banner explains t
   assert.match(dashboard, /depois\s+disso a atualização passa a ser automática/);
   // Ligada quando a pasta é lida com autorização (abertura e clique manual).
   assert.match(dashboard, /setAutoSyncActive\(true\);\s*setCacheStatus\("Verificando arquivos novos ou alterados\.\.\."\);/);
-  assert.match(dashboard, /setAutoSyncActive\(true\);\s*await loadFiles\(await collectDirectoryFiles\(handle\), \{\s*resetCache: selectedNewFolder,/);
+  // Desde a sincronização interrompível (30/11/2026) a lista de arquivos é lida antes, e a leitura pode ser interrompida.
+  assert.match(dashboard, /setAutoSyncActive\(true\);\s*setLoading\(true\);\s*const files = await collectDirectoryFiles\(handle\);[\s\S]{0,120}?await loadFiles\(files, \{\s*resetCache: selectedNewFolder,/);
 });
 
 test("the docs record the automatic update and its limits", () => {

@@ -16,6 +16,13 @@
 // (Corte - Religa), PÓS CORTE (Pós Corte) e FISCALIZAÇÃO (Fiscalização, as equipes RIORCDIN
 // e RIORCSIN; o usuário mostrou essa coluna em 21/10/2026). O que não mudou no arquivo não
 // foi mexido.
+//
+// Equipes da Interior Leste (pedido do usuário, 03/12/2026, com o "Grupo de equipe x Projetos"):
+// os 11 grupos de equipe da Leste (sufixo LT/NT) entram com a frente do próprio arquivo (coluna
+// "Projeto Frente Descrição"). Nenhum deles existia na tabela nem casa com um prefixo da Interior
+// Lagos, então os números da Lagos não mudam; ficam prontos para o botão Lagos × Leste. O "Arquivo
+// Logins Equipes - Interior" que veio junto não trouxe prefixo novo (RIOCRSIN, RIOPCDIN, RIORCDIN e
+// RIORCSIN já estavam aqui, com a frente certa), então nada dele foi mexido.
 
 export const NOT_MAPPED_FRONT = "Não mapeada";
 
@@ -76,6 +83,18 @@ const SERVICE_FRONT_TABLE: [string, string][] = [
   ["RIOVCGEXTIN", "VCG Rio Bonito"],
   ["RIOVCGVARTIN", "VCG Rio Bonito"],
   ["RIOVENIN", "Venda"],
+  // Interior Leste (03/12/2026): frente = "Projeto Frente Descrição" do "Grupo de equipe x Projetos".
+  ["RIOCRSLT", "Corte"],
+  ["RIOCRDLT", "Corte"],
+  ["RIOHDDLT", "HD - Deslocamento"],
+  ["RIOHIDLT", "HD - Deslocamento"],
+  ["RIOFSCLT", "Fiscalização de Ativos"],
+  ["RIOPCRLT", "Pós Corte"],
+  ["RIOPCDLT", "Pós Corte"],
+  ["RIORCDNT", "Recuperação de Cortados"],
+  ["RIORCSNT", "Recuperação de Cortados"],
+  ["RIOCMSLT", "Religação"],
+  ["RIOCMDLT", "Religação"],
 ];
 
 // Do prefixo mais longo para o mais curto: o primeiro que casa vence.
