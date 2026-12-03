@@ -95,6 +95,14 @@ const SERVICE_FRONT_TABLE: [string, string][] = [
   ["RIORCSNT", "Recuperação de Cortados"],
   ["RIOCMSLT", "Religação"],
   ["RIOCMDLT", "Religação"],
+  // Nos arquivos de atividades da Leste (01 e 02/12/2026) a Recuperação de Cortados vem como RIORCDLT e RIORCSLT
+  // (o "Grupo de equipe x Projetos" diz RIORCDNT e RIORCSNT); ficam os dois. As equipes VCG da Leste são a frente
+  // "VCG Leste" (o termo delas conta em VCG, como o da VCG Rio Bonito na Lagos).
+  ["RIORCDLT", "Recuperação de Cortados"],
+  ["RIORCSLT", "Recuperação de Cortados"],
+  ["RIOVCGEXTLT", "VCG Leste"],
+  ["RIOVCGVENLT", "VCG Leste"],
+  ["RIOVCGCALTLT", "VCG Leste"],
 ];
 
 // Do prefixo mais longo para o mais curto: o primeiro que casa vence.

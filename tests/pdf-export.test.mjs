@@ -398,6 +398,7 @@ test("round-trips the Excel export with every tab and numeric matrix totals", as
   }, { get: (target, key) => target[key] ?? 0 });
   const messages = [];
   const context = vm.createContext({ console, setTimeout, Uint8Array, ArrayBuffer, Date,
+    INTERIOR_CITY_LABELS: Array(12).fill(""),
     model, month: "all", city: "all", front: "all", day: "all", vcgDay: "all", activeTabLabel: "Resumo executivo",
     revenueInsights: { recoverableCases: 2, recoverableRevenue: 250, conversionOpportunity: 1, actions: [], citiesBelowAverage: [] },
     store: { files: [{ name: "Teste.csv", kind: "Atividades", rows: 8, status: "ok", note: "Teste" }] },

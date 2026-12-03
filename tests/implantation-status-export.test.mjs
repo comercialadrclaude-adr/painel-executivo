@@ -58,6 +58,8 @@ async function rodar(status, { records, reconciliation = [], bridge = new Map() 
     bytes = null,
     exportando = [];
   const context = vm.createContext({
+    // As cidades da região na tela (Lagos: 12); o Excel diz "Todas as 12 cidades".
+    INTERIOR_CITY_LABELS: Array(12).fill(""),
     console,
     Map,
     Date,

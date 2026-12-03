@@ -30,6 +30,8 @@ async function rodar({ porMes = POR_MES, fila = [] } = {}) {
   let arquivo = null,
     bytes = null;
   const context = vm.createContext({
+    // As cidades da região na tela (Lagos: 12); o Excel diz "Todas as 12 cidades".
+    INTERIOR_CITY_LABELS: Array(12).fill(""),
     Date,
     Promise,
     model: {

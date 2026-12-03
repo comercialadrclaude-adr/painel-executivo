@@ -84,6 +84,7 @@ const context = vm.createContext({
   INTERIOR_CITY_LABELS: ["Araruama"],
   ADDITIONAL_SERVICE_FLAG: "__SERVICO_ADICIONAL",
   INTERIOR_CITY_BY_ZONE: new Map(),
+  INTERIOR_CITY_ALIASES: new Map(),
   isInteriorCity: (value) => String(value ?? "").trim() !== "",
   serviceAvulsoConnection: (row) =>
     String(row["N DA LIGACAO"] ?? "").replace(/\D/g, ""),

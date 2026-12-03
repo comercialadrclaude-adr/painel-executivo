@@ -12,6 +12,7 @@ test("credits AnalistaFJP in the dashboard footer", async () => {
     dashboard.indexOf("</footer>") + "</footer>".length,
   );
 
-  assert.match(footer, /Painel Executivo Interior Lagos/);
+  // O rodapé diz a região na tela (Interior Lagos ou Interior Leste, lib/regions.ts).
+  assert.match(footer, /Painel Executivo \{regionLabel\}/);
   assert.match(footer, /Desenvolvido por AnalistaFJP/);
 });

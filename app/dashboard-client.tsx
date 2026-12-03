@@ -1,6 +1,13 @@
 "use client";
 
-import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import {
+  Fragment,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import {
   Activity,
   AlertTriangle,
@@ -154,6 +161,15 @@ import {
 } from "@/lib/base-implantation-bridge";
 import { groupTermsByServiceFront, termFrontForTeam } from "@/lib/service-fronts";
 import { NON_BILLING_TERM_OS } from "@/lib/non-billing-terms";
+import {
+  LESTE_CITY_ZONES,
+  REGION_IDS,
+  REGION_LABELS,
+  REGION_STORAGE_KEY,
+  filesForRegion,
+  parseRegion,
+  type RegionId,
+} from "@/lib/regions";
 import {
   buildSummaryReportHtml,
   buildSummaryReportTreesHtml,
@@ -635,7 +651,7 @@ const INTERIOR_CITY_ZONES = [
   { city: "Rio Bonito", zone: "14" },
   { city: "S. Fco. do Itabapoana", zone: "15" },
   { city: "S. Sebastião do Alto", zone: "17" },
-] as const;
+];
 const INTERIOR_CITY_LABELS = INTERIOR_CITY_ZONES.map(({ city }) => city);
 const EXCLUDED_ATTENDANCE_USERS = [
   "ELBA SILVA GREGORIO",
@@ -688,6 +704,42 @@ const INTERIOR_CITY_BY_ZONE = new Map<string, string>(
 const INTERIOR_ZONE_BY_CITY = new Map<string, string>(
   INTERIOR_CITY_ZONES.map(({ city, zone }) => [norm(city), zone]),
 );
+// Outro nome com que a cidade da região vem nas planilhas → o nome do painel (só a Leste tem: "RIO DE JANEIRO - A" é
+// Paquetá). O apelido também entra em INTERIOR_CITY_KEYS, para a linha contar como da região.
+const INTERIOR_CITY_ALIASES = new Map<string, string>();
+// Interior Lagos × Interior Leste (03/12/2026, lib/regions.ts). As listas acima são as cidades da região que está
+// na tela: o botão do cabeçalho troca o conteúdo delas (activateRegion) antes de o painel da região ser montado, e
+// cada painel só existe numa região (key={region}). Assim toda conta que já filtrava "as cidades do Interior" passa a
+// filtrar as da região, sem mudar nada na Lagos (as 12 cidades de sempre, LAGOS_CITY_ZONES).
+const LAGOS_CITY_ZONES = INTERIOR_CITY_ZONES.map((item) => ({ ...item }));
+let ACTIVE_REGION: RegionId = "lagos";
+function activateRegion(region: RegionId) {
+  if (region === ACTIVE_REGION) return;
+  ACTIVE_REGION = region;
+  const zones = region === "leste" ? LESTE_CITY_ZONES : LAGOS_CITY_ZONES;
+  INTERIOR_CITY_ZONES.splice(0, INTERIOR_CITY_ZONES.length, ...zones.map((item) => ({ ...item })));
+  INTERIOR_CITY_LABELS.splice(0, INTERIOR_CITY_LABELS.length, ...zones.map(({ city }) => city));
+  INTERIOR_CITY_KEYS.clear();
+  INTERIOR_CITY_BY_ZONE.clear();
+  INTERIOR_ZONE_BY_CITY.clear();
+  INTERIOR_CITY_ALIASES.clear();
+  for (const { city, zone, aliases = [] } of zones as {
+    city: string;
+    zone: string;
+    aliases?: string[];
+  }[]) {
+    INTERIOR_CITY_KEYS.add(norm(city));
+    // Cidade sem zona própria (Paquetá) não entra no mapa das zonas.
+    if (zone) {
+      INTERIOR_CITY_BY_ZONE.set(zone, city);
+      INTERIOR_ZONE_BY_CITY.set(norm(city), zone);
+    }
+    for (const alias of aliases) {
+      INTERIOR_CITY_KEYS.add(norm(alias));
+      INTERIOR_CITY_ALIASES.set(norm(alias), city);
+    }
+  }
+}
 function zoneKey(value: unknown) {
   const raw = String(value ?? "").trim();
   if (!/^\d+(?:[.,]0+)?$/.test(raw)) return "";
@@ -702,6 +754,7 @@ function isInteriorCity(value: unknown) {
 function interiorCityLabel(value: unknown) {
   return (
     INTERIOR_CITY_LABELS.find((item) => norm(item) === norm(value)) ??
+    INTERIOR_CITY_ALIASES.get(norm(value)) ??
     INTERIOR_CITY_BY_ZONE.get(zoneKey(value)) ??
     String(value ?? "")
   );
@@ -1543,7 +1596,9 @@ function isClosedMonth(value: string, now = new Date()) {
   return /^\d{4}-\d{2}$/.test(value) && value < monthKey(now);
 }
 function closedImplantationStorageKey(rootName: string) {
-  return `${CLOSED_IMPLANTATION_STORAGE_PREFIX}:${norm(rootName) || "PASTA"}`;
+  // A Leste guarda o fechamento dela à parte (a pasta conectada é a mesma da Lagos); a chave da Lagos não mudou.
+  const region = ACTIVE_REGION === "leste" ? ":LESTE" : "";
+  return `${CLOSED_IMPLANTATION_STORAGE_PREFIX}:${norm(rootName) || "PASTA"}${region}`;
 }
 function loadClosedImplantationSnapshots(rootName: string) {
   if (typeof window === "undefined" || !rootName)
@@ -2316,6 +2371,7 @@ function activityCity(row: Row) {
 function activityFront(row: Row) {
   const team = activityTeam(row);
   if (team.startsWith("RIOVCGEXTIN")) return "VCG - Rio Bonito";
+  if (team.startsWith("RIOVCGEXTLT")) return "VCG - Leste";
   if (team.startsWith("RIOVCGPOPIN") || team.startsWith("RIOVCGVENIN"))
     return "VCG Bairro Legal - SFI";
   if (team.startsWith("VCG")) return "VCG - IN";
@@ -3593,7 +3649,12 @@ function isVcgSale(row: Row) {
 function isImplantationTeam(team: unknown) {
   const name = norm(team);
   const vcgNamed = name.startsWith("RIOVCG") || name.startsWith("VCG");
-  return !vcgNamed || name.startsWith("RIOVCGEXTIN");
+  // RIOVCGEXTLT é a equipe que implanta pelo VCG na Interior Leste (03/12/2026), a par da RIOVCGEXTIN da Lagos.
+  return (
+    !vcgNamed ||
+    name.startsWith("RIOVCGEXTIN") ||
+    name.startsWith("RIOVCGEXTLT")
+  );
 }
 // Toda Ligação de Água finalizada é implantação. O desdobro NÃO tira implantação
 // (pedido do usuário, 07/10/2026: "não mexa nas implantações, somente nas vendas
@@ -4630,9 +4691,14 @@ type AutoSyncOutcome =
   | "unavailable"
   | "deferred"
   | "failed";
-function openFolderDb() {
+// A pasta conectada fica sempre no banco da Lagos (é uma só para as duas regiões); a cópia dos dados lidos fica no
+// banco da região na tela: o da Lagos é o de sempre e o da Leste tem o sufixo "-leste".
+function regionCacheDb() {
+  return ACTIVE_REGION === "leste" ? `${FOLDER_DB}-leste` : FOLDER_DB;
+}
+function openFolderDb(name = FOLDER_DB) {
   return new Promise<IDBDatabase>((resolve, reject) => {
-    const request = indexedDB.open(FOLDER_DB, 2);
+    const request = indexedDB.open(name, 2);
     request.onupgradeneeded = () => {
       if (!request.result.objectStoreNames.contains(FOLDER_STORE))
         request.result.createObjectStore(FOLDER_STORE);
@@ -4672,7 +4738,7 @@ async function getSavedDirectoryHandle() {
   return handle;
 }
 async function getCachedDashboard() {
-  const db = await openFolderDb();
+  const db = await openFolderDb(regionCacheDb());
   const result = await new Promise<{
     files: CachedFileData[];
     meta: CacheMeta | null;
@@ -4735,7 +4801,7 @@ async function syncDashboardCache({
   meta: CacheMeta;
   clear?: boolean;
 }) {
-  const db = await openFolderDb();
+  const db = await openFolderDb(regionCacheDb());
   await new Promise<void>((resolve, reject) => {
     const transaction = db.transaction(
       [FILE_CACHE_STORE, CACHE_META_STORE],
@@ -4752,7 +4818,7 @@ async function syncDashboardCache({
   });
   db.close();
 }
-async function collectDirectoryFiles(
+async function collectAllDirectoryFiles(
   directory: LocalDirectoryHandle,
   parentPath = "",
 ): Promise<SelectedFile[]> {
@@ -4761,9 +4827,20 @@ async function collectDirectoryFiles(
     const path = parentPath ? `${parentPath}/${entry.name}` : entry.name;
     if (entry.kind === "file")
       files.push({ file: await entry.getFile(), path });
-    else files.push(...(await collectDirectoryFiles(entry, path)));
+    else files.push(...(await collectAllDirectoryFiles(entry, path)));
   }
   return files;
+}
+// Os arquivos da pasta conectada que são da região na tela: o que está dentro de uma pasta "Leste" é só da Leste, e
+// o resto é da Lagos (lib/regions.ts). A leitura, a assinatura da atualização automática e o cache só veem estes.
+async function collectDirectoryFiles(
+  directory: LocalDirectoryHandle,
+): Promise<SelectedFile[]> {
+  return filesForRegion(
+    await collectAllDirectoryFiles(directory),
+    ACTIVE_REGION,
+    directory.name,
+  );
 }
 
 const brNumber = (value: number) => Math.round(value).toLocaleString("pt-BR");
@@ -5764,7 +5841,60 @@ function ChartTip({
   );
 }
 
+// A região escolhida fica no navegador. O HTML estático não sabe qual é: até ler, o painel não monta nenhuma região
+// (getServerSnapshot = null); depois monta o painel da região, que vive só nela — trocar de região desmonta o painel e
+// monta o da outra, com os dados e o cache dela.
+const regionListeners = new Set<() => void>();
+let chosenRegion: RegionId | null = null;
+function subscribeRegion(listener: () => void) {
+  regionListeners.add(listener);
+  return () => {
+    regionListeners.delete(listener);
+  };
+}
+function readRegion(): RegionId {
+  if (chosenRegion) return chosenRegion;
+  try {
+    return parseRegion(window.localStorage.getItem(REGION_STORAGE_KEY));
+  } catch {
+    // Sem armazenamento local, abre na Lagos.
+    return "lagos";
+  }
+}
+function chooseRegion(next: RegionId) {
+  chosenRegion = next;
+  try {
+    window.localStorage.setItem(REGION_STORAGE_KEY, next);
+  } catch {
+    // A troca vale nesta aba mesmo sem guardar a escolha.
+  }
+  regionListeners.forEach((listener) => listener());
+}
 export default function DashboardClient() {
+  const region = useSyncExternalStore<RegionId | null>(
+    subscribeRegion,
+    readRegion,
+    () => null,
+  );
+  if (!region) return <main className="min-h-screen bg-[#F4F7FA]" />;
+  activateRegion(region);
+  return (
+    <RegionDashboard
+      key={region}
+      region={region}
+      onRegionChange={chooseRegion}
+    />
+  );
+}
+
+function RegionDashboard({
+  region,
+  onRegionChange,
+}: {
+  region: RegionId;
+  onRegionChange: (region: RegionId) => void;
+}) {
+  const regionLabel = REGION_LABELS[region];
   const inputRef = useRef<HTMLInputElement>(null);
   const resetCacheOnInputRef = useRef(false);
   const filtersTouchedRef = useRef(false);
@@ -5823,6 +5953,15 @@ export default function DashboardClient() {
   const matriculaEditsVersionRef = useRef(0);
   const [matriculaEditMessage, setMatriculaEditMessage] = useState<string | null>(null);
   const syncMatriculaEditsRef = useRef<() => Promise<void>>(async () => {});
+
+  // Ao trocar de região este painel é desmontado: uma leitura que ainda estava em andamento para de gravar o cache
+  // e de mexer na tela (loadFiles confere a geração antes de cada passo).
+  useEffect(
+    () => () => {
+      syncGenerationRef.current += 1;
+    },
+    [],
+  );
 
   useEffect(() => {
     const updateOffline = () => setOffline(!navigator.onLine);
@@ -6006,7 +6145,11 @@ export default function DashboardClient() {
       )
       .filter(({ file }) => isDataFileName(file.name));
     if (!selected.length) {
-      setMessage("Nenhum Excel ou CSV válido foi encontrado na seleção.");
+      setMessage(
+        region === "leste"
+          ? "Nenhuma planilha da Interior Leste foi encontrada. Coloque os arquivos da Leste numa pasta chamada Leste, dentro da pasta do painel."
+          : "Nenhum Excel ou CSV válido foi encontrado na seleção.",
+      );
       return { ok: false, changed: false };
     }
     // O que está sendo lido agora; vira a referência da atualização automática se a leitura terminar.
@@ -10944,9 +11087,10 @@ export default function DashboardClient() {
       front === "all" || (name === "VCG") === front.includes("VCG");
     return {
       generatedAt: new Date(),
+      regionLabel,
       filters: [
         `Período: ${month === "all" ? "Todos os meses" : monthLabel(month)}`,
-        `Cidade: ${city === "all" ? "Todas as 12 cidades" : city}`,
+        `Cidade: ${city === "all" ? `Todas as ${INTERIOR_CITY_LABELS.length} cidades` : city}`,
         `Frente: ${front === "all" ? "Todas as frentes" : front}`,
         ...(day !== "all" ? [`Dia: ${dateLabel(parseDate(day))}`] : []),
         ...(vcgDay !== "all"
@@ -11145,7 +11289,7 @@ export default function DashboardClient() {
         },
         {
           Indicador: "Cidade",
-          Valor: city === "all" ? "Todas as 12 cidades" : city,
+          Valor: city === "all" ? `Todas as ${INTERIOR_CITY_LABELS.length} cidades` : city,
         },
         {
           Indicador: "Frente",
@@ -11582,7 +11726,7 @@ export default function DashboardClient() {
           { Indicador: "Período", Valor: periodLabel },
           {
             Indicador: "Cidade",
-            Valor: city === "all" ? "Todas as 12 cidades" : city,
+            Valor: city === "all" ? `Todas as ${INTERIOR_CITY_LABELS.length} cidades` : city,
           },
           {
             Indicador: "Frente",
@@ -11701,7 +11845,7 @@ export default function DashboardClient() {
           { Indicador: "Período", Valor: periodLabel },
           {
             Indicador: "Cidade",
-            Valor: city === "all" ? "Todas as 12 cidades" : city,
+            Valor: city === "all" ? `Todas as ${INTERIOR_CITY_LABELS.length} cidades` : city,
           },
           {
             Indicador: "Frente",
@@ -11806,7 +11950,7 @@ export default function DashboardClient() {
           { Indicador: "Período", Valor: periodLabel },
           {
             Indicador: "Cidade",
-            Valor: city === "all" ? "Todas as 12 cidades" : city,
+            Valor: city === "all" ? `Todas as ${INTERIOR_CITY_LABELS.length} cidades` : city,
           },
           {
             Indicador: "Frente",
@@ -11947,7 +12091,7 @@ export default function DashboardClient() {
           { Indicador: "Período", Valor: periodLabel },
           {
             Indicador: "Cidade",
-            Valor: city === "all" ? "Todas as 12 cidades" : city,
+            Valor: city === "all" ? `Todas as ${INTERIOR_CITY_LABELS.length} cidades` : city,
           },
           {
             Indicador: "Frente",
@@ -12038,7 +12182,7 @@ export default function DashboardClient() {
           { Indicador: "Período", Valor: periodLabel },
           {
             Indicador: "Cidade",
-            Valor: city === "all" ? "Todas as 12 cidades" : city,
+            Valor: city === "all" ? `Todas as ${INTERIOR_CITY_LABELS.length} cidades` : city,
           },
           {
             Indicador: "Dia do Forms",
@@ -12283,7 +12427,7 @@ export default function DashboardClient() {
           { Indicador: "Período", Valor: periodLabel },
           {
             Indicador: "Cidade",
-            Valor: city === "all" ? "Todas as 12 cidades" : city,
+            Valor: city === "all" ? `Todas as ${INTERIOR_CITY_LABELS.length} cidades` : city,
           },
           {
             Indicador: "Matrículas tocadas e localizadas",
@@ -12381,7 +12525,7 @@ export default function DashboardClient() {
           { Indicador: "Período", Valor: periodLabel },
           {
             Indicador: "Cidade",
-            Valor: city === "all" ? "Todas as 12 cidades" : city,
+            Valor: city === "all" ? `Todas as ${INTERIOR_CITY_LABELS.length} cidades` : city,
           },
           { Indicador: "Provisórias de venda", Valor: model.vcgProvisionalSale },
           {
@@ -12506,7 +12650,7 @@ export default function DashboardClient() {
           { Indicador: "Até o mês", Valor: monthLabel(month) },
           {
             Indicador: "Cidade",
-            Valor: city === "all" ? "Todas as 12 cidades" : city,
+            Valor: city === "all" ? `Todas as ${INTERIOR_CITY_LABELS.length} cidades` : city,
           },
           {
             Indicador: "Frente",
@@ -12613,7 +12757,7 @@ export default function DashboardClient() {
           { Indicador: "Quantidade", Valor: records.length },
           {
             Indicador: "Cidade",
-            Valor: city === "all" ? "Todas as 12 cidades" : city,
+            Valor: city === "all" ? `Todas as ${INTERIOR_CITY_LABELS.length} cidades` : city,
           },
           {
             Indicador: "Frente",
@@ -12715,7 +12859,7 @@ export default function DashboardClient() {
           },
           {
             Indicador: "Cidade",
-            Valor: city === "all" ? "Todas as 12 cidades" : city,
+            Valor: city === "all" ? `Todas as ${INTERIOR_CITY_LABELS.length} cidades` : city,
           },
           {
             Indicador: "Frente",
@@ -12818,7 +12962,15 @@ export default function DashboardClient() {
           if (event.target.files) {
             if (resetCacheOnInputRef.current)
               filtersTouchedRef.current = false;
-            void loadFiles(event.target.files, {
+            // O caminho do navegador já começa pela pasta escolhida; a região vem das pastas do caminho.
+            const picked = filesForRegion(
+              Array.from(event.target.files).map((file) => ({
+                file,
+                path: file.webkitRelativePath || file.name,
+              })),
+              region,
+            );
+            void loadFiles(picked, {
               resetCache: resetCacheOnInputRef.current,
               rootName: "Pasta selecionada",
             });
@@ -12839,15 +12991,46 @@ export default function DashboardClient() {
             </div>
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-[#52E0D1]">
-                  Interior Lagos
-                </p>
+                <div
+                  className="inline-flex rounded-full border border-white/15 bg-white/10 p-0.5"
+                  role="group"
+                  aria-label="Região do painel"
+                  data-region-switch
+                  data-no-print
+                >
+                  {REGION_IDS.map((item) => (
+                    <button
+                      key={item}
+                      type="button"
+                      aria-pressed={item === region}
+                      disabled={item !== region && (loading || exportingPdf || exportingExcel)}
+                      title={
+                        item !== region && (loading || exportingPdf || exportingExcel)
+                          ? "Aguarde terminar a atualização para trocar de região"
+                          : undefined
+                      }
+                      onClick={() => {
+                        if (item !== region) onRegionChange(item);
+                      }}
+                      className={`rounded-full px-3 py-1 text-[10px] font-bold uppercase tracking-[0.18em] transition disabled:cursor-not-allowed disabled:opacity-50 ${
+                        item === region
+                          ? "bg-[#52E0D1] text-[#071F38]"
+                          : "text-[#52E0D1] hover:bg-white/10"
+                      }`}
+                      data-region={item}
+                    >
+                      {REGION_LABELS[item]}
+                    </button>
+                  ))}
+                </div>
                 <Badge className="border-white/15 bg-white/10 text-[10px] text-white hover:bg-white/10">
                   Painel Executivo
                 </Badge>
               </div>
               <h1 className="mt-1 break-words text-[clamp(1.125rem,2.3vw,1.5rem)] leading-tight font-bold tracking-tight">
-                Venda, Implantação, Termos e VCG
+                {region === "leste"
+                  ? `${regionLabel} · Venda, Implantação e Termos`
+                  : "Venda, Implantação, Termos e VCG"}
               </h1>
               <p className="mt-1 break-words text-xs leading-relaxed text-white/60">
                 Visão integrada para decisão operacional · dados processados no
@@ -13158,6 +13341,12 @@ export default function DashboardClient() {
                 </h2>
                 <p className="mt-4 max-w-xl text-sm leading-6 text-slate-600">
                   Conecte uma vez a pasta <strong>Dashboard Executivo Interior</strong>.
+                  {region === "leste" ? (
+                    <>
+                      {" "}Os arquivos da Interior Leste ficam numa pasta chamada{" "}
+                      <strong>Leste</strong>, dentro dela.
+                    </>
+                  ) : null}
                   O painel guarda uma cópia local dos últimos dados e, nas
                   próximas atualizações, processa somente arquivos novos ou
                   alterados.
@@ -13238,7 +13427,11 @@ export default function DashboardClient() {
             <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:gap-3">
               <TabsList
                 aria-label="Seções do dashboard"
-                className="dashboard-navigation grid h-auto w-full grid-cols-2 gap-2 overflow-hidden rounded-2xl border border-slate-200/90 bg-white/90 p-2 shadow-[0_10px_30px_-20px_rgba(11,59,102,0.55)] backdrop-blur-sm group-data-[orientation=horizontal]/tabs:h-auto sm:grid-cols-3 lg:grid-cols-5"
+                className={
+                  region === "leste"
+                    ? "dashboard-navigation grid h-auto w-full grid-cols-2 gap-2 overflow-hidden rounded-2xl border border-slate-200/90 bg-white/90 p-2 shadow-[0_10px_30px_-20px_rgba(11,59,102,0.55)] backdrop-blur-sm group-data-[orientation=horizontal]/tabs:h-auto sm:grid-cols-3 lg:grid-cols-4"
+                    : "dashboard-navigation grid h-auto w-full grid-cols-2 gap-2 overflow-hidden rounded-2xl border border-slate-200/90 bg-white/90 p-2 shadow-[0_10px_30px_-20px_rgba(11,59,102,0.55)] backdrop-blur-sm group-data-[orientation=horizontal]/tabs:h-auto sm:grid-cols-3 lg:grid-cols-5"
+                }
               >
                 <TabsTrigger
                   value="resumo"
@@ -13261,6 +13454,7 @@ export default function DashboardClient() {
                   <ClipboardCheck />
                   Termos
                 </TabsTrigger>
+                {region !== "leste" ? (
                 <TabsTrigger
                   value="vcg"
                   className={DASHBOARD_TAB_CLASS}
@@ -13268,6 +13462,7 @@ export default function DashboardClient() {
                   <Users />
                   Cadastro - VCG
                 </TabsTrigger>
+                ) : null}
                 <TabsTrigger
                   value="insights"
                   className={DASHBOARD_TAB_CLASS}
@@ -16041,6 +16236,8 @@ export default function DashboardClient() {
                 </Panel>
               </div>
             </TabsContent>
+            {/* A Interior Leste não tem o Cadastro - VCG (Forms e equipes VCG de Rio Bonito). */}
+            {region !== "leste" ? (
             <TabsContent
               value="vcg"
               className="space-y-5"
@@ -16530,6 +16727,7 @@ export default function DashboardClient() {
                 </Table>
               </Panel>
             </TabsContent>
+            ) : null}
             <TabsContent
               value="auditoria"
               className="space-y-5"
@@ -16799,7 +16997,7 @@ export default function DashboardClient() {
       ) : null}
       <footer className="border-t border-slate-200 bg-white px-3 py-4 text-center text-xs text-slate-500 sm:px-5">
         <p>
-          Painel Executivo Interior Lagos · atualização local por Excel/CSV ·
+          Painel Executivo {regionLabel} · atualização local por Excel/CSV ·
           critérios consolidados dos três dashboards Power BI
         </p>
         <p className="mt-1 font-semibold text-slate-400">

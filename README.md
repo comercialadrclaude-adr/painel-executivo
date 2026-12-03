@@ -789,6 +789,11 @@ faz o faturável passar a ter duas cidades — e a dedução automática de cida
   (TOTAL DE VENDAS, IMPLANTAÇÕES TOTAL, TERMOS APLICADOS, com os mesmos números dos cards) e uma faixa
   com a meta de cada frente, o total e quanto falta. A tabela "Situação das implantações finalizadas"
   não vai no PDF 2 (a árvore tem os mesmos números e a folha fecha em 2 páginas A4).
+- **Interior Lagos × Interior Leste** (03/12/2026): um botão no cabeçalho troca a região do painel. Uma pasta só é
+  conectada; o que está numa pasta "Leste" dentro dela é da Leste, e o resto é da Lagos. Cada região tem a sua cópia dos
+  dados, as suas cidades (Lagos: 12; Leste: São Gonçalo, Maricá, Itaboraí, Saquarema, Tanguá e Paquetá, que nas
+  planilhas vem como "RIO DE JANEIRO - A") e o seu `Metas.xlsx`. A Leste não tem a aba Cadastro - VCG; a equipe
+  RIOVCGEXTLT implanta na frente VCG, como a RIOVCGEXTIN na Lagos. Veja `lib/regions.ts`.
 - **Termos aplicados por frente de serviço**: abre os termos do card "Termos
   aplicados" pela frente da equipe que os aplicou (Fiscalização, Corte -
   Religa, Pós Corte, Recuperação de Cortados, Serviços - Comerciais, Cobrança,

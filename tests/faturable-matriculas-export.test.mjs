@@ -64,6 +64,8 @@ async function rodar(records, { desdobro = 0, edits = {} } = {}) {
   let arquivo = null,
     bytes = null;
   const context = vm.createContext({
+    // As cidades da região na tela (Lagos: 12); o Excel diz "Todas as 12 cidades".
+    INTERIOR_CITY_LABELS: Array(12).fill(""),
     Date,
     Promise,
     matriculaEdits: edits,

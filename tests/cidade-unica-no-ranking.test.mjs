@@ -47,6 +47,7 @@ const extracted = [
   "INTERIOR_CITY_LABELS",
   "INTERIOR_CITY_KEYS",
   "INTERIOR_CITY_BY_ZONE",
+  "INTERIOR_CITY_ALIASES",
   "norm",
   "zoneKey",
   "isInteriorCity",

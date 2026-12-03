@@ -1,0 +1,208 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import test from "node:test";
+import vm from "node:vm";
+import ts from "typescript";
+import { loadSummaryReport, reportData } from "./support/summary-report-fixture.mjs";
+
+// Interior Lagos × Interior Leste (pedido do usuário, 03/12/2026): "o painel que já existe deixa como interior Lagos
+// e o outro botão que vai aparecer ali em cima… vai fazer o dashboard da Leste". Uma pasta só é conectada
+// ("Dashboard Executivo Interior"); o que está numa pasta "Leste" dentro dela é da Leste ("Quando encontrar a pasta
+// da leste, ele vai carregar os arquivos da leste somente lá"). As cidades da Leste vieram das atividades e do
+// usuário ("São Gonçalo, Itaboraí, Paquetá, que deve ser esse Rio A, Maricá, Saquarema e Tanguá").
+
+const read = (path) => readFile(new URL(`../${path}`, import.meta.url), "utf8");
+const dashboard = await read("app/dashboard-client.tsx");
+
+function runModule(source, extra = {}) {
+  const context = vm.createContext({ exports: {}, ...extra });
+  vm.runInContext(
+    ts.transpileModule(source, {
+      compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+    }).outputText,
+    context,
+  );
+  return context;
+}
+const regions = runModule(await read("lib/regions.ts")).exports;
+
+test("a file inside a folder named Leste belongs to the Leste, and everything else stays in the Lagos", () => {
+  const { regionOfPath, filesForRegion } = regions;
+  // A pasta do print do usuário: Dashboard Executivo Interior › Interior › Leste.
+  assert.equal(regionOfPath("Interior/Leste/Atividades-INT-LESTE_01_12_26.xlsx", "Dashboard Executivo Interior"), "leste");
+  assert.equal(regionOfPath("Interior/Atividades-INTERIOR_01_12_26.xlsx", "Dashboard Executivo Interior"), "lagos");
+  assert.equal(regionOfPath("Interior/De Janeiro a Novembro/Termos.xlsx", "Dashboard Executivo Interior"), "lagos");
+  // Em qualquer nível, com outro nome em volta e sem acento ou caixa.
+  assert.equal(regionOfPath("Interior/Leste/Metas/Metas.xlsx"), "leste");
+  assert.equal(regionOfPath("Interior Leste 2026/Atividades.xlsx"), "leste");
+  assert.equal(regionOfPath("interior/LESTE/a.csv"), "leste");
+  // Só as PASTAS decidem: o nome do arquivo não muda a região, e "Nordeste"/"Celeste" não são Leste.
+  assert.equal(regionOfPath("Interior/Atividades-INT-LESTE.xlsx"), "lagos");
+  assert.equal(regionOfPath("Nordeste/a.xlsx"), "lagos");
+  assert.equal(regionOfPath("Celeste/a.xlsx"), "lagos");
+  // Quem conectar direto a pasta "Leste" tem tudo na Leste (o nome da pasta conectada também conta).
+  assert.equal(regionOfPath("Atividades.xlsx", "Leste"), "leste");
+  // O caminho do navegador (sem a File System Access API) começa pela pasta escolhida.
+  assert.equal(regionOfPath("Dashboard Executivo Interior/Interior/Leste/a.xlsx"), "leste");
+
+  const arquivos = [
+    { path: "Interior/Atividades-INTERIOR_01_12_26.xlsx" },
+    { path: "Interior/Leste/Atividades-INT-LESTE_01_12_26.xlsx" },
+    { path: "Metas/Metas.xlsx" },
+    { path: "Interior/Leste/Metas.xlsx" },
+  ];
+  const lagos = filesForRegion(arquivos, "lagos", "Dashboard Executivo Interior");
+  const leste = filesForRegion(arquivos, "leste", "Dashboard Executivo Interior");
+  assert.deepEqual(lagos.map((item) => item.path), ["Interior/Atividades-INTERIOR_01_12_26.xlsx", "Metas/Metas.xlsx"]);
+  assert.deepEqual(leste.map((item) => item.path), ["Interior/Leste/Atividades-INT-LESTE_01_12_26.xlsx", "Interior/Leste/Metas.xlsx"]);
+  // Cada arquivo cai numa região só: nenhum fica de fora nem conta nas duas.
+  assert.equal(lagos.length + leste.length, arquivos.length);
+});
+
+test("the Leste has the six cities, with Paquetá read from RIO DE JANEIRO - A", () => {
+  const cidades = regions.LESTE_CITY_ZONES.map(({ city }) => city);
+  assert.deepEqual([...cidades].sort(), ["Itaboraí", "Maricá", "Paquetá", "Saquarema", "São Gonçalo", "Tanguá"].sort());
+  const paqueta = regions.LESTE_CITY_ZONES.find(({ city }) => city === "Paquetá");
+  assert.deepEqual([...paqueta.aliases], ["Rio de Janeiro - A"]);
+  assert.equal(paqueta.zone, "");
+  assert.equal(regions.REGION_LABELS.lagos, "Interior Lagos");
+  assert.equal(regions.REGION_LABELS.leste, "Interior Leste");
+  assert.equal(regions.parseRegion("leste"), "leste");
+  assert.equal(regions.parseRegion(null), "lagos");
+  assert.equal(regions.parseRegion("outra"), "lagos");
+});
+
+// As funções de cidade de verdade do painel, com a troca de região (activateRegion).
+function cityApi() {
+  const lines = dashboard.split("\n");
+  const block = (start, end) => {
+    const from = lines.findIndex((line) => line.startsWith(start));
+    assert.ok(from >= 0, start);
+    const to = lines.findIndex((line, index) => index > from && line === end);
+    return lines.slice(from, to + 1).join("\n");
+  };
+  const zonas = dashboard.slice(
+    dashboard.indexOf("const INTERIOR_CITY_ZONES = ["),
+    dashboard.indexOf("const EXCLUDED_ATTENDANCE_USERS"),
+  );
+  const mapas = dashboard.slice(
+    dashboard.indexOf("const INTERIOR_CITY_KEYS = new Set("),
+    dashboard.indexOf("function zoneKey("),
+  );
+  const code = [
+    zonas,
+    block("function norm(", "}"),
+    mapas,
+    block("function zoneKey(", "}"),
+    block("function isInteriorCity(", "}"),
+    block("function interiorCityLabel(", "}"),
+    block("function interiorCityZone(", "}"),
+    "globalThis.api = { activateRegion, isInteriorCity, interiorCityLabel, interiorCityZone, labels: INTERIOR_CITY_LABELS };",
+  ].join("\n");
+  const context = runModule(code, { LESTE_CITY_ZONES: regions.LESTE_CITY_ZONES });
+  return context.api;
+}
+
+test("the switch changes the cities of the dashboard, and switching back gives the Lagos its 12 cities again", () => {
+  const api = cityApi();
+  // Lagos, como sempre.
+  assert.equal(api.labels.length, 12);
+  assert.equal(api.isInteriorCity("RIO BONITO"), true);
+  assert.equal(api.isInteriorCity("SAO GONCALO"), false);
+  assert.equal(api.interiorCityLabel("14"), "Rio Bonito");
+
+  api.activateRegion("leste");
+  assert.equal(api.labels.length, 6);
+  assert.equal(api.isInteriorCity("SAO GONCALO"), true);
+  assert.equal(api.interiorCityLabel("SAO GONCALO"), "São Gonçalo");
+  assert.equal(api.interiorCityLabel("MARICA"), "Maricá");
+  // Paquetá vem como "RIO DE JANEIRO - A"; o Rio de Janeiro sem o "- A" não é da Leste.
+  assert.equal(api.isInteriorCity("RIO DE JANEIRO - A"), true);
+  assert.equal(api.interiorCityLabel("RIO DE JANEIRO - A"), "Paquetá");
+  assert.equal(api.isInteriorCity("RIO DE JANEIRO"), false);
+  // As cidades da Lagos ficam fora da Leste (as atividades da Leste trazem algumas linhas de Rio Bonito).
+  assert.equal(api.isInteriorCity("RIO BONITO"), false);
+  assert.equal(api.isInteriorCity("14"), false);
+  // A zona da Leste segue a numeração do "Código Localidade" (016 = São Gonçalo).
+  assert.equal(api.interiorCityLabel("16"), "São Gonçalo");
+  assert.equal(api.interiorCityZone("Tanguá"), "19");
+  // Paquetá não tem zona própria: um valor vazio não vira Paquetá.
+  assert.equal(api.isInteriorCity(""), false);
+  assert.equal(api.interiorCityZone("Paquetá"), "");
+
+  api.activateRegion("lagos");
+  assert.equal(api.labels.length, 12);
+  assert.equal(api.isInteriorCity("RIO BONITO"), true);
+  assert.equal(api.isInteriorCity("SAO GONCALO"), false);
+  assert.equal(api.isInteriorCity("RIO DE JANEIRO - A"), false);
+  assert.equal(api.interiorCityLabel("14"), "Rio Bonito");
+});
+
+test("RIOVCGEXTLT implants on the VCG front of the Leste, like RIOVCGEXTIN in the Lagos", () => {
+  const start = dashboard.indexOf("function isImplantationTeam(");
+  const code = dashboard.slice(start, dashboard.indexOf("\n}\n", start) + 2);
+  const context = runModule(`${dashboard.slice(dashboard.indexOf("function norm("), dashboard.indexOf("\n}\n", dashboard.indexOf("function norm(")) + 2)}\n${code}\nglobalThis.isImplantationTeam = isImplantationTeam;`);
+  assert.equal(context.isImplantationTeam("RIOVCGEXTLT-001"), true);
+  assert.equal(context.isImplantationTeam("RIOVCGEXTIN-002"), true);
+  assert.equal(context.isImplantationTeam("RIOIAGTLT-003"), true);
+  // As outras equipes VCG seguem sem implantar, como na Lagos.
+  assert.equal(context.isImplantationTeam("RIOVCGVENLT-017"), false);
+  assert.equal(context.isImplantationTeam("RIOVCGCALTLT-011"), false);
+  assert.equal(context.isImplantationTeam("RIOVCGVENIN-001"), false);
+  // E a frente dela é VCG (activityFront: o que tem "VCG" no nome vai para a frente VCG).
+  assert.match(dashboard, /if \(team\.startsWith\("RIOVCGEXTLT"\)\) return "VCG - Leste";/);
+});
+
+test("each region keeps its own copy of the data, and the connected folder is one for both", () => {
+  assert.match(dashboard, /function regionCacheDb\(\) \{\s*return ACTIVE_REGION === "leste" \? `\$\{FOLDER_DB\}-leste` : FOLDER_DB;/);
+  const cached = dashboard.slice(dashboard.indexOf("async function getCachedDashboard()"));
+  assert.match(cached.slice(0, 200), /const db = await openFolderDb\(regionCacheDb\(\)\);/);
+  const sync = dashboard.slice(dashboard.indexOf("async function syncDashboardCache("));
+  assert.match(sync.slice(0, 400), /const db = await openFolderDb\(regionCacheDb\(\)\);/);
+  // A pasta conectada fica no banco de sempre (o da Lagos).
+  for (const name of ["async function saveDirectoryHandle(", "async function getSavedDirectoryHandle("]) {
+    const block = dashboard.slice(dashboard.indexOf(name));
+    assert.match(block.slice(0, 200), /const db = await openFolderDb\(\);/, name);
+  }
+  // A leitura da pasta só entrega os arquivos da região na tela.
+  assert.match(dashboard, /return filesForRegion\(\s*await collectAllDirectoryFiles\(directory\),\s*ACTIVE_REGION,\s*directory\.name,\s*\);/);
+  // O fechamento mensal da Leste fica à parte; a chave da Lagos é a de antes.
+  assert.match(dashboard, /const region = ACTIVE_REGION === "leste" \? ":LESTE" : "";/);
+  // Trocar de região desmonta o painel; a leitura que estava em andamento para de gravar.
+  assert.match(dashboard, /key=\{region\}/);
+  assert.match(dashboard, /\(\) => \(\) => \{\s*syncGenerationRef\.current \+= 1;\s*\}/);
+});
+
+test("the header has the Lagos | Leste switch, and the Leste has no Cadastro - VCG tab", () => {
+  assert.match(dashboard, /data-region-switch/);
+  assert.match(dashboard, /\{REGION_IDS\.map\(\(item\) => \(/);
+  // Não troca no meio de uma leitura ou de um PDF/Excel.
+  assert.match(dashboard, /disabled=\{item !== region && \(loading \|\| exportingPdf \|\| exportingExcel\)\}/);
+  assert.match(dashboard, /window\.localStorage\.setItem\(REGION_STORAGE_KEY, next\)/);
+  // A região é lida do navegador sem quebrar o HTML estático (no servidor não há região).
+  assert.match(dashboard, /useSyncExternalStore<RegionId \| null>\(\s*subscribeRegion,\s*readRegion,\s*\(\) => null,\s*\)/);
+  // A aba Cadastro - VCG (Forms e equipes VCG de Rio Bonito) só existe na Lagos: o botão e o conteúdo.
+  const escondidos = dashboard.match(/\{region !== "leste" \? \(\s*<(TabsTrigger|TabsContent)\s+value="vcg"/g) ?? [];
+  assert.equal(escondidos.length, 2);
+  // O filtro "todas as cidades" diz quantas são as da região (12 na Lagos, 6 na Leste).
+  assert.doesNotMatch(dashboard, /"Todas as 12 cidades"/);
+  assert.match(dashboard, /`Todas as \$\{INTERIOR_CITY_LABELS\.length\} cidades`/);
+});
+
+test("the PDF says the region; without it, it is the Lagos PDF of always", () => {
+  const { buildSummaryReportHtml } = loadSummaryReport();
+  const lagos = buildSummaryReportHtml(reportData(), "Resumo");
+  assert.match(lagos, /<p class="brand">Interior Lagos · Painel Executivo<\/p>/);
+  assert.equal(buildSummaryReportHtml(reportData({ regionLabel: "Interior Lagos" }), "Resumo"), lagos);
+  const leste = buildSummaryReportHtml(reportData({ regionLabel: "Interior Leste" }), "Resumo");
+  assert.match(leste, /<p class="brand">Interior Leste · Painel Executivo<\/p>/);
+  assert.equal(leste.replace("Interior Leste", "Interior Lagos"), lagos);
+  assert.match(dashboard, /generatedAt: new Date\(\),\s*regionLabel,/);
+});
+
+test("the visible change raised the APP_BUILD and the docs record the two regions", async () => {
+  const page = await read("app/page.tsx");
+  const claude = await read("CLAUDE.md");
+  assert.match(page, /const APP_BUILD = "2026-12-03-interior-leste";/);
+  assert.match(claude, /Interior Lagos × Interior Leste \(03\/12\/2026\)/);
+});

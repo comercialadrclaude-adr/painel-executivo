@@ -522,12 +522,51 @@ real" da caixa de troca vão ao servidor, veja "Trocar a matrícula provisória 
   frente, é só trocar a frente do prefixo na tabela.**
   **Equipes da Interior Leste (03/12/2026)** (pedido do usuário, com o "Grupo de equipe x Projetos" e de novo o "Arquivo
   Logins Equipes - Interior": "só crie essas equipes aí que eu te enviei e as que já existirem é só descartar"): a tabela
-  ganhou os **11 grupos de equipe da Leste** (de 56 para **67**), com a frente da coluna **"Projeto Frente Descrição"** do
+  ganhou os **11 grupos de equipe da Leste** (de 56 para **67**; depois, com as equipes vistas nas atividades da Leste — RIORCDLT e RIORCSLT em Recuperação de Cortados e RIOVCGEXTLT, RIOVCGVENLT e RIOVCGCALTLT em **VCG Leste** —, **72**), com a frente da coluna **"Projeto Frente Descrição"** do
   arquivo, sem tradução: RIOCRSLT e RIOCRDLT **Corte**; RIOHDDLT e RIOHIDLT **HD - Deslocamento**; RIOFSCLT **Fiscalização de
   Ativos**; RIOPCRLT e RIOPCDLT **Pós Corte**; RIORCDNT e RIORCSNT **Recuperação de Cortados**; RIOCMSLT e RIOCMDLT
   **Religação**. Nenhum casa com prefixo da Lagos, então **nenhum número da Interior Lagos muda**. O arquivo Logins não trouxe
-  nada novo (as quatro nomenclaturas e as antigas já estavam na tabela) e foi descartado. **Próximo passo combinado (não
-  feito)**: um botão no painel para trocar entre **Interior Lagos e Interior Leste**; só com o usuário pedindo.
+  nada novo (as quatro nomenclaturas e as antigas já estavam na tabela) e foi descartado. O botão para trocar entre
+  **Interior Lagos e Interior Leste** foi feito no mesmo dia (veja "Interior Lagos × Interior Leste").
+- **Interior Lagos × Interior Leste (03/12/2026)** (pedido do usuário: "vamos criar o botão para mudar o painel… Esse painel
+  que já existe deixa como interior Lagos… o outro botão… vai fazer o dashboard da Leste"; sobre a pasta: "Ela terá uma pasta
+  própria, mas dentro… da pasta dashboard executivo também… quando encontrar a pasta da leste, ele vai carregar os arquivos da
+  leste somente lá"; o print mostrou **Dashboard Executivo Interior › Interior › Leste**). **Como é** (`lib/regions.ts`):
+  - **Uma pasta conectada para as duas regiões.** O arquivo que está **dentro de uma pasta cujo nome tem a palavra "Leste"**
+    (em qualquer nível; só as pastas contam, não o nome do arquivo; "Nordeste"/"Celeste" não valem; conectar direto a pasta
+    "Leste" põe tudo na Leste) é **só da Leste**; **todo o resto é da Lagos, como sempre foi** (`regionOfPath`,
+    `filesForRegion`, aplicados em `collectDirectoryFiles` e na escolha de arquivos sem a File System Access API). Assim a Lagos
+    **deixa de ler** a subpasta Leste (a Leste tem o seu `Metas.xlsx`, as suas atividades etc.).
+  - **Botão no cabeçalho "Interior Lagos | Interior Leste"** (`data-region-switch`), no lugar do rótulo "Interior Lagos".
+    A escolha fica no navegador (`painel-executivo:regiao`). **Trocar desmonta o painel e monta o da outra região**
+    (`DashboardClient` → `RegionDashboard key={region}`): cada uma tem a sua cópia dos dados (banco
+    `painel-executivo-interior` para a Lagos, o de sempre, e `painel-executivo-interior-leste` para a Leste; a pasta conectada
+    fica sempre no da Lagos), o seu fechamento mensal (chave com `:LESTE`) e a sua atualização automática. O botão fica
+    desligado enquanto o painel lê a pasta ou gera PDF/Excel, e a leitura em andamento para ao trocar (a geração sobe ao
+    desmontar). A primeira abertura da Leste lê a pasta dela; as seguintes abrem pela cópia.
+  - **Cidades**: as listas `INTERIOR_CITY_*` passam a ser as da região na tela (`activateRegion` troca o conteúdo antes de
+    montar o painel). **Lagos: as 12 de sempre.** **Leste: 6** — São Gonçalo (zona 16), Maricá (12), Itaboraí (9), Saquarema
+    (18), Tanguá (19), lidas das atividades de 01 e 02/12/2026 e do arquivo "Atividades-INT-LESTE_Não agendado" (o "Código
+    Localidade" segue a numeração das zonas da Lagos), e **Paquetá**, que o usuário informou ("Paquetá, que deve ser esse Rio
+    A"): nas planilhas ela é **"RIO DE JANEIRO - A"** (apelido em `INTERIOR_CITY_ALIASES`; o painel mostra "Paquetá"), sem zona
+    própria (a 001 é do Rio inteiro). O "RIO DE JANEIRO" sem o "- A" fica fora. O filtro e os Excel dizem "Todas as N cidades".
+  - **VCG na Leste**: o usuário disse "Lá não tem VCG", mas as atividades da Leste têm equipes VCG — **RIOVCGEXTLT** (52
+    Ligações de Água finalizadas em 01–02/12, contra 26 das outras equipes; 20.610 pendentes no arquivo "Não agendado"),
+    RIOVCGVENLT e RIOVCGCALTLT — e O.S. 313001. Perguntei e ele não respondeu (mandou os arquivos); **segui a regra da Lagos**:
+    a **RIOVCGEXTLT implanta na frente VCG** (`isImplantationTeam`, `activityFront` → "VCG - Leste") e as outras equipes VCG
+    não implantam. Na tabela de frentes dos termos, RIOVCGEXTLT, RIOVCGVENLT e RIOVCGCALTLT são "VCG Leste". **Se ele disser
+    que é tudo Serviços, é mudar essas linhas.** A **aba Cadastro - VCG não aparece na Leste** (é o Forms e as equipes VCG de
+    Rio Bonito); as frentes VCG das outras abas aparecem e mostram o que houver. As vendas VCG (313001) contam só pelas
+    equipes `VCG_TEAMS` da Lagos: na Leste ainda não há venda 313001 finalizada para saber quais equipes são.
+  - **Títulos**: o cabeçalho, o rodapé e o PDF dizem a região (`summaryReportData().regionLabel`; sem ele o PDF diz
+    "Interior Lagos", e **o PDF da Lagos é byte a byte o de antes**, um teste confere). Na Leste o título é "Interior Leste ·
+    Venda, Implantação e Termos".
+  - **O que segue igual na Leste, sem conferir com a base dela** (o usuário ainda não mandou Metas, Atendimento, Consulta
+    Cliente nem faturamento da Leste): todas as regras de conta da Lagos; os três usuários excluídos de Outros canais (Elba,
+    Beatriz e Yandra, do time da Lagos); os 90 dias da Troca de titularidade; o Social pelo Consulta Cliente. **Sem
+    `Metas.xlsx` na pasta Leste, as metas da Leste aparecem como "Sem meta"** (o usuário vai mandar depois).
+  - **O arquivo "Atividades-INT-LESTE_Não agendado.xlsx"** (151 MB, 143.446 atividades, todas "Pendente" e sem data) é a fila
+    de serviços não agendados: não muda nenhum número do painel e pesa no navegador; recomendei não pô-lo na pasta.
 - **Gráficos do painel**: Recharts (os "por dia" viraram matriz).
 - **Cards sem legenda e sem "Vendas por origem"** (pedido do usuário, 07/10/2026): os
   cards de Vendas (Total de vendas, Venda comercial, Base Faturável, Venda Outros
@@ -1106,7 +1145,8 @@ real" da caixa de troca vão ao servidor, veja "Trocar a matrícula provisória 
   (o Consulta Cliente pode alcançá-lo depois do fechamento); isso não aumenta o
   Backlog. Casos que chegam depois do fechamento (arquivo completo que substituiu
   um parcial) entram na coorte (`mergeClosedImplantationSnapshot`).
-- **Quem implanta pelo VCG**: só a equipe `RIOVCGEXTIN` (`isImplantationTeam`).
+- **Quem implanta pelo VCG**: só a equipe `RIOVCGEXTIN` (`isImplantationTeam`) na Lagos e a `RIOVCGEXTLT` na Leste
+  (03/12/2026).
   Outras equipes com nome de VCG não implantam e não contam em nenhuma frente.
 - **Arquivo duplicado**: a mesma atividade em dois arquivos vale pelo modificado
   por último (`deduplicateActivities`).

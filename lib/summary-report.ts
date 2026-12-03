@@ -69,6 +69,9 @@ export type SummaryTrees = {
 
 export type SummaryReportData = {
   generatedAt: Date;
+  // "Interior Lagos" ou "Interior Leste" (o botão do cabeçalho do painel). Sem ele, o PDF diz Interior Lagos, como
+  // sempre disse.
+  regionLabel?: string;
   filters: string[];
   businessDaysRemaining: number;
   // Os três cards do topo da aba Resumo: Total de vendas, Implantações e
@@ -586,7 +589,7 @@ function renderReport(data: SummaryReportData, title: string, asTrees: boolean) 
   const heading = asTrees ? "Resumo executivo · versão em árvores" : "Resumo executivo";
   return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>${escapeHtml(
     title,
-  )}</title><style>${STYLES}${asTrees ? TREE_STYLES : ONE_SHEET_STYLES}</style></head><body><nav class="toolbar" aria-label="Ações do relatório"><strong>${heading}</strong><button type="button" data-action="print">Imprimir / Salvar PDF</button><button type="button" data-action="close">Voltar ao painel</button></nav><main><header><p class="brand">Interior Lagos · Painel Executivo</p><h1>Resumo executivo</h1><p>${data.filters
+  )}</title><style>${STYLES}${asTrees ? TREE_STYLES : ONE_SHEET_STYLES}</style></head><body><nav class="toolbar" aria-label="Ações do relatório"><strong>${heading}</strong><button type="button" data-action="print">Imprimir / Salvar PDF</button><button type="button" data-action="close">Voltar ao painel</button></nav><main><header><p class="brand">${escapeHtml(data.regionLabel ?? "Interior Lagos")} · Painel Executivo</p><h1>Resumo executivo</h1><p>${data.filters
     .map(escapeHtml)
     .join(" · ")}</p><p>Gerado em ${escapeHtml(
     data.generatedAt.toLocaleString("pt-BR"),
