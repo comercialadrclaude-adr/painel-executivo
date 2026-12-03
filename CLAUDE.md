@@ -707,6 +707,17 @@ real" da caixa de troca vão ao servidor, veja "Trocar a matrícula provisória 
   OneDrive sincroniza; recomendei marcar a pasta como "Sempre manter neste dispositivo". **Ao mudar o `sw.js`, suba
   `CACHE_NAME`** só se o formato da cópia mudar (a ativação apaga as cópias de outro nome); **não volte a apagar todos os
   caches no `dashboard-cache-reset`** sem o usuário pedir (o painel deixaria de abrir sem internet).
+- **"Carregando dados" ao trocar o filtro (03/12/2026)** (pedido do usuário: "Quando mudo o mês no filtro demora a mudar a
+  tela. Coloque uma mensagem grande dizendo 'Carregando Dados' e veja se diminui esse tempo de carregamento"). As contas do
+  painel (`model`) são refeitas a cada troca de mês, cidade, frente ou dia, e com o ano inteiro carregado isso leva alguns
+  segundos, com a tela congelada. **Agora** o filtro escolhido (`filters`) muda na hora e as contas usam a versão atrasada
+  (`useDeferredValue` sobre `modelInputs` = `{ prepared, filters }`, `shownInputs`): o React mostra primeiro a tela com o
+  aviso grande **"Carregando dados"** (`data-recalculating`, `recalculating`, fora da impressão) e depois calcula os números
+  novos; o aviso some sozinho. Os seletores leem `filters.*`; tudo o mais (cards, PDF, Excel) lê os valores já calculados
+  (`month`, `city`… de `shownInputs.filters`), então tela e exportação seguem batendo. **Ganho de tempo**: dados e filtros vão
+  juntos para as contas, então a leitura de dados novos que também troca o mês faz as contas uma vez só (eram duas). **A conta
+  em si não ficou mais rápida**; para isso seria preciso medir, com a pasta real, que parte do `model` pesa mais. O seletor de
+  cidade passou a dizer "Todas as N cidades" (6 na Leste).
 - **SheetJS**: vendorizado em `public/vendor/xlsx.full.min.js`.
 
 ## Siglas e nomes

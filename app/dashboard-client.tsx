@@ -6,6 +6,7 @@ import {
   useEffect,
   useMemo,
   useRef,
+  useDeferredValue,
   useState,
   useSyncExternalStore,
 } from "react";
@@ -5999,7 +6000,6 @@ function RegionDashboard({
   const [store, setStore] = useState<DataStore>(EMPTY);
   const [filters, setFilters] = useState(DEFAULT_EXECUTIVE_FILTERS);
   const [filterResetVersion, setFilterResetVersion] = useState(0);
-  const { month, city, front, day, vcgDay } = filters;
   const setMonth = (value: string) =>
     setFilters((current) => ({ ...current, month: value, day: "all" }));
   const setCity = (value: string) =>
@@ -7319,6 +7319,17 @@ function RegionDashboard({
     };
   }, [store, editedActivities, editedForms]);
 
+  // Trocar o mês (ou outro filtro) refaz todas as contas do painel, e isso leva alguns segundos com o ano inteiro
+  // carregado. Pedido do usuário (03/12/2026): "Quando mudo o mês no filtro demora a mudar a tela. Coloque uma mensagem
+  // grande dizendo 'Carregando Dados'". O filtro escolhido (filters) muda na hora; as contas (model) usam a versão
+  // "atrasada" (useDeferredValue), que o React calcula depois de já ter mostrado a tela com o aviso "Carregando dados".
+  // Os dados e os filtros vão juntos: quando chega uma leitura nova que também troca o mês, as contas são feitas uma vez
+  // só, já com os dois novos (antes eram duas: uma com os dados novos e o mês velho, outra com o mês novo).
+  const modelInputs = useMemo(() => ({ prepared, filters }), [prepared, filters]);
+  const shownInputs = useDeferredValue(modelInputs);
+  const recalculating = shownInputs !== modelInputs;
+  const { month, city, front, day, vcgDay } = shownInputs.filters;
+
   useEffect(() => {
     if (
       !store.rootName ||
@@ -7418,7 +7429,7 @@ function RegionDashboard({
       duplicates,
       rawBillingByConnection,
       rawBillingByTrimmedConnection,
-    } = prepared;
+    } = shownInputs.prepared;
     // Um snapshot sem nenhum registro nunca é uma coorte legítima: significa
     // que a captura aconteceu antes de a base daquele mês estar carregada
     // (uma leitura interrompida no meio, por exemplo). Como a coorte fechada
@@ -11064,7 +11075,7 @@ function RegionDashboard({
       },
     };
   }, [
-    prepared,
+    shownInputs.prepared,
     month,
     city,
     front,
@@ -13096,6 +13107,29 @@ function RegionDashboard({
     <main
       className={`min-h-screen w-full overflow-x-clip ${theme.page} text-slate-950`}
     >
+      {recalculating ? (
+        // O aviso grande enquanto as contas do filtro novo rodam (veja useDeferredValue, acima). Fica sobre a tela, que
+        // segue mostrando os números do filtro anterior por baixo, e some sozinho quando os novos ficam prontos.
+        <div
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-white/70 backdrop-blur-[2px]"
+          role="status"
+          aria-live="polite"
+          data-recalculating
+          data-no-print
+        >
+          <div className="flex flex-col items-center gap-4 rounded-3xl border border-slate-200 bg-white px-10 py-8 text-center shadow-2xl">
+            <RefreshCw className="size-12 animate-spin text-[#0B3B66]" />
+            <p className="text-3xl font-extrabold tracking-tight text-[#0B3B66] sm:text-4xl">
+              Carregando dados
+            </p>
+            <p className="text-sm text-slate-500">
+              {filters.month === "all"
+                ? "Atualizando os números de todos os meses"
+                : `Atualizando os números de ${monthLabel(filters.month)}`}
+            </p>
+          </div>
+        </div>
+      ) : null}
       <input
         ref={inputRef}
         type="file"
@@ -13380,7 +13414,7 @@ function RegionDashboard({
             className="grid w-full grid-cols-1 gap-2 sm:grid-cols-2 lg:flex lg:w-auto lg:flex-wrap lg:items-center"
           >
             <Select
-              value={month}
+              value={filters.month}
               onValueChange={(value) => {
                 filtersTouchedRef.current = true;
                 setMonth(value);
@@ -13402,7 +13436,7 @@ function RegionDashboard({
               </SelectContent>
             </Select>
             <Select
-              value={city}
+              value={filters.city}
               onValueChange={(value) => {
                 filtersTouchedRef.current = true;
                 setCity(value);
@@ -13413,7 +13447,9 @@ function RegionDashboard({
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">Todas as 12 cidades</SelectItem>
+                <SelectItem value="all">
+                  Todas as {INTERIOR_CITY_LABELS.length} cidades
+                </SelectItem>
                 {model.cityOptions.map((name) => (
                   <SelectItem key={name} value={name}>
                     {name} · Zona {interiorCityZone(name)}
@@ -13422,7 +13458,7 @@ function RegionDashboard({
               </SelectContent>
             </Select>
             <Select
-              value={front}
+              value={filters.front}
               onValueChange={(value) => {
                 filtersTouchedRef.current = true;
                 setFront(value);
@@ -13442,7 +13478,7 @@ function RegionDashboard({
               </SelectContent>
             </Select>
             <Select
-              value={day}
+              value={filters.day}
               onValueChange={(value) => {
                 filtersTouchedRef.current = true;
                 setDay(value);
@@ -16408,7 +16444,7 @@ function RegionDashboard({
                     Data
                   </p>
                   <Select
-                    value={vcgDay}
+                    value={filters.vcgDay}
                     onValueChange={(value) => {
                       filtersTouchedRef.current = true;
                       setVcgDay(value);
