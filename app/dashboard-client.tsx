@@ -4839,11 +4839,22 @@ async function collectAllDirectoryFiles(
 // o resto é da Lagos (lib/regions.ts). A leitura, a assinatura da atualização automática e o cache só veem estes.
 async function collectDirectoryFiles(
   directory: LocalDirectoryHandle,
+  region: RegionId = ACTIVE_REGION,
 ): Promise<SelectedFile[]> {
   return filesForRegion(
     await collectAllDirectoryFiles(directory),
-    ACTIVE_REGION,
+    region,
     directory.name,
+  );
+}
+// A assinatura dos arquivos guardados na cópia: a mesma conta de folderSignature (caminho, tamanho e data), então
+// pasta sem mudança dá a mesma assinatura que a cópia e não é lida de novo.
+function cachedFolderSignature(files: CachedFileData[]) {
+  return folderSignature(
+    files.map(({ path, name, size, lastModified }) => ({
+      path,
+      file: { name, size, lastModified },
+    })),
   );
 }
 
@@ -6110,14 +6121,50 @@ function RegionDashboard({
           if (generation !== syncGenerationRef.current) return;
           if (permission === "granted" && window.XLSX) {
             setAutoSyncActive(true);
-            setCacheStatus("Verificando arquivos novos ou alterados...");
-            const files = await collectDirectoryFiles(handle);
-            if (generation !== syncGenerationRef.current) return;
-            await loadFiles(files, {
-              rootName: handle.name,
-              background: true,
-              existingCache: cached,
-            });
+            // Só lê se a pasta mudou (pedido do usuário, 03/12/2026: "Ele só deve ler se houver alguma mudança nas
+            // pastas"). Os dados salvos já estão na tela; a pasta é conferida em silêncio (sem "carregando") pela
+            // assinatura — caminho, tamanho e data de cada planilha —, contra a dos arquivos guardados na cópia.
+            // Igual: nada é lido. Diferente: lê só o que entrou ou mudou (loadFiles reaproveita o resto).
+            setLoading(false);
+            autoSyncBusyRef.current = true;
+            try {
+              const change = await detectStableFolderChange({
+                loadedSignature: cachedFolderSignature(cached.files),
+                scan: async () => {
+                  const files = await collectDirectoryFiles(handle, region);
+                  return { files, signature: folderSignature(files) };
+                },
+                wait: (ms) =>
+                  new Promise<void>((resolve) => window.setTimeout(resolve, ms)),
+                // Sem cópia guardada não há o que esperar: a primeira leitura é feita na hora.
+                settleMs: cached.files.length ? FOLDER_SETTLE_MS : 0,
+              });
+              if (generation !== syncGenerationRef.current) return;
+              if (change.status === "unchanged") {
+                folderSignatureRef.current = cachedFolderSignature(cached.files);
+                if (cached.files.length)
+                  setCacheStatus("Tudo em dia · nenhum arquivo novo ou alterado na pasta");
+                else if (region === "leste")
+                  setMessage(
+                    "Nenhuma planilha da Interior Leste foi encontrada. Coloque os arquivos da Leste numa pasta chamada Leste, dentro da pasta do painel.",
+                  );
+                return;
+              }
+              if (change.status === "unstable") {
+                // A pasta ainda está sendo gravada (ou indisponível): fica a cópia, e a próxima conferência tenta de novo.
+                folderSignatureRef.current = cachedFolderSignature(cached.files);
+                setCacheStatus("Dados salvos · a pasta ainda está sendo sincronizada");
+                return;
+              }
+              await loadFiles(change.scan.files, {
+                rootName: handle.name,
+                background: true,
+                existingCache: cached,
+              });
+            } finally {
+              if (generation === syncGenerationRef.current)
+                autoSyncBusyRef.current = false;
+            }
             return;
           }
           if (cached.files.length)
@@ -6364,7 +6411,7 @@ function RegionDashboard({
       }
       setAutoSyncActive(true);
       setLoading(true);
-      const files = await collectDirectoryFiles(handle);
+      const files = await collectDirectoryFiles(handle, region);
       if (generation !== syncGenerationRef.current) return;
       const result = await loadFiles(files, {
         resetCache: selectedNewFolder,
@@ -6474,8 +6521,9 @@ function RegionDashboard({
     if (!window.showDirectoryPicker || !window.XLSX) return "unavailable";
     // Aba escondida não confere a pasta; ao voltar para ela a conferência roda na hora.
     if (document.visibilityState !== "visible") return "deferred";
+    // A conferência é silenciosa (sem "carregando" e sem travar os botões): só a leitura, quando a pasta mudou,
+    // mostra o carregando (loadFiles).
     autoSyncBusyRef.current = true;
-    setLoading(true);
     try {
       const handle = await getSavedDirectoryHandle();
       const permission = handle
@@ -6495,7 +6543,7 @@ function RegionDashboard({
       const change = await detectStableFolderChange({
         loadedSignature,
         scan: async () => {
-          const files = await collectDirectoryFiles(handle);
+          const files = await collectDirectoryFiles(handle, region);
           return { files, signature: folderSignature(files) };
         },
         wait: (ms) => new Promise<void>((resolve) => window.setTimeout(resolve, ms)),
@@ -6504,6 +6552,8 @@ function RegionDashboard({
       if (generation !== syncGenerationRef.current) return "failed";
       if (change.status === "unchanged") return "unchanged";
       if (change.status === "unstable") return "deferred";
+      // Trocou de região enquanto conferia: este painel ficou escondido e não lê agora.
+      if (!visibleRef.current) return "deferred";
       const result = await loadFiles(change.scan.files, {
         rootName: handle.name,
         background: true,
@@ -6516,7 +6566,6 @@ function RegionDashboard({
     } finally {
       if (generation === syncGenerationRef.current) {
         autoSyncBusyRef.current = false;
-        setLoading(false);
       }
     }
   }

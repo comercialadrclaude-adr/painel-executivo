@@ -165,7 +165,9 @@ test("each region keeps its own copy of the data, and the connected folder is on
     assert.match(block.slice(0, 200), /const db = await openFolderDb\(\);/, name);
   }
   // A leitura da pasta só entrega os arquivos da região na tela.
-  assert.match(dashboard, /return filesForRegion\(\s*await collectAllDirectoryFiles\(directory\),\s*ACTIVE_REGION,\s*directory\.name,\s*\);/);
+  assert.match(dashboard, /return filesForRegion\(\s*await collectAllDirectoryFiles\(directory\),\s*region,\s*directory\.name,\s*\);/);
+  // Cada painel lê a pasta com a região DELE (não a da tela, que pode ter trocado no meio da conferência).
+  assert.equal((dashboard.match(/await collectDirectoryFiles\(handle, region\)/g) ?? []).length, 3);
   // O fechamento mensal da Leste fica à parte; a chave da Lagos é a de antes.
   assert.match(dashboard, /const region = ACTIVE_REGION === "leste" \? ":LESTE" : "";/);
   // Ao desmontar (fechar a página), a leitura que estava em andamento para de gravar.
@@ -202,7 +204,7 @@ test("the PDF says the region; without it, it is the Lagos PDF of always", () =>
 test("the visible change raised the APP_BUILD and the docs record the two regions", async () => {
   const page = await read("app/page.tsx");
   const claude = await read("CLAUDE.md");
-  assert.match(page, /const APP_BUILD = "2026-12-03-leste-cores-sem-recarregar";/);
+  assert.match(page, /const APP_BUILD = "2026-12-03-ler-so-com-mudanca";/);
   assert.match(claude, /Interior Lagos × Interior Leste \(03\/12\/2026\)/);
 });
 

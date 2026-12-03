@@ -221,9 +221,10 @@ test("the header says when the automatic update is on, and the banner explains t
   // A faixa só aparece sem autorização: o texto diz que um clique autoriza e que dali em diante é automático.
   assert.match(dashboard, /depois\s+disso a atualização passa a ser automática/);
   // Ligada quando a pasta é lida com autorização (abertura e clique manual).
-  assert.match(dashboard, /setAutoSyncActive\(true\);\s*setCacheStatus\("Verificando arquivos novos ou alterados\.\.\."\);/);
+  // Na abertura (desde 03/12/2026 a conferência é silenciosa e só lê se a pasta mudou).
+  assert.match(dashboard, /setAutoSyncActive\(true\);\s*\/\/ Só lê se a pasta mudou/);
   // Desde a sincronização interrompível (30/11/2026) a lista de arquivos é lida antes, e a leitura pode ser interrompida.
-  assert.match(dashboard, /setAutoSyncActive\(true\);\s*setLoading\(true\);\s*const files = await collectDirectoryFiles\(handle\);[\s\S]{0,120}?await loadFiles\(files, \{\s*resetCache: selectedNewFolder,/);
+  assert.match(dashboard, /setAutoSyncActive\(true\);\s*setLoading\(true\);\s*const files = await collectDirectoryFiles\(handle, region\);[\s\S]{0,120}?await loadFiles\(files, \{\s*resetCache: selectedNewFolder,/);
 });
 
 test("the docs record the automatic update and its limits", () => {

@@ -554,6 +554,14 @@ real" da caixa de troca vão ao servidor, veja "Trocar a matrícula provisória 
     fica sempre no da Lagos), o seu fechamento mensal (chave com `:LESTE`) e a sua atualização automática. O botão fica
     desligado enquanto o painel lê a pasta ou gera PDF/Excel. A primeira abertura da Leste lê a pasta dela; ao recarregar a
     página, abre pela cópia.
+  - **Só lê a pasta se ela mudou** (pedido do usuário, 03/12/2026: "Ele só deve ler se houver alguma mudança nas pastas"). Ao
+    abrir, os dados salvos aparecem na hora ("Abrindo dados salvos..." é só a cópia do navegador) e a pasta é conferida **em
+    silêncio** (sem "carregando" nem botões travados): a assinatura da pasta da região (caminho, tamanho e data de cada planilha,
+    `folderSignature`) é comparada com a da cópia guardada (`cachedFolderSignature`). **Igual: nada é lido** ("Tudo em dia ·
+    nenhum arquivo novo ou alterado na pasta"). Diferente: espera a pasta parar de mudar (5 s, `detectStableFolderChange`) e lê
+    **só o que entrou ou mudou** (`loadFiles` reaproveita o resto); só aí aparece o carregando. Vale também para a conferência de
+    minuto em minuto e para a volta a uma região (`autoSyncFolder` não mexe mais em `loading`). Cada painel lê a pasta com a
+    região dele (`collectDirectoryFiles(handle, region)`), e o painel que ficou escondido no meio da conferência não lê.
   - **Cores** (pedido do usuário, 03/12/2026: "Temos que diferenciar as cores de um painel para o outro. O interior pode deixar
     como está"): a **Lagos não mudou** (azul-marinho e verde-água); a **Leste é ameixa (roxo escuro) com lilás**:
     cabeçalho, ícone, botões LAGOS/LESTE, aba ativa e fundo em `REGION_THEMES` (`lib/regions.ts`), e os títulos, botões,
