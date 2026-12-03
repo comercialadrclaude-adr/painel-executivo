@@ -65,6 +65,8 @@ test("the docs record what the annual file has and what was done with it", async
   assert.match(claude, /Conta como venda VCG e as duas equipes também implantam/);
   assert.match(claude, /"Anual Termos - Leste\.xlsx" \(03\/12\/2026\)/);
   assert.match(claude, /\*\*só as O\.S\. em NEGOCIAÇÃO\*\*/);
+  assert.match(claude, /Sim, faturado é a negociação/);
+  assert.doesNotMatch(claude, /Suposição a confirmar com o usuário/);
 });
 
 // "Anual Termos - Leste.xlsx" (03/12/2026, "Faça os ajustes nele também, igual você fez nesse do field"): na Lagos, os

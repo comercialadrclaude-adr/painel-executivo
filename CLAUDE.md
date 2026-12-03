@@ -621,7 +621,8 @@ real" da caixa de troca vão ao servidor, veja "Trocar a matrícula provisória 
     das atividades ("2984222/2026-1") cruza com o Nº O.S ("2984222"): de 80% a 98% dos termos aplicados de cada mês estão no
     arquivo. **Os termos aplicados da Leste vêm das atividades em TODOS os meses** (`isLiveTermPeriod`; na Lagos, jan a ago/26
     seguem só da planilha conferida "Termos de Janeiro a Agosto", que a Leste não tem) — sem isso jan a ago da Leste ficavam
-    zerados. **Suposição a confirmar com o usuário**: que o faturamento dos termos da Leste é a Situação "NEGOCIAÇÃO".
+    zerados. **Confirmado pelo usuário (03/12/2026, "Sim, faturado é a negociação")**: o faturamento dos termos da Leste é a
+    Situação "NEGOCIAÇÃO"; o arquivo de "Faturamento Termos" da Leste leva só as O.S. negociadas.
   - **O arquivo "Atividades-INT-LESTE_Não agendado.xlsx"** (151 MB, 143.446 atividades, todas "Pendente" e sem data) é a fila
     de serviços não agendados: não muda nenhum número do painel e pesa no navegador; recomendei não pô-lo na pasta.
 - **Gráficos do painel**: Recharts (os "por dia" viraram matriz).
