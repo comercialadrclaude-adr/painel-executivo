@@ -587,6 +587,24 @@ real" da caixa de troca vão ao servidor, veja "Trocar a matrícula provisória 
     Cliente nem faturamento da Leste): todas as regras de conta da Lagos; os três usuários excluídos de Outros canais (Elba,
     Beatriz e Yandra, do time da Lagos); os 90 dias da Troca de titularidade; o Social pelo Consulta Cliente. **Sem
     `Metas.xlsx` na pasta Leste, as metas da Leste aparecem como "Sem meta"** (o usuário vai mandar depois).
+  - **"Anual Field Leste.xlsx" (03/12/2026)** (pedido do usuário: "são todos os serviços que foram realizados nesse ano na Leste…
+    Repare que a coluna de datas está diferente… veja como a gente pode utilizar ele"). **303 MB, 524.479 linhas e 179 colunas**
+    (1,1 GB de planilha e 0,8 GB de textos depois de aberto): **o navegador não abre um arquivo assim**, e ele **não deve ir para
+    a pasta**. O que se viu nele: a coluna **Data vem por extenso** ("quinta-feira, 29 de janeiro de 2026"; o painel passou a
+    ler esse formato em `parseDate`, com `PORTUGUESE_MONTHS`, e os formatos de antes seguem iguais); a coluna "Nome da Origem"
+    diz o arquivo diário de onde veio cada linha; **não há março** (nenhum arquivo de origem de março); **janeiro vem em dobro**
+    (cada "ID da Atividade" duas vezes; o painel já tira a repetida em `deduplicateActivities`); 186 linhas quebradas (colunas
+    deslocadas, sem data); só atividades Finalizadas e Encerradas com Ocorrência (nada cancelado ou paralisado); dezembro (01 e
+    02/12) repete os arquivos diários. **Entreguei ao usuário um arquivo por mês** (jan, fev, abr a nov,
+    `Atividades-INT-LESTE_2026-MM_mes.xlsx`, ~6 MB cada, para a pasta Leste): uma linha por atividade, a data em dd/mm/aaaa, as
+    16 colunas que o painel lê e as colunas grandes já reduzidas ao que o painel guarda delas na leitura (os códigos de termo de
+    "Body Adicional Executado"/"Resposta Adicional Posterior JSON", só as notas fiscais mensais de "Dados dos Débitos" e o
+    começo da "Observação"), então os números são os mesmos que o painel daria lendo o original. **Falta no anual a coluna
+    "Categoria"** (a categoria Social da O.S.): no histórico da Leste o Social só vem do Consulta Cliente ou do Cadastro.
+    **Pendente de decisão do usuário**: as vendas VCG da Leste (O.S. 313001 da RIOVCGVENLT; da RIOTRVLT de julho a setembro) hoje
+    contam como **venda Comercial** (`isCommercialSale` só reconhece as equipes VCG da Lagos) e não entram na Base Faturável
+    (`VCG_TEAMS` são só as da Lagos); e as Ligações de Água da RIOVCGVARTLT e da RIOVCGIAGLT (736 em jan/26) não contam como
+    implantação (só a RIOVCGEXTLT implanta).
   - **O arquivo "Atividades-INT-LESTE_Não agendado.xlsx"** (151 MB, 143.446 atividades, todas "Pendente" e sem data) é a fila
     de serviços não agendados: não muda nenhum número do painel e pesa no navegador; recomendei não pô-lo na pasta.
 - **Gráficos do painel**: Recharts (os "por dia" viraram matriz).

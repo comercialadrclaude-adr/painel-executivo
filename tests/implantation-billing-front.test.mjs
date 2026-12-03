@@ -47,6 +47,7 @@ const extracted = [
   "val",
   "text",
   "numeric",
+  "PORTUGUESE_MONTHS",
   "parseDate",
   "monthKey",
   "activityDate",

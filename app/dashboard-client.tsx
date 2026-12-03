@@ -1200,9 +1200,35 @@ function parseDate(value: unknown): Date | null {
     );
     return Number.isNaN(date.getTime()) ? null : date;
   }
+  // A data por extenso, como vem no "Anual Field Leste" (03/12/2026): "quinta-feira, 29 de janeiro de 2026". O dia da
+  // semana é ignorado; vale dia, mês por extenso (com ou sem acento, em qualquer caixa) e ano.
+  const extenso = norm(raw).match(/(?:^|\s)(\d{1,2}) DE ([A-Z]+) DE (\d{4})(?:\s|$)/);
+  if (extenso) {
+    const month = PORTUGUESE_MONTHS.indexOf(extenso[2]);
+    if (month >= 0) {
+      const day = Number(extenso[1]);
+      const date = new Date(Number(extenso[3]), month, day);
+      // Data inexistente (31 de fevereiro) não vira outro dia.
+      return date.getMonth() === month && date.getDate() === day ? date : null;
+    }
+  }
   const date = new Date(raw);
   return Number.isNaN(date.getTime()) ? null : date;
 }
+const PORTUGUESE_MONTHS = [
+  "JANEIRO",
+  "FEVEREIRO",
+  "MARCO",
+  "ABRIL",
+  "MAIO",
+  "JUNHO",
+  "JULHO",
+  "AGOSTO",
+  "SETEMBRO",
+  "OUTUBRO",
+  "NOVEMBRO",
+  "DEZEMBRO",
+];
 function monthKey(date: Date | null) {
   return date
     ? `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`
