@@ -103,6 +103,9 @@ const SERVICE_FRONT_TABLE: [string, string][] = [
   ["RIOVCGEXTLT", "VCG Leste"],
   ["RIOVCGVENLT", "VCG Leste"],
   ["RIOVCGCALTLT", "VCG Leste"],
+  // Também implantam pelo VCG na Leste (decisão do usuário, 03/12/2026).
+  ["RIOVCGVARTLT", "VCG Leste"],
+  ["RIOVCGIAGLT", "VCG Leste"],
 ];
 
 // Do prefixo mais longo para o mais curto: o primeiro que casa vence.

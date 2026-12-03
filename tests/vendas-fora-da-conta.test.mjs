@@ -50,6 +50,7 @@ const extracted = [
   "activityTeam",
   "activityType",
   "isCommercialSale",
+  "LESTE_VCG_SALE_PREFIXES",
   "isVcgSale",
 ]
   .map(declaration)
@@ -156,4 +157,29 @@ test("the README spells out the gap instead of leaving it a surprise", async () 
   assert.match(readme, /RIOVCGVENIN-001 a 004/);
   assert.match(readme, /O vão entre as duas contagens/);
   assert.match(readme, /vendas-fora-da-conta\.test\.mjs/);
+});
+
+// Interior Leste (decisão do usuário, 03/12/2026: "Conta como venda VCG"): a 313001 finalizada da RIOVCGVENLT e da RIOTRVLT
+// é venda VCG (Base Faturável), não Comercial. Sem isso ela contava no Comercial, porque a equipe não é da lista da Lagos.
+test("in the Leste, the 313001 of RIOVCGVENLT and RIOTRVLT is a VCG sale and not a commercial one", () => {
+  for (const equipe of ["RIOVCGVENLT-017", "RIOVCGVENLT-025", "RIOTRVLT-011"]) {
+    const row = linha(equipe, "313001-VENDAS FACTÍVEL ÁGUA");
+    assert.equal(faturavel(row), true, `${equipe} 313001 é venda VCG`);
+    assert.equal(comercial(row), false, `${equipe} 313001 não é Comercial`);
+    // Só a finalizada.
+    assert.equal(faturavel({ ...row, "STATUS DA ATIVIDADE": "Encerrada com Ocorrência" }), false);
+  }
+  // O 113001 delas segue Comercial, como o 113001 de equipe VCG na Lagos.
+  for (const equipe of ["RIOVCGVENLT-017", "RIOTRVLT-011"]) {
+    const row = linha(equipe, "113001-VENDAS FACTÍVEL ÁGUA");
+    assert.equal(comercial(row), true, `${equipe} 113001 é Comercial`);
+    assert.equal(faturavel(row), false);
+  }
+  // Outra equipe da Leste com 313001 não vira venda VCG (a RIOVCGEXTLT implanta, não vende).
+  assert.equal(faturavel(linha("RIOVCGEXTLT-038", "313001-VENDAS FACTÍVEL ÁGUA")), false);
+  assert.equal(faturavel(linha("RIOCMMCM-002", "313001-VENDAS FACTÍVEL ÁGUA")), false);
+  // A Lagos não muda: a VENIN 313001 segue VCG e fora do Comercial.
+  const venin = linha("RIOVCGVENIN-002", "313001-VENDAS FACTÍVEL ÁGUA");
+  assert.equal(faturavel(venin), true);
+  assert.equal(comercial(venin), false);
 });

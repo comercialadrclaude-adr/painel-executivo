@@ -111,14 +111,16 @@ const LESTE = [
   ["RIOVCGEXTLT", "VCG Leste"],
   ["RIOVCGVENLT", "VCG Leste"],
   ["RIOVCGCALTLT", "VCG Leste"],
+  ["RIOVCGVARTLT", "VCG Leste"],
+  ["RIOVCGIAGLT", "VCG Leste"],
 ];
 
 test("keeps the 52 prefixes of the Pós-Corte table and adds the 4 new nomenclatures", () => {
   const prefixos = [...source.matchAll(/\["(RIO[A-Z0-9]+)", "([^"]+)"\]/g)];
-  // 56 da Interior Lagos + 16 da Interior Leste (03/12/2026: os 11 do arquivo de grupos e 5 vistos nas atividades).
-  assert.equal(prefixos.length, 72);
+  // 56 da Interior Lagos + 18 da Interior Leste (03/12/2026: os 11 do arquivo de grupos e 7 vistos nas atividades).
+  assert.equal(prefixos.length, 74);
   // Nenhum prefixo repetido: duas frentes para o mesmo prefixo seriam ambíguas.
-  assert.equal(new Set(prefixos.map((item) => item[1])).size, 72);
+  assert.equal(new Set(prefixos.map((item) => item[1])).size, 74);
   // Os 52 de antes seguem na tabela (os nomes antigos ainda aparecem nos arquivos de meses anteriores).
   const leste = LESTE.map(([prefixo]) => prefixo);
   assert.equal(prefixos.filter((item) => !NOVOS.includes(item[1]) && !leste.includes(item[1])).length, 52);
@@ -246,7 +248,7 @@ test("the 12 teams the panel listed as 'Não mapeada' now have a front", () => {
 // Pedido do usuário (03/12/2026), com o "Grupo de equipe x Projetos" (Interior Leste) e o "Arquivo Logins Equipes -
 // Interior": "só crie essas equipes aí que eu te enviei e as que já existirem é só descartar".
 test("the 11 Interior Leste team groups get the front of the file, without touching the Lagos teams", () => {
-  assert.equal(LESTE.length, 16);
+  assert.equal(LESTE.length, 18);
   for (const [prefixo, frente] of LESTE) {
     assert.equal(serviceFrontForTeam(`${prefixo}-001`), frente, prefixo);
     assert.equal(serviceFrontForTeam(` ${prefixo.toLowerCase()}-012 `), frente, prefixo);

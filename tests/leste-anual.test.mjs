@@ -62,5 +62,5 @@ test("the docs record what the annual file has and what was done with it", async
   assert.match(claude, /"Anual Field Leste\.xlsx" \(03\/12\/2026\)/);
   assert.match(claude, /\*\*não há março\*\*/);
   assert.match(claude, /\*\*janeiro vem em dobro\*\*/);
-  assert.match(claude, /\*\*Pendente de decisão do usuário\*\*: as vendas VCG da Leste/);
+  assert.match(claude, /Conta como venda VCG e as duas equipes também implantam/);
 });

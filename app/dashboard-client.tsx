@@ -2401,7 +2401,8 @@ function activityCity(row: Row) {
 function activityFront(row: Row) {
   const team = activityTeam(row);
   if (team.startsWith("RIOVCGEXTIN")) return "VCG - Rio Bonito";
-  if (team.startsWith("RIOVCGEXTLT")) return "VCG - Leste";
+  if (["RIOVCGEXTLT", "RIOVCGVARTLT", "RIOVCGIAGLT"].some((prefix) => team.startsWith(prefix)))
+    return "VCG - Leste";
   if (team.startsWith("RIOVCGPOPIN") || team.startsWith("RIOVCGVENIN"))
     return "VCG Bairro Legal - SFI";
   if (team.startsWith("VCG")) return "VCG - IN";
@@ -3657,17 +3658,25 @@ function isCommercialSale(row: Row) {
     activityStatus(row) === "FINALIZADA" &&
     !code.includes("114003") &&
     !code.includes("118048") &&
-    (regularCommercial || vcgSaleOnCommercialCode)
+    (regularCommercial || vcgSaleOnCommercialCode) &&
+    // A venda VCG não é Comercial (na Lagos ela já ficava fora pela equipe; na Leste, a 313001 da RIOVCGVENLT e da
+    // RIOTRVLT, 03/12/2026).
+    !isVcgSale(row)
   );
 }
 // A venda faturável (O.S. 313001). A matrícula com desdobro CONTA: o usuário pediu
 // em 07/10/2026 para voltar à contagem anterior ("volte para quando os faturáveis
 // eram 62"); o desdobro só é contado à parte (faturablesWithDesdobro).
+// Na Interior Leste (decisão do usuário, 03/12/2026: "Conta como venda VCG"), a O.S. 313001 finalizada das equipes
+// RIOVCGVENLT e RIOTRVLT é venda VCG (Base Faturável), como a das equipes VCG_TEAMS da Lagos. Só o 313001: o 113001 da
+// RIOTRVLT segue venda Comercial.
+const LESTE_VCG_SALE_PREFIXES = ["RIOVCGVENLT", "RIOTRVLT"];
 function isVcgSale(row: Row) {
   const team = activityTeam(row),
     code = activityCode(row);
   return (
-    VCG_TEAMS.includes(team) &&
+    (VCG_TEAMS.includes(team) ||
+      LESTE_VCG_SALE_PREFIXES.some((prefix) => team.startsWith(prefix))) &&
     code === "313001" &&
     activityStatus(row) === "FINALIZADA"
   );
@@ -3679,13 +3688,15 @@ function isVcgSale(row: Row) {
 function isImplantationTeam(team: unknown) {
   const name = norm(team);
   const vcgNamed = name.startsWith("RIOVCG") || name.startsWith("VCG");
-  // RIOVCGEXTLT é a equipe que implanta pelo VCG na Interior Leste (03/12/2026), a par da RIOVCGEXTIN da Lagos.
+  // Na Interior Leste implantam pelo VCG a RIOVCGEXTLT (03/12/2026, a par da RIOVCGEXTIN da Lagos) e também a RIOVCGVARTLT
+  // e a RIOVCGIAGLT (decisão do usuário, 03/12/2026: "as duas equipes também implantam").
   return (
     !vcgNamed ||
     name.startsWith("RIOVCGEXTIN") ||
-    name.startsWith("RIOVCGEXTLT")
+    LESTE_VCG_IMPLANTATION_PREFIXES.some((prefix) => name.startsWith(prefix))
   );
 }
+const LESTE_VCG_IMPLANTATION_PREFIXES = ["RIOVCGEXTLT", "RIOVCGVARTLT", "RIOVCGIAGLT"];
 // Toda Ligação de Água finalizada é implantação. O desdobro NÃO tira implantação
 // (pedido do usuário, 07/10/2026: "não mexa nas implantações, somente nas vendas
 // faturáveis; implantações vamos manter todas as finalizadas").

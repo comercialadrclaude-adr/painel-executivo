@@ -48,7 +48,7 @@ function load(names, globals = {}) {
 const plain = (value) => JSON.parse(JSON.stringify(value));
 
 test("only the RIOVCGEXTIN team implants for the VCG; other VCG-named teams do not implant", () => {
-  const { isImplantationTeam } = load(["norm", "isImplantationTeam"]);
+  const { isImplantationTeam } = load(["norm", "LESTE_VCG_IMPLANTATION_PREFIXES", "isImplantationTeam"]);
   assert.equal(isImplantationTeam("RIOVCGEXTIN-013"), true);
   assert.equal(isImplantationTeam("riovcgextin-001"), true);
   // As demais equipes VCG são de venda, cadastro ou varredura.
@@ -106,7 +106,7 @@ const closed = (key, status, { value = 0, team = "RIOVCGEXTIN-001", front = "VCG
 const snapshot = (...records) => ({ version: 1, month: "2026-09", capturedAt: "t0", updatedAt: "t0", records });
 
 function loadMerge() {
-  return load(["norm", "isImplantationTeam", "closedImplantationStatus", "mergeClosedImplantationSnapshot"]);
+  return load(["norm", "LESTE_VCG_IMPLANTATION_PREFIXES", "isImplantationTeam", "closedImplantationStatus", "mergeClosedImplantationSnapshot"]);
 }
 
 test("a closed month receives the cases that only showed up after it closed", () => {

@@ -522,7 +522,7 @@ real" da caixa de troca vão ao servidor, veja "Trocar a matrícula provisória 
   frente, é só trocar a frente do prefixo na tabela.**
   **Equipes da Interior Leste (03/12/2026)** (pedido do usuário, com o "Grupo de equipe x Projetos" e de novo o "Arquivo
   Logins Equipes - Interior": "só crie essas equipes aí que eu te enviei e as que já existirem é só descartar"): a tabela
-  ganhou os **11 grupos de equipe da Leste** (de 56 para **67**; depois, com as equipes vistas nas atividades da Leste — RIORCDLT e RIORCSLT em Recuperação de Cortados e RIOVCGEXTLT, RIOVCGVENLT e RIOVCGCALTLT em **VCG Leste** —, **72**), com a frente da coluna **"Projeto Frente Descrição"** do
+  ganhou os **11 grupos de equipe da Leste** (de 56 para **67**; depois, com as equipes vistas nas atividades da Leste — RIORCDLT e RIORCSLT em Recuperação de Cortados e RIOVCGEXTLT, RIOVCGVENLT, RIOVCGCALTLT, RIOVCGVARTLT e RIOVCGIAGLT em **VCG Leste** —, **74**), com a frente da coluna **"Projeto Frente Descrição"** do
   arquivo, sem tradução: RIOCRSLT e RIOCRDLT **Corte**; RIOHDDLT e RIOHIDLT **HD - Deslocamento**; RIOFSCLT **Fiscalização de
   Ativos**; RIOPCRLT e RIOPCDLT **Pós Corte**; RIORCDNT e RIORCSNT **Recuperação de Cortados**; RIOCMSLT e RIOCMDLT
   **Religação**. Nenhum casa com prefixo da Lagos, então **nenhum número da Interior Lagos muda**. O arquivo Logins não trouxe
@@ -575,11 +575,11 @@ real" da caixa de troca vão ao servidor, veja "Trocar a matrícula provisória 
     própria (a 001 é do Rio inteiro). O "RIO DE JANEIRO" sem o "- A" fica fora. O filtro e os Excel dizem "Todas as N cidades".
   - **VCG na Leste**: o usuário disse "Lá não tem VCG", mas as atividades da Leste têm equipes VCG — **RIOVCGEXTLT** (52
     Ligações de Água finalizadas em 01–02/12, contra 26 das outras equipes; 20.610 pendentes no arquivo "Não agendado"),
-    RIOVCGVENLT e RIOVCGCALTLT — e O.S. 313001. Mostrei isso e ele decidiu: **"Pode deixar como VCG mesmo"** (03/12/2026), a regra da Lagos:
-    a **RIOVCGEXTLT implanta na frente VCG** (`isImplantationTeam`, `activityFront` → "VCG - Leste") e as outras equipes VCG
-    não implantam. Na tabela de frentes dos termos, RIOVCGEXTLT, RIOVCGVENLT e RIOVCGCALTLT são "VCG Leste". A **aba Cadastro - VCG não aparece na Leste** (é o Forms e as equipes VCG de
-    Rio Bonito); as frentes VCG das outras abas aparecem e mostram o que houver. As vendas VCG (313001) contam só pelas
-    equipes `VCG_TEAMS` da Lagos: na Leste ainda não há venda 313001 finalizada para saber quais equipes são.
+    RIOVCGVENLT e RIOVCGCALTLT — e O.S. 313001. Mostrei isso e ele decidiu: **"Pode deixar como VCG mesmo"** (03/12/2026): a
+    **RIOVCGEXTLT implanta na frente VCG** (`isImplantationTeam`, `activityFront` → "VCG - Leste"); depois, com o arquivo anual,
+    ele incluiu a RIOVCGVARTLT e a RIOVCGIAGLT e as vendas VCG (veja "Anual Field Leste"). Na tabela de frentes dos termos, RIOVCGEXTLT, RIOVCGVENLT e RIOVCGCALTLT são "VCG Leste". A **aba Cadastro - VCG não aparece na Leste** (é o Forms e as equipes VCG de
+    Rio Bonito); as frentes VCG das outras abas aparecem e mostram o que houver. As vendas VCG da Leste (313001 da RIOVCGVENLT e da
+    RIOTRVLT) entram na Base Faturável desde 03/12/2026 (veja "Anual Field Leste").
   - **Títulos**: o cabeçalho, o rodapé e o PDF dizem a região (`summaryReportData().regionLabel`; sem ele o PDF diz
     "Interior Lagos", e **o PDF da Lagos é byte a byte o de antes**, um teste confere). Na Leste o título é "Interior Leste ·
     Venda, Implantação e Termos".
@@ -601,10 +601,13 @@ real" da caixa de troca vão ao servidor, veja "Trocar a matrícula provisória 
     "Body Adicional Executado"/"Resposta Adicional Posterior JSON", só as notas fiscais mensais de "Dados dos Débitos" e o
     começo da "Observação"), então os números são os mesmos que o painel daria lendo o original. **Falta no anual a coluna
     "Categoria"** (a categoria Social da O.S.): no histórico da Leste o Social só vem do Consulta Cliente ou do Cadastro.
-    **Pendente de decisão do usuário**: as vendas VCG da Leste (O.S. 313001 da RIOVCGVENLT; da RIOTRVLT de julho a setembro) hoje
-    contam como **venda Comercial** (`isCommercialSale` só reconhece as equipes VCG da Lagos) e não entram na Base Faturável
-    (`VCG_TEAMS` são só as da Lagos); e as Ligações de Água da RIOVCGVARTLT e da RIOVCGIAGLT (736 em jan/26) não contam como
-    implantação (só a RIOVCGEXTLT implanta).
+    **Decisão do usuário (03/12/2026, "Conta como venda VCG e as duas equipes também implantam")**: (1) a O.S. **313001 finalizada
+    da RIOVCGVENLT e da RIOTRVLT** (esta de julho a setembro) é **venda VCG** (Base Faturável), não Comercial
+    (`LESTE_VCG_SALE_PREFIXES` em `isVcgSale`; `isCommercialSale` não conta o que `isVcgSale` conta, e na Lagos nada muda
+    porque a VENIN já ficava fora pela equipe); o 113001 delas segue Comercial, e a 313001 de outra equipe da Leste não vira
+    venda VCG. Antes disso elas contavam no Comercial (até 954 por mês). (2) a **RIOVCGVARTLT** e a **RIOVCGIAGLT** **implantam
+    pela frente VCG**, como a RIOVCGEXTLT (`LESTE_VCG_IMPLANTATION_PREFIXES` em `isImplantationTeam`, `activityFront` →
+    "VCG - Leste", e "VCG Leste" na tabela de frentes dos termos); na Lagos a RIOVCGVARTIN segue sem implantar.
   - **O arquivo "Atividades-INT-LESTE_Não agendado.xlsx"** (151 MB, 143.446 atividades, todas "Pendente" e sem data) é a fila
     de serviços não agendados: não muda nenhum número do painel e pesa no navegador; recomendei não pô-lo na pasta.
 - **Gráficos do painel**: Recharts (os "por dia" viraram matriz).
@@ -1185,8 +1188,8 @@ real" da caixa de troca vão ao servidor, veja "Trocar a matrícula provisória 
   (o Consulta Cliente pode alcançá-lo depois do fechamento); isso não aumenta o
   Backlog. Casos que chegam depois do fechamento (arquivo completo que substituiu
   um parcial) entram na coorte (`mergeClosedImplantationSnapshot`).
-- **Quem implanta pelo VCG**: só a equipe `RIOVCGEXTIN` (`isImplantationTeam`) na Lagos e a `RIOVCGEXTLT` na Leste
-  (03/12/2026).
+- **Quem implanta pelo VCG**: só a equipe `RIOVCGEXTIN` (`isImplantationTeam`) na Lagos; na Leste, a `RIOVCGEXTLT`, a
+  `RIOVCGVARTLT` e a `RIOVCGIAGLT` (03/12/2026).
   Outras equipes com nome de VCG não implantam e não contam em nenhuma frente.
 - **Arquivo duplicado**: a mesma atividade em dois arquivos vale pelo modificado
   por último (`deduplicateActivities`).

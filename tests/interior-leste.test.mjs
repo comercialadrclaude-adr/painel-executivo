@@ -140,17 +140,22 @@ test("the switch changes the cities of the dashboard, and switching back gives t
 
 test("RIOVCGEXTLT implants on the VCG front of the Leste, like RIOVCGEXTIN in the Lagos", () => {
   const start = dashboard.indexOf("function isImplantationTeam(");
-  const code = dashboard.slice(start, dashboard.indexOf("\n}\n", start) + 2);
+  const prefixes = dashboard.slice(dashboard.indexOf("const LESTE_VCG_IMPLANTATION_PREFIXES"), dashboard.indexOf("];", dashboard.indexOf("const LESTE_VCG_IMPLANTATION_PREFIXES")) + 2);
+  const code = `${prefixes}\n${dashboard.slice(start, dashboard.indexOf("\n}\n", start) + 2)}`;
   const context = runModule(`${dashboard.slice(dashboard.indexOf("function norm("), dashboard.indexOf("\n}\n", dashboard.indexOf("function norm(")) + 2)}\n${code}\nglobalThis.isImplantationTeam = isImplantationTeam;`);
   assert.equal(context.isImplantationTeam("RIOVCGEXTLT-001"), true);
   assert.equal(context.isImplantationTeam("RIOVCGEXTIN-002"), true);
   assert.equal(context.isImplantationTeam("RIOIAGTLT-003"), true);
-  // As outras equipes VCG seguem sem implantar, como na Lagos.
+  // "as duas equipes também implantam" (03/12/2026): a RIOVCGVARTLT e a RIOVCGIAGLT, na frente VCG.
+  assert.equal(context.isImplantationTeam("RIOVCGVARTLT-004"), true);
+  assert.equal(context.isImplantationTeam("RIOVCGIAGLT-002"), true);
+  // As outras equipes VCG seguem sem implantar, como na Lagos (e a RIOVCGVARTIN da Lagos também não).
   assert.equal(context.isImplantationTeam("RIOVCGVENLT-017"), false);
   assert.equal(context.isImplantationTeam("RIOVCGCALTLT-011"), false);
   assert.equal(context.isImplantationTeam("RIOVCGVENIN-001"), false);
-  // E a frente dela é VCG (activityFront: o que tem "VCG" no nome vai para a frente VCG).
-  assert.match(dashboard, /if \(team\.startsWith\("RIOVCGEXTLT"\)\) return "VCG - Leste";/);
+  assert.equal(context.isImplantationTeam("RIOVCGVARTIN-002"), false);
+  // E a frente delas é VCG.
+  assert.match(dashboard, /if \(\["RIOVCGEXTLT", "RIOVCGVARTLT", "RIOVCGIAGLT"\]\.some\(\(prefix\) => team\.startsWith\(prefix\)\)\)\s*return "VCG - Leste";/);
 });
 
 test("each region keeps its own copy of the data, and the connected folder is one for both", () => {
@@ -204,7 +209,7 @@ test("the PDF says the region; without it, it is the Lagos PDF of always", () =>
 test("the visible change raised the APP_BUILD and the docs record the two regions", async () => {
   const page = await read("app/page.tsx");
   const claude = await read("CLAUDE.md");
-  assert.match(page, /const APP_BUILD = "2026-12-03-data-por-extenso";/);
+  assert.match(page, /const APP_BUILD = "2026-12-03-leste-vendas-vcg";/);
   assert.match(claude, /Interior Lagos × Interior Leste \(03\/12\/2026\)/);
 });
 
