@@ -608,6 +608,20 @@ real" da caixa de troca vão ao servidor, veja "Trocar a matrícula provisória 
     venda VCG. Antes disso elas contavam no Comercial (até 954 por mês). (2) a **RIOVCGVARTLT** e a **RIOVCGIAGLT** **implantam
     pela frente VCG**, como a RIOVCGEXTLT (`LESTE_VCG_IMPLANTATION_PREFIXES` em `isImplantationTeam`, `activityFront` →
     "VCG - Leste", e "VCG Leste" na tabela de frentes dos termos); na Lagos a RIOVCGVARTIN segue sem implantar.
+  - **"Anual Termos - Leste.xlsx" (03/12/2026)** ("Faça os ajustes nele também, igual você fez nesse do field"): 13.601
+    linhas, o relatório de termos de ocorrência (Nº O.S, Situação, Data Notificação, Data Negociação, Total, Situação da
+    Ligação…), com as datas já como data. Tem **todas as situações** (8.451 Negociação, 3.945 Cancelada, 1.198 Aguardando
+    comparecimento) e **zonas da Lagos e do Rio também** (o painel da Leste só lê as zonas 9, 12, 16, 18 e 19; a 001 do Rio não
+    entra, então termo de Paquetá não aparece no status nem no faturamento). A "Data Negociação" vem preenchida até na
+    Cancelada, por isso **o arquivo não pode ir inteiro para "Faturamento Termos"** (toda linha com data e total conta como
+    faturada). **Entreguei dois arquivos**: `Status Termos/Status_Termos_Leste_2026.xlsx` (todas as linhas) e
+    `Faturamento Termos/Faturamento_Termos_Leste_2026.xlsx` (**só as O.S. em NEGOCIAÇÃO**, o termo negociado = faturado, a
+    mesma leitura de `termStatusPriority`), para as pastas de mesmo nome dentro da pasta Leste; sem as 7 linhas quebradas, valores
+    em número e com a coluna "Situação Ligação" (cópia da "SITUAÇÃO DA LIGAÇÃO", que é o nome que `buildTermCases` lê). A O.S.
+    das atividades ("2984222/2026-1") cruza com o Nº O.S ("2984222"): de 80% a 98% dos termos aplicados de cada mês estão no
+    arquivo. **Os termos aplicados da Leste vêm das atividades em TODOS os meses** (`isLiveTermPeriod`; na Lagos, jan a ago/26
+    seguem só da planilha conferida "Termos de Janeiro a Agosto", que a Leste não tem) — sem isso jan a ago da Leste ficavam
+    zerados. **Suposição a confirmar com o usuário**: que o faturamento dos termos da Leste é a Situação "NEGOCIAÇÃO".
   - **O arquivo "Atividades-INT-LESTE_Não agendado.xlsx"** (151 MB, 143.446 atividades, todas "Pendente" e sem data) é a fila
     de serviços não agendados: não muda nenhum número do painel e pesa no navegador; recomendei não pô-lo na pasta.
 - **Gráficos do painel**: Recharts (os "por dia" viraram matriz).

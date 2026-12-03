@@ -63,4 +63,27 @@ test("the docs record what the annual file has and what was done with it", async
   assert.match(claude, /\*\*não há março\*\*/);
   assert.match(claude, /\*\*janeiro vem em dobro\*\*/);
   assert.match(claude, /Conta como venda VCG e as duas equipes também implantam/);
+  assert.match(claude, /"Anual Termos - Leste\.xlsx" \(03\/12\/2026\)/);
+  assert.match(claude, /\*\*só as O\.S\. em NEGOCIAÇÃO\*\*/);
+});
+
+// "Anual Termos - Leste.xlsx" (03/12/2026, "Faça os ajustes nele também, igual você fez nesse do field"): na Lagos, os
+// termos aplicados de jan a ago/26 vêm só da planilha conferida "Termos de Janeiro a Agosto"; a Leste não tem essa
+// planilha, então os termos de todos os meses saem das atividades — senão jan a ago da Leste ficavam zerados.
+test("in the Leste the applied terms of every month come from the activities; the Lagos keeps the Jan-Aug cut", () => {
+  const code = ["norm", "PORTUGUESE_MONTHS", "parseDate", "monthKey", "val", "activityDate", "isLiveTermPeriod"]
+    .map(declaration)
+    .join("\n");
+  const ctx = vm.createContext({ ACTIVE_REGION: "lagos", LIVE_TERM_HISTORY_START: "2026-09" });
+  vm.runInContext(
+    `${ts.transpileModule(code, { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText}\nglobalThis.live = isLiveTermPeriod;`,
+    ctx,
+  );
+  const row = (data) => ({ DATA: data });
+  assert.equal(ctx.live(row("15/03/2026")), false);
+  assert.equal(ctx.live(row("01/09/2026")), true);
+  ctx.ACTIVE_REGION = "leste";
+  assert.equal(ctx.live(row("15/03/2026")), true);
+  assert.equal(ctx.live(row("quinta-feira, 29 de janeiro de 2026")), true);
+  assert.equal(ctx.live(row("sem data")), false);
 });

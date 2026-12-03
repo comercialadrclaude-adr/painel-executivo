@@ -2493,7 +2493,11 @@ function isOfficialTermHistoryPeriod(row: Row) {
     period <= OFFICIAL_TERM_HISTORY_END
   );
 }
+// Na Interior Leste não existe a planilha conferida "Termos de Janeiro a Agosto" (ela é da Lagos): os termos aplicados de
+// todos os meses saem das atividades (o histórico do "Anual Field Leste", 03/12/2026, traz a coluna "Serviço adicionais
+// resposta" e o "Body Adicional Executado" com os códigos 110013/210013/310013 em todos os meses).
 function isLiveTermPeriod(row: Row) {
+  if (ACTIVE_REGION === "leste") return Boolean(monthKey(activityDate(row)));
   return monthKey(activityDate(row)) >= LIVE_TERM_HISTORY_START;
 }
 // Só para linhas de "Termos de Janeiro a Agosto": o arquivo já é a
