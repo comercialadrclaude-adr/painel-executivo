@@ -2,6 +2,7 @@
 
 import {
   Fragment,
+  memo,
   useEffect,
   useMemo,
   useRef,
@@ -164,8 +165,10 @@ import { NON_BILLING_TERM_OS } from "@/lib/non-billing-terms";
 import {
   LESTE_CITY_ZONES,
   REGION_IDS,
+  REGION_BUTTON_LABELS,
   REGION_LABELS,
   REGION_STORAGE_KEY,
+  REGION_THEMES,
   filesForRegion,
   parseRegion,
   type RegionId,
@@ -515,8 +518,9 @@ function goalCardAccent(indicator: GoalIndicator) {
   if (indicator === "implantacao") return COLORS.green;
   return COLORS.cyan;
 }
-const DASHBOARD_TAB_CLASS =
-  "dashboard-navigation-item min-h-12 w-full whitespace-normal rounded-xl px-2 py-2.5 text-xs leading-tight font-semibold text-slate-600 sm:px-4 sm:text-sm hover:-translate-y-0.5 hover:bg-slate-50 hover:text-[#0B3B66] data-[state=active]:-translate-y-px data-[state=active]:border-[#0B3B66]/10 data-[state=active]:bg-gradient-to-r data-[state=active]:from-[#0B3B66] data-[state=active]:to-[#146B88] data-[state=active]:text-white data-[state=active]:shadow-[0_8px_20px_-10px_rgba(11,59,102,0.9)] [&_svg]:box-content [&_svg]:size-4 [&_svg]:rounded-lg [&_svg]:bg-slate-100 [&_svg]:p-1.5 data-[state=active]:[&_svg]:bg-white/15";
+const DASHBOARD_TAB_BASE_CLASS =
+  "dashboard-navigation-item min-h-12 w-full whitespace-normal rounded-xl px-2 py-2.5 text-xs leading-tight font-semibold text-slate-600 sm:px-4 sm:text-sm hover:-translate-y-0.5 hover:bg-slate-50 hover:text-[#0B3B66] data-[state=active]:-translate-y-px data-[state=active]:bg-gradient-to-r data-[state=active]:text-white data-[state=active]:shadow-[0_8px_20px_-10px_rgba(11,59,102,0.9)] [&_svg]:box-content [&_svg]:size-4 [&_svg]:rounded-lg [&_svg]:bg-slate-100 [&_svg]:p-1.5 data-[state=active]:[&_svg]:bg-white/15";
+// A aba ativa tem a cor do painel da região (lib/regions.ts, REGION_THEMES).
 const MONTH_NAMES = [
   "jan",
   "fev",
@@ -5842,10 +5846,15 @@ function ChartTip({
 }
 
 // A região escolhida fica no navegador. O HTML estático não sabe qual é: até ler, o painel não monta nenhuma região
-// (getServerSnapshot = null); depois monta o painel da região, que vive só nela — trocar de região desmonta o painel e
-// monta o da outra, com os dados e o cache dela.
+// (getServerSnapshot = null).
+// Sem recarregar a cada troca (pedido do usuário, 03/12/2026: "Toda vez que eu mudar de superintendência vai carregar
+// novamente? Isso é chato"): o painel de uma região é montado na primeira visita e FICA montado, escondido, quando se
+// troca para a outra. Voltar a ele é instantâneo (os dados e as contas já estão prontos). O painel escondido fica parado:
+// não confere a pasta nem o servidor e não muda de estado (useRegionVisible), porque as listas de cidades são as da
+// região na tela; ao voltar a aparecer ele confere a pasta, como ao voltar para a aba do navegador.
 const regionListeners = new Set<() => void>();
 let chosenRegion: RegionId | null = null;
+const visitedRegions = new Set<RegionId>();
 function subscribeRegion(listener: () => void) {
   regionListeners.add(listener);
   return () => {
@@ -5870,6 +5879,14 @@ function chooseRegion(next: RegionId) {
   }
   regionListeners.forEach((listener) => listener());
 }
+// true enquanto a região deste painel é a que está na tela.
+function useRegionVisible(region: RegionId) {
+  return useSyncExternalStore(
+    subscribeRegion,
+    () => readRegion() === region,
+    () => false,
+  );
+}
 export default function DashboardClient() {
   const region = useSyncExternalStore<RegionId | null>(
     subscribeRegion,
@@ -5877,13 +5894,22 @@ export default function DashboardClient() {
     () => null,
   );
   if (!region) return <main className="min-h-screen bg-[#F4F7FA]" />;
+  // As cidades da região na tela, antes de qualquer painel renderizar.
   activateRegion(region);
+  visitedRegions.add(region);
   return (
-    <RegionDashboard
-      key={region}
-      region={region}
-      onRegionChange={chooseRegion}
-    />
+    <>
+      {REGION_IDS.filter((item) => visitedRegions.has(item)).map((item) => (
+        <div
+          key={item}
+          hidden={item !== region}
+          data-region-panel={item}
+          data-region-theme={item}
+        >
+          <MemoRegionDashboard region={item} onRegionChange={chooseRegion} />
+        </div>
+      ))}
+    </>
   );
 }
 
@@ -5895,6 +5921,14 @@ function RegionDashboard({
   onRegionChange: (region: RegionId) => void;
 }) {
   const regionLabel = REGION_LABELS[region];
+  const theme = REGION_THEMES[region];
+  const DASHBOARD_TAB_CLASS = `${DASHBOARD_TAB_BASE_CLASS} ${theme.tabActive}`;
+  // O painel escondido (o da outra região) fica parado: as conferências de pasta e de servidor só rodam no que está
+  // na tela (visibleRef), e a troca de matrícula que chega com ele escondido só entra no estado quando ele aparece.
+  const visible = useRegionVisible(region);
+  const visibleRef = useRef(visible);
+  const pendingMatriculaEditsRef = useRef(false);
+  const shownBeforeRef = useRef(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const resetCacheOnInputRef = useRef(false);
   const filtersTouchedRef = useRef(false);
@@ -5954,14 +5988,28 @@ function RegionDashboard({
   const [matriculaEditMessage, setMatriculaEditMessage] = useState<string | null>(null);
   const syncMatriculaEditsRef = useRef<() => Promise<void>>(async () => {});
 
-  // Ao trocar de região este painel é desmontado: uma leitura que ainda estava em andamento para de gravar o cache
-  // e de mexer na tela (loadFiles confere a geração antes de cada passo).
+  // Se o painel for desmontado (ao fechar a página), uma leitura em andamento para de gravar o cache e de mexer na tela
+  // (loadFiles confere a geração antes de cada passo).
   useEffect(
     () => () => {
       syncGenerationRef.current += 1;
     },
     [],
   );
+
+  // Ao aparecer de novo: entra a troca de matrícula que chegou com ele escondido e a pasta é conferida, como ao voltar
+  // para a aba do navegador.
+  useEffect(() => {
+    visibleRef.current = visible;
+    if (!visible) return;
+    if (pendingMatriculaEditsRef.current) {
+      pendingMatriculaEditsRef.current = false;
+      setMatriculaEdits(matriculaEditsRef.current);
+    }
+    // Na primeira vez (ao montar) quem lê a pasta é a abertura do painel; daí em diante, cada volta confere a pasta.
+    if (shownBeforeRef.current) void autoSyncRef.current("poll");
+    shownBeforeRef.current = true;
+  }, [visible]);
 
   useEffect(() => {
     const updateOffline = () => setOffline(!navigator.onLine);
@@ -5975,8 +6023,9 @@ function RegionDashboard({
   }, []);
 
   useEffect(() => {
-    const updateBackToTopVisibility = () =>
-      setShowBackToTop(window.scrollY > 480);
+    const updateBackToTopVisibility = () => {
+      if (visibleRef.current) setShowBackToTop(window.scrollY > 480);
+    };
 
     updateBackToTopVisibility();
     window.addEventListener("scroll", updateBackToTopVisibility, {
@@ -6418,6 +6467,8 @@ function RegionDashboard({
     trigger: AutoSyncTrigger,
   ): Promise<AutoSyncOutcome> {
     if (syncPausedRef.current) return "unavailable";
+    // O painel da outra região, escondido, não lê a pasta (as cidades e o cache na tela são os da região visível).
+    if (!visibleRef.current) return "deferred";
     if (autoSyncBusyRef.current || busyRef.current) return "deferred";
     const generation = syncGenerationRef.current;
     if (!window.showDirectoryPicker || !window.XLSX) return "unavailable";
@@ -6482,7 +6533,7 @@ function RegionDashboard({
   useEffect(() => {
     let active = true;
     const check = () => {
-      if (active) void checkSharedUpdate();
+      if (active && visibleRef.current) void checkSharedUpdate();
     };
     check();
     const timer = window.setInterval(check, 20_000);
@@ -6527,7 +6578,9 @@ function RegionDashboard({
   function commitMatriculaEdits(next: MatriculaEdits) {
     matriculaEditsRef.current = next;
     matriculaEditsVersionRef.current += 1;
-    setMatriculaEdits(next);
+    // Escondido, o painel não refaz as contas agora: a troca entra quando ele aparecer.
+    if (visibleRef.current) setMatriculaEdits(next);
+    else pendingMatriculaEditsRef.current = true;
     saveCachedMatriculaEdits(next);
   }
   // Busca as trocas no servidor (as de todo mundo), junta com as feitas aqui que ainda não chegaram lá e
@@ -6602,7 +6655,7 @@ function RegionDashboard({
       if (active) setMatriculaEdits(matriculaEditsRef.current);
     }, 0);
     const sync = () => {
-      if (active) void syncMatriculaEditsRef.current();
+      if (active && visibleRef.current) void syncMatriculaEditsRef.current();
     };
     sync();
     const timer = window.setInterval(sync, MATRICULA_EDITS_POLL_MS);
@@ -12951,7 +13004,9 @@ function RegionDashboard({
   }
 
   return (
-    <main className="min-h-screen w-full overflow-x-clip bg-[#F4F7FA] text-slate-950">
+    <main
+      className={`min-h-screen w-full overflow-x-clip ${theme.page} text-slate-950`}
+    >
       <input
         ref={inputRef}
         type="file"
@@ -12983,11 +13038,16 @@ function RegionDashboard({
           directory: "",
         } as React.InputHTMLAttributes<HTMLInputElement>)}
       />
-      <header className="border-b border-white/10 bg-gradient-to-r from-[#071F38] via-[#0B3B66] to-[#0D4B73] text-white">
+      <header
+        className={`border-b border-white/10 bg-gradient-to-r ${theme.header} text-white`}
+        data-region-header={region}
+      >
         <div className="mx-auto flex max-w-[1500px] flex-col gap-4 px-3 py-4 sm:px-5 sm:py-5 lg:px-8 xl:flex-row xl:items-center xl:justify-between">
           <div className="flex min-w-0 items-center gap-3 sm:gap-4">
-            <div className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-[#17C7B5]/40 bg-[#17C7B5]/15 sm:size-12 sm:rounded-2xl">
-              <Gauge className="size-6 text-[#52E0D1]" />
+            <div
+              className={`flex size-10 shrink-0 items-center justify-center rounded-xl border ${theme.iconBox} sm:size-12 sm:rounded-2xl`}
+            >
+              <Gauge className={`size-6 ${theme.icon}`} />
             </div>
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
@@ -13012,14 +13072,13 @@ function RegionDashboard({
                       onClick={() => {
                         if (item !== region) onRegionChange(item);
                       }}
-                      className={`rounded-full px-3 py-1 text-[10px] font-bold uppercase tracking-[0.18em] transition disabled:cursor-not-allowed disabled:opacity-50 ${
-                        item === region
-                          ? "bg-[#52E0D1] text-[#071F38]"
-                          : "text-[#52E0D1] hover:bg-white/10"
+                      className={`rounded-full px-3.5 py-1 text-[11px] font-bold uppercase tracking-[0.18em] transition disabled:cursor-not-allowed disabled:opacity-50 ${
+                        item === region ? theme.switchOn : theme.switchOff
                       }`}
                       data-region={item}
+                      aria-label={REGION_LABELS[item]}
                     >
-                      {REGION_LABELS[item]}
+                      {REGION_BUTTON_LABELS[item]}
                     </button>
                   ))}
                 </div>
@@ -17007,3 +17066,7 @@ function RegionDashboard({
     </main>
   );
 }
+
+// O painel de cada região só renderiza de novo por conta própria (estado dele ou ao aparecer/sumir): trocar de região
+// não refaz as contas do painel que já estava pronto.
+const MemoRegionDashboard = memo(RegionDashboard);

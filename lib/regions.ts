@@ -14,6 +14,50 @@ export const REGION_LABELS: Record<RegionId, string> = {
 
 // aliases: outros nomes com que a cidade vem nas planilhas (a Paquetá vem como "RIO DE JANEIRO - A"). zone vazia:
 // a cidade não tem zona própria (a 001 é do Rio de Janeiro inteiro, não só de Paquetá).
+// O texto dos botões do cabeçalho (pedido do usuário, 03/12/2026: "Coloque nos botões somente LAGOS e LESTE").
+// O nome inteiro (REGION_LABELS) segue no rodapé, no título da Leste e no PDF.
+export const REGION_BUTTON_LABELS: Record<RegionId, string> = {
+  lagos: "LAGOS",
+  leste: "LESTE",
+};
+
+// As cores de cada painel (pedido do usuário, 03/12/2026: "Temos que diferenciar as cores de um painel para o outro. O
+// interior pode deixar como está"). A Lagos fica com o azul-marinho e o verde-água de sempre; a Leste é ameixa (roxo
+// escuro) com lilás. Os gráficos e as cores das frentes (azul Serviços/Comercial, verde VCG) não mudam: a cor é a da
+// "moldura" do painel (cabeçalho, abas, botões, títulos e fundo). O resto das cores de marca da Leste fica em
+// app/globals.css, em [data-region-theme="leste"].
+export type RegionTheme = {
+  header: string;
+  iconBox: string;
+  icon: string;
+  switchOn: string;
+  switchOff: string;
+  page: string;
+  tabActive: string;
+};
+export const REGION_THEMES: Record<RegionId, RegionTheme> = {
+  lagos: {
+    header: "from-[#071F38] via-[#0B3B66] to-[#0D4B73]",
+    iconBox: "border-[#17C7B5]/40 bg-[#17C7B5]/15",
+    icon: "text-[#52E0D1]",
+    switchOn: "bg-[#52E0D1] text-[#071F38]",
+    switchOff: "text-[#52E0D1] hover:bg-white/10",
+    page: "bg-[#F4F7FA]",
+    tabActive:
+      "data-[state=active]:border-[#0B3B66]/10 data-[state=active]:from-[#0B3B66] data-[state=active]:to-[#146B88]",
+  },
+  leste: {
+    header: "from-[#24102F] via-[#4A1D6B] to-[#5E2A7E]",
+    iconBox: "border-[#D58BE3]/40 bg-[#D58BE3]/15",
+    icon: "text-[#F0B8F5]",
+    switchOn: "bg-[#F0B8F5] text-[#24102F]",
+    switchOff: "text-[#F0B8F5] hover:bg-white/10",
+    page: "bg-[#F8F5FB]",
+    tabActive:
+      "data-[state=active]:border-[#4A1D6B]/10 data-[state=active]:from-[#4A1D6B] data-[state=active]:to-[#7A3A93]",
+  },
+};
+
 export type CityZone = { city: string; zone: string; aliases?: string[] };
 
 // As cidades da Leste, lidas das atividades de 01 e 02/12/2026 ("Atividades-INT-LESTE"): a coluna Cidade traz

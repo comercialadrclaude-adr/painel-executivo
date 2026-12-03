@@ -373,3 +373,40 @@ button,
   }
   [data-no-print], .recharts-tooltip-wrapper { display: none !important; }
 }
+
+/* Cores do painel da Interior Leste (pedido do usuário, 03/12/2026: "Temos que diferenciar as cores de um painel para o
+   outro. O interior pode deixar como está"). A Lagos não muda; na Leste, o azul-marinho de marca dos títulos, botões,
+   cabeçalhos de tabela e quadros claros vira ameixa (roxo escuro) e lilás. Fora das camadas do Tailwind, estas regras
+   valem mais que as classes que trocam. Os gráficos e as cores das frentes (Serviços/Comercial azul, VCG verde) ficam
+   como estão. O cabeçalho, as abas e o fundo da página estão em lib/regions.ts (REGION_THEMES). */
+[data-region-theme="leste"] .text-\[\#0B3B66\],
+[data-region-theme="leste"] .text-\[\#072F55\],
+[data-region-theme="leste"] .text-\[\#071F38\],
+[data-region-theme="leste"] .hover\:text-\[\#0B3B66\]:hover {
+  color: #4a1d6b;
+}
+[data-region-theme="leste"] .bg-\[\#0B3B66\],
+[data-region-theme="leste"] .bg-\[\#123F69\],
+[data-region-theme="leste"] .hover\:bg-\[\#0B3B66\]:hover,
+[data-region-theme="leste"] .hover\:bg-\[\#123F69\]:hover {
+  background-color: #4a1d6b;
+}
+[data-region-theme="leste"] .hover\:bg-\[\#082F52\]:hover,
+[data-region-theme="leste"] .hover\:bg-\[\#0B355B\]:hover {
+  background-color: #3a1655;
+}
+[data-region-theme="leste"] .border-\[\#123F69\] {
+  border-color: #4a1d6b;
+}
+[data-region-theme="leste"] .bg-\[\#EAF2F8\] {
+  background-color: #f3ecf8;
+}
+[data-region-theme="leste"] .hover\:bg-\[\#dbe9f4\]:hover {
+  background-color: #e8dcf1;
+}
+[data-region-theme="leste"] .from-\[\#EAF2F8\] {
+  --tw-gradient-from: #f3ecf8;
+}
+[data-region-theme="leste"] .to-\[\#EAF2F8\] {
+  --tw-gradient-to: #f3ecf8;
+}

@@ -168,8 +168,7 @@ test("each region keeps its own copy of the data, and the connected folder is on
   assert.match(dashboard, /return filesForRegion\(\s*await collectAllDirectoryFiles\(directory\),\s*ACTIVE_REGION,\s*directory\.name,\s*\);/);
   // O fechamento mensal da Leste fica à parte; a chave da Lagos é a de antes.
   assert.match(dashboard, /const region = ACTIVE_REGION === "leste" \? ":LESTE" : "";/);
-  // Trocar de região desmonta o painel; a leitura que estava em andamento para de gravar.
-  assert.match(dashboard, /key=\{region\}/);
+  // Ao desmontar (fechar a página), a leitura que estava em andamento para de gravar.
   assert.match(dashboard, /\(\) => \(\) => \{\s*syncGenerationRef\.current \+= 1;\s*\}/);
 });
 
@@ -203,6 +202,60 @@ test("the PDF says the region; without it, it is the Lagos PDF of always", () =>
 test("the visible change raised the APP_BUILD and the docs record the two regions", async () => {
   const page = await read("app/page.tsx");
   const claude = await read("CLAUDE.md");
-  assert.match(page, /const APP_BUILD = "2026-12-03-interior-leste";/);
+  assert.match(page, /const APP_BUILD = "2026-12-03-leste-cores-sem-recarregar";/);
   assert.match(claude, /Interior Lagos × Interior Leste \(03\/12\/2026\)/);
+});
+
+// "Toda vez que eu mudar de superintendência vai carregar novamente? Isso é chato." (03/12/2026)
+test("switching back to a region already opened does not load it again: its panel stays mounted, hidden and still", () => {
+  // Cada região visitada fica montada; a outra só fica escondida.
+  assert.match(dashboard, /\{REGION_IDS\.filter\(\(item\) => visitedRegions\.has\(item\)\)\.map\(\(item\) => \(/);
+  assert.match(dashboard, /hidden=\{item !== region\}/);
+  assert.match(dashboard, /<MemoRegionDashboard region=\{item\} onRegionChange=\{chooseRegion\} \/>/);
+  assert.match(dashboard, /const MemoRegionDashboard = memo\(RegionDashboard\);/);
+  // Nada desmonta o painel na troca (nenhum key={region} no painel da região).
+  assert.doesNotMatch(dashboard, /<RegionDashboard\s+key=\{region\}/);
+  // As cidades da região na tela são ativadas antes de qualquer painel renderizar.
+  assert.match(dashboard, /activateRegion\(region\);\s*visitedRegions\.add\(region\);/);
+
+  // O painel escondido fica parado: não lê a pasta, não confere o servidor nem as trocas de matrícula…
+  assert.match(dashboard, /if \(!visibleRef\.current\) return "deferred";/);
+  assert.match(dashboard, /if \(active && visibleRef\.current\) void checkSharedUpdate\(\);/);
+  assert.match(dashboard, /if \(active && visibleRef\.current\) void syncMatriculaEditsRef\.current\(\);/);
+  // …e não refaz as contas: a troca de matrícula que chega com ele escondido entra quando ele aparece.
+  assert.match(dashboard, /if \(visibleRef\.current\) setMatriculaEdits\(next\);\s*else pendingMatriculaEditsRef\.current = true;/);
+  assert.match(dashboard, /if \(visibleRef\.current\) setShowBackToTop\(window\.scrollY > 480\);/);
+  // Ao aparecer de novo, confere a pasta (como ao voltar para a aba do navegador), menos na primeira vez.
+  const efeito = dashboard.slice(dashboard.indexOf("    visibleRef.current = visible;"));
+  assert.match(efeito.slice(0, 700), /if \(pendingMatriculaEditsRef\.current\) \{\s*pendingMatriculaEditsRef\.current = false;\s*setMatriculaEdits\(matriculaEditsRef\.current\);/);
+  assert.match(efeito.slice(0, 700), /if \(shownBeforeRef\.current\) void autoSyncRef\.current\("poll"\);/);
+});
+
+// "Coloque nos botões somente LAGOS e LESTE" e "Temos que diferenciar as cores… O interior pode deixar como está."
+test("the buttons say LAGOS and LESTE, and the Leste panel has its own colors while the Lagos keeps its own", async () => {
+  assert.equal(regions.REGION_BUTTON_LABELS.lagos, "LAGOS");
+  assert.equal(regions.REGION_BUTTON_LABELS.leste, "LESTE");
+  assert.match(dashboard, /\{REGION_BUTTON_LABELS\[item\]\}/);
+  assert.match(dashboard, /aria-label=\{REGION_LABELS\[item\]\}/);
+
+  const { lagos, leste } = regions.REGION_THEMES;
+  // A Lagos é a de sempre: o mesmo cabeçalho, ícone, abas e fundo de antes.
+  assert.equal(lagos.header, "from-[#071F38] via-[#0B3B66] to-[#0D4B73]");
+  assert.equal(lagos.iconBox, "border-[#17C7B5]/40 bg-[#17C7B5]/15");
+  assert.equal(lagos.icon, "text-[#52E0D1]");
+  assert.equal(lagos.page, "bg-[#F4F7FA]");
+  assert.match(lagos.tabActive, /from-\[#0B3B66\].*to-\[#146B88\]/);
+  // A Leste tem outra cor em cada parte.
+  for (const key of Object.keys(lagos)) assert.notEqual(leste[key], lagos[key], key);
+  assert.match(leste.header, /#4A1D6B/);
+  assert.match(dashboard, /className=\{`border-b border-white\/10 bg-gradient-to-r \$\{theme\.header\} text-white`\}/);
+  assert.match(dashboard, /const DASHBOARD_TAB_CLASS = `\$\{DASHBOARD_TAB_BASE_CLASS\} \$\{theme\.tabActive\}`;/);
+  assert.match(dashboard, /data-region-theme=\{item\}/);
+
+  // As demais cores de marca só mudam dentro do painel da Leste.
+  const css = await read("app/globals.css");
+  const leste_ = css.slice(css.indexOf("Cores do painel da Interior Leste"));
+  assert.match(leste_, /\[data-region-theme="leste"\] \.text-\\\[\\#0B3B66\\\]/);
+  assert.match(leste_, /\[data-region-theme="leste"\] \.bg-\\\[\\#0B3B66\\\]/);
+  assert.doesNotMatch(css, /\[data-region-theme="lagos"\]/);
 });
