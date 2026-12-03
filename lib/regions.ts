@@ -99,12 +99,36 @@ export function regionOfPath(path: string, rootName = ""): RegionId {
     : "lagos";
 }
 
+// A pasta de faturamento das implantações é uma só para as duas regiões (decisão do usuário, 03/12/2026: "para o
+// faturamento, pode usar a mesma pasta do faturamento que o interior Lagos usa"; a pasta se chama "Faturamento"): o
+// Serviço Avulso e o Faturamento Implantação trazem todas as cidades, e cada painel conta só as dele (o filtro por cidade
+// das contas). Vale a pasta, fora da Leste, cujo nome tem a palavra "Faturamento" e NÃO tem "Termo(s)": a "Faturamento
+// Termos" segue só da Lagos (a Leste tem o faturamento de termos próprio, na pasta dela; resposta do usuário: "Não, só
+// implantação").
+export function isSharedBillingPath(path: string, rootName = "") {
+  if (regionOfPath(path, rootName) !== "lagos") return false;
+  const folders = String(path ?? "").split(/[\\/]/).slice(0, -1);
+  return folders.some((folder) => {
+    const words = plainWords(folder).split(" ");
+    return (
+      words.includes("FATURAMENTO") &&
+      !words.includes("TERMO") &&
+      !words.includes("TERMOS")
+    );
+  });
+}
+
+// Os arquivos que o painel de cada região lê: os da região e, na Leste, também os da pasta de faturamento compartilhada.
 export function filesForRegion<T extends { path: string }>(
   files: T[],
   region: RegionId,
   rootName = "",
 ) {
-  return files.filter((file) => regionOfPath(file.path, rootName) === region);
+  return files.filter(
+    (file) =>
+      regionOfPath(file.path, rootName) === region ||
+      (region === "leste" && isSharedBillingPath(file.path, rootName)),
+  );
 }
 
 // A região escolhida fica guardada no navegador: quem abriu na Leste volta na Leste.

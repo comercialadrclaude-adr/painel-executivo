@@ -209,7 +209,7 @@ test("the PDF says the region; without it, it is the Lagos PDF of always", () =>
 test("the visible change raised the APP_BUILD and the docs record the two regions", async () => {
   const page = await read("app/page.tsx");
   const claude = await read("CLAUDE.md");
-  assert.match(page, /const APP_BUILD = "2026-12-03-carregando-dados";/);
+  assert.match(page, /const APP_BUILD = "2026-12-03-leste-faturamento";/);
   assert.match(claude, /Interior Lagos × Interior Leste \(03\/12\/2026\)/);
 });
 
@@ -265,4 +265,41 @@ test("the buttons say LAGOS and LESTE, and the Leste panel has its own colors wh
   assert.match(leste_, /\[data-region-theme="leste"\] \.text-\\\[\\#0B3B66\\\]/);
   assert.match(leste_, /\[data-region-theme="leste"\] \.bg-\\\[\\#0B3B66\\\]/);
   assert.doesNotMatch(css, /\[data-region-theme="lagos"\]/);
+});
+
+// "Para o faturamento, pode usar a mesma pasta do faturamento que o interior Lagos usa" (03/12/2026; a pasta se chama
+// "Faturamento", e a "Faturamento Termos" não: "Não, só implantação").
+test("the Leste also reads the Lagos 'Faturamento' folder, but not the 'Faturamento Termos' one", () => {
+  const { filesForRegion, isSharedBillingPath } = regions;
+  const raiz = "Dashboard Executivo Interior";
+  const arquivos = [
+    { path: "Faturamento/Servico Avulso 11-2026.csv" },
+    { path: "Faturamento/Implantacao/Faturamento Implantacao.xlsx" },
+    { path: "Interior/Faturamento Implantação/out.xlsx" },
+    { path: "Faturamento Termos/Termos 11-2026.xlsx" },
+    { path: "Status Termos/Status.xlsx" },
+    { path: "Interior/Atividades-INTERIOR_01_12_26.xlsx" },
+    { path: "Interior/Leste/Atividades-INT-LESTE_2026-10_outubro.xlsx" },
+    { path: "Interior/Leste/Faturamento Termos/Faturamento_Termos_Leste_2026.xlsx" },
+    { path: "Faturamento.xlsx" },
+  ];
+  const leste = filesForRegion(arquivos, "leste", raiz).map((item) => item.path);
+  assert.deepEqual(leste, [
+    "Faturamento/Servico Avulso 11-2026.csv",
+    "Faturamento/Implantacao/Faturamento Implantacao.xlsx",
+    "Interior/Faturamento Implantação/out.xlsx",
+    "Interior/Leste/Atividades-INT-LESTE_2026-10_outubro.xlsx",
+    "Interior/Leste/Faturamento Termos/Faturamento_Termos_Leste_2026.xlsx",
+  ]);
+  // A Lagos continua lendo tudo o que é dela, a pasta Faturamento inclusive.
+  const lagos = filesForRegion(arquivos, "lagos", raiz).map((item) => item.path);
+  assert.ok(lagos.includes("Faturamento/Servico Avulso 11-2026.csv"));
+  assert.ok(lagos.includes("Faturamento Termos/Termos 11-2026.xlsx"));
+  assert.ok(!lagos.some((path) => path.includes("Leste")));
+  // Só pastas contam (um arquivo chamado "Faturamento" na raiz não é a pasta), e a pasta da Leste não é "compartilhada".
+  assert.equal(isSharedBillingPath("Faturamento.xlsx"), false);
+  assert.equal(isSharedBillingPath("Interior/Leste/Faturamento/x.csv"), false);
+  assert.equal(isSharedBillingPath("FATURAMENTO/x.csv"), true);
+  assert.equal(isSharedBillingPath("Faturamento Termos/x.xlsx"), false);
+  assert.equal(isSharedBillingPath("faturamento termo/x.xlsx"), false);
 });

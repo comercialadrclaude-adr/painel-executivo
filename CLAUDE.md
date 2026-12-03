@@ -628,6 +628,14 @@ real" da caixa de troca vão ao servidor, veja "Trocar a matrícula provisória 
     seguem só da planilha conferida "Termos de Janeiro a Agosto", que a Leste não tem) — sem isso jan a ago da Leste ficavam
     zerados. **Confirmado pelo usuário (03/12/2026, "Sim, faturado é a negociação")**: o faturamento dos termos da Leste é a
     Situação "NEGOCIAÇÃO"; o arquivo de "Faturamento Termos" da Leste leva só as O.S. negociadas.
+  - **Pasta de faturamento compartilhada (03/12/2026)** (pedido do usuário: "para o faturamento, pode usar a mesma pasta do
+    faturamento que o interior Lagos usa… Pode conectar a essa pasta também"; a pasta se chama **"Faturamento"**, e à pergunta
+    sobre a "Faturamento Termos": **"Não, só implantação"**). A Leste lê, além da pasta dela, **a pasta da Lagos cujo nome tem a
+    palavra "Faturamento" e não tem "Termo(s)"** (`isSharedBillingPath` em `lib/regions.ts`, usado por `filesForRegion` só na
+    Leste): o Serviço Avulso e o Faturamento Implantação trazem as cidades das duas regiões, e as contas de cada painel
+    já filtram pela cidade dele (`isInteriorCity` da "Nome da Localidade" no Serviço Avulso). A **"Faturamento Termos" segue só
+    da Lagos**: a Leste tem o faturamento de termos próprio (`Leste/Faturamento Termos/Faturamento_Termos_Leste_2026.xlsx`). A
+    Lagos continua lendo a pasta Faturamento como sempre. Arquivo solto na raiz com "Faturamento" no nome não conta (só pastas).
   - **O arquivo "Atividades-INT-LESTE_Não agendado.xlsx"** (151 MB, 143.446 atividades, todas "Pendente" e sem data) é a fila
     de serviços não agendados: não muda nenhum número do painel e pesa no navegador; recomendei não pô-lo na pasta.
 - **Gráficos do painel**: Recharts (os "por dia" viraram matriz).
