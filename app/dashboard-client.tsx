@@ -4,6 +4,7 @@ import {
   Fragment,
   memo,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useDeferredValue,
@@ -177,6 +178,7 @@ import {
 import {
   buildSummaryReportHtml,
   buildSummaryReportTreesHtml,
+  buildSummaryReportBothHtml,
   type SummaryReportData,
 } from "@/lib/summary-report";
 import { buildSummaryText } from "@/lib/summary-text";
@@ -1626,17 +1628,18 @@ const CLOSED_IMPLANTATION_STORAGE_PREFIX =
 function isClosedMonth(value: string, now = new Date()) {
   return /^\d{4}-\d{2}$/.test(value) && value < monthKey(now);
 }
-function closedImplantationStorageKey(rootName: string) {
+function closedImplantationStorageKey(rootName: string, regionId: RegionId) {
   // A Leste guarda o fechamento dela à parte (a pasta conectada é a mesma da Lagos); a chave da Lagos não mudou.
-  const region = ACTIVE_REGION === "leste" ? ":LESTE" : "";
+  // A região vem do painel (não da região na tela): as duas regiões ficam abertas ao mesmo tempo.
+  const region = regionId === "leste" ? ":LESTE" : "";
   return `${CLOSED_IMPLANTATION_STORAGE_PREFIX}:${norm(rootName) || "PASTA"}${region}`;
 }
-function loadClosedImplantationSnapshots(rootName: string) {
+function loadClosedImplantationSnapshots(rootName: string, region: RegionId) {
   if (typeof window === "undefined" || !rootName)
     return {} as ClosedImplantationSnapshots;
   try {
     const raw = window.localStorage.getItem(
-      closedImplantationStorageKey(rootName),
+      closedImplantationStorageKey(rootName, region),
     );
     if (!raw) return {} as ClosedImplantationSnapshots;
     const parsed = JSON.parse(raw) as {
@@ -1664,11 +1667,12 @@ function loadClosedImplantationSnapshots(rootName: string) {
 function saveClosedImplantationSnapshots(
   rootName: string,
   snapshots: ClosedImplantationSnapshots,
+  region: RegionId,
 ) {
   if (typeof window === "undefined" || !rootName) return;
   try {
     window.localStorage.setItem(
-      closedImplantationStorageKey(rootName),
+      closedImplantationStorageKey(rootName, region),
       JSON.stringify({
         version: CLOSED_IMPLANTATION_STORAGE_VERSION,
         snapshots,
@@ -1989,6 +1993,11 @@ function emptyCachedFile(input: SelectedFile): CachedFileData {
 // means the discarded rows are never kept in memory or written to the
 // cache in the first place.
 function isOtherChannelAttendanceRow(row: Row): boolean {
+  return otherChannelAttendanceRow(row, isInteriorCity);
+}
+// A regra, com o teste de cidade à parte: a conta usa as cidades da região (isOtherChannelAttendanceRow) e a leitura,
+// as de qualquer região (isOtherChannelAttendanceRowAtRead).
+function otherChannelAttendanceRow(row: Row, cityTest: (value: unknown) => boolean): boolean {
   const service = norm(val(row, "DESCRIÇÃO DO SERVIÇO")),
     location = norm(val(row, "LOCALIDADE")),
     user = norm(val(row, "USUÁRIO EMITIU O.S.")),
@@ -1999,9 +2008,34 @@ function isOtherChannelAttendanceRow(row: Row): boolean {
     text(row, "Nº LIGAÇÃO", "Numero Ligacao", "NUM_LIGACAO") !== "" &&
     (OTHER_CHANNEL_SERVICES.has(service) ||
       OTHER_CHANNEL_SERVICE_CODES.has(serviceCode)) &&
-    isInteriorCity(location) &&
+    cityTest(location) &&
     !EXCLUDED_ATTENDANCE_USERS.includes(user)
   );
+}
+// Na leitura (parseSelectedFile) a linha de Atendimento é guardada se for de uma cidade de QUALQUER região: a leitura
+// é assíncrona e as duas regiões ficam abertas ao mesmo tempo (03/12/2026), então ela não pode depender da região na
+// tela. As contas filtram de novo pelas cidades da região (isOtherChannelAttendanceRow em store.attendance), então
+// nenhum número muda; a cópia só guarda algumas linhas a mais da outra região, quando o arquivo as tem.
+let anyRegionCities: { keys: Set<string>; zones: Set<string> } | null = null;
+function isAnyRegionCity(value: unknown) {
+  if (!anyRegionCities) {
+    const keys = new Set<string>();
+    const zones = new Set<string>();
+    for (const { city, zone, aliases = [] } of [...LAGOS_CITY_ZONES, ...LESTE_CITY_ZONES] as {
+      city: string;
+      zone: string;
+      aliases?: string[];
+    }[]) {
+      keys.add(norm(city));
+      aliases.forEach((alias) => keys.add(norm(alias)));
+      if (zone) zones.add(zone);
+    }
+    anyRegionCities = { keys, zones };
+  }
+  return anyRegionCities.keys.has(norm(value)) || anyRegionCities.zones.has(zoneKey(value));
+}
+function isOtherChannelAttendanceRowAtRead(row: Row) {
+  return otherChannelAttendanceRow(row, isAnyRegionCity);
 }
 
 // Written over each raw sheet row once it has been normalized, so the
@@ -2253,7 +2287,7 @@ async function parseSelectedFile(
               }
             : winningHeaderRow,
           selectedKind === "Atendimento"
-            ? isOtherChannelAttendanceRow
+            ? isOtherChannelAttendanceRowAtRead
             : undefined,
         );
         selectedRows = read.rows;
@@ -4738,8 +4772,8 @@ type AutoSyncOutcome =
   | "failed";
 // A pasta conectada fica sempre no banco da Lagos (é uma só para as duas regiões); a cópia dos dados lidos fica no
 // banco da região na tela: o da Lagos é o de sempre e o da Leste tem o sufixo "-leste".
-function regionCacheDb() {
-  return ACTIVE_REGION === "leste" ? `${FOLDER_DB}-leste` : FOLDER_DB;
+function regionCacheDb(region: RegionId) {
+  return region === "leste" ? `${FOLDER_DB}-leste` : FOLDER_DB;
 }
 function openFolderDb(name = FOLDER_DB) {
   return new Promise<IDBDatabase>((resolve, reject) => {
@@ -4782,8 +4816,8 @@ async function getSavedDirectoryHandle() {
   db.close();
   return handle;
 }
-async function getCachedDashboard() {
-  const db = await openFolderDb(regionCacheDb());
+async function getCachedDashboard(region: RegionId) {
+  const db = await openFolderDb(regionCacheDb(region));
   const result = await new Promise<{
     files: CachedFileData[];
     meta: CacheMeta | null;
@@ -4839,14 +4873,16 @@ async function syncDashboardCache({
   write,
   remove,
   meta,
+  region,
   clear = false,
 }: {
   write: CachedFileData[];
   remove: string[];
   meta: CacheMeta;
+  region: RegionId;
   clear?: boolean;
 }) {
-  const db = await openFolderDb(regionCacheDb());
+  const db = await openFolderDb(regionCacheDb(region));
   await new Promise<void>((resolve, reject) => {
     const transaction = db.transaction(
       [FILE_CACHE_STORE, CACHE_META_STORE],
@@ -4880,7 +4916,7 @@ async function collectAllDirectoryFiles(
 // o resto é da Lagos (lib/regions.ts). A leitura, a assinatura da atualização automática e o cache só veem estes.
 async function collectDirectoryFiles(
   directory: LocalDirectoryHandle,
-  region: RegionId = ACTIVE_REGION,
+  region: RegionId,
 ): Promise<SelectedFile[]> {
   return filesForRegion(
     await collectAllDirectoryFiles(directory),
@@ -5904,9 +5940,42 @@ function ChartTip({
 // troca para a outra. Voltar a ele é instantâneo (os dados e as contas já estão prontos). O painel escondido fica parado:
 // não confere a pasta nem o servidor e não muda de estado (useRegionVisible), porque as listas de cidades são as da
 // região na tela; ao voltar a aparecer ele confere a pasta, como ao voltar para a aba do navegador.
+// As duas regiões carregam juntas (pedido do usuário, 04/12/2026: "Quando carregar, poderia carregar os dois juntos"):
+// a região na tela abre primeiro e, quando ela termina de abrir (regionReady), a outra é montada escondida e abre a cópia
+// dela e confere a pasta, sem esperar o usuário clicar no botão. Uma de cada vez, para não somar o pico de memória das duas
+// leituras. Cada painel faz as contas com as cidades dele: activateRegion(region) no começo de cada render do painel e
+// antes do que ele faz fora do render, e a região na tela volta a valer depois de cada render (useLayoutEffect).
 const regionListeners = new Set<() => void>();
 let chosenRegion: RegionId | null = null;
 const visitedRegions = new Set<RegionId>();
+let regionStateVersion = 0;
+function notifyRegionListeners() {
+  regionStateVersion += 1;
+  regionListeners.forEach((listener) => listener());
+}
+// A região terminou de abrir (dados salvos na tela e a pasta conferida): a outra pode ser montada.
+function markRegionReady(region: RegionId) {
+  if (visitedRegions.size === REGION_IDS.length) return;
+  visitedRegions.add(region);
+  let added = false;
+  for (const item of REGION_IDS) {
+    if (!visitedRegions.has(item)) {
+      visitedRegions.add(item);
+      added = true;
+    }
+  }
+  if (added) notifyRegionListeners();
+}
+// O que cada painel oferece para o PDF das duas regiões (Lagos + Leste): os dados do PDF dele, já com as contas dele.
+type RegionReportSource = {
+  // Dados abertos e contas em dia (sem leitura nem conta pela metade).
+  ready: boolean;
+  month: string;
+  data: () => SummaryReportData;
+  // Põe o painel no mês pedido (o PDF das duas regiões é do mesmo mês nas duas).
+  setMonth: (month: string) => void;
+};
+const regionReportSources = new Map<RegionId, RegionReportSource>();
 function subscribeRegion(listener: () => void) {
   regionListeners.add(listener);
   return () => {
@@ -5929,7 +5998,7 @@ function chooseRegion(next: RegionId) {
   } catch {
     // A troca vale nesta aba mesmo sem guardar a escolha.
   }
-  regionListeners.forEach((listener) => listener());
+  notifyRegionListeners();
 }
 // true enquanto a região deste painel é a que está na tela.
 function useRegionVisible(region: RegionId) {
@@ -5944,6 +6013,12 @@ export default function DashboardClient() {
     subscribeRegion,
     readRegion,
     () => null,
+  );
+  // Muda quando a outra região é montada (markRegionReady).
+  useSyncExternalStore(
+    subscribeRegion,
+    () => regionStateVersion,
+    () => 0,
   );
   if (!region) return <main className="min-h-screen bg-[#F4F7FA]" />;
   // As cidades da região na tela, antes de qualquer painel renderizar.
@@ -5972,12 +6047,19 @@ function RegionDashboard({
   region: RegionId;
   onRegionChange: (region: RegionId) => void;
 }) {
+  // As contas deste render usam as cidades desta região (as duas regiões ficam abertas ao mesmo tempo).
+  activateRegion(region);
   const regionLabel = REGION_LABELS[region];
   const theme = REGION_THEMES[region];
   const DASHBOARD_TAB_CLASS = `${DASHBOARD_TAB_BASE_CLASS} ${theme.tabActive}`;
   // O painel escondido (o da outra região) fica parado: as conferências de pasta e de servidor só rodam no que está
   // na tela (visibleRef), e a troca de matrícula que chega com ele escondido só entra no estado quando ele aparece.
   const visible = useRegionVisible(region);
+  // Depois de cada render deste painel, volta a valer a região que está na tela (o que roda fora do render, como os
+  // cliques, usa as cidades dela).
+  useLayoutEffect(() => {
+    activateRegion(readRegion());
+  });
   const visibleRef = useRef(visible);
   const pendingMatriculaEditsRef = useRef(false);
   const shownBeforeRef = useRef(false);
@@ -6086,10 +6168,12 @@ function RegionDashboard({
   }, []);
 
   function applyDataStore(next: DataStore) {
+    // Roda depois de uma leitura assíncrona: as cidades têm de ser as desta região.
+    activateRegion(region);
     localLoadedAtRef.current = next.loadedAt;
     setStore(next);
     setClosedImplantationSnapshots(
-      loadClosedImplantationSnapshots(next.rootName),
+      loadClosedImplantationSnapshots(next.rootName, region),
     );
     setClosedImplantationRoot(next.rootName);
     const dates = next.activities
@@ -6114,6 +6198,8 @@ function RegionDashboard({
       });
     }
     latestKnownMonthRef.current = latestMonth;
+    // De volta à região que está na tela (este painel pode estar escondido).
+    activateRegion(readRegion());
   }
 
   useEffect(() => {
@@ -6122,7 +6208,7 @@ function RegionDashboard({
     void (async () => {
       try {
         const [cached, handle] = await Promise.all([
-          getCachedDashboard(),
+          getCachedDashboard(region),
           window.showDirectoryPicker
             ? getSavedDirectoryHandle()
             : Promise.resolve(null),
@@ -6213,6 +6299,8 @@ function RegionDashboard({
         if (active && generation === syncGenerationRef.current) setCacheStatus("Pronto para conectar a pasta");
       } finally {
         if (active && generation === syncGenerationRef.current) setLoading(false);
+        // Esta região abriu: a outra pode ser carregada (as duas carregam juntas, uma depois da outra).
+        markRegionReady(region);
       }
     })();
     return () => {
@@ -6294,7 +6382,7 @@ function RegionDashboard({
     try {
       const existing = options.resetCache
         ? { files: [] as CachedFileData[], meta: null, staleDropped: false }
-        : (options.existingCache ?? (await getCachedDashboard()));
+        : (options.existingCache ?? (await getCachedDashboard(region)));
       if (cancelled()) return { ok: false, changed: false };
       const existingByPath = new Map(
         existing.files.map((cached) => [cached.path, cached]),
@@ -6315,6 +6403,7 @@ function RegionDashboard({
             remove,
             clear,
             meta: { loadedAt, rootName },
+            region,
           });
         } catch {
           cacheWriteFailed = true;
@@ -7330,6 +7419,7 @@ function RegionDashboard({
   const { month, city, front, day, vcgDay } = shownInputs.filters;
 
   useEffect(() => {
+    activateRegion(region);
     if (
       !store.rootName ||
       closedImplantationRoot !== store.rootName ||
@@ -7374,7 +7464,7 @@ function RegionDashboard({
       }
     });
     if (!changed) return;
-    saveClosedImplantationSnapshots(store.rootName, next);
+    saveClosedImplantationSnapshots(store.rootName, next, region);
     const updateTimer = window.setTimeout(
       () => setClosedImplantationSnapshots(next),
       0,
@@ -7384,6 +7474,7 @@ function RegionDashboard({
     closedImplantationRoot,
     closedImplantationSnapshots,
     prepared,
+    region,
     store.rootName,
   ]);
 
@@ -11086,6 +11177,16 @@ function RegionDashboard({
   ]);
 
   const hasData = store.files.length > 0;
+  // O que este painel oferece ao PDF das duas regiões (exportPdfBoth, no painel que está na tela).
+  regionReportSources.set(region, {
+    ready: hasData && !loading && !recalculating,
+    month,
+    data: () => summaryReportData(),
+    setMonth: (value) => {
+      filtersTouchedRef.current = true;
+      setMonth(value);
+    },
+  });
   const daysRemaining = remainingBusinessDays();
   const revenueInsights = useMemo(() => {
     const averageTicket = model.realizedCharged
@@ -11207,6 +11308,7 @@ function RegionDashboard({
   }
 
   async function copyExecutiveSummary() {
+    activateRegion(region);
     try {
       await navigator.clipboard.writeText(executiveSummaryText());
       setMessage("Resumo copiado! É só colar no grupo.");
@@ -11220,6 +11322,7 @@ function RegionDashboard({
   // O PDF é um resumo de números: os mesmos campos da tela, uma vez cada,
   // em tabelas, sem gráficos e sem as listas de casos (essas ficam no Excel).
   function summaryReportData(): SummaryReportData {
+    activateRegion(region);
     const includesFront = (name: "Serviços" | "VCG") =>
       front === "all" || (name === "VCG") === front.includes("VCG");
     return {
@@ -11341,6 +11444,7 @@ function RegionDashboard({
   }
 
   async function exportPdf() {
+    activateRegion(region);
     if (exportingPdf) return;
     setExportingPdf(true);
     setMessage(null);
@@ -11371,6 +11475,7 @@ function RegionDashboard({
   // árvores das abas (pedido do usuário, 14/10/2026), para ele comparar com o PDF e escolher qual
   // compartilhar com o gestor. O PDF 1 não muda.
   async function exportPdfTrees() {
+    activateRegion(region);
     if (exportingPdf) return;
     setExportingPdf(true);
     setMessage(null);
@@ -11395,7 +11500,64 @@ function RegionDashboard({
     }
   }
 
+  // O PDF das duas regiões num arquivo só (pedido do usuário, 04/12/2026): a Lagos na primeira folha e a Leste na
+  // segunda, cada uma com o botão que pula para a outra (lib/summary-report.ts, buildSummaryReportBothHtml). As duas no
+  // mesmo mês: se a outra região está em outro mês, ela passa para o mês desta e o PDF espera as contas dela.
+  async function exportPdfBoth() {
+    activateRegion(region);
+    if (exportingPdf) return;
+    const other: RegionId = region === "lagos" ? "leste" : "lagos";
+    const otherLabel = REGION_LABELS[other];
+    setExportingPdf(true);
+    setMessage(null);
+    const previousTitle = document.title;
+    try {
+      const targetMonth = month;
+      const deadline = Date.now() + 120_000;
+      let asked = false;
+      for (;;) {
+        const source = regionReportSources.get(other);
+        if (source?.ready && source.month === targetMonth) break;
+        if (source?.ready && source.month !== targetMonth && !asked) {
+          source.setMonth(targetMonth);
+          asked = true;
+        }
+        if (Date.now() > deadline) {
+          setMessage(
+            `A ${otherLabel} ainda não terminou de carregar. Tente de novo em instantes.`,
+          );
+          return;
+        }
+        await new Promise<void>((resolve) => window.setTimeout(resolve, 250));
+      }
+      const lagosSource = regionReportSources.get("lagos");
+      const lesteSource = regionReportSources.get("leste");
+      if (!lagosSource || !lesteSource) return;
+      const lagosData = lagosSource.data();
+      const lesteData = lesteSource.data();
+      activateRegion(region);
+      const period = targetMonth === "all" ? "todos_periodos" : targetMonth;
+      const title = `Resumo_Executivo_Lagos_e_Leste_${period}`;
+      document.querySelectorAll(".dashboard-print-frame").forEach((frame) => frame.remove());
+      const frame = await openPrintPreview(
+        buildSummaryReportBothHtml(lagosData, lesteData, title),
+        () => {
+          document.title = previousTitle;
+        },
+      );
+      document.title = title;
+      frame.contentWindow?.focus();
+    } catch (error) {
+      document.title = previousTitle;
+      setMessage(error instanceof Error ? error.message : "Não foi possível gerar o PDF. Tente novamente.");
+    } finally {
+      activateRegion(readRegion());
+      setExportingPdf(false);
+    }
+  }
+
   async function exportExcel() {
+    activateRegion(region);
     const XLSX = window.XLSX;
     if (!XLSX) {
       setMessage(
@@ -11843,6 +12005,7 @@ function RegionDashboard({
   }
 
   async function exportBillableTermsExcel() {
+    activateRegion(region);
     const XLSX = window.XLSX;
     if (!XLSX) {
       setMessage(
@@ -11959,6 +12122,7 @@ function RegionDashboard({
   // e sem status chegam aqui por motivos diferentes, e quem trabalha a fila
   // precisa saber qual é qual antes de acionar o cliente.
   async function exportReleasedTermsExcel() {
+    activateRegion(region);
     const XLSX = window.XLSX;
     if (!XLSX) {
       setMessage(
@@ -12058,6 +12222,7 @@ function RegionDashboard({
   // matrícula e as outras O.S. dela; a aba "Termos_da_Matricula" lista todas, para conferir a reincidência
   // matrícula por matrícula.
   async function exportRecurrentTermsExcel() {
+    activateRegion(region);
     const XLSX = window.XLSX;
     if (!XLSX) {
       setMessage(
@@ -12207,6 +12372,7 @@ function RegionDashboard({
   // trabalho parado nem cobrança atrasada — é a fila de amanhã, e quem planeja
   // a operação precisa da lista com a data em que cada termo libera.
   async function exportUpcomingTermsExcel() {
+    activateRegion(region);
     const XLSX = window.XLSX;
     if (!XLSX) {
       setMessage(
@@ -12298,6 +12464,7 @@ function RegionDashboard({
   // a fonte de cada uma — é a fonte que explica por que a soma de Forms e Field
   // não bate com o total.
   async function exportFaturableMatriculasExcel() {
+    activateRegion(region);
     const XLSX = window.XLSX;
     if (!XLSX) {
       setMessage(
@@ -12543,6 +12710,7 @@ function RegionDashboard({
   // As matrículas que o VCG tocou e que continuam sem cadastro na base
   // comercial. O painel dá a proporção; esta lista é o que permite voltar lá.
   async function exportCadastralPendingExcel() {
+    activateRegion(region);
     const XLSX = window.XLSX;
     if (!XLSX) {
       setMessage(
@@ -12640,6 +12808,7 @@ function RegionDashboard({
   // para ir atrás delas é preciso o número, a equipe e a data — é com isso que
   // se cobra a tratativa de quem vendeu.
   async function exportProvisionalSalesExcel() {
+    activateRegion(region);
     const XLSX = window.XLSX;
     if (!XLSX) {
       setMessage(
@@ -12724,6 +12893,7 @@ function RegionDashboard({
   // que a compõem. O botão ao lado do card Faturáveis baixa só o mês filtrado;
   // este baixa o ano inteiro, que é o que a tabela mostra.
   async function exportBillableByMonthExcel() {
+    activateRegion(region);
     const XLSX = window.XLSX;
     if (!XLSX) {
       setMessage(
@@ -12855,6 +13025,7 @@ function RegionDashboard({
   async function exportTermCycleExcel(
     bucket: TermCycleBucket | "total",
   ) {
+    activateRegion(region);
     const XLSX = window.XLSX;
     if (!XLSX) {
       setMessage(
@@ -12944,6 +13115,7 @@ function RegionDashboard({
   async function exportImplantationStatusExcel(
     status: "Backlog" | "Clientes sem cadastro",
   ) {
+    activateRegion(region);
     const XLSX = window.XLSX;
     if (!XLSX) {
       setMessage(
@@ -13292,6 +13464,21 @@ function RegionDashboard({
                     <FileText />
                   )}
                   {exportingPdf ? "Preparando PDF..." : "Baixar PDF 2"}
+                </Button>
+                <Button
+                  variant="outline"
+                  className="w-full whitespace-nowrap border-white/25 bg-white/10 text-white hover:bg-white/20 hover:text-white xl:w-auto"
+                  onClick={() => void exportPdfBoth()}
+                  disabled={loading || exportingPdf}
+                  data-no-print
+                  data-pdf-both-button
+                >
+                  {exportingPdf ? (
+                    <RefreshCw className="animate-spin" />
+                  ) : (
+                    <FileText />
+                  )}
+                  {exportingPdf ? "Preparando PDF..." : "Baixar PDF Lagos + Leste"}
                 </Button>
                 <Button
                   variant="outline"

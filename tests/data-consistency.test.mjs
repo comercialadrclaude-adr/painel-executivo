@@ -221,7 +221,7 @@ test("freezes closed implantation cohorts while allowing backlog to fall", async
 
 test("reads the cached dashboard with a cursor instead of one bulk getAll()", async () => {
   const dashboard = await dashboardSource();
-  const start = dashboard.indexOf("async function getCachedDashboard()");
+  const start = dashboard.indexOf("async function getCachedDashboard(region: RegionId)");
   const block = dashboard.slice(start, dashboard.indexOf("\n}\n", start));
 
   // getAll() hands IndexedDB every cached file to deserialize into one
@@ -389,7 +389,7 @@ test("reuses the mount effect's cache read instead of loading it twice on startu
   assert.match(loadFilesBlock, /existingCache\?:/);
   assert.match(
     loadFilesBlock,
-    /options\.existingCache \?\? \(await getCachedDashboard\(\)\)/,
+    /options\.existingCache \?\? \(await getCachedDashboard\(region\)\)/,
   );
 
   // The automatic background sync on startup already has a fresh cache
@@ -446,8 +446,18 @@ test("discards Atendimento rows at parse time that no calculation would ever use
   // a rounding error — so the filter has to run at parse time, not just
   // when a KPI reads store.attendance later, or that whole file stays in
   // memory and in the cache for nothing.
+  // A regra fica em otherChannelAttendanceRow (com o teste de cidade à parte): a conta usa as cidades da região e a
+  // leitura, as de qualquer região, porque as duas regiões ficam abertas ao mesmo tempo (04/12/2026).
+  assert.match(
+    dashboard,
+    /function isOtherChannelAttendanceRow\(row: Row\): boolean \{\s*return otherChannelAttendanceRow\(row, isInteriorCity\);/,
+  );
+  assert.match(
+    dashboard,
+    /function isOtherChannelAttendanceRowAtRead\(row: Row\) \{\s*return otherChannelAttendanceRow\(row, isAnyRegionCity\);/,
+  );
   const predicateStart = dashboard.indexOf(
-    "function isOtherChannelAttendanceRow(row: Row): boolean {",
+    "function otherChannelAttendanceRow(row: Row, cityTest: (value: unknown) => boolean): boolean {",
   );
   const predicateBlock = dashboard.slice(
     predicateStart,
@@ -460,7 +470,7 @@ test("discards Atendimento rows at parse time that no calculation would ever use
     predicateBlock,
     /OTHER_CHANNEL_SERVICE_CODES\.has\(serviceCode\)/,
   );
-  assert.match(predicateBlock, /isInteriorCity\(location\)/);
+  assert.match(predicateBlock, /cityTest\(location\)/);
   assert.match(predicateBlock, /!EXCLUDED_ATTENDANCE_USERS\.includes\(user\)/);
   // Defined once, used at parse time and again at calculation time — never
   // re-inlined as a second copy that could drift from the first.
@@ -480,7 +490,7 @@ test("discards Atendimento rows at parse time that no calculation would ever use
   // of it that gets retained afterwards.
   assert.match(
     parseBlock,
-    /selectedKind === "Atendimento"\s*\?\s*isOtherChannelAttendanceRow\s*:\s*undefined/,
+    /selectedKind === "Atendimento"\s*\?\s*isOtherChannelAttendanceRowAtRead\s*:\s*undefined/,
   );
   assert.match(parseBlock, /appendRows\(parsed\.attendance, rows\);/);
   assert.doesNotMatch(parseBlock, /rows\.filter\(isOtherChannelAttendanceRow\)/);

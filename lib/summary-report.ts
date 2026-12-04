@@ -604,21 +604,80 @@ table.goals-only th, table.goals-only td { padding: 0 6px; line-height: 1.15; }
 table.goals-only td { font-size: 10px; }
 `;
 
-function renderReport(data: SummaryReportData, title: string, asTrees: boolean) {
-  const heading = asTrees ? "Resumo executivo · versão em árvores" : "Resumo executivo";
-  const leste = data.region === "leste" || /\bleste\b/i.test(data.regionLabel ?? "");
+function isLesteReport(data: SummaryReportData) {
+  return data.region === "leste" || /\bleste\b/i.test(data.regionLabel ?? "");
+}
+
+// O link que pula para a outra região, no PDF das duas regiões (buildSummaryReportBothHtml).
+type RegionJump = { id: string; href: string; label: string };
+
+// O relatório de uma região: o cabeçalho (com a região em destaque) e os três blocos.
+function reportMain(data: SummaryReportData, asTrees: boolean, jump?: RegionJump) {
+  const leste = isLesteReport(data);
   // O nome da região, grande, no cabeçalho: "LAGOS" ou "LESTE" (sem "Interior", a pedido do usuário).
-  const regionTag = leste ? "LESTE" : "LAGOS";
-  return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>${escapeHtml(
-    title,
-  )}</title><style>${STYLES}${asTrees ? TREE_STYLES : ONE_SHEET_STYLES}${leste ? LESTE_HEADER_STYLES : ""}</style></head><body><nav class="toolbar" aria-label="Ações do relatório"><strong>${heading}</strong><button type="button" data-action="print">Imprimir / Salvar PDF</button><button type="button" data-action="close">Voltar ao painel</button></nav><main><header${leste ? ' class="region-leste"' : ""}><div class="head-text"><p class="brand">Painel Executivo</p><h1>Resumo executivo</h1><p>${data.filters
+  const regionTag = `<p class="region-tag" data-region-tag>${leste ? "LESTE" : "LAGOS"}</p>`;
+  const tag = jump
+    ? `<div class="region-box">${regionTag}<a class="region-jump" href="${jump.href}" data-region-jump>${escapeHtml(jump.label)}</a></div>`
+    : regionTag;
+  return `<main${jump ? ` id="${jump.id}"` : ""}><header${leste ? ' class="region-leste"' : ""}><div class="head-text"><p class="brand">Painel Executivo</p><h1>Resumo executivo</h1><p>${data.filters
     .map(escapeHtml)
     .join(" · ")}</p><p>Gerado em ${escapeHtml(
     data.generatedAt.toLocaleString("pt-BR"),
-  )} · ${escapeHtml(number(data.businessDaysRemaining))} dias úteis restantes no mês</p></div><p class="region-tag" data-region-tag>${regionTag}</p></header>${salesSection(
+  )} · ${escapeHtml(number(data.businessDaysRemaining))} dias úteis restantes no mês</p></div>${tag}</header>${salesSection(
     data,
     asTrees,
-  )}${implantationSection(data, asTrees)}${termsSection(data, asTrees)}</main></body></html>`;
+  )}${implantationSection(data, asTrees)}${termsSection(data, asTrees)}</main>`;
+}
+
+function reportDocument(title: string, heading: string, styles: string, mains: string) {
+  return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>${escapeHtml(
+    title,
+  )}</title><style>${styles}</style></head><body><nav class="toolbar" aria-label="Ações do relatório"><strong>${heading}</strong><button type="button" data-action="print">Imprimir / Salvar PDF</button><button type="button" data-action="close">Voltar ao painel</button></nav>${mains}</body></html>`;
+}
+
+function renderReport(data: SummaryReportData, title: string, asTrees: boolean) {
+  const heading = asTrees ? "Resumo executivo · versão em árvores" : "Resumo executivo";
+  const leste = isLesteReport(data);
+  return reportDocument(
+    title,
+    heading,
+    `${STYLES}${asTrees ? TREE_STYLES : ONE_SHEET_STYLES}${leste ? LESTE_HEADER_STYLES : ""}`,
+    reportMain(data, asTrees),
+  );
+}
+
+// O PDF das duas regiões num arquivo só (pedido do usuário, 04/12/2026: "Preciso compartilhar um só PDF das duas
+// superintendências… Primeiro o da Lagos como está e nele terá um botão para mudar para o da Leste… É possível fazer isso
+// mesmo após baixar os pdfs?"). É o PDF 1 de cada região, um depois do outro: a Lagos na primeira folha e a Leste na
+// segunda (cada uma começa numa folha nova e cabe numa, com o mesmo zoom do PDF 1). Embaixo da etiqueta da região há um
+// botão que pula para a outra ("Ver LESTE ›" na Lagos, "‹ Ver LAGOS" na Leste): é um link interno do PDF, que continua
+// funcionando no arquivo baixado. Os PDFs de uma região só não mudam.
+const BOTH_REGIONS_STYLES = `
+.region-box { flex: 0 0 auto; display: flex; flex-direction: column; align-items: stretch; gap: 6px; }
+.region-jump { display: block; padding: 4px 12px; border-radius: 8px; background: #4a1d6b; color: #fff; font-size: 13px; font-weight: 800; letter-spacing: .06em; text-align: center; text-decoration: none; }
+header.region-leste .region-jump { background: #0b3b66; }
+main + main { break-before: page; page-break-before: always; }
+`;
+
+export function buildSummaryReportBothHtml(
+  lagos: SummaryReportData,
+  leste: SummaryReportData,
+  title: string,
+) {
+  return reportDocument(
+    title,
+    "Resumo executivo · Lagos e Leste",
+    `${STYLES}${ONE_SHEET_STYLES}${LESTE_HEADER_STYLES}${BOTH_REGIONS_STYLES}`,
+    `${reportMain({ ...lagos, region: "lagos", regionLabel: "Interior Lagos" }, false, {
+      id: "regiao-lagos",
+      href: "#regiao-leste",
+      label: "Ver LESTE ›",
+    })}${reportMain({ ...leste, region: "leste", regionLabel: "Interior Leste" }, false, {
+      id: "regiao-leste",
+      href: "#regiao-lagos",
+      label: "‹ Ver LAGOS",
+    })}`,
+  );
 }
 
 export function buildSummaryReportHtml(data: SummaryReportData, title: string) {

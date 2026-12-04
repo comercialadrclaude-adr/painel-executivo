@@ -399,6 +399,9 @@ test("round-trips the Excel export with every tab and numeric matrix totals", as
   const messages = [];
   const context = vm.createContext({ console, setTimeout, Uint8Array, ArrayBuffer, Date,
     INTERIOR_CITY_LABELS: Array(12).fill(""),
+    // As funções do painel fixam as cidades da região delas antes de contar (as duas regiões ficam abertas).
+    activateRegion: () => {},
+    region: "lagos",
     model, month: "all", city: "all", front: "all", day: "all", vcgDay: "all", activeTabLabel: "Resumo executivo",
     revenueInsights: { recoverableCases: 2, recoverableRevenue: 250, conversionOpportunity: 1, actions: [], citiesBelowAverage: [] },
     store: { files: [{ name: "Teste.csv", kind: "Atividades", rows: 8, status: "ok", note: "Teste" }] },

@@ -555,9 +555,20 @@ real" da caixa de troca vão ao servidor, veja "Trocar a matrícula provisória 
     na tela: `useRegionVisible`/`visibleRef` barram a leitura da pasta (`autoSyncFolder` devolve "deferred"), o aviso
     compartilhado, a conferência das trocas de matrícula e até o botão "voltar ao topo"; a troca de matrícula que chega com ele
     escondido só entra no estado quando ele aparece (`pendingMatriculaEditsRef`), e ao aparecer ele confere a pasta, como ao
-    voltar para a aba do navegador. **Não ponha estado que mude sozinho no painel sem barrar o escondido**: se ele refizer as
-    contas escondido, faria com as cidades da outra região. Os dois painéis na memória custam mais que um (a Leste ainda é
-    pequena). Cada uma tem a sua cópia dos dados (banco
+    voltar para a aba do navegador. **As duas regiões carregam juntas desde 04/12/2026** (pedido do usuário: "Quando
+    carregar, poderia carregar os dois juntos"): a região na tela abre primeiro e, quando termina de abrir (o `finally` da
+    abertura chama `markRegionReady`), a outra é montada escondida e abre a cópia dela e confere a pasta, sem o usuário
+    clicar (uma depois da outra, para não somar o pico de memória das duas leituras). Para isso o painel escondido passou a
+    poder fazer contas: **cada render de `RegionDashboard` começa com `activateRegion(region)`** e um `useLayoutEffect` sem
+    dependências devolve a região da tela depois de cada commit; `applyDataStore`, `summaryReportData`, as exportações e o
+    efeito do fechamento mensal também fixam a região do painel; `regionCacheDb(region)`, `getCachedDashboard(region)`,
+    `syncDashboardCache({ region })`, `closedImplantationStorageKey(rootName, region)` e `collectDirectoryFiles(handle,
+    region)` recebem a região do painel (nunca a da tela); e a leitura das planilhas não depende mais da região: o
+    Atendimento é filtrado na leitura com as cidades de **qualquer** região (`isOtherChannelAttendanceRowAtRead`,
+    `isAnyRegionCity`) e, na conta, com as da região (`isOtherChannelAttendanceRow`), então nenhum número mudou. **Ao pôr
+    código novo que use as cidades (`isInteriorCity`, `INTERIOR_CITY_*`, `ACTIVE_REGION`) fora do render (efeito, clique,
+    leitura assíncrona), fixe a região do painel antes** (`activateRegion(region)`). O painel escondido continua sem
+    conferir a pasta e o servidor sozinho (`visibleRef`). Os dois painéis na memória custam mais que um. Cada uma tem a sua cópia dos dados (banco
     `painel-executivo-interior` para a Lagos, o de sempre, e `painel-executivo-interior-leste` para a Leste; a pasta conectada
     fica sempre no da Lagos), o seu fechamento mensal (chave com `:LESTE`) e a sua atualização automática. O botão fica
     desligado enquanto o painel lê a pasta ou gera PDF/Excel. A primeira abertura da Leste lê a pasta dela; ao recarregar a
@@ -608,6 +619,20 @@ real" da caixa de troca vão ao servidor, veja "Trocar a matrícula provisória 
     em #7a3a93. **Só o cabeçalho**: os blocos de Vendas, Implantações e Termos são os mesmos; o PDF da Lagos não leva o lilás.
     Medido com Playwright: PDF 1 em 1 folha e PDF 2 em 2, também com 13 frentes de termos. Na Leste o título é "Interior Leste ·
     Venda, Implantação e Termos".
+  - **PDF das duas regiões num arquivo só (04/12/2026)** (pedido do usuário: "Preciso compartilhar um só PDF das duas
+    superintendencias… Primeiro o da Lagos como está e nele terá um botão para mudar para o da Leste… É possivel fazer isso
+    mesmo após baixar os pdfs?" e "Pode fazer um novo botão para baixar os dois pdfs e por enquanto, não remova o existente
+    até validarmos tudo"): botão **"Baixar PDF Lagos + Leste"** (`data-pdf-both-button`, `exportPdfBoth`), ao lado de "Baixar
+    PDF" e "Baixar PDF 2", **que continuam** (não tire nenhum sem o usuário validar). É o **PDF 1 de cada região**, um depois
+    do outro (`buildSummaryReportBothHtml` em `lib/summary-report.ts`): a **Lagos na folha 1 e a Leste na folha 2** (`main +
+    main { break-before: page }`, o mesmo zoom de uma folha só), e embaixo da etiqueta grande da região um **botão que pula
+    para a outra** ("Ver LESTE ›" na Lagos, roxo; "‹ Ver LAGOS" na Leste, azul-marinho): é um **link interno do PDF**
+    (`href="#regiao-leste"`/`#regiao-lagos`), que **continua funcionando no arquivo baixado** (conferido no PDF gerado pelo
+    Chromium: link da folha 1 → folha 2 e da 2 → 1; não testado no WhatsApp nem em cada leitor). **As duas no mesmo mês**: o
+    PDF usa o mês do painel na tela; se a outra região está em outro mês, ela passa para esse mês (`setMonth` em
+    `regionReportSources`) e o botão espera as contas dela (até 2 minutos; se ela ainda estiver carregando, avisa). Cidade e
+    frente são as de cada painel. Arquivo: `Resumo_Executivo_Lagos_e_Leste_<mês>`. Os PDFs de uma região só são os de antes
+    (um teste confere). Medido com Playwright: 2 folhas A4, também com 13 frentes de termos.
   - **O que segue igual na Leste, sem conferir com a base dela** (o usuário ainda não mandou Metas, Atendimento, Consulta
     Cliente nem faturamento da Leste): todas as regras de conta da Lagos; os três usuários excluídos de Outros canais (Elba,
     Beatriz e Yandra, do time da Lagos); os 90 dias da Troca de titularidade; o Social pelo Consulta Cliente. **Sem

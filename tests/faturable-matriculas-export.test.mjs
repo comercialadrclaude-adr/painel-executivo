@@ -66,6 +66,9 @@ async function rodar(records, { desdobro = 0, edits = {} } = {}) {
   const context = vm.createContext({
     // As cidades da região na tela (Lagos: 12); o Excel diz "Todas as 12 cidades".
     INTERIOR_CITY_LABELS: Array(12).fill(""),
+    // As funções do painel fixam as cidades da região delas antes de contar (as duas regiões ficam abertas).
+    activateRegion: () => {},
+    region: "lagos",
     Date,
     Promise,
     matriculaEdits: edits,

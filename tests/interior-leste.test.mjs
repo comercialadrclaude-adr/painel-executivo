@@ -159,11 +159,14 @@ test("RIOVCGEXTLT implants on the VCG front of the Leste, like RIOVCGEXTIN in th
 });
 
 test("each region keeps its own copy of the data, and the connected folder is one for both", () => {
-  assert.match(dashboard, /function regionCacheDb\(\) \{\s*return ACTIVE_REGION === "leste" \? `\$\{FOLDER_DB\}-leste` : FOLDER_DB;/);
-  const cached = dashboard.slice(dashboard.indexOf("async function getCachedDashboard()"));
-  assert.match(cached.slice(0, 200), /const db = await openFolderDb\(regionCacheDb\(\)\);/);
+  // A região vem do painel, não da região na tela: as duas regiões ficam abertas ao mesmo tempo (04/12/2026).
+  assert.match(dashboard, /function regionCacheDb\(region: RegionId\) \{\s*return region === "leste" \? `\$\{FOLDER_DB\}-leste` : FOLDER_DB;/);
+  const cached = dashboard.slice(dashboard.indexOf("async function getCachedDashboard(region: RegionId)"));
+  assert.match(cached.slice(0, 200), /const db = await openFolderDb\(regionCacheDb\(region\)\);/);
   const sync = dashboard.slice(dashboard.indexOf("async function syncDashboardCache("));
-  assert.match(sync.slice(0, 400), /const db = await openFolderDb\(regionCacheDb\(\)\);/);
+  assert.match(sync.slice(0, 500), /const db = await openFolderDb\(regionCacheDb\(region\)\);/);
+  assert.match(dashboard, /getCachedDashboard\(region\),/);
+  assert.match(dashboard, /meta: \{ loadedAt, rootName \},\s*region,/);
   // A pasta conectada fica no banco de sempre (o da Lagos).
   for (const name of ["async function saveDirectoryHandle(", "async function getSavedDirectoryHandle("]) {
     const block = dashboard.slice(dashboard.indexOf(name));
@@ -174,7 +177,9 @@ test("each region keeps its own copy of the data, and the connected folder is on
   // Cada painel lê a pasta com a região DELE (não a da tela, que pode ter trocado no meio da conferência).
   assert.equal((dashboard.match(/await collectDirectoryFiles\(handle, region\)/g) ?? []).length, 3);
   // O fechamento mensal da Leste fica à parte; a chave da Lagos é a de antes.
-  assert.match(dashboard, /const region = ACTIVE_REGION === "leste" \? ":LESTE" : "";/);
+  assert.match(dashboard, /const region = regionId === "leste" \? ":LESTE" : "";/);
+  assert.match(dashboard, /loadClosedImplantationSnapshots\(next\.rootName, region\)/);
+  assert.match(dashboard, /saveClosedImplantationSnapshots\(store\.rootName, next, region\)/);
   // Ao desmontar (fechar a página), a leitura que estava em andamento para de gravar.
   assert.match(dashboard, /\(\) => \(\) => \{\s*syncGenerationRef\.current \+= 1;\s*\}/);
 });
@@ -219,7 +224,7 @@ test("the PDF says the region in big letters; without it, it is the Lagos PDF", 
 
 test("the big region tag raised the APP_BUILD", async () => {
   const page = await read("app/page.tsx");
-  assert.match(page, /const APP_BUILD = "2026-12-04-pdf-regiao-grande";/);
+  assert.match(page, /const APP_BUILD = "\d{4}-\d{2}-\d{2}-[a-z0-9-]+";/);
 });
 
 test("the visible change raised the APP_BUILD and the docs record the two regions", async () => {

@@ -195,7 +195,7 @@ O código está no GitHub. Toda mudança passa por um **Pull Request**, e todo
 Pull Request roda uma bateria automática de verificações: o código precisa
 compilar e os testes precisam passar.
 
-Hoje são **714 testes**. Eles não testam a aparência — testam as contas.
+Hoje são **721 testes**. Eles não testam a aparência — testam as contas.
 Cada regra de negócio que já causou confusão virou um teste, justamente para
 não voltar a causar.
 
@@ -223,4 +223,4 @@ levados a sério aqui.
    provisória → matrícula real" da caixa de troca vai ao servidor).
 4. Funciona no **Chrome e no Edge**, porque só eles têm o recurso necessário.
 5. Está hospedada na **Cloudflare** e o código vive no **GitHub**, com
-   714 testes automáticos protegendo as contas.
+   721 testes automáticos protegendo as contas.
