@@ -608,18 +608,16 @@ function isLesteReport(data: SummaryReportData) {
   return data.region === "leste" || /\bleste\b/i.test(data.regionLabel ?? "");
 }
 
-// O link que pula para a outra região, no PDF das duas regiões (buildSummaryReportBothHtml).
-type RegionJump = { id: string; href: string; label: string };
-
-// O relatório de uma região: o cabeçalho (com a região em destaque) e os três blocos.
-function reportMain(data: SummaryReportData, asTrees: boolean, jump?: RegionJump) {
+// O relatório de uma região: o cabeçalho (com a região em destaque) e os três blocos. Com `withSwitch` (o arquivo das
+// duas regiões, buildSummaryReportSwitchHtml), a etiqueta da região vira o interruptor LAGOS | LESTE e o relatório ganha
+// o id da região, que o interruptor mostra.
+function reportMain(data: SummaryReportData, asTrees: boolean, withSwitch = false) {
   const leste = isLesteReport(data);
   // O nome da região, grande, no cabeçalho: "LAGOS" ou "LESTE" (sem "Interior", a pedido do usuário).
-  const regionTag = `<p class="region-tag" data-region-tag>${leste ? "LESTE" : "LAGOS"}</p>`;
-  const tag = jump
-    ? `<div class="region-box">${regionTag}<a class="region-jump" href="${jump.href}" data-region-jump>${escapeHtml(jump.label)}</a></div>`
-    : regionTag;
-  return `<main${jump ? ` id="${jump.id}"` : ""}><header${leste ? ' class="region-leste"' : ""}><div class="head-text"><p class="brand">Painel Executivo</p><h1>Resumo executivo</h1><p>${data.filters
+  const tag = withSwitch
+    ? `<nav class="region-switch" aria-label="Trocar de região"><a class="sw-lagos${leste ? "" : " on"}" href="#regiao-lagos"${leste ? "" : ' aria-current="page" data-region-tag'}>LAGOS</a><a class="sw-leste${leste ? " on" : ""}" href="#regiao-leste"${leste ? ' aria-current="page" data-region-tag' : ""}>LESTE</a></nav>`
+    : `<p class="region-tag" data-region-tag>${leste ? "LESTE" : "LAGOS"}</p>`;
+  return `<main${withSwitch ? ` id="regiao-${leste ? "leste" : "lagos"}" class="region-page"` : ""}><header${leste ? ' class="region-leste"' : ""}><div class="head-text"><p class="brand">Painel Executivo</p><h1>Resumo executivo</h1><p>${data.filters
     .map(escapeHtml)
     .join(" · ")}</p><p>Gerado em ${escapeHtml(
     data.generatedAt.toLocaleString("pt-BR"),
@@ -646,38 +644,62 @@ function renderReport(data: SummaryReportData, title: string, asTrees: boolean) 
   );
 }
 
-// O PDF das duas regiões num arquivo só (pedido do usuário, 04/12/2026: "Preciso compartilhar um só PDF das duas
-// superintendências… Primeiro o da Lagos como está e nele terá um botão para mudar para o da Leste… É possível fazer isso
-// mesmo após baixar os pdfs?"). É o PDF 1 de cada região, um depois do outro: a Lagos na primeira folha e a Leste na
-// segunda (cada uma começa numa folha nova e cabe numa, com o mesmo zoom do PDF 1). Embaixo da etiqueta da região há um
-// botão que pula para a outra ("Ver LESTE ›" na Lagos, "‹ Ver LAGOS" na Leste): é um link interno do PDF, que continua
-// funcionando no arquivo baixado. Os PDFs de uma região só não mudam.
-const BOTH_REGIONS_STYLES = `
-.region-box { flex: 0 0 auto; display: flex; flex-direction: column; align-items: stretch; gap: 6px; }
-.region-jump { display: block; padding: 4px 12px; border-radius: 8px; background: #4a1d6b; color: #fff; font-size: 13px; font-weight: 800; letter-spacing: .06em; text-align: center; text-decoration: none; }
-header.region-leste .region-jump { background: #0b3b66; }
-main + main { break-before: page; page-break-before: always; }
+// As duas regiões num arquivo só, com um interruptor (pedido do usuário, 04/12/2026: "Preciso compartilhar um só PDF das
+// duas superintendências… Primeiro o da Lagos como está e nele terá um botão para mudar para o da Leste" e, ao ver as duas
+// folhas uma embaixo da outra: "Quero uma só folha e ao clicar no botão, aparece uma folha da outra superintendência. Como
+// se fosse um interruptor."). Um PDF não troca o conteúdo da folha (todas as folhas ficam sempre à mostra), então é um
+// arquivo de página (.html), que o painel baixa: abre com a folha da Lagos (o PDF 1 dela) e o interruptor LAGOS | LESTE no
+// cabeçalho troca, na mesma folha, pela da Leste, e volta. É só CSS (:target), sem JavaScript: funciona no arquivo baixado,
+// sem internet. A Leste vem antes no HTML para a regra "Leste escolhida esconde a Lagos" (~) funcionar sem :has(). Imprimir
+// sai só a região que está na tela, numa folha A4 (o zoom do PDF 1), com a etiqueta dela no lugar do interruptor. Os PDFs
+// de uma região só não mudam.
+const SWITCH_STYLES = `
+.region-page { display: none; scroll-margin-top: 80px; }
+#regiao-lagos { display: block; }
+#regiao-leste:target { display: block; }
+#regiao-leste:target ~ #regiao-lagos { display: none; }
+.region-switch { flex: 0 0 auto; display: flex; border: 2px solid #cbd5e1; border-radius: 12px; overflow: hidden; background: #fff; }
+.region-switch a { padding: 4px 16px; font-size: 26px; font-weight: 800; line-height: 1.15; letter-spacing: .08em; text-decoration: none; }
+.region-switch a.sw-lagos { color: #0b3b66; }
+.region-switch a.sw-leste { color: #4a1d6b; }
+.region-switch a.sw-lagos.on { background: #0b3b66; color: #fff; }
+.region-switch a.sw-leste.on { background: #4a1d6b; color: #fff; }
+.region-switch a:not(.on):hover { background: #f1f5f9; }
+/* O interruptor também na barra fixa do alto, para trocar de região sem voltar ao topo. A região acesa é a que está na tela
+   (:has; sem ele, os dois botões ficam iguais e o interruptor do cabeçalho continua dizendo qual está na tela). */
+.toolbar .tb-switch { display: flex; border: 2px solid rgba(255,255,255,.55); border-radius: 10px; overflow: hidden; }
+.toolbar .tb-switch a { padding: 6px 16px; color: #fff; font: 800 15px/1.2 system-ui, sans-serif; letter-spacing: .08em; text-decoration: none; }
+body:not(:has(#regiao-leste:target)) .toolbar .tb-lagos { background: #fff; color: #0b3b66; }
+body:has(#regiao-leste:target) .toolbar .tb-leste { background: #fff; color: #4a1d6b; }
+body:has(#regiao-leste:target) .toolbar { background: #4a1d6b; }
+/* No celular (tela de toque) a folha aparece inteira, como um PDF na tela (viewport de 860 px, ver o <meta>), e por isso
+   fica menor: a barra do alto e o interruptor dela crescem para caber o dedo. */
+@media (pointer: coarse) {
+  .toolbar { padding: 16px 20px; gap: 16px; }
+  .toolbar strong { font-size: 24px; }
+  .toolbar button { padding: 14px 20px; font-size: 24px; }
+  .toolbar .tb-switch a { padding: 14px 28px; font-size: 30px; }
+  .region-page { scroll-margin-top: 130px; }
+}
+@media print {
+  .region-switch { border: 0; }
+  .region-switch a:not(.on) { display: none; }
+  .region-switch a.on { border-radius: 10px; }
+}
 `;
 
-export function buildSummaryReportBothHtml(
+export function buildSummaryReportSwitchHtml(
   lagos: SummaryReportData,
   leste: SummaryReportData,
   title: string,
 ) {
-  return reportDocument(
+  return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=860"><title>${escapeHtml(
     title,
-    "Resumo executivo · Lagos e Leste",
-    `${STYLES}${ONE_SHEET_STYLES}${LESTE_HEADER_STYLES}${BOTH_REGIONS_STYLES}`,
-    `${reportMain({ ...lagos, region: "lagos", regionLabel: "Interior Lagos" }, false, {
-      id: "regiao-lagos",
-      href: "#regiao-leste",
-      label: "Ver LESTE ›",
-    })}${reportMain({ ...leste, region: "leste", regionLabel: "Interior Leste" }, false, {
-      id: "regiao-leste",
-      href: "#regiao-lagos",
-      label: "‹ Ver LAGOS",
-    })}`,
-  );
+  )}</title><style>${STYLES}${ONE_SHEET_STYLES}${LESTE_HEADER_STYLES}${SWITCH_STYLES}</style></head><body><nav class="toolbar" aria-label="Ações do relatório"><strong>Resumo executivo</strong><div class="tb-switch"><a class="tb-lagos" href="#regiao-lagos">LAGOS</a><a class="tb-leste" href="#regiao-leste">LESTE</a></div><button type="button" onclick="window.print()">Imprimir / Salvar PDF</button></nav>${reportMain(
+    { ...leste, region: "leste", regionLabel: "Interior Leste" },
+    false,
+    true,
+  )}${reportMain({ ...lagos, region: "lagos", regionLabel: "Interior Lagos" }, false, true)}</body></html>`;
 }
 
 export function buildSummaryReportHtml(data: SummaryReportData, title: string) {

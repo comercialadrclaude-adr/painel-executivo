@@ -26,71 +26,96 @@ const regionsModule = await (async () => {
 
 const leste = (extra = {}) => reportData({ region: "leste", regionLabel: "Interior Leste", ...extra });
 
-test("one PDF with the Lagos on the first sheet and the Leste on the second, each with a button to the other", () => {
-  const { buildSummaryReportBothHtml, buildSummaryReportHtml } = loadSummaryReport();
-  const html = buildSummaryReportBothHtml(reportData(), leste(), "Resumo_Executivo_Lagos_e_Leste_2026-09");
-  const mains = [...html.matchAll(/<main id="([^"]+)">/g)].map((m) => m[1]);
-  // A Lagos primeiro, a Leste depois; a Leste começa numa folha nova.
-  assert.deepEqual(mains, ["regiao-lagos", "regiao-leste"]);
-  assert.match(html, /main \+ main \{ break-before: page; page-break-before: always; \}/);
-  // O botão de cada uma leva à outra (link interno: continua funcionando no PDF baixado).
+// Depois de ver as duas folhas uma embaixo da outra (04/12/2026): "Ficou um embaixo do outro e eu não quero assim! Quero uma
+// só folha e ao clicar no botão, aparece uma folha da outra superintendência. Como se fosse um interruptor." e, à proposta
+// do arquivo de página: "Pode fazer assim, me mostra a prévia".
+test("one sheet with the LAGOS | LESTE switch: the Lagos shows first and the switch swaps it for the Leste", () => {
+  const { buildSummaryReportSwitchHtml, buildSummaryReportHtml } = loadSummaryReport();
+  const html = buildSummaryReportSwitchHtml(reportData(), leste(), "Resumo_Executivo_Lagos_e_Leste_2026-09");
+  // A Leste vem antes no HTML, para a regra "Leste escolhida esconde a Lagos" (~) funcionar sem :has().
+  assert.deepEqual(
+    [...html.matchAll(/<main id="([^"]+)" class="region-page">/g)].map((m) => m[1]),
+    ["regiao-leste", "regiao-lagos"],
+  );
+  // Só CSS (:target), sem JavaScript: a Lagos aparece ao abrir; LESTE mostra a Leste e esconde a Lagos.
+  assert.match(html, /\.region-page \{ display: none; scroll-margin-top: 80px; \}\s*#regiao-lagos \{ display: block; \}\s*#regiao-leste:target \{ display: block; \}\s*#regiao-leste:target ~ #regiao-lagos \{ display: none; \}/);
+  assert.doesNotMatch(html, /<script/);
+  // O interruptor fica no cabeçalho de cada folha, com a região dela acesa.
   assert.match(
     html,
-    /<main id="regiao-lagos"><header><div class="head-text">[\s\S]*?<div class="region-box"><p class="region-tag" data-region-tag>LAGOS<\/p><a class="region-jump" href="#regiao-leste" data-region-jump>Ver LESTE ›<\/a><\/div><\/header>/,
+    /<main id="regiao-lagos" class="region-page"><header><div class="head-text">[\s\S]*?<nav class="region-switch" aria-label="Trocar de região"><a class="sw-lagos on" href="#regiao-lagos" aria-current="page" data-region-tag>LAGOS<\/a><a class="sw-leste" href="#regiao-leste">LESTE<\/a><\/nav><\/header>/,
   );
   assert.match(
     html,
-    /<main id="regiao-leste"><header class="region-leste"><div class="head-text">[\s\S]*?<div class="region-box"><p class="region-tag" data-region-tag>LESTE<\/p><a class="region-jump" href="#regiao-lagos" data-region-jump>‹ Ver LAGOS<\/a><\/div><\/header>/,
+    /<main id="regiao-leste" class="region-page"><header class="region-leste"><div class="head-text">[\s\S]*?<nav class="region-switch" aria-label="Trocar de região"><a class="sw-lagos" href="#regiao-lagos">LAGOS<\/a><a class="sw-leste on" href="#regiao-leste" aria-current="page" data-region-tag>LESTE<\/a><\/nav><\/header>/,
   );
-  // O PDF 1 de cada região, com o mesmo zoom de uma folha só e o cabeçalho lilás na Leste.
+  // Imprime só a região na tela, numa folha (o zoom do PDF 1), com a etiqueta dela no lugar do interruptor.
   assert.match(html, /@media print \{ main \{ zoom: 0\.88; \} \}/);
+  assert.match(html, /@media print \{\s*\.region-switch \{ border: 0; \}\s*\.region-switch a:not\(\.on\) \{ display: none; \}/);
+  assert.match(html, /<button type="button" onclick="window\.print\(\)">Imprimir \/ Salvar PDF<\/button>/);
+  assert.doesNotMatch(html, /Voltar ao painel/);
+  // No celular (04/12/2026, "No celular fica horrível!"): a folha aparece inteira na largura da tela, como um PDF
+  // (viewport fixo de 860 px), e a barra do alto tem o interruptor, fixo e maior em tela de toque.
+  assert.match(html, /<meta name="viewport" content="width=860">/);
+  assert.doesNotMatch(html, /width=device-width/);
+  assert.match(
+    html,
+    /<nav class="toolbar" aria-label="Ações do relatório"><strong>Resumo executivo<\/strong><div class="tb-switch"><a class="tb-lagos" href="#regiao-lagos">LAGOS<\/a><a class="tb-leste" href="#regiao-leste">LESTE<\/a><\/div>/,
+  );
+  assert.match(html, /body:has\(#regiao-leste:target\) \.toolbar \{ background: #4a1d6b; \}/);
+  assert.match(html, /@media \(pointer: coarse\) \{[^@]*\.toolbar \.tb-switch a \{ padding: 14px 28px; font-size: 30px; \}/);
+  assert.match(html, /\.region-page \{ display: none; scroll-margin-top: 80px; \}/);
   assert.match(html, /header\.region-leste \{[^}]*#f3ecf8/);
-  assert.match(html, /<title>Resumo_Executivo_Lagos_e_Leste_2026-09<\/title>/);
-  assert.match(html, /<strong>Resumo executivo · Lagos e Leste<\/strong>/);
-  // Os blocos de cada região são os do PDF 1 dela.
+  // Os blocos de cada folha são os do PDF 1 da região.
   const blocks = (page) => page.slice(page.indexOf("</header>"), page.indexOf("</main>"));
-  const lagosPage = html.slice(html.indexOf('<main id="regiao-lagos">'), html.indexOf('<main id="regiao-leste">'));
-  const lestePage = html.slice(html.indexOf('<main id="regiao-leste">'));
+  const lestePage = html.slice(html.indexOf('<main id="regiao-leste"'), html.indexOf('<main id="regiao-lagos"'));
+  const lagosPage = html.slice(html.indexOf('<main id="regiao-lagos"'));
   assert.equal(blocks(lagosPage), blocks(buildSummaryReportHtml(reportData(), "t")));
   assert.equal(blocks(lestePage), blocks(buildSummaryReportHtml(leste(), "t")));
 });
 
-test("the region of each page comes from its place in the PDF, whatever the data says", () => {
-  const { buildSummaryReportBothHtml } = loadSummaryReport();
-  // Mesmo com os dados sem a região, a primeira é LAGOS e a segunda é LESTE.
-  const html = buildSummaryReportBothHtml(reportData(), reportData(), "t");
+test("the region of each sheet comes from its place in the file, whatever the data says", () => {
+  const { buildSummaryReportSwitchHtml } = loadSummaryReport();
+  const html = buildSummaryReportSwitchHtml(reportData(), reportData(), "t");
   assert.deepEqual(
     [...html.matchAll(/data-region-tag>([A-Z]+)</g)].map((m) => m[1]),
-    ["LAGOS", "LESTE"],
+    ["LESTE", "LAGOS"],
   );
 });
 
-test("the single-region PDFs did not change: no ids, no jump button", () => {
+test("the single-region PDFs did not change: no switch, no ids", () => {
   const { buildSummaryReportHtml, buildSummaryReportTreesHtml } = loadSummaryReport();
   for (const build of [buildSummaryReportHtml, buildSummaryReportTreesHtml]) {
     for (const data of [reportData(), leste()]) {
       const html = build(data, "t");
       assert.match(html, /<main><header/);
-      assert.doesNotMatch(html, /region-jump|region-box|regiao-l/);
+      assert.doesNotMatch(html, /region-switch|region-page|regiao-l/);
       assert.match(html, /<p class="region-tag" data-region-tag>(LAGOS|LESTE)<\/p><\/header>/);
     }
   }
 });
 
-test("the panel has a new button for the PDF of both regions, and keeps the ones it had", () => {
-  assert.match(dashboard, /onClick=\{\(\) => void exportPdfBoth\(\)\}[\s\S]{0,120}data-pdf-both-button/);
-  assert.match(dashboard, /"Baixar PDF Lagos \+ Leste"/);
+test("the panel button downloads the file of both regions, and keeps the PDF buttons it had", () => {
+  assert.match(dashboard, /onClick=\{\(\) => void exportBothRegions\(\)\}[\s\S]{0,120}data-both-regions-button/);
+  assert.match(dashboard, /"Baixar Lagos \+ Leste"/);
   // Os botões de antes continuam ("não remova o existente até validarmos tudo").
   assert.match(dashboard, /\{exportingPdf \? "Preparando PDF\.\.\." : "Baixar PDF"\}/);
   assert.match(dashboard, /\{exportingPdf \? "Preparando PDF\.\.\." : "Baixar PDF 2"\}/);
-  const start = dashboard.indexOf("async function exportPdfBoth() {");
+  const start = dashboard.indexOf("async function exportBothRegions() {");
   const body = dashboard.slice(start, dashboard.indexOf("\n  async function exportExcel()", start));
-  // As duas no mesmo mês: a outra região passa para o mês desta e o PDF espera as contas dela.
+  // As duas no mesmo mês: a outra região passa para o mês desta e o arquivo espera as contas dela.
   assert.match(body, /source\.setMonth\(targetMonth\)/);
   assert.match(body, /source\?\.ready && source\.month === targetMonth/);
-  assert.match(body, /buildSummaryReportBothHtml\(lagosData, lesteData, title\)/);
+  // Baixa o arquivo de página (não abre a prévia de PDF).
+  assert.match(body, /buildSummaryReportSwitchHtml\(lagosData, lesteData, title\)/);
+  assert.match(body, /link\.download = `\$\{title\}\.html`;/);
+  assert.doesNotMatch(body, /openPrintPreview/);
   assert.match(body, /const title = `Resumo_Executivo_Lagos_e_Leste_\$\{period\}`;/);
-  // Cada painel oferece os dados do PDF dele, com as contas em dia.
+  // O PDF de duas folhas (Lagos na 1, Leste na 2) saiu (pedido do usuário, 04/12/2026: "retire o de PDF que criamos agora
+  // pouco"): nem o botão nem o montador existem mais.
+  assert.doesNotMatch(dashboard, /exportPdfBoth|data-pdf-both-button|Baixar PDF Lagos \+ Leste/);
+  const { buildSummaryReportBothHtml } = loadSummaryReport();
+  assert.equal(buildSummaryReportBothHtml, undefined);
   assert.match(dashboard, /regionReportSources\.set\(region, \{\s*ready: hasData && !loading && !recalculating,/);
 });
 
@@ -140,7 +165,7 @@ test("the read keeps the Atendimento rows of any region; the count keeps only th
   assert.match(dashboard, /store\.attendance\.filter\(isOtherChannelAttendanceRow\)/);
 });
 
-test("the new button raised the APP_BUILD", async () => {
+test("the switch file raised the APP_BUILD", async () => {
   const page = await read("app/page.tsx");
-  assert.match(page, /const APP_BUILD = "2026-12-04-pdf-lagos-e-leste";/);
+  assert.match(page, /const APP_BUILD = "2026-12-04-interruptor-lagos-leste";/);
 });

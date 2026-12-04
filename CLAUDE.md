@@ -619,20 +619,31 @@ real" da caixa de troca vão ao servidor, veja "Trocar a matrícula provisória 
     em #7a3a93. **Só o cabeçalho**: os blocos de Vendas, Implantações e Termos são os mesmos; o PDF da Lagos não leva o lilás.
     Medido com Playwright: PDF 1 em 1 folha e PDF 2 em 2, também com 13 frentes de termos. Na Leste o título é "Interior Leste ·
     Venda, Implantação e Termos".
-  - **PDF das duas regiões num arquivo só (04/12/2026)** (pedido do usuário: "Preciso compartilhar um só PDF das duas
-    superintendencias… Primeiro o da Lagos como está e nele terá um botão para mudar para o da Leste… É possivel fazer isso
-    mesmo após baixar os pdfs?" e "Pode fazer um novo botão para baixar os dois pdfs e por enquanto, não remova o existente
-    até validarmos tudo"): botão **"Baixar PDF Lagos + Leste"** (`data-pdf-both-button`, `exportPdfBoth`), ao lado de "Baixar
-    PDF" e "Baixar PDF 2", **que continuam** (não tire nenhum sem o usuário validar). É o **PDF 1 de cada região**, um depois
-    do outro (`buildSummaryReportBothHtml` em `lib/summary-report.ts`): a **Lagos na folha 1 e a Leste na folha 2** (`main +
-    main { break-before: page }`, o mesmo zoom de uma folha só), e embaixo da etiqueta grande da região um **botão que pula
-    para a outra** ("Ver LESTE ›" na Lagos, roxo; "‹ Ver LAGOS" na Leste, azul-marinho): é um **link interno do PDF**
-    (`href="#regiao-leste"`/`#regiao-lagos`), que **continua funcionando no arquivo baixado** (conferido no PDF gerado pelo
-    Chromium: link da folha 1 → folha 2 e da 2 → 1; não testado no WhatsApp nem em cada leitor). **As duas no mesmo mês**: o
-    PDF usa o mês do painel na tela; se a outra região está em outro mês, ela passa para esse mês (`setMonth` em
-    `regionReportSources`) e o botão espera as contas dela (até 2 minutos; se ela ainda estiver carregando, avisa). Cidade e
-    frente são as de cada painel. Arquivo: `Resumo_Executivo_Lagos_e_Leste_<mês>`. Os PDFs de uma região só são os de antes
-    (um teste confere). Medido com Playwright: 2 folhas A4, também com 13 frentes de termos.
+  - **As duas regiões num arquivo só, com interruptor (04/12/2026)** (pedido do usuário: "Preciso compartilhar um só PDF das
+    duas superintendencias… Primeiro o da Lagos como está e nele terá um botão para mudar para o da Leste"; a primeira versão,
+    um PDF com a Lagos na folha 1 e a Leste na folha 2 e um link que pulava de uma para a outra (#182), ele recusou: **"Ficou um
+    embaixo do outro e eu não quero assim! Quero uma só folha e ao clicar no botão, aparece uma folha da outra
+    superintendência. Como se fosse um interruptor."**). **Um PDF não faz isso** (o leitor mostra todas as folhas; as "camadas"
+    só funcionam no Acrobat e o painel não gera esse PDF), e o usuário escolheu o **arquivo de página** ("Pode fazer assim, me
+    mostra a prévia"). O botão **"Baixar Lagos + Leste"** (`data-both-regions-button`, `exportBothRegions`) **baixa um .html**
+    (`Resumo_Executivo_Lagos_e_Leste_<mês>.html`, `buildSummaryReportSwitchHtml` em `lib/summary-report.ts`) que abre no
+    navegador com **uma folha só, a da Lagos** (o PDF 1 dela), e no cabeçalho o **interruptor LAGOS | LESTE** (a região na tela
+    acesa: azul-marinho a Lagos, ameixa a Leste) troca, **na mesma folha**, pela da Leste e volta. **É só CSS (`:target`), sem
+    JavaScript**: funciona no arquivo baixado e sem internet (conferido no Chromium com e sem JavaScript); a Leste vem antes no
+    HTML para a regra `#regiao-leste:target ~ #regiao-lagos` esconder a Lagos sem `:has()`. O botão **"Imprimir / Salvar PDF"**
+    do arquivo imprime **só a região na tela**, numa folha A4 (o zoom do PDF 1), com a etiqueta dela no lugar do interruptor.
+    **No celular** (o usuário abriu a primeira prévia no Android: "No celular fica horrível!" — as tabelas espremiam e uma vazava
+    do quadro): o arquivo tem **`<meta name="viewport" content="width=860">`**, então a folha aparece **inteira na largura da
+    tela, como um PDF** (dá para ampliar com os dedos), e a **barra fixa do alto tem o interruptor LAGOS | LESTE** (acende a
+    região na tela por `:has`, e a barra fica ameixa na Leste), **maior em tela de toque** (`@media (pointer: coarse)`). Não volte
+    a `width=device-width`: o desenho da folha não é responsivo. **Onde funciona**: no computador abre direto; no Android, pelo
+    WhatsApp, costuma pedir "Abrir com" o navegador; no iPhone a prévia do WhatsApp pode não deixar o interruptor funcionar
+    (abrir no Safari). **As duas no mesmo mês**: usa o mês do painel na
+    tela; se a outra região está em outro mês, ela passa para esse mês (`setMonth` em `regionReportSources`) e o botão espera as
+    contas dela (até 2 minutos). Cidade e frente são as de cada painel. **"Baixar PDF" e "Baixar PDF 2" continuam** (o usuário
+    vai validar; não tire nenhum sem ele decidir). Os PDFs de uma região só são os de antes (um teste confere). **O PDF de duas
+    folhas (#182, botão "Baixar PDF Lagos + Leste", `buildSummaryReportBothHtml`) saiu** a pedido do usuário, ao aprovar o
+    interruptor ("Ficou bom, pode publicar. E, retire o de PDF que criamos agora pouco"): **não recoloque**.
   - **O que segue igual na Leste, sem conferir com a base dela** (o usuário ainda não mandou Metas, Atendimento, Consulta
     Cliente nem faturamento da Leste): todas as regras de conta da Lagos; os três usuários excluídos de Outros canais (Elba,
     Beatriz e Yandra, do time da Lagos); os 90 dias da Troca de titularidade; o Social pelo Consulta Cliente. **Sem

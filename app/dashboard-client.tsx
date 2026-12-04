@@ -178,7 +178,7 @@ import {
 import {
   buildSummaryReportHtml,
   buildSummaryReportTreesHtml,
-  buildSummaryReportBothHtml,
+  buildSummaryReportSwitchHtml,
   type SummaryReportData,
 } from "@/lib/summary-report";
 import { buildSummaryText } from "@/lib/summary-text";
@@ -11177,7 +11177,7 @@ function RegionDashboard({
   ]);
 
   const hasData = store.files.length > 0;
-  // O que este painel oferece ao PDF das duas regiões (exportPdfBoth, no painel que está na tela).
+  // O que este painel oferece ao arquivo das duas regiões (exportBothRegions, no painel que está na tela).
   regionReportSources.set(region, {
     ready: hasData && !loading && !recalculating,
     month,
@@ -11500,10 +11500,12 @@ function RegionDashboard({
     }
   }
 
-  // O PDF das duas regiões num arquivo só (pedido do usuário, 04/12/2026): a Lagos na primeira folha e a Leste na
-  // segunda, cada uma com o botão que pula para a outra (lib/summary-report.ts, buildSummaryReportBothHtml). As duas no
-  // mesmo mês: se a outra região está em outro mês, ela passa para o mês desta e o PDF espera as contas dela.
-  async function exportPdfBoth() {
+  // As duas regiões num arquivo só, com o interruptor LAGOS | LESTE (pedido do usuário, 04/12/2026: "Quero uma só folha e
+  // ao clicar no botão, aparece uma folha da outra superintendência. Como se fosse um interruptor."). Um PDF não troca o
+  // conteúdo da folha, então o botão baixa um arquivo de página (.html, lib/summary-report.ts,
+  // buildSummaryReportSwitchHtml) que abre no navegador, funciona sem internet e imprime a região que está na tela. As duas
+  // no mesmo mês: se a outra região está em outro mês, ela passa para o mês desta e o arquivo espera as contas dela.
+  async function exportBothRegions() {
     activateRegion(region);
     if (exportingPdf) return;
     const other: RegionId = region === "lagos" ? "leste" : "lagos";
@@ -11538,15 +11540,20 @@ function RegionDashboard({
       activateRegion(region);
       const period = targetMonth === "all" ? "todos_periodos" : targetMonth;
       const title = `Resumo_Executivo_Lagos_e_Leste_${period}`;
-      document.querySelectorAll(".dashboard-print-frame").forEach((frame) => frame.remove());
-      const frame = await openPrintPreview(
-        buildSummaryReportBothHtml(lagosData, lesteData, title),
-        () => {
-          document.title = previousTitle;
-        },
+      const blob = new Blob([buildSummaryReportSwitchHtml(lagosData, lesteData, title)], {
+        type: "text/html;charset=utf-8",
+      });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `${title}.html`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setMessage(
+        "Arquivo baixado: abra no navegador e use o botão LAGOS | LESTE no alto da folha para trocar de região.",
       );
-      document.title = title;
-      frame.contentWindow?.focus();
     } catch (error) {
       document.title = previousTitle;
       setMessage(error instanceof Error ? error.message : "Não foi possível gerar o PDF. Tente novamente.");
@@ -13468,17 +13475,17 @@ function RegionDashboard({
                 <Button
                   variant="outline"
                   className="w-full whitespace-nowrap border-white/25 bg-white/10 text-white hover:bg-white/20 hover:text-white xl:w-auto"
-                  onClick={() => void exportPdfBoth()}
+                  onClick={() => void exportBothRegions()}
                   disabled={loading || exportingPdf}
                   data-no-print
-                  data-pdf-both-button
+                  data-both-regions-button
                 >
                   {exportingPdf ? (
                     <RefreshCw className="animate-spin" />
                   ) : (
                     <FileText />
                   )}
-                  {exportingPdf ? "Preparando PDF..." : "Baixar PDF Lagos + Leste"}
+                  {exportingPdf ? "Preparando arquivo..." : "Baixar Lagos + Leste"}
                 </Button>
                 <Button
                   variant="outline"
