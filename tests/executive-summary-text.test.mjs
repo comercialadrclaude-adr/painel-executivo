@@ -187,7 +187,9 @@ test("feeds the summary from the same data as the PDF", () => {
   assert.doesNotMatch(dashboard, /function buildExecutiveSummaryText/);
 });
 
-test("adds Copiar Resumo (clipboard) and Baixar Resumo (.txt) buttons next to Exportar Excel", () => {
+// O "Baixar Resumo" (.txt) saiu do cabeçalho nas duas regiões (pedido do usuário, 04/12/2026: "Pode tirar esse botão de
+// baixar resumo tanto na lagos quanto na leste"); fica o Copiar Resumo.
+test("keeps Copiar Resumo (clipboard) next to Exportar Excel, without the Baixar Resumo button", () => {
   const headerStart = dashboard.indexOf('{exportingExcel ? "Gerando Excel..." : "Exportar Excel"}');
   const auditoriaStart = dashboard.indexOf("Auditoria", headerStart);
   const header = dashboard.slice(headerStart, auditoriaStart);
@@ -196,8 +198,9 @@ test("adds Copiar Resumo (clipboard) and Baixar Resumo (.txt) buttons next to Ex
   assert.match(header, /<Copy \/>/);
   assert.match(header, /Copiar Resumo/);
 
-  assert.match(header, /onClick=\{downloadExecutiveSummary\}/);
-  assert.match(header, /Baixar Resumo/);
+  assert.doesNotMatch(header, /downloadExecutiveSummary/);
+  assert.doesNotMatch(dashboard, /Baixar Resumo/);
+  assert.doesNotMatch(dashboard, /function downloadExecutiveSummary/);
 });
 
 test("copies the summary to the clipboard and falls back to a message on failure", () => {
@@ -210,12 +213,3 @@ test("copies the summary to the clipboard and falls back to a message on failure
   assert.match(body, /catch/);
 });
 
-test("downloads the summary as a .txt file named after the selected period", () => {
-  const start = dashboard.indexOf("function downloadExecutiveSummary() {");
-  assert.ok(start > 0, "downloadExecutiveSummary() not found");
-  const end = dashboard.indexOf("\n  }\n", start) + 5;
-  const body = dashboard.slice(start, end);
-
-  assert.match(body, /new Blob\(\[executiveSummaryText\(\)\]/);
-  assert.match(body, /Resumo_Executivo_\$\{period\}\.txt/);
-});

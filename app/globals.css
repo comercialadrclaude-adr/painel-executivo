@@ -381,8 +381,12 @@ button,
    como estão. O cabeçalho, as abas e o fundo da página estão em lib/regions.ts (REGION_THEMES). */
 [data-region-theme="leste"] .text-\[\#0B3B66\],
 [data-region-theme="leste"] .text-\[\#072F55\],
-[data-region-theme="leste"] .text-\[\#071F38\],
-[data-region-theme="leste"] .hover\:text-\[\#0B3B66\]:hover {
+[data-region-theme="leste"] .text-\[\#071F38\] {
+  color: #4a1d6b;
+}
+/* O roxo do passar o mouse não vale na aba ativa: ela é roxa e o texto dela é branco (pedido do usuário, 04/12/2026:
+   "quando o cursor do mouse está em cima do botão as palavras não ficam visíveis no painel da leste"). */
+[data-region-theme="leste"] .hover\:text-\[\#0B3B66\]:hover:not([data-state="active"]) {
   color: #4a1d6b;
 }
 [data-region-theme="leste"] .bg-\[\#0B3B66\],

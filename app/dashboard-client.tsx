@@ -6022,8 +6022,7 @@ function RegionDashboard({
     useState<ClosedImplantationSnapshots>({});
   const [closedImplantationRoot, setClosedImplantationRoot] = useState("");
   const [showBackToTop, setShowBackToTop] = useState(false);
-  const [lastSharedUpdate, setLastSharedUpdate] =
-    useState<SharedUpdate | null>(null);
+  const [, setLastSharedUpdate] = useState<SharedUpdate | null>(null);
   const [pendingSharedUpdate, setPendingSharedUpdate] =
     useState<SharedUpdate | null>(null);
   // Ligada quando o navegador já autorizou a leitura da pasta: aí o painel se atualiza sozinho.
@@ -11213,24 +11212,9 @@ function RegionDashboard({
       setMessage("Resumo copiado! É só colar no grupo.");
     } catch {
       setMessage(
-        "Não foi possível copiar o resumo automaticamente. Use Baixar resumo.",
+        "Não foi possível copiar o resumo automaticamente. Tente de novo.",
       );
     }
-  }
-
-  function downloadExecutiveSummary() {
-    const period = month === "all" ? "todos_periodos" : month;
-    const blob = new Blob([executiveSummaryText()], {
-      type: "text/plain;charset=utf-8",
-    });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = `Resumo_Executivo_${period}.txt`;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    URL.revokeObjectURL(url);
   }
 
   // O PDF é um resumo de números: os mesmos campos da tela, uma vez cada,
@@ -13227,15 +13211,9 @@ function RegionDashboard({
                   Atualizado em {dateTimeLabel(store.loadedAt)}
                 </p>
               ) : null}
-              {lastSharedUpdate ? (
-                <p
-                  className="max-w-[300px] truncate text-[11px] text-white/55"
-                  data-last-shared-update
-                >
-                  Última atualização compartilhada em{" "}
-                  {dateTimeLabel(new Date(lastSharedUpdate.updatedAt))}
-                </p>
-              ) : null}
+              {/* Uma linha só com a data e a hora (pedido do usuário, 04/12/2026: "a informação de atualização está
+                  duplicada lá em cima"): a linha da última atualização compartilhada saiu da tela. O aviso dos colegas
+                  continua sendo conferido e recarrega o painel sozinho. */}
               <p className="max-w-[280px] truncate text-[11px] text-white/45">
                 {cacheStatus}
               </p>
@@ -13336,16 +13314,6 @@ function RegionDashboard({
                 >
                   <Copy />
                   Copiar Resumo
-                </Button>
-                <Button
-                  variant="outline"
-                  className="w-full whitespace-nowrap border-white/25 bg-white/10 text-white hover:bg-white/20 hover:text-white xl:w-auto"
-                  onClick={downloadExecutiveSummary}
-                  disabled={loading}
-                  data-no-print
-                >
-                  <Download />
-                  Baixar Resumo
                 </Button>
                 <Button
                   variant="ghost"

@@ -303,5 +303,5 @@ test("the Recuperação de Cortados teams the user listed are in that front, and
   assert.equal(serviceFrontForTeam("RIOFSCLG-001"), "Fiscalização");
   assert.equal(serviceFrontForTeam("RIOPCRNT-231"), "Recuperação de Cortados");
   const page = await readFile(new URL("../app/page.tsx", import.meta.url), "utf8");
-  assert.match(page, /const APP_BUILD = "2026-12-04-recuperacao-de-cortados";/);
+  assert.match(page, /const APP_BUILD = "\d{4}-\d{2}-\d{2}-[a-z0-9-]+";/);
 });

@@ -174,9 +174,10 @@ const h = loadDashboardHelpers(["dateTimeLabel"]);
 test("shows the date and the time of the last update, not only the time", () => {
   assert.equal(h.dateTimeLabel(new Date(2026, 9, 9, 11, 17, 42)), "09/10/2026 às 11:17");
   assert.equal(h.dateTimeLabel(new Date(2026, 0, 2, 7, 5)), "02/01/2026 às 07:05");
-  // O cabeçalho usa a data e a hora, tanto da atualização local quanto da compartilhada.
+  // O cabeçalho usa a data e a hora. Desde 04/12/2026 é uma linha só ("a informação de atualização está duplicada"):
+  // a "Última atualização compartilhada em …" saiu da tela.
   assert.match(dashboard, /Atualizado em \{dateTimeLabel\(store\.loadedAt\)\}/);
-  assert.match(dashboard, /Última atualização compartilhada em\{" "\}\s*\{dateTimeLabel\(new Date\(lastSharedUpdate\.updatedAt\)\)\}/);
+  assert.doesNotMatch(dashboard, /Última atualização compartilhada em/);
   assert.doesNotMatch(dashboard, /Atualizado às\{" "\}/);
   assert.doesNotMatch(dashboard, /atualização compartilhada às\{" "\}/);
 });

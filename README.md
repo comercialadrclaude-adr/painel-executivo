@@ -816,7 +816,8 @@ faz o faturável passar a ter duas cidades — e a dedução automática de cida
   quadro Resultado de Vendas, igual a Comercial e VCG, e o Total soma as três** (ex.: meta 200 + 80 + 15 = 295;
   realizado 93 + 21 + 2 = 116); sem a meta no `Metas.xlsx`, os PDFs são os de antes. Antes dessa mudança o painel
   não conhecia a frente e lia a linha como o Total da Venda.
-- **Copiar Resumo / Baixar Resumo** (texto para o grupo do WhatsApp, `.txt`): sai dos
+- **Copiar Resumo** (texto para o grupo do WhatsApp; o botão "Baixar Resumo", que baixava o `.txt`, saiu do cabeçalho em
+  04/12/2026, a pedido do usuário): sai dos
   **mesmos dados do PDF** (`summaryReportData()`), montado por `lib/summary-text.ts`, com os
   mesmos blocos — Vendas, Implantações, Termos e Cadastro e Venda VCG (o Cadastro e Venda VCG
   saiu dos PDFs em 15/10/2026 e o texto o manteve) — e os

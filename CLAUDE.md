@@ -140,8 +140,10 @@ real" da caixa de troca vão ao servidor, veja "Trocar a matrícula provisória 
     cobrança sem implantação localizada vai para o VCG (só parcela vai; cobrança cheia continua sem
     frente). Nenhum número grande mudou (matrículas, valores e frentes são os de antes); só a definição
     de "parcela" mudou da mediana para R$ 600. O PDF e o texto do WhatsApp não trazem a classificação.
-  - O cabeçalho mostra **data e hora** da última atualização ("Atualizado em 09/10/2026 às 11:17" e
-    "Última atualização compartilhada em …", `dateTimeLabel`), não só a hora.
+  - O cabeçalho mostra **data e hora** da última atualização ("Atualizado em 09/10/2026 às 11:17", `dateTimeLabel`), não
+    só a hora. **Uma linha só desde 04/12/2026** (pedido do usuário: "a informação de atualização está duplicada lá em
+    cima. Corrija também"): a linha "Última atualização compartilhada em …" **saiu da tela**; o aviso dos colegas continua
+    sendo conferido e recarrega o painel sozinho (`setLastSharedUpdate` segue). **Não recoloque.**
   - Em **Vendas por dia** a segunda linha chama **VCG**, não "Faturável" (o PDF lê o mesmo modelo,
     `dailyCharts.sales`; o bloco Resultado e o resumo seguem "Faturável (VCG)").
 - **A aba Árvore saiu do painel em 14/10/2026** (pedido do usuário: "pode retirar a aba árvore do
@@ -353,7 +355,9 @@ real" da caixa de troca vão ao servidor, veja "Trocar a matrícula provisória 
   Comercial + VCG) e os rankings por cidade e por equipe ("Outros Canais não entram"). **Diferença com o PDF que sobra**: sem a linha "Outros canais" no `Metas.xlsx`
   o PDF soma só as equipes de campo (e diz "fora do total"), enquanto o painel soma sempre a venda de Outros canais; num mês assim a meta total do painel
   fica sem a parcela dele. A marca `outsideTotal` e a frente "fora do total" saíram do painel (`goalTableRows`, `EvolutionDefinition`, `GoalTableCard`).
-- **Copiar/Baixar Resumo** (texto do WhatsApp), em `lib/summary-text.ts`. Lê os mesmos
+- **Copiar Resumo** (texto do WhatsApp), em `lib/summary-text.ts`. **O botão "Baixar Resumo" (.txt) saiu do cabeçalho
+  nas duas regiões** (pedido do usuário, 04/12/2026: "Pode tirar esse botão de baixar resumo tanto na lagos quanto na
+  leste"; `downloadExecutiveSummary` saiu junto): **não recoloque**. Fica o Copiar Resumo, com o mesmo texto. Lê os mesmos
   dados do PDF (`summaryReportData()`), com os mesmos blocos de Vendas, Implantações e Termos, **mais o Cadastro e Venda VCG, que só o texto
   mantém** (saiu dos PDFs em 15/10/2026, junto com as matrizes por dia), e usa os mesmos
   formatadores e a mesma conta da meta (`lib/summary-format.ts`). **O texto é curto** (cerca de 30 linhas; eram cerca de 50), a
@@ -570,7 +574,11 @@ real" da caixa de troca vão ao servidor, veja "Trocar a matrícula provisória 
     como está"): a **Lagos não mudou** (azul-marinho e verde-água); a **Leste é ameixa (roxo escuro) com lilás**:
     cabeçalho, ícone, botões LAGOS/LESTE, aba ativa e fundo em `REGION_THEMES` (`lib/regions.ts`), e os títulos, botões,
     cabeçalhos de tabela e quadros claros de marca em `app/globals.css` (`[data-region-theme="leste"]`, fora das camadas do
-    Tailwind). Os gráficos e as cores das frentes (Serviços/Comercial azul, VCG verde) **não mudam** nas duas.
+    Tailwind). Os gráficos e as cores das frentes (Serviços/Comercial azul, VCG verde) **não mudam** nas duas. **Aba ativa
+    com o mouse em cima (04/12/2026)**: o texto sumia na Leste ("quando o cursor do mouse está em cima do botão as palavras
+    não ficam visíveis no painel da leste"), porque a regra da Leste que pinta de roxo o `hover:text-[#0B3B66]` vale mais que
+    o `data-[state=active]:text-white` do Tailwind; agora ela tem `:not([data-state="active"])`. **Ao trocar mais uma cor de
+    marca na Leste, confira o estado ativo e o do mouse** (a regra da Leste, fora das camadas, ganha das variantes).
   - **Cidades**: as listas `INTERIOR_CITY_*` passam a ser as da região na tela (`activateRegion` troca o conteúdo antes de
     montar o painel). **Lagos: as 12 de sempre.** **Leste: 6** — São Gonçalo (zona 16), Maricá (12), Itaboraí (9), Saquarema
     (18), Tanguá (19), lidas das atividades de 01 e 02/12/2026 e do arquivo "Atividades-INT-LESTE_Não agendado" (o "Código

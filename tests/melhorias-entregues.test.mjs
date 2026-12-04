@@ -62,7 +62,6 @@ const MELHORIAS = [
         dashboard,
         "buildSummaryText(summaryReportData())",
         "copyExecutiveSummary()",
-        "downloadExecutiveSummary",
       ),
   },
   {
