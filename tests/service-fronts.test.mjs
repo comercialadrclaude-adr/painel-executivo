@@ -176,12 +176,13 @@ test("the VCG card and the VCG Rio Bonito row of the table are always the same n
 // "Tipo de serviço executado" do arquivo (corte e religa, pós corte, fiscalização); o que o arquivo não traz
 // não foi mexido.
 const DO_ARQUIVO = [
-  // [nomenclatura nova, frente]: as 32 do arquivo (RIOCERIN → RIOCRSIN, RIOPCRIN → RIOPCDIN, RIOPCRNT → RIORCDIN/RIORCSIN, esta última em Fiscalização).
+  // [nomenclatura nova, frente]: as 32 do arquivo (RIOCERIN → RIOCRSIN, RIOPCRIN → RIOPCDIN, RIOPCRNT → RIORCDIN/RIORCSIN, esta última em Recuperação de Cortados desde 04/12/2026).
   ...Array.from({ length: 16 }, (_, i) => [`RIOCRSIN-${String(i + 1).padStart(3, "0")}`, "Corte - Religa"]),
   ...Array.from({ length: 9 }, (_, i) => [`RIOPCDIN-${String(i + 1).padStart(3, "0")}`, "Pós Corte"]),
-  // O "Tipo de serviço executado" dessas equipes, no arquivo, é FISCALIZAÇÃO.
-  ...["001", "002", "003", "004", "005"].map((n) => [`RIORCDIN-${n}`, "Fiscalização"]),
-  ...["017", "018"].map((n) => [`RIORCSIN-${n}`, "Fiscalização"]),
+  // No arquivo o "Tipo de serviço executado" dessas equipes é FISCALIZAÇÃO, mas o usuário as listou como Recuperação de
+  // Cortados em 04/12/2026.
+  ...["001", "002", "003", "004", "005"].map((n) => [`RIORCDIN-${n}`, "Recuperação de Cortados"]),
+  ...["017", "018"].map((n) => [`RIORCSIN-${n}`, "Recuperação de Cortados"]),
 ];
 
 test("the new nomenclatures of the Logins Equipes file map to the front given by their service type", () => {
@@ -206,7 +207,7 @@ test("a term applied by a renamed team is no longer 'Não mapeada', and still co
   const { fronts, unmappedTeams } = groupTermsByServiceFront(equipes);
   assert.deepEqual(plain(fronts), [
     { name: "Corte - Religa", count: 3 },
-    { name: "Fiscalização", count: 2 },
+    { name: "Recuperação de Cortados", count: 2 },
     { name: "Pós Corte", count: 1 },
   ]);
   assert.deepEqual(plain(unmappedTeams), []);
@@ -221,8 +222,8 @@ test("the visible change raised the APP_BUILD and the docs record the new nomenc
   assert.match(page, /const APP_BUILD = "\d{4}-\d{2}-\d{2}-[a-z0-9-]+";/);
   assert.match(claude, /Nomenclaturas novas \(21\/10\/2026\)/);
   assert.match(claude, /RIOCERIN → RIOCRSIN/);
-  assert.match(claude, /RIORCDIN e RIORCSIN passam a ser Fiscalização/);
-  assert.match(readme, /RIORCDIN e RIORCSIN \(Fiscalização\)/);
+  assert.match(claude, /RIORCDIN e RIORCSIN são Recuperação de Cortados/);
+  assert.match(readme, /RIORCDIN e RIORCSIN \(Recuperação de Cortados, desde 04\/12\/2026/);
 });
 
 // Print do usuário (21/10/2026), "Equipes sem frente cadastrada (ficam em Não mapeada)": estas 12 equipes de nome novo
@@ -238,7 +239,7 @@ test("the 12 teams the panel listed as 'Não mapeada' now have a front", () => {
   assert.deepEqual(plain(unmappedTeams), []);
   assert.deepEqual(plain(fronts), [
     { name: "Pós Corte", count: 7 },
-    { name: "Fiscalização", count: 4 },
+    { name: "Recuperação de Cortados", count: 4 },
     { name: "Corte - Religa", count: 1 },
   ]);
   // O nome antigo da Recuperação de Cortados segue como era (os meses anteriores ainda o trazem).
@@ -282,4 +283,25 @@ test("the Logins Equipes file brings no new prefix: every team in it already had
     "RIOCERIN-003", "RIOPCRIN-016", "RIOPCRNT-236",
   ];
   assert.deepEqual(plain(groupTermsByServiceFront(doArquivo).unmappedTeams), []);
+});
+
+// Pedido do usuário (04/12/2026), com a lista "Equipes Recuperção de cortados": "Inclua essas equipes que são de
+// Recuperação de Cortados entre as frentes no Interior Lagos." Até então RIORCDIN e RIORCSIN eram Fiscalização.
+test("the Recuperação de Cortados teams the user listed are in that front, and still count as Serviços", async () => {
+  const daLista = [
+    "RIORCDIN-001 - (NOROESTE) -ITAOCARA", "RIORCDIN-002 - SFI", "RIORCDIN-003 - SFI", "RIORCDIN-004 - SFI",
+    "RIORCDIN-005 - CASIMIRO", "RIORCSIN-017 - SFI (Mono)", "RIORCSIN-018 - NOROESTE (Mono)-ITAOCARA",
+  ];
+  for (const equipe of daLista) {
+    assert.equal(serviceFrontForTeam(equipe), "Recuperação de Cortados", equipe);
+    assert.equal(termFrontForTeam(equipe), "Serviços", equipe);
+  }
+  const { fronts, unmappedTeams } = groupTermsByServiceFront(daLista);
+  assert.deepEqual(plain(fronts), [{ name: "Recuperação de Cortados", count: 7 }]);
+  assert.deepEqual(plain(unmappedTeams), []);
+  // As da Fiscalização da Lagos seguem onde estavam, e o nome antigo também é Recuperação de Cortados.
+  assert.equal(serviceFrontForTeam("RIOFSCLG-001"), "Fiscalização");
+  assert.equal(serviceFrontForTeam("RIOPCRNT-231"), "Recuperação de Cortados");
+  const page = await readFile(new URL("../app/page.tsx", import.meta.url), "utf8");
+  assert.match(page, /const APP_BUILD = "2026-12-04-recuperacao-de-cortados";/);
 });

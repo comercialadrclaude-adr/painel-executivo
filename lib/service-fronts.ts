@@ -11,11 +11,13 @@
 // ANTIGOS ficam, porque os arquivos de meses anteriores ainda trazem os nomes de antes:
 //   RIOCERIN (Corte e Religa)             → RIOCRSIN  (Corte - Religa)
 //   RIOPCRIN (Pós Corte)                  → RIOPCDIN  (Pós Corte; as equipes "CRIAR" também)
-//   RIOPCRNT (Recuperação de Cortados)    → RIORCDIN e RIORCSIN (Fiscalização)
+//   RIOPCRNT (Recuperação de Cortados)    → RIORCDIN e RIORCSIN (Recuperação de Cortados; veja abaixo)
 // A frente de cada prefixo novo é o "Tipo de serviço executado" do arquivo: CORTE E RELIGA
-// (Corte - Religa), PÓS CORTE (Pós Corte) e FISCALIZAÇÃO (Fiscalização, as equipes RIORCDIN
-// e RIORCSIN; o usuário mostrou essa coluna em 21/10/2026). O que não mudou no arquivo não
-// foi mexido.
+// (Corte - Religa) e PÓS CORTE (Pós Corte). O que não mudou no arquivo não foi mexido.
+// RIORCDIN e RIORCSIN ficaram em Fiscalização de 21/10/2026 até 04/12/2026, pela coluna
+// FISCALIZAÇÃO do arquivo; em 04/12/2026 o usuário mandou a lista "Equipes Recuperação de
+// cortados" (RIORCDIN-001 a 005, RIORCSIN-017 e 018): "Inclua essas equipes que são de
+// Recuperação de Cortados entre as frentes no Interior Lagos". Agora são Recuperação de Cortados.
 //
 // Equipes da Interior Leste (pedido do usuário, 03/12/2026, com o "Grupo de equipe x Projetos"):
 // os 11 grupos de equipe da Leste (sufixo LT/NT) entram com a frente do próprio arquivo (coluna
@@ -40,8 +42,8 @@ const SERVICE_FRONT_TABLE: [string, string][] = [
   ["RIOFSCIN", "Fiscalização"],
   ["RIOFSCLG", "Fiscalização"],
   ["RIOFSCB1", "Fiscalização B1"],
-  ["RIORCDIN", "Fiscalização"],
-  ["RIORCSIN", "Fiscalização"],
+  ["RIORCDIN", "Recuperação de Cortados"],
+  ["RIORCSIN", "Recuperação de Cortados"],
   ["RIOLTRIN", "Leitura"],
   ["RIOLTRLG", "Leitura"],
   ["RIOLTRLIN", "Leitura"],

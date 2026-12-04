@@ -801,7 +801,7 @@ faz o faturável passar a ter duas cidades — e a dedução automática de cida
   Serviço"): a Nomenclatura é o **prefixo do `Recurso`**, sem diferenciar caixa,
   e o prefixo mais longo vence. A tabela está em `lib/service-fronts.ts`
   (56 prefixos: os 52 do Pós-Corte e, desde 21/10/2026, os 4 das equipes que mudaram de nome —
-  RIOCRSIN (Corte - Religa), RIOPCDIN (Pós Corte), RIORCDIN e RIORCSIN (Fiscalização) —, com os nomes antigos
+  RIOCRSIN (Corte - Religa), RIOPCDIN (Pós Corte), RIORCDIN e RIORCSIN (Recuperação de Cortados, desde 04/12/2026; antes Fiscalização) —, com os nomes antigos
   mantidos para os meses anteriores). Desde 03/12/2026 são **67**: entraram os 11 grupos de equipe da
   **Interior Leste** (RIOCRSLT e RIOCRDLT Corte; RIOHDDLT e RIOHIDLT HD - Deslocamento; RIOFSCLT Fiscalização de
   Ativos; RIOPCRLT e RIOPCDLT Pós Corte; RIORCDNT e RIORCSNT Recuperação de Cortados; RIOCMSLT e RIOCMDLT

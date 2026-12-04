@@ -511,8 +511,12 @@ real" da caixa de troca vão ao servidor, veja "Trocar a matrícula provisória 
   (de 52 para **56**) e **os antigos ficam**, porque os arquivos de meses anteriores ainda trazem os nomes de antes. Cada
   prefixo novo tem a frente do tipo de serviço das 32 equipes do arquivo: **RIOCERIN → RIOCRSIN** (Corte - Religa,
   16 equipes), **RIOPCRIN → RIOPCDIN** (Pós Corte, 5 equipes mais 4 marcadas "CRIAR", que já nascem com o nome novo) e
-  **RIOPCRNT → RIORCDIN** (5) **e RIORCSIN** (2), que são **Fiscalização**. **RIORCDIN e RIORCSIN passam a ser Fiscalização**
-  (e não Recuperação de Cortados): primeiro pus a frente do prefixo antigo (RIOPCRNT é Recuperação de Cortados na tabela do
+  **RIOPCRNT → RIORCDIN** (5) **e RIORCSIN** (2). **Desde 04/12/2026, RIORCDIN e RIORCSIN são Recuperação de Cortados**
+  (pedido do usuário, com a lista "Equipes Recuperação de cortados" — RIORCDIN-001 Itaocara, 002 a 004 SFI, 005 Casimiro,
+  RIORCSIN-017 SFI e 018 Itaocara: "Inclua essas equipes que são de Recuperação de Cortados entre as frentes no Interior
+  Lagos"); o termo aplicado por elas sai de Fiscalização e vai para Recuperação de Cortados na tabela "Termos aplicados por
+  frente de serviço" (os cards Serviços/VCG não mudam). **Não as devolva para Fiscalização sem o usuário pedir.** Histórico:
+  de 21/10 a 04/12/2026 elas foram **Fiscalização**: primeiro pus a frente do prefixo antigo (RIOPCRNT é Recuperação de Cortados na tabela do
   Pós-Corte), mas o usuário mandou as colunas "Nomenclatura nova" e "Tipo serviço executado" do arquivo, onde essas equipes
   são FISCALIZAÇÃO ("Vistoria de irregularidade"), e a frente de cada nomenclatura nova é esse **tipo de serviço** (CORTE E RELIGA
   = Corte - Religa, PÓS CORTE = Pós Corte, FISCALIZAÇÃO = Fiscalização). O nome antigo RIOPCRNT segue Recuperação de Cortados
