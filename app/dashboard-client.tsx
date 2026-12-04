@@ -11225,6 +11225,7 @@ function RegionDashboard({
     return {
       generatedAt: new Date(),
       regionLabel,
+      region,
       filters: [
         `Período: ${month === "all" ? "Todos os meses" : monthLabel(month)}`,
         `Cidade: ${city === "all" ? `Todas as ${INTERIOR_CITY_LABELS.length} cidades` : city}`,

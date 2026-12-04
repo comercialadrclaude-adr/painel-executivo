@@ -593,7 +593,13 @@ real" da caixa de troca vão ao servidor, veja "Trocar a matrícula provisória 
     Rio Bonito); as frentes VCG das outras abas aparecem e mostram o que houver. As vendas VCG da Leste (313001 da RIOVCGVENLT e da
     RIOTRVLT, e depois toda 313001 de qualquer equipe) entram na Base Faturável desde 03/12/2026 (veja "Anual Field Leste").
   - **Títulos**: o cabeçalho, o rodapé e o PDF dizem a região (`summaryReportData().regionLabel`; sem ele o PDF diz
-    "Interior Lagos", e **o PDF da Lagos é byte a byte o de antes**, um teste confere). Na Leste o título é "Interior Leste ·
+    "Interior Lagos", e **o PDF da Lagos é byte a byte o de antes**, um teste confere). **Cabeçalho lilás nos PDFs da Leste
+    (04/12/2026)** (pedido do usuário: "os PDF… estão muito parecidos. Em cima ali, coloca a cor, na leste, coloca o
+    roxozinho, que a gente já predefiniu para ele, mas não muito exagerado. Só lá em cima, no cabeçalho"): com
+    `summaryReportData().region === "leste"`, os dois PDFs ganham `<header class="region-leste">` e `LESTE_HEADER_STYLES`
+    (`lib/summary-report.ts`): faixa lilás clara (#f3ecf8 → #fbf8fd), título e linha de baixo em ameixa (#4a1d6b), rótulo
+    em #7a3a93. **Só o cabeçalho**: os blocos de Vendas, Implantações e Termos são os mesmos; o PDF da Lagos não muda.
+    Medido com Playwright: PDF 1 em 1 folha e PDF 2 em 2, também com 13 frentes de termos. Na Leste o título é "Interior Leste ·
     Venda, Implantação e Termos".
   - **O que segue igual na Leste, sem conferir com a base dela** (o usuário ainda não mandou Metas, Atendimento, Consulta
     Cliente nem faturamento da Leste): todas as regras de conta da Lagos; os três usuários excluídos de Outros canais (Elba,

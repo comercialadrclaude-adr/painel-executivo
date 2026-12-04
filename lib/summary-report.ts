@@ -72,6 +72,9 @@ export type SummaryReportData = {
   // "Interior Lagos" ou "Interior Leste" (o botão do cabeçalho do painel). Sem ele, o PDF diz Interior Lagos, como
   // sempre disse.
   regionLabel?: string;
+  // A região do painel, só para a cor do cabeçalho: "leste" pinta o cabeçalho de lilás (veja LESTE_HEADER_STYLES).
+  // Sem ela, ou "lagos", o PDF é o de sempre, byte a byte.
+  region?: "lagos" | "leste";
   filters: string[];
   businessDaysRemaining: number;
   // Os três cards do topo da aba Resumo: Total de vendas, Implantações e
@@ -542,6 +545,17 @@ const ONE_SHEET_STYLES = `
 @media print { main { zoom: 0.88; } }
 `;
 
+// O cabeçalho do PDF da Interior Leste (pedido do usuário, 04/12/2026: "os PDF… estão muito parecidos. Em cima ali,
+// coloca a cor, na leste, coloca o roxozinho, que a gente já predefiniu para ele, mas não muito exagerado. Só lá em
+// cima, no cabeçalho"). Só o cabeçalho: uma faixa lilás clara (o lilás de fundo do painel da Leste), o título e a linha
+// de baixo em ameixa (o roxo do cabeçalho do painel). Os blocos de Vendas, Implantações e Termos não mudam, e o PDF da
+// Lagos não leva nada disto. Vale nos dois PDFs.
+const LESTE_HEADER_STYLES = `
+header.region-leste { padding: 8px 12px 10px; border-bottom-color: #4a1d6b; border-radius: 8px 8px 0 0; background: linear-gradient(90deg, #f3ecf8, #fbf8fd); }
+header.region-leste .brand { color: #7a3a93; }
+header.region-leste h1 { color: #4a1d6b; }
+`;
+
 // O desenho das árvores do "Baixar PDF 2", só nele.
 const TREE_STYLES = `
 .tree { display: flex; align-items: center; margin: 4px 0 6px; break-inside: avoid; page-break-inside: avoid; }
@@ -587,9 +601,10 @@ table.goals-only td { font-size: 10px; }
 
 function renderReport(data: SummaryReportData, title: string, asTrees: boolean) {
   const heading = asTrees ? "Resumo executivo · versão em árvores" : "Resumo executivo";
+  const leste = data.region === "leste";
   return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>${escapeHtml(
     title,
-  )}</title><style>${STYLES}${asTrees ? TREE_STYLES : ONE_SHEET_STYLES}</style></head><body><nav class="toolbar" aria-label="Ações do relatório"><strong>${heading}</strong><button type="button" data-action="print">Imprimir / Salvar PDF</button><button type="button" data-action="close">Voltar ao painel</button></nav><main><header><p class="brand">${escapeHtml(data.regionLabel ?? "Interior Lagos")} · Painel Executivo</p><h1>Resumo executivo</h1><p>${data.filters
+  )}</title><style>${STYLES}${asTrees ? TREE_STYLES : ONE_SHEET_STYLES}${leste ? LESTE_HEADER_STYLES : ""}</style></head><body><nav class="toolbar" aria-label="Ações do relatório"><strong>${heading}</strong><button type="button" data-action="print">Imprimir / Salvar PDF</button><button type="button" data-action="close">Voltar ao painel</button></nav><main><header${leste ? ' class="region-leste"' : ""}><p class="brand">${escapeHtml(data.regionLabel ?? "Interior Lagos")} · Painel Executivo</p><h1>Resumo executivo</h1><p>${data.filters
     .map(escapeHtml)
     .join(" · ")}</p><p>Gerado em ${escapeHtml(
     data.generatedAt.toLocaleString("pt-BR"),

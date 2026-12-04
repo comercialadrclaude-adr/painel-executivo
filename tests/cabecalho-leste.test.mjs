@@ -21,7 +21,7 @@ test("the header has no Baixar Resumo button and shows the update time once", as
   // O aviso dos colegas continua sendo conferido (recarrega o painel sozinho).
   assert.match(dashboard, /setLastSharedUpdate\(/);
   const page = await read("app/page.tsx");
-  assert.match(page, /const APP_BUILD = "2026-12-04-cabecalho-leste";/);
+  assert.match(page, /const APP_BUILD = "\d{4}-\d{2}-\d{2}-[a-z0-9-]+";/);
 });
 
 test("in Leste the purple hover color does not paint the text of the active (purple) tab", () => {

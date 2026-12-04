@@ -303,3 +303,29 @@ test("the Leste also reads the Lagos 'Faturamento' folder, but not the 'Faturame
   assert.equal(isSharedBillingPath("Faturamento Termos/x.xlsx"), false);
   assert.equal(isSharedBillingPath("faturamento termo/x.xlsx"), false);
 });
+
+// Pedido do usuário (04/12/2026): "os PDF… estão muito parecidos. Em cima ali, coloca a cor, na leste, coloca o
+// roxozinho, que a gente já predefiniu para ele, mas não muito exagerado. Só lá em cima, no cabeçalho".
+test("the Leste PDFs get a light lilac header; the Lagos PDFs and the blocks below do not change", async () => {
+  const { buildSummaryReportHtml, buildSummaryReportTreesHtml } = loadSummaryReport();
+  for (const build of [buildSummaryReportHtml, buildSummaryReportTreesHtml]) {
+    const sempre = build(reportData(), "Resumo");
+    // A Lagos é o PDF de sempre, byte a byte.
+    assert.equal(build(reportData({ regionLabel: "Interior Lagos", region: "lagos" }), "Resumo"), sempre);
+    assert.doesNotMatch(sempre, /region-leste|#f3ecf8/);
+    const leste = build(reportData({ regionLabel: "Interior Leste", region: "leste" }), "Resumo");
+    assert.match(leste, /<main><header class="region-leste"><p class="brand">Interior Leste · Painel Executivo<\/p>/);
+    assert.match(leste, /header\.region-leste \{[^}]*background: linear-gradient\(90deg, #f3ecf8, #fbf8fd\)/);
+    assert.match(leste, /header\.region-leste h1 \{ color: #4a1d6b; \}/);
+    // Só o cabeçalho muda: do </header> em diante, os blocos são os mesmos da Lagos.
+    const blocks = (html) => html.slice(html.indexOf("</header>"));
+    assert.equal(blocks(leste), blocks(sempre));
+    // A regra só toca o header.region-leste.
+    const extra = leste.slice(leste.indexOf("header.region-leste {"), leste.indexOf("</style>"));
+    for (const rule of extra.trim().split("\n")) assert.match(rule, /^header\.region-leste/);
+  }
+  // O painel manda a região para os dois PDFs.
+  assert.match(dashboard, /generatedAt: new Date\(\),\s*regionLabel,\s*region,/);
+  const page = await read("app/page.tsx");
+  assert.match(page, /const APP_BUILD = "2026-12-04-pdf-cabecalho-leste";/);
+});
