@@ -195,15 +195,31 @@ test("the header has the Lagos | Leste switch, and the Leste has no Cadastro - V
   assert.match(dashboard, /`Todas as \$\{INTERIOR_CITY_LABELS\.length\} cidades`/);
 });
 
-test("the PDF says the region; without it, it is the Lagos PDF of always", () => {
+// Desde 04/12/2026 a região é o maior texto do cabeçalho do PDF, "LAGOS" ou "LESTE", sem "Interior" (pedido do usuário:
+// "a gente vai ter que deixar mais claro que trata-se do PDF da leste… Até também no do interior… Pode botar bem grande…
+// não precisa colocar interior Lagos ou interior leste. Pode botar Lagos e leste").
+test("the PDF says the region in big letters; without it, it is the Lagos PDF", () => {
   const { buildSummaryReportHtml } = loadSummaryReport();
   const lagos = buildSummaryReportHtml(reportData(), "Resumo");
-  assert.match(lagos, /<p class="brand">Interior Lagos · Painel Executivo<\/p>/);
+  assert.match(lagos, /<p class="brand">Painel Executivo<\/p><h1>Resumo executivo<\/h1>/);
+  assert.match(lagos, /<p class="region-tag" data-region-tag>LAGOS<\/p><\/header>/);
+  assert.doesNotMatch(lagos, /Interior Lagos|Interior Leste/);
   assert.equal(buildSummaryReportHtml(reportData({ regionLabel: "Interior Lagos" }), "Resumo"), lagos);
+  // O rótulo da Leste também vale sozinho (sem o campo region).
   const leste = buildSummaryReportHtml(reportData({ regionLabel: "Interior Leste" }), "Resumo");
-  assert.match(leste, /<p class="brand">Interior Leste · Painel Executivo<\/p>/);
-  assert.equal(leste.replace("Interior Leste", "Interior Lagos"), lagos);
+  assert.match(leste, /<p class="region-tag" data-region-tag>LESTE<\/p><\/header>/);
+  assert.doesNotMatch(leste, /data-region-tag>LAGOS/);
+  // A etiqueta é o maior texto do cabeçalho (o título tem 20px).
+  assert.match(lagos, /header \.region-tag \{[^}]*font-size: 30px;[^}]*font-weight: 800;/);
   assert.match(dashboard, /generatedAt: new Date\(\),\s*regionLabel,/);
+  // O nome do arquivo também diz a região.
+  assert.match(dashboard, /const title = `Resumo_Executivo_\$\{region === "leste" \? "Leste" : "Lagos"\}_\$\{period\}`;/);
+  assert.match(dashboard, /const title = `Resumo_Executivo_Arvores_\$\{region === "leste" \? "Leste" : "Lagos"\}_\$\{period\}`;/);
+});
+
+test("the big region tag raised the APP_BUILD", async () => {
+  const page = await read("app/page.tsx");
+  assert.match(page, /const APP_BUILD = "2026-12-04-pdf-regiao-grande";/);
 });
 
 test("the visible change raised the APP_BUILD and the docs record the two regions", async () => {
@@ -306,15 +322,16 @@ test("the Leste also reads the Lagos 'Faturamento' folder, but not the 'Faturame
 
 // Pedido do usuário (04/12/2026): "os PDF… estão muito parecidos. Em cima ali, coloca a cor, na leste, coloca o
 // roxozinho, que a gente já predefiniu para ele, mas não muito exagerado. Só lá em cima, no cabeçalho".
-test("the Leste PDFs get a light lilac header; the Lagos PDFs and the blocks below do not change", async () => {
+test("the Leste PDFs get a light lilac header; the blocks below are the same as the Lagos ones", async () => {
   const { buildSummaryReportHtml, buildSummaryReportTreesHtml } = loadSummaryReport();
   for (const build of [buildSummaryReportHtml, buildSummaryReportTreesHtml]) {
     const sempre = build(reportData(), "Resumo");
-    // A Lagos é o PDF de sempre, byte a byte.
+    // Sem a região, é o PDF da Lagos; a Lagos não leva o lilás.
     assert.equal(build(reportData({ regionLabel: "Interior Lagos", region: "lagos" }), "Resumo"), sempre);
     assert.doesNotMatch(sempre, /region-leste|#f3ecf8/);
     const leste = build(reportData({ regionLabel: "Interior Leste", region: "leste" }), "Resumo");
-    assert.match(leste, /<main><header class="region-leste"><p class="brand">Interior Leste · Painel Executivo<\/p>/);
+    assert.match(leste, /<main><header class="region-leste"><div class="head-text"><p class="brand">Painel Executivo<\/p>/);
+    assert.match(leste, /header\.region-leste \.region-tag \{ border-color: #4a1d6b; color: #4a1d6b; \}/);
     assert.match(leste, /header\.region-leste \{[^}]*background: linear-gradient\(90deg, #f3ecf8, #fbf8fd\)/);
     assert.match(leste, /header\.region-leste h1 \{ color: #4a1d6b; \}/);
     // Só o cabeçalho muda: do </header> em diante, os blocos são os mesmos da Lagos.
@@ -327,5 +344,5 @@ test("the Leste PDFs get a light lilac header; the Lagos PDFs and the blocks bel
   // O painel manda a região para os dois PDFs.
   assert.match(dashboard, /generatedAt: new Date\(\),\s*regionLabel,\s*region,/);
   const page = await read("app/page.tsx");
-  assert.match(page, /const APP_BUILD = "2026-12-04-pdf-cabecalho-leste";/);
+  assert.match(page, /const APP_BUILD = "\d{4}-\d{2}-\d{2}-[a-z0-9-]+";/);
 });

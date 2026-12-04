@@ -11346,7 +11346,8 @@ function RegionDashboard({
     setMessage(null);
     const previousTitle = document.title;
     const period = month === "all" ? "todos_periodos" : month;
-    const title = `Resumo_Executivo_${period}`;
+    // A região também no nome do arquivo (pedido do usuário, 04/12/2026: deixar claro de qual região é o PDF).
+    const title = `Resumo_Executivo_${region === "leste" ? "Leste" : "Lagos"}_${period}`;
     document.querySelectorAll(".dashboard-print-frame").forEach((frame) => frame.remove());
     try {
       const frame = await openPrintPreview(
@@ -11375,7 +11376,7 @@ function RegionDashboard({
     setMessage(null);
     const previousTitle = document.title;
     const period = month === "all" ? "todos_periodos" : month;
-    const title = `Resumo_Executivo_Arvores_${period}`;
+    const title = `Resumo_Executivo_Arvores_${region === "leste" ? "Leste" : "Lagos"}_${period}`;
     document.querySelectorAll(".dashboard-print-frame").forEach((frame) => frame.remove());
     try {
       const frame = await openPrintPreview(

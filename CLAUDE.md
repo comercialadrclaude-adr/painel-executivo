@@ -592,13 +592,20 @@ real" da caixa de troca vão ao servidor, veja "Trocar a matrícula provisória 
     ele incluiu a RIOVCGVARTLT e a RIOVCGIAGLT e as vendas VCG (veja "Anual Field Leste"). Na tabela de frentes dos termos, RIOVCGEXTLT, RIOVCGVENLT e RIOVCGCALTLT são "VCG Leste". A **aba Cadastro - VCG não aparece na Leste** (é o Forms e as equipes VCG de
     Rio Bonito); as frentes VCG das outras abas aparecem e mostram o que houver. As vendas VCG da Leste (313001 da RIOVCGVENLT e da
     RIOTRVLT, e depois toda 313001 de qualquer equipe) entram na Base Faturável desde 03/12/2026 (veja "Anual Field Leste").
-  - **Títulos**: o cabeçalho, o rodapé e o PDF dizem a região (`summaryReportData().regionLabel`; sem ele o PDF diz
-    "Interior Lagos", e **o PDF da Lagos é byte a byte o de antes**, um teste confere). **Cabeçalho lilás nos PDFs da Leste
+  - **Títulos**: o cabeçalho, o rodapé e o PDF dizem a região. **No PDF, a região é o maior texto do cabeçalho (04/12/2026)**
+    (pedido do usuário: "a gente vai ter que deixar mais claro que trata-se do PDF da leste. Ali o resumo executivo está grande,
+    interior leste tá pequeno… Até também no do interior… Pode botar bem grande… não precisa colocar interior Lagos ou interior
+    leste. Pode botar Lagos e leste"): os dois PDFs, nas duas regiões, têm à direita do título a etiqueta **"LAGOS"** ou
+    **"LESTE"** (`<p class="region-tag" data-region-tag>`, 30px, negrito, com borda; ameixa na Leste e azul-marinho na Lagos), e a
+    linha de cima diz só **"Painel Executivo"** (sem "Interior Lagos ·"). A região vem de `summaryReportData().region` (ou do
+    `regionLabel` com "Leste"); sem nenhum dos dois, é LAGOS. **O nome do arquivo também diz a região**:
+    `Resumo_Executivo_Lagos_2026-12` / `Resumo_Executivo_Leste_…` e `Resumo_Executivo_Arvores_Lagos_…`. Os blocos de baixo não
+    mudaram; medido com Playwright: PDF 1 em 1 folha e PDF 2 em 2, também com 13 frentes de termos. **Cabeçalho lilás nos PDFs da Leste
     (04/12/2026)** (pedido do usuário: "os PDF… estão muito parecidos. Em cima ali, coloca a cor, na leste, coloca o
     roxozinho, que a gente já predefiniu para ele, mas não muito exagerado. Só lá em cima, no cabeçalho"): com
     `summaryReportData().region === "leste"`, os dois PDFs ganham `<header class="region-leste">` e `LESTE_HEADER_STYLES`
     (`lib/summary-report.ts`): faixa lilás clara (#f3ecf8 → #fbf8fd), título e linha de baixo em ameixa (#4a1d6b), rótulo
-    em #7a3a93. **Só o cabeçalho**: os blocos de Vendas, Implantações e Termos são os mesmos; o PDF da Lagos não muda.
+    em #7a3a93. **Só o cabeçalho**: os blocos de Vendas, Implantações e Termos são os mesmos; o PDF da Lagos não leva o lilás.
     Medido com Playwright: PDF 1 em 1 folha e PDF 2 em 2, também com 13 frentes de termos. Na Leste o título é "Interior Leste ·
     Venda, Implantação e Termos".
   - **O que segue igual na Leste, sem conferir com a base dela** (o usuário ainda não mandou Metas, Atendimento, Consulta

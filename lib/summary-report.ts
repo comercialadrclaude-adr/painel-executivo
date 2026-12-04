@@ -489,10 +489,14 @@ body { margin: 0; font: 11px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, A
 .toolbar button { border: 1px solid #8caac2; border-radius: 6px; padding: 8px 12px; font: 600 13px system-ui, sans-serif; cursor: pointer; }
 .toolbar button:focus-visible { outline: 3px solid #17c7b5; }
 main { max-width: 794px; margin: 16px auto; padding: 28px 32px; background: #fff; }
-header { border-bottom: 2px solid #0b3b66; padding-bottom: 10px; margin-bottom: 4px; }
+header { display: flex; align-items: center; justify-content: space-between; gap: 16px; border-bottom: 2px solid #0b3b66; padding-bottom: 10px; margin-bottom: 4px; }
 .brand { margin: 0; font-size: 10px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: #0f766e; }
 h1 { margin: 2px 0 4px; font-size: 20px; color: #0b3b66; }
 header p { margin: 0; color: #475569; }
+/* A região em destaque, à direita do título (pedido do usuário, 04/12/2026: "a gente vai ter que deixar mais claro
+   que trata-se do PDF da leste… Pode botar bem grande… não precisa colocar interior Lagos ou interior leste. Pode
+   botar Lagos e leste"). É o maior texto do cabeçalho. */
+header .region-tag { flex: 0 0 auto; margin: 0; padding: 2px 16px; border: 2px solid #0b3b66; border-radius: 10px; font-size: 30px; font-weight: 800; line-height: 1.15; letter-spacing: .08em; color: #0b3b66; background: #fff; }
 section { margin-top: 8px; }
 /* Cada serviço (aba do painel) num quadro próprio, com faixa de título e cor
    de destaque, para as seções não se misturarem na leitura. Um quadro nunca é
@@ -554,6 +558,7 @@ const LESTE_HEADER_STYLES = `
 header.region-leste { padding: 8px 12px 10px; border-bottom-color: #4a1d6b; border-radius: 8px 8px 0 0; background: linear-gradient(90deg, #f3ecf8, #fbf8fd); }
 header.region-leste .brand { color: #7a3a93; }
 header.region-leste h1 { color: #4a1d6b; }
+header.region-leste .region-tag { border-color: #4a1d6b; color: #4a1d6b; }
 `;
 
 // O desenho das árvores do "Baixar PDF 2", só nele.
@@ -601,14 +606,16 @@ table.goals-only td { font-size: 10px; }
 
 function renderReport(data: SummaryReportData, title: string, asTrees: boolean) {
   const heading = asTrees ? "Resumo executivo · versão em árvores" : "Resumo executivo";
-  const leste = data.region === "leste";
+  const leste = data.region === "leste" || /\bleste\b/i.test(data.regionLabel ?? "");
+  // O nome da região, grande, no cabeçalho: "LAGOS" ou "LESTE" (sem "Interior", a pedido do usuário).
+  const regionTag = leste ? "LESTE" : "LAGOS";
   return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>${escapeHtml(
     title,
-  )}</title><style>${STYLES}${asTrees ? TREE_STYLES : ONE_SHEET_STYLES}${leste ? LESTE_HEADER_STYLES : ""}</style></head><body><nav class="toolbar" aria-label="Ações do relatório"><strong>${heading}</strong><button type="button" data-action="print">Imprimir / Salvar PDF</button><button type="button" data-action="close">Voltar ao painel</button></nav><main><header${leste ? ' class="region-leste"' : ""}><p class="brand">${escapeHtml(data.regionLabel ?? "Interior Lagos")} · Painel Executivo</p><h1>Resumo executivo</h1><p>${data.filters
+  )}</title><style>${STYLES}${asTrees ? TREE_STYLES : ONE_SHEET_STYLES}${leste ? LESTE_HEADER_STYLES : ""}</style></head><body><nav class="toolbar" aria-label="Ações do relatório"><strong>${heading}</strong><button type="button" data-action="print">Imprimir / Salvar PDF</button><button type="button" data-action="close">Voltar ao painel</button></nav><main><header${leste ? ' class="region-leste"' : ""}><div class="head-text"><p class="brand">Painel Executivo</p><h1>Resumo executivo</h1><p>${data.filters
     .map(escapeHtml)
     .join(" · ")}</p><p>Gerado em ${escapeHtml(
     data.generatedAt.toLocaleString("pt-BR"),
-  )} · ${escapeHtml(number(data.businessDaysRemaining))} dias úteis restantes no mês</p></header>${salesSection(
+  )} · ${escapeHtml(number(data.businessDaysRemaining))} dias úteis restantes no mês</p></div><p class="region-tag" data-region-tag>${regionTag}</p></header>${salesSection(
     data,
     asTrees,
   )}${implantationSection(data, asTrees)}${termsSection(data, asTrees)}</main></body></html>`;
