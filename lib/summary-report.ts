@@ -490,7 +490,6 @@ body { margin: 0; font: 11px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, A
 .toolbar button:focus-visible { outline: 3px solid #17c7b5; }
 main { max-width: 794px; margin: 16px auto; padding: 28px 32px; background: #fff; }
 header { display: flex; align-items: center; justify-content: space-between; gap: 16px; border-bottom: 2px solid #0b3b66; padding-bottom: 10px; margin-bottom: 4px; }
-.brand { margin: 0; font-size: 10px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: #0f766e; }
 h1 { margin: 2px 0 4px; font-size: 20px; color: #0b3b66; }
 header p { margin: 0; color: #475569; }
 /* A região em destaque, à direita do título (pedido do usuário, 04/12/2026: "a gente vai ter que deixar mais claro
@@ -556,7 +555,6 @@ const ONE_SHEET_STYLES = `
 // Lagos não leva nada disto. Vale nos dois PDFs.
 const LESTE_HEADER_STYLES = `
 header.region-leste { padding: 8px 12px 10px; border-bottom-color: #4a1d6b; border-radius: 8px 8px 0 0; background: linear-gradient(90deg, #f3ecf8, #fbf8fd); }
-header.region-leste .brand { color: #7a3a93; }
 header.region-leste h1 { color: #4a1d6b; }
 header.region-leste .region-tag { border-color: #4a1d6b; color: #4a1d6b; }
 `;
@@ -617,7 +615,7 @@ function reportMain(data: SummaryReportData, asTrees: boolean, withSwitch = fals
   const tag = withSwitch
     ? `<nav class="region-switch" aria-label="Trocar de região"><a class="sw-lagos${leste ? "" : " on"}" href="#regiao-lagos"${leste ? "" : ' aria-current="page" data-region-tag'}>LAGOS</a><a class="sw-leste${leste ? " on" : ""}" href="#regiao-leste"${leste ? ' aria-current="page" data-region-tag' : ""}>LESTE</a></nav>`
     : `<p class="region-tag" data-region-tag>${leste ? "LESTE" : "LAGOS"}</p>`;
-  return `<main${withSwitch ? ` id="regiao-${leste ? "leste" : "lagos"}" class="region-page"` : ""}><header${leste ? ' class="region-leste"' : ""}><div class="head-text"><p class="brand">Painel Executivo</p><h1>Resumo executivo</h1><p>${data.filters
+  return `<main${withSwitch ? ` id="regiao-${leste ? "leste" : "lagos"}" class="region-page"` : ""}><header${leste ? ' class="region-leste"' : ""}><div class="head-text"><h1>Painel Executivo</h1><p>${data.filters
     .map(escapeHtml)
     .join(" · ")}</p><p>Gerado em ${escapeHtml(
     data.generatedAt.toLocaleString("pt-BR"),

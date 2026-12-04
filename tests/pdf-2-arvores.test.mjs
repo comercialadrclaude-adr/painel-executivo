@@ -159,7 +159,7 @@ test("PDF 2 shows the totals of Vendas, Implantações and Termos as trees, with
   assert.match(texto, /VCG 16 .*Faturado 9/);
   // A barra de ações (que não vai para o papel) diz qual versão é; o título impresso é o mesmo do PDF 1.
   assert.match(html, /<strong>Resumo executivo · versão em árvores<\/strong>/);
-  assert.match(html, /<h1>Resumo executivo<\/h1>/);
+  assert.match(html, /<h1>Painel Executivo<\/h1>/);
   assert.match(html, /<title>Resumo_Executivo_Arvores<\/title>/);
 });
 

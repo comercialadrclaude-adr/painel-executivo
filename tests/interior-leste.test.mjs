@@ -206,7 +206,10 @@ test("the header has the Lagos | Leste switch, and the Leste has no Cadastro - V
 test("the PDF says the region in big letters; without it, it is the Lagos PDF", () => {
   const { buildSummaryReportHtml } = loadSummaryReport();
   const lagos = buildSummaryReportHtml(reportData(), "Resumo");
-  assert.match(lagos, /<p class="brand">Painel Executivo<\/p><h1>Resumo executivo<\/h1>/);
+  // Um título só, "Painel Executivo" (pedido do usuário, 04/12/2026: "Use painel executivo ou resumo executivo. Não os
+  // dois." e "Melhor é Painel Executivo").
+  assert.match(lagos, /<div class="head-text"><h1>Painel Executivo<\/h1><p>/);
+  assert.doesNotMatch(lagos, /class="brand"|<h1>Resumo executivo/);
   assert.match(lagos, /<p class="region-tag" data-region-tag>LAGOS<\/p><\/header>/);
   assert.doesNotMatch(lagos, /Interior Lagos|Interior Leste/);
   assert.equal(buildSummaryReportHtml(reportData({ regionLabel: "Interior Lagos" }), "Resumo"), lagos);
@@ -335,7 +338,7 @@ test("the Leste PDFs get a light lilac header; the blocks below are the same as 
     assert.equal(build(reportData({ regionLabel: "Interior Lagos", region: "lagos" }), "Resumo"), sempre);
     assert.doesNotMatch(sempre, /region-leste|#f3ecf8/);
     const leste = build(reportData({ regionLabel: "Interior Leste", region: "leste" }), "Resumo");
-    assert.match(leste, /<main><header class="region-leste"><div class="head-text"><p class="brand">Painel Executivo<\/p>/);
+    assert.match(leste, /<main><header class="region-leste"><div class="head-text"><h1>Painel Executivo<\/h1>/);
     assert.match(leste, /header\.region-leste \.region-tag \{ border-color: #4a1d6b; color: #4a1d6b; \}/);
     assert.match(leste, /header\.region-leste \{[^}]*background: linear-gradient\(90deg, #f3ecf8, #fbf8fd\)/);
     assert.match(leste, /header\.region-leste h1 \{ color: #4a1d6b; \}/);

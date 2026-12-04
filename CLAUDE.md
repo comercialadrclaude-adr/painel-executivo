@@ -608,7 +608,10 @@ real" da caixa de troca vão ao servidor, veja "Trocar a matrícula provisória 
     interior leste tá pequeno… Até também no do interior… Pode botar bem grande… não precisa colocar interior Lagos ou interior
     leste. Pode botar Lagos e leste"): os dois PDFs, nas duas regiões, têm à direita do título a etiqueta **"LAGOS"** ou
     **"LESTE"** (`<p class="region-tag" data-region-tag>`, 30px, negrito, com borda; ameixa na Leste e azul-marinho na Lagos), e a
-    linha de cima diz só **"Painel Executivo"** (sem "Interior Lagos ·"). A região vem de `summaryReportData().region` (ou do
+    linha de cima diz só **"Painel Executivo"** (sem "Interior Lagos ·"). **Um título só desde 04/12/2026** (pedido do
+    usuário: "Use painel executivo ou resumo executivo. Não os dois." e "Melhor é Painel Executivo"): o cabeçalho dos PDFs (e
+    das folhas do arquivo Lagos + Leste) tem só o título grande **"Painel Executivo"**; a linha pequena de cima e o "Resumo
+    executivo" saíram. Não recoloque os dois. A região vem de `summaryReportData().region` (ou do
     `regionLabel` com "Leste"); sem nenhum dos dois, é LAGOS. **O nome do arquivo também diz a região**:
     `Resumo_Executivo_Lagos_2026-12` / `Resumo_Executivo_Leste_…` e `Resumo_Executivo_Arvores_Lagos_…`. Os blocos de baixo não
     mudaram; medido com Playwright: PDF 1 em 1 folha e PDF 2 em 2, também com 13 frentes de termos. **Cabeçalho lilás nos PDFs da Leste
