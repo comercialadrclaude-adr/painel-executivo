@@ -222,7 +222,8 @@ test("the dashboard builds the tree from the SAME lists as the Termos cards, fro
     termDashboardCancelled: [],
     termDashboardNonBillable: [termCases[2]],
   };
-  const context = vm.createContext({ termCases, ...lists, buildTermTree });
+  // A Recuperação de Cortados sai de Serviços pela equipe (04/12/2026); estes termos de exemplo não têm equipe dela.
+  const context = vm.createContext({ termCases, ...lists, buildTermTree, isRecoveryTeam: (team) => String(team ?? "").startsWith("RIORCD") });
   vm.runInContext(
     ts.transpileModule(bloco + "\nglobalThis.__out = termTree;", {
       compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.None },
@@ -232,7 +233,7 @@ test("the dashboard builds the tree from the SAME lists as the Termos cards, fro
   const tree = plain(context.__out);
   assert.equal(tree.total, 5);
   assert.equal(tree.consistent, true);
-  assert.deepEqual(plain(tree.branches.map((branch) => [branch.key, branch.value])), [["services", 2], ["vcg", 3]]);
+  assert.deepEqual(plain(tree.branches.map((branch) => [branch.key, branch.value])), [["services", 2], ["recovery", 0], ["vcg", 3]]);
   // O termo sem cidade não some: entra como "Sem cidade" e as cidades somam o número.
   assert.deepEqual(
     plain(tree.cities).sort((a, b) => a.name.localeCompare(b.name)),

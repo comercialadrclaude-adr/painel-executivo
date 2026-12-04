@@ -100,7 +100,8 @@ test("feeds the sales and implantation charts from the same rows as the cards", 
   // A meta de cada frente vem do Metas.xlsx, pela frente certa.
   assert.match(source, /venda: frontGoals\("venda", "Comercial"\)/);
   assert.match(source, /implantacao: frontGoals\("implantacao", "Serviços"\)/);
-  assert.match(source, /termos: frontGoals\("termos", "Serviços"\)/);
+  // Nos Termos, a meta diária de Serviços leva junto a da Recuperação de Cortados (04/12/2026).
+  assert.match(source, /termos: frontDailyGoals\(termGoalsWithRecovery, goalReferenceMonth\)/);
   assert.match(
     source,
     /vcg: goalValue\(goalEntries, goalReferenceMonth, indicator, "VCG"\)/,
@@ -130,7 +131,8 @@ test("lists the production of the three tabs in a daily matrix, fed by the model
   // A meta de cada frente vem do Metas.xlsx, pela frente certa.
   assert.match(source, /venda: frontGoals\("venda", "Comercial"\)/);
   assert.match(source, /implantacao: frontGoals\("implantacao", "Serviços"\)/);
-  assert.match(source, /termos: frontGoals\("termos", "Serviços"\)/);
+  // Nos Termos, a meta diária de Serviços leva junto a da Recuperação de Cortados (04/12/2026).
+  assert.match(source, /termos: frontDailyGoals\(termGoalsWithRecovery, goalReferenceMonth\)/);
 
   // Os gráficos de colunas, as tabelas de linhas por dia e as linhas
   // tracejadas de meta saíram.

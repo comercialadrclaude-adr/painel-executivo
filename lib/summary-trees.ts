@@ -9,7 +9,7 @@ type TreeLike = {
   label: string;
   total: number;
   branches: {
-    key: "services" | "vcg";
+    key: "services" | "vcg" | "recovery";
     label: string;
     value: number;
     leaves: { label: string; value: number; tone: SummaryTreeTone }[];
@@ -24,7 +24,8 @@ export function treeForReport(tree: TreeLike, label: string = tree.label): Summa
     branches: tree.branches.map((branch) => ({
       label: branch.label,
       value: branch.value,
-      front: branch.key,
+      // O PDF só tem as cores de Serviços e de VCG (a árvore dos termos do PDF 2 não separa a Recuperação de Cortados).
+      front: branch.key === "vcg" ? "vcg" : "services",
       leaves: branch.leaves.map((leaf) => ({
         label: leaf.label,
         value: leaf.value,

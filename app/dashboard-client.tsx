@@ -162,7 +162,7 @@ import {
   type ImplantationSituation,
   type WithoutRegistrationSplit,
 } from "@/lib/base-implantation-bridge";
-import { groupTermsByServiceFront, termFrontForTeam } from "@/lib/service-fronts";
+import { groupTermsByServiceFront, isRecoveryTeam, termFrontForTeam } from "@/lib/service-fronts";
 import { NON_BILLING_TERM_OS } from "@/lib/non-billing-terms";
 import {
   LESTE_CITY_ZONES,
@@ -309,7 +309,7 @@ type GoalIndicator = "venda" | "implantacao" | "termos";
 // "Outros canais" é a meta das vendas de outros canais (pedido do usuário, 15/10/2026). Desde 21/10/2026 ela
 // entra na meta total de Vendas, como a própria Venda Outros Canais entra no Total de vendas (pedido do
 // usuário: "Pode juntar vendas de outros canais nos totais igual ao pdf").
-type GoalFront = "Comercial" | "Serviços" | "VCG" | "Total" | "Outros canais";
+type GoalFront = "Comercial" | "Serviços" | "VCG" | "Total" | "Outros canais" | "Recuperação de Cortados";
 type GoalEntry = {
   month: string;
   indicator: GoalIndicator;
@@ -325,6 +325,7 @@ type EvolutionActualKey =
   | "implantationVcg"
   | "implantationTotal"
   | "termsServices"
+  | "termsRecovery"
   | "termsVcg"
   | "termsTotal";
 type EvolutionDefinition = {
@@ -1429,6 +1430,9 @@ function goalFront(
   // A meta de outros canais é só de vendas, e vem antes das outras frentes para uma linha "Venda Outros
   // Canais" não cair no Total (que é a meta que vale para a soma de Comercial + VCG).
   if (indicator === "venda" && OTHER_CHANNELS_PATTERN.test(descriptor)) return "Outros canais";
+  // A meta da Recuperação de Cortados (pedido do usuário, 04/12/2026: "A meta do recuperação de cortados é 90 para este
+  // mês de dezembro"; o Metas_Leste.xlsx traz "Termos | Recuperação de Cortados | 30"). Sem esta linha ela caía no Total.
+  if (/(?:^| )RECUPERACAO(?: |$)/.test(descriptor)) return "Recuperação de Cortados";
   if (descriptor.includes("VCG")) return "VCG";
   if (
     indicator === "venda" &&
@@ -1953,7 +1957,9 @@ function resolveTermSourceKind(rows: Row[], path: string): SourceKind {
 // A versão 26 guarda a coluna "N° do Medidor" do Consulta Cliente (N DO MEDIDOR), que a
 // "Troca de titularidade" das faturáveis lê. Ela não sobrevivia à leitura, então sem reler a
 // pasta nenhuma matrícula teria hidrômetro e a regra nunca valeria.
-const PARSER_VERSION = 26;
+// A versão 27 reconhece o arquivo de metas com o nome da região ("Metas_Leste.xlsx", 04/12/2026): o que já estava na
+// pasta tinha sido guardado como "Não reconhecido" e só é lido de novo com a versão nova.
+const PARSER_VERSION = 27;
 
 function appendRows<T>(target: T[], rows: T[]) {
   rows.forEach((row) => target.push(row));
@@ -2092,12 +2098,9 @@ async function parseSelectedFile(
   const isTermReferenceFile =
     normalizedFileName.startsWith("TERMOS DE JANEIRO A AGOSTO") ||
     normalizedFileName.startsWith("TOTAL DE TERMOS");
-  const isGoalsFile = [
-    "METAS XLSX",
-    "METAS XLSM",
-    "METAS XLS",
-    "METAS CSV",
-  ].includes(normalizedFileName);
+  // O arquivo de metas: "Metas.xlsx" e, desde 04/12/2026, também com o nome da região ("Metas_Leste.xlsx", "Metas
+  // Leste.xlsx", "Metas Lagos.xlsx"), como o usuário mandou o da Leste. Qual região ele vale é a pasta que decide.
+  const isGoalsFile = /^METAS(?: (?:LESTE|LAGOS))? (?:XLSX|XLSM|XLS|CSV)$/.test(normalizedFileName);
   if (
     normalizedFileName.startsWith("DADOS PAINEL EXECUTIVO") ||
     normalizedFileName.startsWith("AUDITORIA PAINEL")
@@ -9815,12 +9818,21 @@ function RegionDashboard({
     // cada termo. Só reúne as MESMAS listas dos cards da aba Termos (Faturado,
     // Cancelado, Isento, Aguardando no prazo, Aguardando vencido e Sem Status), por
     // frente e por cidade, então a árvore tem de bater com eles.
+    // "Serviços" é tudo o que não é VCG (a árvore do PDF 2); "Serviços sem a Recuperação" e "Recuperação de Cortados" são
+    // os dois ramos que a árvore do painel separa (pedido do usuário, 04/12/2026).
     const termTreeFront = (
-      target: "Serviços" | "VCG",
+      target: "Serviços" | "VCG" | "Serviços sem a Recuperação" | "Recuperação de Cortados",
       inCity: (row: TermCase) => boolean = () => true,
     ): TermFrontInput => {
+      const inFront = (row: TermCase) =>
+        target === "VCG"
+          ? row.front === "VCG"
+          : target === "Serviços"
+            ? row.front === "Serviços"
+            : row.front === "Serviços" &&
+              isRecoveryTeam(row.team) === (target === "Recuperação de Cortados");
       const count = (rows: TermCase[]) =>
-        rows.filter((row) => row.front === target && inCity(row)).length;
+        rows.filter((row) => inFront(row) && inCity(row)).length;
       return {
         total: count(termCases),
         billed: count(termDashboardNegotiated),
@@ -9832,17 +9844,26 @@ function RegionDashboard({
       };
     };
     const termTreeCityName = (row: TermCase) => row.city || "Sem cidade";
+    const termTreeCities = [...new Set(termCases.map(termTreeCityName))];
+    // A árvore da aba Termos: Serviços, Recuperação de Cortados e VCG.
     const termTree = buildTermTree({
-      services: termTreeFront("Serviços"),
+      services: termTreeFront("Serviços sem a Recuperação"),
+      recovery: termTreeFront("Recuperação de Cortados"),
       vcg: termTreeFront("VCG"),
-      byCity: [...new Set(termCases.map(termTreeCityName))].map((city) => {
+      byCity: termTreeCities.map((city) => {
         const inCity = (row: TermCase) => termTreeCityName(row) === city;
         return {
           city,
-          services: termTreeFront("Serviços", inCity),
+          services: termTreeFront("Serviços sem a Recuperação", inCity),
+          recovery: termTreeFront("Recuperação de Cortados", inCity),
           vcg: termTreeFront("VCG", inCity),
         };
       }),
+    });
+    // A árvore do PDF 2, como era: Serviços (com a Recuperação) e VCG.
+    const termTreeReport = buildTermTree({
+      services: termTreeFront("Serviços"),
+      vcg: termTreeFront("VCG"),
     });
     const termNonBillableReasons = [
       "Nome Genérico",
@@ -10163,9 +10184,12 @@ function RegionDashboard({
             isImplantation(row) && activityFront(row).includes("VCG"),
         ),
       );
-      const termsServices = periodTerms.filter(
-        (row) => row.front === "Serviços",
+      // Serviços sem a Recuperação de Cortados, que tem a linha dela (04/12/2026).
+      const termsRecovery = periodTerms.filter(
+        (row) => row.front === "Serviços" && isRecoveryTeam(row.team),
       ).length;
+      const termsServices =
+        periodTerms.filter((row) => row.front === "Serviços").length - termsRecovery;
       const termsVcg = periodTerms.filter((row) => row.front === "VCG").length;
       return {
         month: key,
@@ -10177,8 +10201,9 @@ function RegionDashboard({
         implantationVcg,
         implantationTotal: implantationServices + implantationVcg,
         termsServices,
+        termsRecovery,
         termsVcg,
-        termsTotal: termsServices + termsVcg,
+        termsTotal: termsServices + termsRecovery + termsVcg,
       };
     });
     const evolutionDefinitions: EvolutionDefinition[] = [
@@ -10217,6 +10242,12 @@ function RegionDashboard({
         indicator: "termos",
         front: "Serviços",
         actual: "termsServices",
+      },
+      {
+        label: "Termos · Recuperação de Cortados",
+        indicator: "termos",
+        front: "Recuperação de Cortados",
+        actual: "termsRecovery",
       },
       {
         label: "Termos · VCG",
@@ -10740,7 +10771,7 @@ function RegionDashboard({
           0,
         ),
         criterion:
-          "TERMOS = Serviços + VCG; cada frente é a soma das suas situações (as mesmas listas dos cards da aba Termos); as cidades somam cada número",
+          "TERMOS = Serviços + Recuperação de Cortados + VCG; cada frente é a soma das suas situações (as mesmas listas dos cards da aba Termos); as cidades somam cada número",
       },
     ].map((check) => ({
       ...check,
@@ -10796,18 +10827,33 @@ function RegionDashboard({
         indicator === "venda"
           ? goalValue(goalEntries, goalReferenceMonth, indicator, "Outros canais")
           : null,
+      // A meta da Recuperação de Cortados (só Termos, 04/12/2026), também dentro do total.
+      recovery:
+        indicator === "termos"
+          ? goalValue(goalEntries, goalReferenceMonth, indicator, "Recuperação de Cortados")
+          : null,
     });
     const goalReferenceFronts = {
       venda: goalFronts("venda", "Comercial"),
       implantacao: goalFronts("implantacao", "Serviços"),
       termos: goalFronts("termos", "Serviços"),
     };
+    // Onde os Termos seguem só em Serviços × VCG (a matriz "por dia", os PDFs e o texto do WhatsApp), "Serviços" é tudo o
+    // que não é VCG, com a Recuperação de Cortados: a meta dela entra junto na de Serviços, para a meta e o realizado
+    // falarem da mesma coisa.
+    const termGoalsWithRecovery = {
+      ...goalReferenceFronts.termos,
+      services:
+        goalReferenceFronts.termos.recovery === null
+          ? goalReferenceFronts.termos.services
+          : (goalReferenceFronts.termos.services ?? 0) + goalReferenceFronts.termos.recovery,
+    };
     const frontGoals = (indicator: GoalIndicator, servicesFront: GoalFront) =>
       frontDailyGoals(goalFronts(indicator, servicesFront), goalReferenceMonth);
     const dailyGoals = {
       venda: frontGoals("venda", "Comercial"),
       implantacao: frontGoals("implantacao", "Serviços"),
-      termos: frontGoals("termos", "Serviços"),
+      termos: frontDailyGoals(termGoalsWithRecovery, goalReferenceMonth),
     };
     // O que a matriz "por dia" de cada aba (e o PDF) lê: a produção dos dias
     // com serviço, a meta diária de cada frente e a meta do mês com os dias
@@ -10853,7 +10899,7 @@ function RegionDashboard({
         termDailyProduction,
         dailyGoals.termos,
         goalReferenceTotals.termos,
-        goalReferenceFronts.termos,
+        termGoalsWithRecovery,
       ),
     };
     const selectedGoalFront =
@@ -11079,6 +11125,7 @@ function RegionDashboard({
       termAverageNegotiationDays,
       termStatusDistribution,
       termTree,
+      termTreeReport,
       termNonBillableReasons,
       termMatrixColumns,
       termMatrixRows,
@@ -11116,6 +11163,7 @@ function RegionDashboard({
         ),
       consistencyChecks,
       termAging,
+      termGoalsWithRecovery,
       goalCards,
       goalReferenceMonth,
       goalReferenceTotals,
@@ -11377,8 +11425,8 @@ function RegionDashboard({
             vcg: model.goalReferenceFronts.implantacao.vcg,
           },
           terms: {
-            services: model.goalReferenceFronts.termos.services,
-            vcg: model.goalReferenceFronts.termos.vcg,
+            services: model.termGoalsWithRecovery.services,
+            vcg: model.termGoalsWithRecovery.vcg,
           },
         },
       },
@@ -11391,7 +11439,7 @@ function RegionDashboard({
           otherChannels: { ...model.salesTree.otherChannels, value: model.otherSales },
         }),
         implantation: treeForReport(model.implantationSummaryTree),
-        terms: treeForReport(model.termTree, "TERMOS APLICADOS"),
+        terms: treeForReport(model.termTreeReport, "TERMOS APLICADOS"),
       },
       // As mesmas matrizes "por dia" das abas: a produção dos dias com
       // serviço, a meta diária e a meta do mês com os dias úteis dele.
@@ -15657,6 +15705,7 @@ function RegionDashboard({
                     monthText={monthLabel(model.goalReferenceMonth)}
                     goals={model.goalReferenceFronts.termos}
                     labels={["Serviços", "VCG"]}
+                    recovery={model.goalReferenceFronts.termos.recovery}
                     tone="sky"
                   />
                 </div>

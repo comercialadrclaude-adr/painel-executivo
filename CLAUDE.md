@@ -554,6 +554,26 @@ real" da caixa de troca vão ao servidor, veja "Trocar a matrícula provisória 
   serviço" (e o PDF, que a lê) da Leste; os cards Serviços/VCG não mudam. **Se o usuário discordar de uma alocação, é só trocar a
   frente do prefixo** (não foi conferida com ele uma a uma). O botão para trocar entre
   **Interior Lagos e Interior Leste** foi feito no mesmo dia (veja "Interior Lagos × Interior Leste").
+- **Recuperação de Cortados como frente própria dos Termos (04/12/2026)** (pedido do usuário: "No painel da lagos, Separe do
+  time de serviços o que for de Recuperação de cortados e abra essa nova frente na árvore e no resumo da tela inicial"; às
+  perguntas: **"Só nos Termos"** e **"A meta do recuperação de cortados é 90 para este mês de dezembro"**; no mesmo dia ele
+  mandou o `Metas_Leste.xlsx`, que já traz "Termos | Recuperação de Cortados | 30", então vale **nas duas regiões**). As equipes
+  são as da frente "Recuperação de Cortados" da tabela de frentes (`isRecoveryTeam`/`RECOVERY_FRONT` em `lib/service-fronts.ts`:
+  RIORCDIN, RIORCSIN e RIOPCRNT na Lagos; RIORCDLT, RIORCSLT, RIORCDNT e RIORCSNT na Leste). **Onde aparece**: (1) a **árvore dos
+  termos** da aba Termos ganha o ramo **Recuperação de Cortados** (âmbar, entre Serviços e VCG; `buildTermTree` com `recovery`,
+  `BRANCH_STYLES.recovery`), e Serviços fica sem ele; (2) a **tabela de metas do Resumo** ganha a linha "Recuperação de Cortados"
+  nos Termos (`termsRecovery`, Serviços sem ela, e o Total soma as três); (3) o **selo de meta da aba Termos** ("Serviços ·
+  Recuperação de Cortados · VCG · Total"). **A meta vem do `Metas.xlsx`** (nunca do código): a frente nova é lida da linha
+  "Recuperação de Cortados" (`goalFront`; antes ela caía no **Total** de Termos, o que faria a meta total da Leste virar 30) e entra
+  no total. **Para a Lagos mostrar os 90, o usuário põe a linha "dez/26 | Termos | Recuperação de Cortados | 90" no Metas.xlsx**;
+  sem ela, a linha diz "Sem meta". **Não mudou**: Vendas e Implantações; os **dois PDFs** e o **texto do WhatsApp** (seguem com
+  Serviços × VCG: lá Serviços é tudo o que não é VCG, com a Recuperação, e a meta de Serviços leva junto a dela,
+  `termGoalsWithRecovery`; a árvore do PDF 2 é `termTreeReport`, com os dois ramos de antes); a **matriz "por dia"** dos Termos
+  (idem); o Excel; `termFrontForTeam` (Serviços × VCG). Se o usuário quiser a frente nos PDFs, é outro pedido.
+  **Arquivo de metas com o nome da região (04/12/2026)**: o usuário mandou `Metas_Leste.xlsx`, na pasta `Leste/Metas Leste`, e o
+  painel só reconhecia `Metas.xlsx`; agora `isGoalsFile` aceita "Metas", "Metas Leste" e "Metas Lagos" (xlsx, xlsm, xls, csv), e a
+  pasta decide a região. **`PARSER_VERSION` 27** (o arquivo já guardado como "Não reconhecido" é relido). O arquivo dele tem a
+  última linha com o mês como data (01/12/2026) e as outras como "dez/26": as duas formas são lidas.
 - **Interior Lagos × Interior Leste (03/12/2026)** (pedido do usuário: "vamos criar o botão para mudar o painel… Esse painel
   que já existe deixa como interior Lagos… o outro botão… vai fazer o dashboard da Leste"; sobre a pasta: "Ela terá uma pasta
   própria, mas dentro… da pasta dashboard executivo também… quando encontrar a pasta da leste, ele vai carregar os arquivos da

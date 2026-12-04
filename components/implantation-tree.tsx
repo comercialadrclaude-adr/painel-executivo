@@ -22,7 +22,7 @@ export type TreeViewLeaf = {
   cities: TreeCityCount[];
 };
 export type TreeViewBranch = {
-  key: "services" | "vcg";
+  key: "services" | "vcg" | "recovery";
   label: string;
   value: number;
   leaves: TreeViewLeaf[];
@@ -59,6 +59,12 @@ export const BRANCH_STYLES = {
   vcg: {
     box: "border-emerald-200 bg-gradient-to-br from-emerald-50 to-white",
     title: "text-emerald-800",
+  },
+  // A Recuperação de Cortados na árvore dos termos (04/12/2026): âmbar, para não se confundir com Serviços (azul) nem
+  // com VCG (verde).
+  recovery: {
+    box: "border-amber-200 bg-gradient-to-br from-amber-50 to-white",
+    title: "text-amber-800",
   },
 } as const;
 

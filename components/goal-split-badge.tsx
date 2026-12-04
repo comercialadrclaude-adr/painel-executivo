@@ -14,7 +14,7 @@ function Front({
 }: {
   label: string;
   value: number | null;
-  palette: (typeof MATRIX_PALETTE)["services"];
+  palette: { accent: string; ink: string };
 }) {
   return (
     <span
@@ -40,6 +40,7 @@ export function GoalSplitBadge({
   labels,
   tone,
   other,
+  recovery,
 }: {
   name: string;
   monthText: string;
@@ -49,6 +50,9 @@ export function GoalSplitBadge({
   // A meta das vendas de outros canais (só na aba Vendas; pedido do usuário, 15/10/2026): uma frente a mais, já
   // dentro do total (21/10/2026: "Pode juntar vendas de outros canais nos totais igual ao pdf").
   other?: number | null;
+  // A meta da Recuperação de Cortados (só na aba Termos; pedido do usuário, 04/12/2026), entre Serviços e VCG e dentro do
+  // total.
+  recovery?: number | null;
 }) {
   if (goals.total === null) return null;
   const hasFronts = goals.services !== null || goals.vcg !== null;
@@ -65,6 +69,13 @@ export function GoalSplitBadge({
       {hasFronts ? (
         <>
           <Front label={labels[0]} value={goals.services} palette={MATRIX_PALETTE.services} />
+          {recovery !== undefined ? (
+            <Front
+              label="Recuperação de Cortados"
+              value={recovery}
+              palette={{ accent: "#D97706", ink: "#78350F" }}
+            />
+          ) : null}
           <Front label={labels[1]} value={goals.vcg} palette={MATRIX_PALETTE.vcg} />
         </>
       ) : null}

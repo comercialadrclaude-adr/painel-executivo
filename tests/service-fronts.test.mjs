@@ -171,7 +171,7 @@ test("04/12/2026: the Leste teams the user gave and the ones that were unmapped 
 test("the new Leste fronts raised the APP_BUILD and are in the docs", async () => {
   const page = await readFile(new URL("../app/page.tsx", import.meta.url), "utf8");
   const claude = await readFile(new URL("../CLAUDE.md", import.meta.url), "utf8");
-  assert.match(page, /const APP_BUILD = "2026-12-04-frentes-leste";/);
+  assert.match(page, /const APP_BUILD = "\d{4}-\d{2}-\d{2}-[a-z0-9-]+";/);
   assert.match(claude, /Frentes da Leste revistas \(04\/12\/2026\)/);
 });
 

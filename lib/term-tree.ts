@@ -25,11 +25,15 @@ export type TermCityInput = {
   city: string;
   services: TermFrontInput;
   vcg: TermFrontInput;
+  recovery?: TermFrontInput;
 };
 
 export type TermTreeInput = {
   services: TermFrontInput;
   vcg: TermFrontInput;
+  // A Recuperação de Cortados, separada de Serviços (pedido do usuário, 04/12/2026: "Separe do time de serviços o que for
+  // de Recuperação de cortados e abra essa nova frente na árvore"). Sem ela, a árvore tem só Serviços e VCG (a do PDF 2).
+  recovery?: TermFrontInput;
   // Uma entrada por cidade com termos. Sem ela, os nós não abrem por cidade.
   byCity?: TermCityInput[];
 };
@@ -43,7 +47,7 @@ export type TermTreeLeaf = {
 };
 
 export type TermTreeBranch = {
-  key: "services" | "vcg";
+  key: "services" | "recovery" | "vcg";
   label: string;
   value: number;
   leaves: TermTreeLeaf[];
@@ -76,8 +80,19 @@ const LEAVES: { key: TermLeafKey; label: string; tone: TreeTone }[] = [
 
 const BRANCHES = [
   { key: "services", label: "Serviços" },
+  { key: "recovery", label: "Recuperação de Cortados" },
   { key: "vcg", label: "VCG" },
 ] as const;
+
+const EMPTY_FRONT: TermFrontInput = {
+  total: 0,
+  billed: 0,
+  waitingOnTime: 0,
+  waitingExpired: 0,
+  noStatus: 0,
+  cancelled: 0,
+  nonBillable: 0,
+};
 
 // As cidades de um nó: maior primeiro, empate pelo nome; zero fica de fora.
 function cityCounts(
@@ -95,12 +110,15 @@ const sumOf = (items: TreeCityCount[]) =>
 
 export function buildTermTree(input: TermTreeInput): TermTree {
   const byCity = input.byCity ?? [];
-  const branches: TermTreeBranch[] = BRANCHES.map(({ key, label }) => {
-    const front = input[key];
+  const withRecovery = Boolean(input.recovery);
+  const frontOf = (source: { services: TermFrontInput; vcg: TermFrontInput; recovery?: TermFrontInput }, key: TermTreeBranch["key"]) =>
+    (key === "recovery" ? source.recovery : source[key]) ?? EMPTY_FRONT;
+  const branches: TermTreeBranch[] = BRANCHES.filter(({ key }) => key !== "recovery" || withRecovery).map(({ key, label }) => {
+    const front = frontOf(input, key);
     const leaves = LEAVES.map((leaf) => ({
       ...leaf,
       value: front[leaf.key],
-      cities: cityCounts(byCity, (city) => city[key][leaf.key]),
+      cities: cityCounts(byCity, (city) => frontOf(city, key)[leaf.key]),
     }));
     const sum = leaves.reduce((total, item) => total + item.value, 0);
     return {
@@ -108,15 +126,14 @@ export function buildTermTree(input: TermTreeInput): TermTree {
       label,
       value: front.total,
       leaves,
-      cities: cityCounts(byCity, (city) => city[key].total),
+      cities: cityCounts(byCity, (city) => frontOf(city, key).total),
       sum,
       consistent: sum === front.total,
     };
   });
-  const total = input.services.total + input.vcg.total;
-  const cities = cityCounts(
-    byCity,
-    (city) => city.services.total + city.vcg.total,
+  const total = branches.reduce((sum, branch) => sum + branch.value, 0);
+  const cities = cityCounts(byCity, (city) =>
+    branches.reduce((sum, branch) => sum + frontOf(city, branch.key).total, 0),
   );
   // Com cidades, a soma delas tem de dar o número de cada nó.
   const citiesAddUp =

@@ -221,6 +221,15 @@ export function serviceFrontForTeam(team: string) {
 // aplicado). Assim o card VCG e a linha "VCG Rio Bonito" da tabela por frente
 // de serviço são sempre o mesmo número. Equipe sem prefixo cadastrado conta em
 // Serviços e aparece como "Não mapeada" na tabela.
+// A Recuperação de Cortados como frente própria dos Termos, separada de Serviços (pedido do usuário, 04/12/2026: "No
+// painel da lagos, Separe do time de serviços o que for de Recuperação de cortados e abra essa nova frente na árvore e no
+// resumo da tela inicial"). O termo dela continua sendo de Serviços em termFrontForTeam (Serviços × VCG); a separação é
+// só na árvore dos termos e nas linhas de Termos do Resumo.
+export const RECOVERY_FRONT = "Recuperação de Cortados";
+export function isRecoveryTeam(team: string) {
+  return serviceFrontForTeam(team) === RECOVERY_FRONT;
+}
+
 export function termFrontForTeam(team: string): "Serviços" | "VCG" {
   return serviceFrontForTeam(team).startsWith("VCG") ? "VCG" : "Serviços";
 }
