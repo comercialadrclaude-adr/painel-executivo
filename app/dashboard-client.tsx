@@ -11551,9 +11551,6 @@ function RegionDashboard({
       link.click();
       link.remove();
       window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-      setMessage(
-        "Arquivo baixado: abra no navegador e use o botão LAGOS | LESTE no alto da folha para trocar de região.",
-      );
     } catch (error) {
       document.title = previousTitle;
       setMessage(error instanceof Error ? error.message : "Não foi possível gerar o PDF. Tente novamente.");
@@ -13473,10 +13470,12 @@ function RegionDashboard({
                   {exportingPdf ? "Preparando PDF..." : "Baixar PDF 2"}
                 </Button>
                 {/* Em destaque nas duas regiões (pedido do usuário, 04/12/2026: "Coloque em uma cor de destaque tanto na lagos
-                    quanto na leste"): âmbar, que não é a cor de nenhuma das duas e aparece no azul-marinho e no ameixa. */}
+                    quanto na leste" e, ao ver o âmbar, "não tem uma cor que combine com as cores dos paineis não?"): as cores
+                    de destaque das duas regiões, as do botão LAGOS | LESTE aceso, juntas num degradê, do verde-água da Lagos
+                    ao lilás da Leste, com a letra azul-marinho. */}
                 <Button
                   variant="outline"
-                  className="w-full whitespace-nowrap border-amber-300 bg-amber-400 font-bold text-[#3B2300] shadow-md hover:bg-amber-300 hover:text-[#3B2300] xl:w-auto"
+                  className="w-full whitespace-nowrap border-white/40 bg-gradient-to-r from-[#52E0D1] to-[#F0B8F5] font-bold text-[#071F38] shadow-md hover:brightness-105 hover:text-[#071F38] xl:w-auto"
                   onClick={() => void exportBothRegions()}
                   disabled={loading || exportingPdf}
                   data-no-print

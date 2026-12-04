@@ -628,8 +628,10 @@ real" da caixa de troca vão ao servidor, veja "Trocar a matrícula provisória 
     embaixo do outro e eu não quero assim! Quero uma só folha e ao clicar no botão, aparece uma folha da outra
     superintendência. Como se fosse um interruptor."**). **Um PDF não faz isso** (o leitor mostra todas as folhas; as "camadas"
     só funcionam no Acrobat e o painel não gera esse PDF), e o usuário escolheu o **arquivo de página** ("Pode fazer assim, me
-    mostra a prévia"). O botão **"Baixar Lagos + Leste"** (`data-both-regions-button`, `exportBothRegions`; **em âmbar, de
-    destaque, nas duas regiões**, pedido do usuário, 04/12/2026) **baixa um .html**
+    mostra a prévia"). O botão **"Baixar Lagos + Leste"** (`data-both-regions-button`, `exportBothRegions`; **em destaque nas duas
+    regiões, num degradê do verde-água da Lagos (#52E0D1) ao lilás da Leste (#F0B8F5)**, as cores do LAGOS | LESTE aceso, com a
+    letra azul-marinho; o âmbar da primeira versão saiu: "não tem uma cor que combine com as cores dos paineis não?"; **sem
+    aviso depois de baixar**: "Isso não precisa!", 04/12/2026) **baixa um .html**
     (`Resumo_Executivo_Lagos_e_Leste_<mês>.html`, `buildSummaryReportSwitchHtml` em `lib/summary-report.ts`) que abre no
     navegador com **uma folha só, a da Lagos** (o PDF 1 dela), e no cabeçalho o **interruptor LAGOS | LESTE** (a região na tela
     acesa: azul-marinho a Lagos, ameixa a Leste) troca, **na mesma folha**, pela da Leste e volta. **É só CSS (`:target`), sem

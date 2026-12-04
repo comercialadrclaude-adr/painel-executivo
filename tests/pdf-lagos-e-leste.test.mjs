@@ -103,11 +103,15 @@ test("the single-region PDFs did not change: no switch, no ids", () => {
 test("the panel button downloads the file of both regions, and keeps the PDF buttons it had", () => {
   assert.match(dashboard, /onClick=\{\(\) => void exportBothRegions\(\)\}[\s\S]{0,120}data-both-regions-button/);
   assert.match(dashboard, /"Baixar Lagos \+ Leste"/);
-  // Em destaque (âmbar) nas duas regiões (pedido do usuário, 04/12/2026).
+  // Em destaque nas duas regiões, nas cores delas (pedido do usuário, 04/12/2026: "não tem uma cor que combine com as
+  // cores dos paineis não?"): o verde-água da Lagos e o lilás da Leste, as cores do LAGOS | LESTE aceso.
   assert.match(
     dashboard,
-    /className="w-full whitespace-nowrap border-amber-300 bg-amber-400 font-bold text-\[#3B2300\] shadow-md hover:bg-amber-300 hover:text-\[#3B2300\] xl:w-auto"\s*onClick=\{\(\) => void exportBothRegions\(\)\}/,
+    /className="w-full whitespace-nowrap border-white\/40 bg-gradient-to-r from-\[#52E0D1\] to-\[#F0B8F5\] font-bold text-\[#071F38\] shadow-md hover:brightness-105 hover:text-\[#071F38\] xl:w-auto"\s*onClick=\{\(\) => void exportBothRegions\(\)\}/,
   );
+  // Sem aviso depois de baixar ("Isso não precisa!").
+  assert.doesNotMatch(dashboard, /Arquivo baixado: abra no navegador/);
+
   // Os botões de antes continuam ("não remova o existente até validarmos tudo").
   assert.match(dashboard, /\{exportingPdf \? "Preparando PDF\.\.\." : "Baixar PDF"\}/);
   assert.match(dashboard, /\{exportingPdf \? "Preparando PDF\.\.\." : "Baixar PDF 2"\}/);
@@ -177,5 +181,5 @@ test("the read keeps the Atendimento rows of any region; the count keeps only th
 
 test("the switch file raised the APP_BUILD", async () => {
   const page = await read("app/page.tsx");
-  assert.match(page, /const APP_BUILD = "2026-12-04-so-painel-executivo";/);
+  assert.match(page, /const APP_BUILD = "2026-12-04-botao-lagos-leste-cores";/);
 });
