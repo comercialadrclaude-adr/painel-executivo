@@ -58,12 +58,17 @@ test("one sheet with the LAGOS | LESTE switch: the Lagos shows first and the swi
   // (viewport fixo de 860 px), e a barra do alto tem o interruptor, fixo e maior em tela de toque.
   assert.match(html, /<meta name="viewport" content="width=860">/);
   assert.doesNotMatch(html, /width=device-width/);
+  // A barra do alto diz, no meio, de qual região é a folha na tela; o interruptor fica só no cabeçalho da folha (pedido do
+  // usuário, 04/12/2026: "O botão ficou duplicado! Coloque no meio dessa barra superior 'RESUMO LAGOS'… e 'RESUMO LESTE'…").
   assert.match(
     html,
-    /<nav class="toolbar" aria-label="Ações do relatório"><strong>Resumo executivo<\/strong><div class="tb-switch"><a class="tb-lagos" href="#regiao-lagos">LAGOS<\/a><a class="tb-leste" href="#regiao-leste">LESTE<\/a><\/div>/,
+    /<nav class="toolbar switch-bar" aria-label="Ações do relatório"><p class="tb-title"><span class="tb-lagos">RESUMO LAGOS<\/span><span class="tb-leste">RESUMO LESTE<\/span><\/p><button type="button" onclick="window\.print\(\)">/,
   );
+  assert.doesNotMatch(html, /tb-switch/);
+  assert.equal((html.match(/class="region-switch"/g) ?? []).length, 2);
+  assert.match(html, /\.toolbar\.switch-bar \.tb-title \{ position: absolute; left: 50%; top: 50%; transform: translate\(-50%, -50%\);/);
+  assert.match(html, /\.toolbar \.tb-leste \{ display: none; \}\s*body:has\(#regiao-leste:target\) \.toolbar \.tb-lagos \{ display: none; \}\s*body:has\(#regiao-leste:target\) \.toolbar \.tb-leste \{ display: inline; \}/);
   assert.match(html, /body:has\(#regiao-leste:target\) \.toolbar \{ background: #4a1d6b; \}/);
-  assert.match(html, /@media \(pointer: coarse\) \{[^@]*\.toolbar \.tb-switch a \{ padding: 14px 28px; font-size: 30px; \}/);
   assert.match(html, /\.region-page \{ display: none; scroll-margin-top: 80px; \}/);
   assert.match(html, /header\.region-leste \{[^}]*#f3ecf8/);
   // Os blocos de cada folha são os do PDF 1 da região.
@@ -167,5 +172,5 @@ test("the read keeps the Atendimento rows of any region; the count keeps only th
 
 test("the switch file raised the APP_BUILD", async () => {
   const page = await read("app/page.tsx");
-  assert.match(page, /const APP_BUILD = "2026-12-04-interruptor-lagos-leste";/);
+  assert.match(page, /const APP_BUILD = "2026-12-04-resumo-lagos-leste-na-barra";/);
 });

@@ -634,8 +634,12 @@ real" da caixa de troca vão ao servidor, veja "Trocar a matrícula provisória 
     do arquivo imprime **só a região na tela**, numa folha A4 (o zoom do PDF 1), com a etiqueta dela no lugar do interruptor.
     **No celular** (o usuário abriu a primeira prévia no Android: "No celular fica horrível!" — as tabelas espremiam e uma vazava
     do quadro): o arquivo tem **`<meta name="viewport" content="width=860">`**, então a folha aparece **inteira na largura da
-    tela, como um PDF** (dá para ampliar com os dedos), e a **barra fixa do alto tem o interruptor LAGOS | LESTE** (acende a
-    região na tela por `:has`, e a barra fica ameixa na Leste), **maior em tela de toque** (`@media (pointer: coarse)`). Não volte
+    tela, como um PDF** (dá para ampliar com os dedos), e a barra fixa do alto fica **maior em tela de toque** (`@media
+    (pointer: coarse)`). **Barra do alto (04/12/2026)**: o interruptor que tinha sido posto também nela saiu ("O botão ficou
+    duplicado! Coloque no meio dessa barra superior 'RESUMO LAGOS' quando for da lagos e 'RESUMO LESTE' quando for da leste…
+    Esse botão de Lagos/Leste que está na barra pode tirar e deixa somente o que está no cabeçalho"): **o interruptor fica só
+    no cabeçalho da folha**, e a barra diz no meio **"RESUMO LAGOS"** ou **"RESUMO LESTE"** (troca por `:has`, e a barra fica
+    ameixa na Leste), com o "Imprimir / Salvar PDF" à direita. Não recoloque o interruptor na barra. Não volte
     a `width=device-width`: o desenho da folha não é responsivo. **Onde funciona**: no computador abre direto; no Android, pelo
     WhatsApp, costuma pedir "Abrir com" o navegador; no iPhone a prévia do WhatsApp pode não deixar o interruptor funcionar
     (abrir no Safari). **As duas no mesmo mês**: usa o mês do painel na

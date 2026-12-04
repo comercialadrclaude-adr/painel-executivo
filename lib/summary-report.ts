@@ -665,20 +665,24 @@ const SWITCH_STYLES = `
 .region-switch a.sw-lagos.on { background: #0b3b66; color: #fff; }
 .region-switch a.sw-leste.on { background: #4a1d6b; color: #fff; }
 .region-switch a:not(.on):hover { background: #f1f5f9; }
-/* O interruptor também na barra fixa do alto, para trocar de região sem voltar ao topo. A região acesa é a que está na tela
-   (:has; sem ele, os dois botões ficam iguais e o interruptor do cabeçalho continua dizendo qual está na tela). */
-.toolbar .tb-switch { display: flex; border: 2px solid rgba(255,255,255,.55); border-radius: 10px; overflow: hidden; }
-.toolbar .tb-switch a { padding: 6px 16px; color: #fff; font: 800 15px/1.2 system-ui, sans-serif; letter-spacing: .08em; text-decoration: none; }
-body:not(:has(#regiao-leste:target)) .toolbar .tb-lagos { background: #fff; color: #0b3b66; }
-body:has(#regiao-leste:target) .toolbar .tb-leste { background: #fff; color: #4a1d6b; }
+/* A barra fixa do alto diz, no meio, de qual região é a folha na tela: "RESUMO LAGOS" ou "RESUMO LESTE" (pedido do usuário,
+   04/12/2026: "O botão ficou duplicado! Coloque no meio dessa barra superior 'RESUMO LAGOS' quando for da lagos e 'RESUMO
+   LESTE' quando for da leste… Esse botão de Lagos/Leste que está na barra pode tirar e deixa somente o que está no
+   cabeçalho"). O interruptor fica só no cabeçalho da folha. A troca do título é por :has (a barra fica fora das folhas). */
+.toolbar.switch-bar { justify-content: flex-end; min-height: 58px; }
+.toolbar.switch-bar .tb-title { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); margin: 0; font-size: 18px; font-weight: 800; letter-spacing: .1em; white-space: nowrap; }
+.toolbar.switch-bar button { white-space: nowrap; }
+.toolbar .tb-leste { display: none; }
+body:has(#regiao-leste:target) .toolbar .tb-lagos { display: none; }
+body:has(#regiao-leste:target) .toolbar .tb-leste { display: inline; }
 body:has(#regiao-leste:target) .toolbar { background: #4a1d6b; }
 /* No celular (tela de toque) a folha aparece inteira, como um PDF na tela (viewport de 860 px, ver o <meta>), e por isso
-   fica menor: a barra do alto e o interruptor dela crescem para caber o dedo. */
+   fica menor: a barra do alto cresce. */
 @media (pointer: coarse) {
   .toolbar { padding: 16px 20px; gap: 16px; }
-  .toolbar strong { font-size: 24px; }
-  .toolbar button { padding: 14px 20px; font-size: 24px; }
-  .toolbar .tb-switch a { padding: 14px 28px; font-size: 30px; }
+  .toolbar.switch-bar { min-height: 96px; }
+  .toolbar.switch-bar .tb-title { font-size: 28px; }
+  .toolbar button { padding: 12px 14px; font-size: 18px; }
   .region-page { scroll-margin-top: 130px; }
 }
 @media print {
@@ -695,7 +699,7 @@ export function buildSummaryReportSwitchHtml(
 ) {
   return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=860"><title>${escapeHtml(
     title,
-  )}</title><style>${STYLES}${ONE_SHEET_STYLES}${LESTE_HEADER_STYLES}${SWITCH_STYLES}</style></head><body><nav class="toolbar" aria-label="Ações do relatório"><strong>Resumo executivo</strong><div class="tb-switch"><a class="tb-lagos" href="#regiao-lagos">LAGOS</a><a class="tb-leste" href="#regiao-leste">LESTE</a></div><button type="button" onclick="window.print()">Imprimir / Salvar PDF</button></nav>${reportMain(
+  )}</title><style>${STYLES}${ONE_SHEET_STYLES}${LESTE_HEADER_STYLES}${SWITCH_STYLES}</style></head><body><nav class="toolbar switch-bar" aria-label="Ações do relatório"><p class="tb-title"><span class="tb-lagos">RESUMO LAGOS</span><span class="tb-leste">RESUMO LESTE</span></p><button type="button" onclick="window.print()">Imprimir / Salvar PDF</button></nav>${reportMain(
     { ...leste, region: "leste", regionLabel: "Interior Leste" },
     false,
     true,
