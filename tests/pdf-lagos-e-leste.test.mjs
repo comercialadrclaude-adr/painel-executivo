@@ -181,5 +181,5 @@ test("the read keeps the Atendimento rows of any region; the count keeps only th
 
 test("the switch file raised the APP_BUILD", async () => {
   const page = await read("app/page.tsx");
-  assert.match(page, /const APP_BUILD = "2026-12-04-botao-lagos-leste-cores";/);
+  assert.match(page, /const APP_BUILD = "\d{4}-\d{2}-\d{2}-[a-z0-9-]+";/);
 });

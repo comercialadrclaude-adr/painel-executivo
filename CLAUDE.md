@@ -534,7 +534,25 @@ real" da caixa de troca vão ao servidor, veja "Trocar a matrícula provisória 
   arquivo, sem tradução: RIOCRSLT e RIOCRDLT **Corte**; RIOHDDLT e RIOHIDLT **HD - Deslocamento**; RIOFSCLT **Fiscalização de
   Ativos**; RIOPCRLT e RIOPCDLT **Pós Corte**; RIORCDNT e RIORCSNT **Recuperação de Cortados**; RIOCMSLT e RIOCMDLT
   **Religação**. Nenhum casa com prefixo da Lagos, então **nenhum número da Interior Lagos muda**. O arquivo Logins não trouxe
-  nada novo (as quatro nomenclaturas e as antigas já estavam na tabela) e foi descartado. O botão para trocar entre
+  nada novo (as quatro nomenclaturas e as antigas já estavam na tabela) e foi descartado.
+  **Frentes da Leste revistas (04/12/2026)** (pedido do usuário: "RIOCERLT = CORTE E RELIGA faça a união de Corte e Religação
+  para Corte e Religa. RIOHIDTLT = HIDROMETRIA faça a união de Hd deslocamento para Hidrometria. RIOTDLT, STDLT e STSLT =
+  SETORIZADA. RIOGCLT = GRANDES CLIENTES. Veja equipes que ainda estão não mapeadas, encontre um padrão nas ordens de serviços
+  executadas e aloque se der em alguma frente."): (1) **Corte e Religa** = RIOCERLT + as de Corte (RIOCRSLT, RIOCRDLT) e de
+  Religação (RIOCMSLT, RIOCMDLT); as frentes "Corte" e "Religação" saíram (o nome é o do usuário, "Corte e Religa"; a Lagos segue
+  "Corte - Religa"). (2) **Hidrometria** = RIOHIDTLT, RIOHIDTCS + as de HD - Deslocamento (RIOHDDLT, RIOHIDLT). (3) **Setorizada**:
+  RIOSTDLT e RIOSTSLT (nos arquivos; o usuário escreveu "STDLT e STSLT") e RIOTDLT (como ele escreveu). (4) **Grandes Clientes**:
+  RIOGCLLT e RIOGCLLNT (nos arquivos) e RIOGCLT (como ele escreveu). (5) **As não mapeadas, pelo padrão das O.S.** (atividades da
+  Leste de jan a nov/26, os arquivos mensais que entreguei): repavimentação e reaterro (RIOCALT*, RIOAFQ*, RIOPAVEXTT*, RIOCABLT) →
+  Pavimentação; RIOCOMLT → Serviços - Comerciais; RIOCMMCM (vendas 113001/213001) → Venda; reparos, adutora, solda, vazamento
+  geofonado (RIOMNT*, RIOMLTLT, RIOMLH*, RIOMTP*, RIORVG*) → Manutenção; RIOLTRLT → Leitura; caminhão pipa e falta de água/pressão
+  (RIOCPALT, RIOCPATCS, RIOSALLT, RIOMNBLT, RIOMNBLLT, RIOOPENT) → Operação; RIOESG* → Esgoto; RIORECTLT → Recadastro; RIOCOBLT →
+  Cobrança; RIOPROG*, RIOIACLT, RIOIAGTLT → Serviços; RIOEXTTLT → Extensão de Rede; e **três frentes novas**: **Combate a Perdas**
+  (geofonamento: RIOAPG*, RIOVOP*, RIOGEONT), **Corregedoria** (RIOCCOLT, RIOCOR*) e **Triagem** (RIOTRVLT, RIOTRVTLT). Ficaram sem
+  frente RIOCADCS (viabilidade técnica), RIOLAB, RIOIAGLT, RIOESF*, RIOOFC e duas VCG com 1–2 O.S. (0,09% das O.S.). Nenhuma das
+  novas é VCG (o termo delas conta em Serviços). A tabela tem **147 prefixos**. Muda a tabela "Termos aplicados por frente de
+  serviço" (e o PDF, que a lê) da Leste; os cards Serviços/VCG não mudam. **Se o usuário discordar de uma alocação, é só trocar a
+  frente do prefixo** (não foi conferida com ele uma a uma). O botão para trocar entre
   **Interior Lagos e Interior Leste** foi feito no mesmo dia (veja "Interior Lagos × Interior Leste").
 - **Interior Lagos × Interior Leste (03/12/2026)** (pedido do usuário: "vamos criar o botão para mudar o painel… Esse painel
   que já existe deixa como interior Lagos… o outro botão… vai fazer o dashboard da Leste"; sobre a pasta: "Ela terá uma pasta

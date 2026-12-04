@@ -94,18 +94,19 @@ const NOVOS = ["RIOCRSIN", "RIOPCDIN", "RIORCDIN", "RIORCSIN"];
 
 // Os 11 grupos de equipe da Interior Leste ("Grupo de equipe x Projetos", 03/12/2026), com a
 // "Projeto Frente Descrição" do arquivo.
+// Em 04/12/2026 o usuário juntou Corte e Religação em "Corte e Religa" e HD - Deslocamento em "Hidrometria".
 const LESTE = [
-  ["RIOCRSLT", "Corte"],
-  ["RIOCRDLT", "Corte"],
-  ["RIOHDDLT", "HD - Deslocamento"],
-  ["RIOHIDLT", "HD - Deslocamento"],
+  ["RIOCRSLT", "Corte e Religa"],
+  ["RIOCRDLT", "Corte e Religa"],
+  ["RIOHDDLT", "Hidrometria"],
+  ["RIOHIDLT", "Hidrometria"],
   ["RIOFSCLT", "Fiscalização de Ativos"],
   ["RIOPCRLT", "Pós Corte"],
   ["RIOPCDLT", "Pós Corte"],
   ["RIORCDNT", "Recuperação de Cortados"],
   ["RIORCSNT", "Recuperação de Cortados"],
-  ["RIOCMSLT", "Religação"],
-  ["RIOCMDLT", "Religação"],
+  ["RIOCMSLT", "Corte e Religa"],
+  ["RIOCMDLT", "Corte e Religa"],
   ["RIORCDLT", "Recuperação de Cortados"],
   ["RIORCSLT", "Recuperação de Cortados"],
   ["RIOVCGEXTLT", "VCG Leste"],
@@ -115,14 +116,74 @@ const LESTE = [
   ["RIOVCGIAGLT", "VCG Leste"],
 ];
 
+// 04/12/2026: as equipes que o usuário deu ("RIOCERLT = CORTE E RELIGA…", "RIOHIDTLT = HIDROMETRIA…", "RIOTDLT, STDLT e STSLT =
+// SETORIZADA", "RIOGCLT = GRANDES CLIENTES") e as que estavam em "Não mapeada", alocadas pelo que as O.S. delas executam nas
+// atividades da Leste de jan a nov/26 ("encontre um padrão nas ordens de serviços executadas e aloque se der em alguma frente").
+const LESTE_04_12 = [
+  ["RIOCERLT", "Corte e Religa"],
+  ["RIOHIDTLT", "Hidrometria"],
+  ["RIOHIDTCS", "Hidrometria"],
+  ["RIOTDLT", "Setorizada"],
+  ["RIOSTDLT", "Setorizada"],
+  ["RIOSTSLT", "Setorizada"],
+  ["RIOGCLT", "Grandes Clientes"],
+  ["RIOGCLLT", "Grandes Clientes"],
+  ["RIOGCLLNT", "Grandes Clientes"],
+  ...["RIOCALTLT", "RIOCALTIN", "RIOCALTB1", "RIOCALTB2", "RIOAFQTLT", "RIOAFQTB1", "RIOAFQTNT", "RIOAFQTIN", "RIOAFQLT",
+    "RIOPAVEXTTLT", "RIOPAVEXTTB2", "RIOCABLT"].map((p) => [p, "Pavimentação"]),
+  ["RIOCOMLT", "Serviços - Comerciais"],
+  ["RIOCMMCM", "Venda"],
+  ...["RIOMNTLT", "RIOMNTB1", "RIOMNTB2", "RIOMLTLT", "RIOMLHLT", "RIOMLHCS", "RIOMTP", "RIORVGTLT", "RIORVGTB1", "RIORVGTB2",
+    "RIORVGTNT", "RIORVGTCS", "RIORVGB2"].map((p) => [p, "Manutenção"]),
+  ["RIOLTRLT", "Leitura"],
+  ...["RIOCPALT", "RIOCPATCS", "RIOSALLT", "RIOMNBLT", "RIOMNBLLT", "RIOOPENT"].map((p) => [p, "Operação"]),
+  ...["RIOESGLT", "RIOESGTNT", "RIOESGTCS"].map((p) => [p, "Esgoto"]),
+  ["RIORECTLT", "Recadastro"],
+  ["RIOCOBLT", "Cobrança"],
+  ...["RIOPROGLT", "RIOPROGNT", "RIOIACLT", "RIOIAGTLT"].map((p) => [p, "Serviços"]),
+  ["RIOEXTTLT", "Extensão de Rede"],
+  ...["RIOAPGLT", "RIOAPGNT", "RIOAPGB1", "RIOAPGB2", "RIOAPGCS", "RIOVOPLT", "RIOVOPIN", "RIOVOPB1", "RIOVOPB2", "RIOVOPCS",
+    "RIOVOPNT", "RIOGEONT"].map((p) => [p, "Combate a Perdas"]),
+  ...["RIOCCOLT", "RIOCORLT", "RIOCORNT", "RIOCORCS", "RIOCORB1", "RIOCORB2"].map((p) => [p, "Corregedoria"]),
+  ...["RIOTRVLT", "RIOTRVTLT"].map((p) => [p, "Triagem"]),
+];
+
+test("04/12/2026: the Leste teams the user gave and the ones that were unmapped get a front, Corte and Religação joined", () => {
+  assert.equal(LESTE_04_12.length, 73);
+  for (const [prefixo, frente] of LESTE_04_12) {
+    assert.equal(serviceFrontForTeam(`${prefixo}-001`), frente, prefixo);
+    // Nenhuma delas é VCG: o termo que aplicarem conta em Serviços.
+    assert.equal(termFrontForTeam(`${prefixo}-001`), "Serviços", prefixo);
+  }
+  // As frentes que saíram na Leste: Corte, Religação e HD - Deslocamento viraram Corte e Religa e Hidrometria.
+  assert.doesNotMatch(source, /"(Corte|Religação|HD - Deslocamento)"\]/);
+  // A Lagos não muda: "Corte - Religa" segue o nome dela, e os vizinhos seguem onde estavam.
+  assert.equal(serviceFrontForTeam("RIOCERIN-003"), "Corte - Religa");
+  assert.equal(serviceFrontForTeam("RIOCERLG-001"), "Corte - Religa");
+  assert.equal(serviceFrontForTeam("RIOCPATLT-001"), "Operação");
+  assert.equal(serviceFrontForTeam("RIOMLTIN-001"), "Manutenção");
+  assert.equal(serviceFrontForTeam("RIOSETLT-001"), "Setorizada");
+  // Sem padrão, segue "Não mapeada".
+  assert.equal(serviceFrontForTeam("RIOCADCS-001"), "Não mapeada");
+  assert.equal(serviceFrontForTeam("RIOLAB-001"), "Não mapeada");
+});
+
+test("the new Leste fronts raised the APP_BUILD and are in the docs", async () => {
+  const page = await readFile(new URL("../app/page.tsx", import.meta.url), "utf8");
+  const claude = await readFile(new URL("../CLAUDE.md", import.meta.url), "utf8");
+  assert.match(page, /const APP_BUILD = "2026-12-04-frentes-leste";/);
+  assert.match(claude, /Frentes da Leste revistas \(04\/12\/2026\)/);
+});
+
 test("keeps the 52 prefixes of the Pós-Corte table and adds the 4 new nomenclatures", () => {
   const prefixos = [...source.matchAll(/\["(RIO[A-Z0-9]+)", "([^"]+)"\]/g)];
-  // 56 da Interior Lagos + 18 da Interior Leste (03/12/2026: os 11 do arquivo de grupos e 7 vistos nas atividades).
-  assert.equal(prefixos.length, 74);
+  // 56 da Interior Lagos + 18 da Interior Leste (03/12/2026: os 11 do arquivo de grupos e 7 vistos nas atividades) + 73 de
+  // 04/12/2026 (os que o usuário deu e os que estavam em "Não mapeada", pelo padrão das O.S. da Leste).
+  assert.equal(prefixos.length, 147);
   // Nenhum prefixo repetido: duas frentes para o mesmo prefixo seriam ambíguas.
-  assert.equal(new Set(prefixos.map((item) => item[1])).size, 74);
+  assert.equal(new Set(prefixos.map((item) => item[1])).size, 147);
   // Os 52 de antes seguem na tabela (os nomes antigos ainda aparecem nos arquivos de meses anteriores).
-  const leste = LESTE.map(([prefixo]) => prefixo);
+  const leste = [...LESTE, ...LESTE_04_12].map(([prefixo]) => prefixo);
   assert.equal(prefixos.filter((item) => !NOVOS.includes(item[1]) && !leste.includes(item[1])).length, 52);
   for (const novo of NOVOS) assert.ok(prefixos.some((item) => item[1] === novo), novo);
   const frentes = new Set(prefixos.map((item) => item[2]));

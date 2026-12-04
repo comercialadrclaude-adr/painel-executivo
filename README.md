@@ -806,6 +806,10 @@ faz o faturável passar a ter duas cidades — e a dedução automática de cida
   **Interior Leste** (RIOCRSLT e RIOCRDLT Corte; RIOHDDLT e RIOHIDLT HD - Deslocamento; RIOFSCLT Fiscalização de
   Ativos; RIOPCRLT e RIOPCDLT Pós Corte; RIORCDNT e RIORCSNT Recuperação de Cortados; RIOCMSLT e RIOCMDLT
   Religação), com a frente do arquivo "Grupo de equipe x Projetos", prontos para o botão Lagos × Leste.
+  **Desde 04/12/2026 são 147**: na Leste, Corte e Religação viraram **Corte e Religa** (com a RIOCERLT) e HD - Deslocamento
+  virou **Hidrometria** (com a RIOHIDTLT), a pedido do usuário; RIOSTDLT/RIOSTSLT são Setorizada e RIOGCLLT é Grandes
+  Clientes; e as equipes que estavam em "Não mapeada" foram alocadas pelo padrão das O.S. delas (jan a nov/26): de 476 mil
+  atividades da Leste, só 0,09% seguem sem frente.
   Equipe sem prefixo cadastrado fica em **Não mapeada** — o
   painel não inventa frente — e é listada abaixo da tabela, para quem for
   acrescentar o prefixo. As linhas sempre somam os termos aplicados do período.

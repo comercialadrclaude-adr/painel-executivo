@@ -85,18 +85,23 @@ const SERVICE_FRONT_TABLE: [string, string][] = [
   ["RIOVCGEXTIN", "VCG Rio Bonito"],
   ["RIOVCGVARTIN", "VCG Rio Bonito"],
   ["RIOVENIN", "Venda"],
-  // Interior Leste (03/12/2026): frente = "Projeto Frente Descrição" do "Grupo de equipe x Projetos".
-  ["RIOCRSLT", "Corte"],
-  ["RIOCRDLT", "Corte"],
-  ["RIOHDDLT", "HD - Deslocamento"],
-  ["RIOHIDLT", "HD - Deslocamento"],
+  // Interior Leste (03/12/2026): frente = "Projeto Frente Descrição" do "Grupo de equipe x Projetos". Em 04/12/2026 o
+  // usuário juntou frentes: "RIOCERLT = CORTE E RELIGA faça a união de Corte e Religação para Corte e Religa" e "RIOHIDTLT =
+  // HIDROMETRIA faça a união de Hd deslocamento para Hidrometria".
+  ["RIOCERLT", "Corte e Religa"],
+  ["RIOCRSLT", "Corte e Religa"],
+  ["RIOCRDLT", "Corte e Religa"],
+  ["RIOCMSLT", "Corte e Religa"],
+  ["RIOCMDLT", "Corte e Religa"],
+  ["RIOHIDTLT", "Hidrometria"],
+  ["RIOHIDTCS", "Hidrometria"],
+  ["RIOHDDLT", "Hidrometria"],
+  ["RIOHIDLT", "Hidrometria"],
   ["RIOFSCLT", "Fiscalização de Ativos"],
   ["RIOPCRLT", "Pós Corte"],
   ["RIOPCDLT", "Pós Corte"],
   ["RIORCDNT", "Recuperação de Cortados"],
   ["RIORCSNT", "Recuperação de Cortados"],
-  ["RIOCMSLT", "Religação"],
-  ["RIOCMDLT", "Religação"],
   // Nos arquivos de atividades da Leste (01 e 02/12/2026) a Recuperação de Cortados vem como RIORCDLT e RIORCSLT
   // (o "Grupo de equipe x Projetos" diz RIORCDNT e RIORCSNT); ficam os dois. As equipes VCG da Leste são a frente
   // "VCG Leste" (o termo delas conta em VCG, como o da VCG Rio Bonito na Lagos).
@@ -108,6 +113,94 @@ const SERVICE_FRONT_TABLE: [string, string][] = [
   // Também implantam pelo VCG na Leste (decisão do usuário, 03/12/2026).
   ["RIOVCGVARTLT", "VCG Leste"],
   ["RIOVCGIAGLT", "VCG Leste"],
+  // Frentes que o usuário deu em 04/12/2026: "RIOTDLT, STDLT e STSLT = SETORIZADA" (nos arquivos: RIOSTDLT e RIOSTSLT) e
+  // "RIOGCLT = GRANDES CLIENTES" (nos arquivos: RIOGCLLT e RIOGCLLNT).
+  ["RIOTDLT", "Setorizada"],
+  ["RIOSTDLT", "Setorizada"],
+  ["RIOSTSLT", "Setorizada"],
+  ["RIOGCLT", "Grandes Clientes"],
+  ["RIOGCLLT", "Grandes Clientes"],
+  ["RIOGCLLNT", "Grandes Clientes"],
+  // As que estavam em "Não mapeada", pelo que as O.S. delas executam nas atividades da Leste de jan a nov/26 (pedido do
+  // usuário, 04/12/2026: "encontre um padrão nas ordens de serviços executadas e aloque se der em alguma frente"). Onde já
+  // havia uma frente para o mesmo serviço, vale ela; três frentes são novas: Combate a Perdas (geofonamento), Corregedoria e
+  // Triagem. Ficaram sem frente as que não mostram padrão (RIOCADCS, RIOLAB, RIOOFC, RIOESF…) ou têm 1 ou 2 O.S.
+  // Repavimentação de calçada e de asfalto e reaterro de vala:
+  ["RIOCALTLT", "Pavimentação"],
+  ["RIOCALTIN", "Pavimentação"],
+  ["RIOCALTB1", "Pavimentação"],
+  ["RIOCALTB2", "Pavimentação"],
+  ["RIOAFQTLT", "Pavimentação"],
+  ["RIOAFQTB1", "Pavimentação"],
+  ["RIOAFQTNT", "Pavimentação"],
+  ["RIOAFQTIN", "Pavimentação"],
+  ["RIOAFQLT", "Pavimentação"],
+  ["RIOPAVEXTTLT", "Pavimentação"],
+  ["RIOPAVEXTTB2", "Pavimentação"],
+  ["RIOCABLT", "Pavimentação"],
+  // Verificação cadastral, religação e vistoria de imóvel (como a RIOCOMIN da Lagos):
+  ["RIOCOMLT", "Serviços - Comerciais"],
+  // Vendas factíveis (113001/213001):
+  ["RIOCMMCM", "Venda"],
+  // Reparo de cavalete, ramal, rede e adutora, solda, sondagem, vazamento geofonado:
+  ["RIOMNTLT", "Manutenção"],
+  ["RIOMNTB1", "Manutenção"],
+  ["RIOMNTB2", "Manutenção"],
+  ["RIOMLTLT", "Manutenção"],
+  ["RIOMLHLT", "Manutenção"],
+  ["RIOMLHCS", "Manutenção"],
+  ["RIOMTP", "Manutenção"],
+  ["RIORVGTLT", "Manutenção"],
+  ["RIORVGTB1", "Manutenção"],
+  ["RIORVGTB2", "Manutenção"],
+  ["RIORVGTNT", "Manutenção"],
+  ["RIORVGTCS", "Manutenção"],
+  ["RIORVGB2", "Manutenção"],
+  // Entrega de comunicado e de contas, leitura:
+  ["RIOLTRLT", "Leitura"],
+  // Caminhão pipa e verificação de falta de água e de pressão baixa (como a RIOCPATLT da Leste):
+  ["RIOCPALT", "Operação"],
+  ["RIOCPATCS", "Operação"],
+  ["RIOSALLT", "Operação"],
+  ["RIOMNBLT", "Operação"],
+  ["RIOMNBLLT", "Operação"],
+  ["RIOOPENT", "Operação"],
+  // Manutenção de esgoto e verificação de rede de esgoto:
+  ["RIOESGLT", "Esgoto"],
+  ["RIOESGTNT", "Esgoto"],
+  ["RIOESGTCS", "Esgoto"],
+  // Vistoria de recadastro:
+  ["RIORECTLT", "Recadastro"],
+  // Cobrança (negociação e visita) e corte por débito:
+  ["RIOCOBLT", "Cobrança"],
+  // Verificação cadastral e corte (como a RIOPROIN da Lagos) e implantação de ligação de água fora do VCG:
+  ["RIOPROGLT", "Serviços"],
+  ["RIOPROGNT", "Serviços"],
+  ["RIOIACLT", "Serviços"],
+  ["RIOIAGTLT", "Serviços"],
+  // Extensão de rede de água:
+  ["RIOEXTTLT", "Extensão de Rede"],
+  // Frentes novas: análise para combate a perdas (geofonamento e varredura), corregedoria e triagem de serviços.
+  ["RIOAPGLT", "Combate a Perdas"],
+  ["RIOAPGNT", "Combate a Perdas"],
+  ["RIOAPGB1", "Combate a Perdas"],
+  ["RIOAPGB2", "Combate a Perdas"],
+  ["RIOAPGCS", "Combate a Perdas"],
+  ["RIOVOPLT", "Combate a Perdas"],
+  ["RIOVOPIN", "Combate a Perdas"],
+  ["RIOVOPB1", "Combate a Perdas"],
+  ["RIOVOPB2", "Combate a Perdas"],
+  ["RIOVOPCS", "Combate a Perdas"],
+  ["RIOVOPNT", "Combate a Perdas"],
+  ["RIOGEONT", "Combate a Perdas"],
+  ["RIOCCOLT", "Corregedoria"],
+  ["RIOCORLT", "Corregedoria"],
+  ["RIOCORNT", "Corregedoria"],
+  ["RIOCORCS", "Corregedoria"],
+  ["RIOCORB1", "Corregedoria"],
+  ["RIOCORB2", "Corregedoria"],
+  ["RIOTRVLT", "Triagem"],
+  ["RIOTRVTLT", "Triagem"],
 ];
 
 // Do prefixo mais longo para o mais curto: o primeiro que casa vence.
