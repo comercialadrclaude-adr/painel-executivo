@@ -756,6 +756,29 @@ real" da caixa de troca vão ao servidor, veja "Trocar a matrícula provisória 
     já filtram pela cidade dele (`isInteriorCity` da "Nome da Localidade" no Serviço Avulso). A **"Faturamento Termos" segue só
     da Lagos**: a Leste tem o faturamento de termos próprio (`Leste/Faturamento Termos/Faturamento_Termos_Leste_2026.xlsx`). A
     Lagos continua lendo a pasta Faturamento como sempre. Arquivo solto na raiz com "Faturamento" no nome não conta (só pastas).
+  - **Status Termos e Faturamento Termos compartilhados (07/12/2026)** (pedido do usuário: **"Preciso que o painel da leste
+    puxe o faturamento termos e o status termos do mesmo lugar que o interior. Mas, puxando cada um de suas zonas e veja o que
+    sobra para ver se se encaixa em Paquetá."**). A Leste passa a ler as pastas **"Status Termos" e "Faturamento Termos" da
+    Lagos** (`isSharedTermPath`, `termFolderKind` em `lib/regions.ts`: pasta fora da Leste cujo nome tem "Termo(s)" e "Status"
+    ou "Faturamento"), e **cada painel conta só as zonas dele** pela coluna LOCALIDADE (o filtro por cidade/zona que as contas
+    já faziam: `isInteriorCity(termBillingCity(row))` no faturamento e `isInteriorCity(row.city)` no status). **A cópia da
+    Leste** (`Leste/Status Termos` e `Leste/Faturamento Termos`, os arquivos anuais que entreguei em 03/12/2026) **deixa de ser
+    lida quando a pasta compartilhada do mesmo tipo tem arquivo** (para os termos virem de um lugar só; sem a pasta
+    compartilhada daquele tipo, a cópia continua valendo); o usuário pode apagá-la. A Lagos não mudou. **O que sobra fora das
+    zonas das duas regiões** (apurado no relatório anual de termos, 13.594 linhas, todas as zonas do estado): a **zona 1**
+    (1.817 linhas: Botafogo, Copacabana, Ipanema, Catete, Laranjeiras… — Zona Sul do Rio, CEP 22xxx) e a **zona 11** (194
+    linhas: Magé/Piabetá, CEP 259xx). **Nenhuma linha é de Paquetá** (nenhum bairro "Paquetá", nenhum CEP 2039x), então
+    Paquetá segue sem termos de status e de faturamento; se o sistema passar a trazer Paquetá com uma zona ou localidade
+    própria, é só pôr a zona em `LESTE_CITY_ZONES`. **Não ponha a zona 1 em Paquetá** (é o Rio inteiro).
+  - **Vendas na Leste só com dado (07/12/2026)** (pedido do usuário: **"E, na leste, preciso que o campo de Vendas só apareça
+    quando houver algum dado para exibir. Fora isso, não apareça no painel."**): na Leste, quando o período não tem venda
+    (Comercial, VCG ou Outros canais) **nem meta de venda maior que zero** (`model.hasSalesData`, `showSales`), somem do painel
+    o card **Total de vendas** do Resumo (a faixa de cima fica com dois cards), o bloco **Vendas** da tabela de metas, os gráficos
+    de Vendas da "Evolução mês a mês por frente" (`shownGoalCards`) e a **seção de Vendas** da aba (árvore das vendas, Vendas por
+    dia e os rankings, `data-sales-section`), e a aba passa a se chamar **"Implantação"**. Com qualquer venda ou meta, tudo volta.
+    **A Lagos não mudou** (Vendas sempre aparece). **Não mudaram**: os PDFs e o texto do WhatsApp (seguem com o bloco Vendas,
+    zerado), o Excel e o gráfico "Vendas × Implantações" do Resumo (é mês a mês, não do período); se o usuário quiser, é outro
+    pedido.
   - **O arquivo "Atividades-INT-LESTE_Não agendado.xlsx"** (151 MB, 143.446 atividades, todas "Pendente" e sem data) é a fila
     de serviços não agendados: não muda nenhum número do painel e pesa no navegador; recomendei não pô-lo na pasta.
 - **Gráficos do painel**: Recharts (os "por dia" viraram matriz).

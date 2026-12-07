@@ -130,23 +130,23 @@ test("uses fluid card grids without squeezing status labels", async () => {
   );
   // No Resumo, os três indicadores de produção ficam em cima e os dois
   // valores faturados numa faixa própria embaixo.
-  assert.match(dashboard, /data-cards="3"/);
+  // (Na Leste sem venda no período a faixa de cima fica com dois cards, sem o Total de vendas: 07/12/2026.)
+  const tres = 'data-cards={showSales ? "3" : "2"}';
+  assert.ok(dashboard.includes(tres));
   assert.match(dashboard, /data-cards="2"/);
   const resumo = dashboard.slice(
     dashboard.indexOf('data-print-title="1. Resumo Executivo"'),
     dashboard.indexOf('data-print-title="2. Insights'),
   );
   assert.ok(
-    resumo.indexOf('data-cards="3"') <
-      resumo.indexOf('label="Implantações Faturadas no Mês"'),
+    resumo.indexOf(tres) >= 0 &&
+      resumo.indexOf(tres) < resumo.indexOf('label="Implantações Faturadas no Mês"'),
   );
   assert.ok(
     resumo.indexOf('data-cards="2"') <
       resumo.indexOf('label="Implantações Faturadas no Mês"'),
   );
-  assert.ok(
-    resumo.indexOf('data-cards="3"') < resumo.indexOf('data-cards="2"'),
-  );
+  assert.ok(resumo.indexOf(tres) < resumo.indexOf('data-cards="2"'));
   assert.match(css, /word-break:\s*normal/);
 });
 
@@ -168,7 +168,9 @@ test("counts Faturável in the executive sales total", async () => {
   assert.match(dashboard, /salesTotal: salesCommercial \+ salesVcg \+ salesOther,/);
   // Pedido do usuário (21/10/2026, "Pode tirar essas legendas"): os três cards de produção do Resumo (Total de
   // vendas, Implantações e Termos aplicados) não têm a legenda abaixo do número. Não recoloque.
-  const cartoes = summary.slice(summary.indexOf('data-cards="3"'), summary.indexOf('data-cards="2"'));
+  // Três cards; na Leste sem venda no período, o Total de vendas some e ficam dois (07/12/2026).
+  const cartoes = summary.slice(summary.indexOf('data-cards={showSales ? "3" : "2"}'), summary.indexOf('data-cards="2"'));
+  assert.ok(cartoes.length > 0);
   assert.equal((cartoes.match(/<KpiCard/g) ?? []).length, 3);
   assert.doesNotMatch(cartoes, /note=/);
   assert.doesNotMatch(cartoes, /fora do total/);

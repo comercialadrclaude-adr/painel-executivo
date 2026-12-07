@@ -293,7 +293,7 @@ test("the buttons say LAGOS and LESTE, and the Leste panel has its own colors wh
 
 // "Para o faturamento, pode usar a mesma pasta do faturamento que o interior Lagos usa" (03/12/2026; a pasta se chama
 // "Faturamento", e a "Faturamento Termos" não: "Não, só implantação").
-test("the Leste also reads the Lagos 'Faturamento' folder, but not the 'Faturamento Termos' one", () => {
+test("the Leste also reads the Lagos 'Faturamento' folder (the term folders are shared too since 07/12/2026)", () => {
   const { filesForRegion, isSharedBillingPath } = regions;
   const raiz = "Dashboard Executivo Interior";
   const arquivos = [
@@ -312,8 +312,10 @@ test("the Leste also reads the Lagos 'Faturamento' folder, but not the 'Faturame
     "Faturamento/Servico Avulso 11-2026.csv",
     "Faturamento/Implantacao/Faturamento Implantacao.xlsx",
     "Interior/Faturamento Implantação/out.xlsx",
+    // Desde 07/12/2026 a Leste lê o Status Termos e o Faturamento Termos da Lagos, e a cópia dela deixa de ser lida.
+    "Faturamento Termos/Termos 11-2026.xlsx",
+    "Status Termos/Status.xlsx",
     "Interior/Leste/Atividades-INT-LESTE_2026-10_outubro.xlsx",
-    "Interior/Leste/Faturamento Termos/Faturamento_Termos_Leste_2026.xlsx",
   ]);
   // A Lagos continua lendo tudo o que é dela, a pasta Faturamento inclusive.
   const lagos = filesForRegion(arquivos, "lagos", raiz).map((item) => item.path);

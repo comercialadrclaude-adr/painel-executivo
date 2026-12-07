@@ -777,7 +777,8 @@ const MELHORIAS = [
   {
     area: "Layout dos cards",
     nome: "Resumo com três indicadores em cima e dois valores embaixo",
-    presente: () => contem(dashboard, 'data-cards="3"', 'data-cards="2"'),
+    // Na Leste sem venda no período o Total de vendas some e a faixa de cima fica com dois (07/12/2026).
+    presente: () => contem(dashboard, 'data-cards={showSales ? "3" : "2"}', 'data-cards="2"'),
   },
   {
     area: "Layout dos cards",

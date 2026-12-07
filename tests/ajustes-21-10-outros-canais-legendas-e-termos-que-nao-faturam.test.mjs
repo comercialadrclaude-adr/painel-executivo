@@ -133,7 +133,9 @@ test("the monthly model counts the Atendimento by the closing month and adds Out
 test("the three production cards of the Resumo have no legend", () => {
   const inicio = dashboard.indexOf('data-print-title="1. Resumo Executivo"');
   const resumo = dashboard.slice(inicio, dashboard.indexOf('data-print-title="2. Insights e oportunidades"', inicio));
-  const cartoes = resumo.slice(resumo.indexOf('data-cards="3"'), resumo.indexOf('data-cards="2"'));
+  // Três cards (dois na Leste sem venda no período, 07/12/2026).
+  const cartoes = resumo.slice(resumo.indexOf('data-cards={showSales ? "3" : "2"}'), resumo.indexOf('data-cards="2"'));
+  assert.ok(cartoes.length > 0);
   for (const rotulo of ["Total de vendas", "Implantações", "Termos aplicados"])
     assert.ok(cartoes.includes(`label="${rotulo}"`), rotulo);
   assert.doesNotMatch(cartoes, /note=/);

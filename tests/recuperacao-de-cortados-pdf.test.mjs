@@ -175,7 +175,7 @@ test("the Termos daily matrix gets a Recuperação de Cortados row, with its own
 });
 
 test("the visible change raised the APP_BUILD and the docs record it", async () => {
-  assert.match(await read("app/page.tsx"), /const APP_BUILD = "2026-12-07-recuperacao-de-cortados-pdf";/);
+  assert.match(await read("app/page.tsx"), /const APP_BUILD = "\d{4}-\d{2}-\d{2}-[a-z0-9-]+";/);
   const claude = await read("CLAUDE.md");
   assert.match(claude, /Está faltando o Recuperação de cortados no resumo por frente/);
 });

@@ -118,17 +118,51 @@ export function isSharedBillingPath(path: string, rootName = "") {
   });
 }
 
-// Os arquivos que o painel de cada região lê: os da região e, na Leste, também os da pasta de faturamento compartilhada.
+// As pastas dos termos ("Status Termos" e "Faturamento Termos"): o nome tem "Termo(s)" e "Status" ou "Faturamento".
+export type TermFolderKind = "status" | "billing";
+export function termFolderKind(path: string): TermFolderKind | null {
+  const folders = String(path ?? "").split(/[\\/]/).slice(0, -1);
+  for (const folder of folders) {
+    const words = plainWords(folder).split(" ");
+    if (!words.includes("TERMO") && !words.includes("TERMOS")) continue;
+    if (words.includes("STATUS")) return "status";
+    if (words.includes("FATURAMENTO")) return "billing";
+  }
+  return null;
+}
+
+// O Status Termos e o Faturamento Termos também são um lugar só para as duas regiões (pedido do usuário, 07/12/2026:
+// "Preciso que o painel da leste puxe o faturamento termos e o status termos do mesmo lugar que o interior. Mas, puxando
+// cada um de suas zonas"): a Leste lê as pastas "Status Termos" e "Faturamento Termos" da Lagos, que trazem todas as zonas
+// (coluna LOCALIDADE), e cada painel conta só as zonas dele (o filtro por cidade das contas, como no faturamento das
+// implantações).
+export function isSharedTermPath(path: string, rootName = "") {
+  return regionOfPath(path, rootName) === "lagos" && termFolderKind(path) !== null;
+}
+
+// Os arquivos que o painel de cada região lê: os da região e, na Leste, também os das pastas compartilhadas (faturamento
+// das implantações, Status Termos e Faturamento Termos). Quando a pasta compartilhada de um tipo de termos tem arquivo, a
+// pasta de mesmo tipo de dentro da Leste (a cópia anual que entreguei em 03/12/2026) deixa de ser lida, para os termos da
+// Leste virem de um lugar só, o mesmo do interior.
 export function filesForRegion<T extends { path: string }>(
   files: T[],
   region: RegionId,
   rootName = "",
 ) {
-  return files.filter(
-    (file) =>
-      regionOfPath(file.path, rootName) === region ||
-      (region === "leste" && isSharedBillingPath(file.path, rootName)),
+  if (region !== "leste")
+    return files.filter((file) => regionOfPath(file.path, rootName) === region);
+  const sharedTermKinds = new Set(
+    files
+      .filter((file) => isSharedTermPath(file.path, rootName))
+      .map((file) => termFolderKind(file.path)),
   );
+  return files.filter((file) => {
+    if (regionOfPath(file.path, rootName) === "leste") {
+      const kind = termFolderKind(file.path);
+      return kind === null || !sharedTermKinds.has(kind);
+    }
+    return isSharedBillingPath(file.path, rootName) || isSharedTermPath(file.path, rootName);
+  });
 }
 
 // A região escolhida fica guardada no navegador: quem abriu na Leste volta na Leste.

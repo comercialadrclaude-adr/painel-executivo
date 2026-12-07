@@ -11025,6 +11025,11 @@ function RegionDashboard({
       consultaClienteCityCount,
       otherSales,
       salesTotal,
+      // Há venda (Comercial, VCG ou Outros canais) ou meta de venda no período? Na Leste, sem nenhum dos dois, o painel
+      // esconde o que é de Vendas (pedido do usuário, 07/12/2026: "na leste, preciso que o campo de Vendas só apareça
+      // quando houver algum dado para exibir"). Na Lagos as Vendas aparecem sempre, como antes.
+      hasSalesData:
+        commercial + vcgSales + otherSales > 0 || (goalReferenceTotals.venda ?? 0) > 0,
       salesByTeam,
       salesByCity,
       salesCityFromSingleVcgCity,
@@ -11249,6 +11254,11 @@ function RegionDashboard({
     closedImplantationSnapshots,
     store.rootName,
   ]);
+  // Na Leste, Vendas só aparece com algum dado no período (venda ou meta de venda); na Lagos, sempre (07/12/2026).
+  const showSales = region !== "leste" || model.hasSalesData;
+  const shownGoalCards = showSales
+    ? model.goalCards
+    : model.goalCards.filter((card) => card.indicator !== "venda");
 
   const hasData = store.files.length > 0;
   // O que este painel oferece ao arquivo das duas regiões (exportBothRegions, no painel que está na tela).
@@ -13874,7 +13884,7 @@ function RegionDashboard({
                   className={DASHBOARD_TAB_CLASS}
                 >
                   <TrendingUp />
-                  Vendas e Implantação
+                  {showSales ? "Vendas e Implantação" : "Implantação"}
                 </TabsTrigger>
                 <TabsTrigger
                   value="termos"
@@ -13921,12 +13931,14 @@ function RegionDashboard({
                     embaixo: os três indicadores de produção dividem a
                     largura toda em cima, e os dois valores em reais dividem
                     a de baixo. */}
-                <div className="dashboard-kpi-grid grid gap-3" data-cards="3">
-                  <KpiCard
-                    label="Total de vendas"
-                    value={brNumber(model.salesTotal)}
-                    icon={TrendingUp}
-                  />
+                <div className="dashboard-kpi-grid grid gap-3" data-cards={showSales ? "3" : "2"}>
+                  {showSales ? (
+                    <KpiCard
+                      label="Total de vendas"
+                      value={brNumber(model.salesTotal)}
+                      icon={TrendingUp}
+                    />
+                  ) : null}
                   <KpiCard
                     label="Implantações"
                     value={brNumber(model.implantationTotal)}
@@ -13978,7 +13990,7 @@ function RegionDashboard({
                       </AlertDescription>
                     </Alert>
                   ) : null}
-                  {model.goalCards.length ? (
+                  {shownGoalCards.length ? (
                     <div
                       className="mb-5 overflow-x-auto rounded-2xl border border-slate-200 bg-white"
                       data-goal-table
@@ -13995,7 +14007,7 @@ function RegionDashboard({
                         </thead>
                         <tbody>
                           {goalTableRows(
-                            model.goalCards,
+                            shownGoalCards,
                             model.goalReferenceTotals,
                             front === "all",
                           ).map((card, index, cards) => {
@@ -14213,16 +14225,16 @@ function RegionDashboard({
                       </div>
                     </div>
                   ) : null}
-                  {model.goalCards.length ? (
+                  {shownGoalCards.length ? (
                     <details className="group rounded-2xl border border-slate-200 bg-white" data-goal-evolution>
                       <summary className="cursor-pointer select-none px-4 py-3 text-sm font-bold text-[#0B3B66]">
                         Evolução mês a mês por frente
                         <span className="ml-2 text-xs font-normal text-slate-500">
-                          {model.goalCards.length} gráficos · clique para abrir
+                          {shownGoalCards.length} gráficos · clique para abrir
                         </span>
                       </summary>
                     <div className="grid gap-4 p-4 xl:grid-cols-2">
-                      {model.goalCards.map(
+                      {shownGoalCards.map(
                         ({
                           label,
                           indicator,
@@ -14644,9 +14656,12 @@ function RegionDashboard({
               data-print-section
               data-print-title="3. Vendas e Implantação"
             >
+              {/* Na Leste, a seção de Vendas só aparece com venda ou meta de venda no período (07/12/2026). */}
+              {showSales ? (
               <section
                 className="space-y-5 rounded-3xl border border-sky-100 bg-sky-50/30 p-3 sm:p-5"
                 aria-labelledby="sales-section-title"
+                data-sales-section
               >
                 <div className="flex flex-wrap items-center justify-between gap-3 border-b border-sky-100 pb-3">
                   <div className="flex items-center gap-3">
@@ -14781,6 +14796,7 @@ function RegionDashboard({
                 </Panel>
               </div>
               </section>
+              ) : null}
 
               <section
                 className="space-y-5 rounded-3xl border border-emerald-100 bg-emerald-50/25 p-3 sm:p-5"
