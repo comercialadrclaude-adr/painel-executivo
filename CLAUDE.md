@@ -776,9 +776,12 @@ real" da caixa de troca vão ao servidor, veja "Trocar a matrícula provisória 
     o card **Total de vendas** do Resumo (a faixa de cima fica com dois cards), o bloco **Vendas** da tabela de metas, os gráficos
     de Vendas da "Evolução mês a mês por frente" (`shownGoalCards`) e a **seção de Vendas** da aba (árvore das vendas, Vendas por
     dia e os rankings, `data-sales-section`), e a aba passa a se chamar **"Implantação"**. Com qualquer venda ou meta, tudo volta.
-    **A Lagos não mudou** (Vendas sempre aparece). **Não mudaram**: os PDFs e o texto do WhatsApp (seguem com o bloco Vendas,
-    zerado), o Excel e o gráfico "Vendas × Implantações" do Resumo (é mês a mês, não do período); se o usuário quiser, é outro
-    pedido.
+    **A Lagos não mudou** (Vendas sempre aparece). **Os PDFs da Leste seguem a mesma regra desde 07/12/2026** (pedido do
+    usuário: **"Aplica a mesma regra de Vendas nos PDFs da Leste"**): `summaryReportData()` manda `hideSales: true` quando a tela
+    esconde Vendas, e o PDF 1, o PDF 2 e a folha da Leste do arquivo Lagos + Leste saem **sem o bloco Vendas** (`reportMain` em
+    `lib/summary-report.ts`; sem `hideSales`, o PDF é o de antes, byte a byte). Medido com Playwright: PDF 1 em 1 folha e PDF 2
+    em 2, também com 13 frentes de termos. **Não mudaram**: o texto do WhatsApp (segue com o bloco Vendas, zerado), o Excel e o
+    gráfico "Vendas × Implantações" do Resumo (é mês a mês, não do período); se o usuário quiser, é outro pedido.
   - **O arquivo "Atividades-INT-LESTE_Não agendado.xlsx"** (151 MB, 143.446 atividades, todas "Pendente" e sem data) é a fila
     de serviços não agendados: não muda nenhum número do painel e pesa no navegador; recomendei não pô-lo na pasta.
 - **Gráficos do painel**: Recharts (os "por dia" viraram matriz).

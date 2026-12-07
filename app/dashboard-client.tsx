@@ -11413,6 +11413,8 @@ function RegionDashboard({
       generatedAt: new Date(),
       regionLabel,
       region,
+      // Na Leste sem venda nem meta de venda no período, os PDFs saem sem o bloco Vendas, como a tela (07/12/2026).
+      ...(showSales ? {} : { hideSales: true }),
       filters: [
         `Período: ${month === "all" ? "Todos os meses" : monthLabel(month)}`,
         `Cidade: ${city === "all" ? `Todas as ${INTERIOR_CITY_LABELS.length} cidades` : city}`,

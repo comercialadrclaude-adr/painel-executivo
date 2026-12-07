@@ -73,6 +73,10 @@ export type SummaryTrees = {
 
 export type SummaryReportData = {
   generatedAt: Date;
+  // Sem o bloco Vendas (pedido do usuário, 07/12/2026: "Aplica a mesma regra de Vendas nos PDFs da Leste"): o painel da
+  // Leste manda true quando o período não tem venda nem meta de venda, como a tela, que esconde Vendas nesse caso. Sem ele
+  // (ou false), o PDF é o de sempre, byte a byte.
+  hideSales?: boolean;
   // "Interior Lagos" ou "Interior Leste" (o botão do cabeçalho do painel). Sem ele, o PDF diz Interior Lagos, como
   // sempre disse.
   regionLabel?: string;
@@ -627,7 +631,7 @@ function reportMain(data: SummaryReportData, asTrees: boolean, withSwitch = fals
     .map(escapeHtml)
     .join(" · ")}</p><p>Gerado em ${escapeHtml(
     data.generatedAt.toLocaleString("pt-BR"),
-  )} · ${escapeHtml(number(data.businessDaysRemaining))} dias úteis restantes no mês</p></div>${tag}</header>${salesSection(
+  )} · ${escapeHtml(number(data.businessDaysRemaining))} dias úteis restantes no mês</p></div>${tag}</header>${data.hideSales ? "" : salesSection(
     data,
     asTrees,
   )}${implantationSection(data, asTrees)}${termsSection(data, asTrees)}</main>`;

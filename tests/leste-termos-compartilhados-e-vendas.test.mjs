@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 import vm from "node:vm";
 import ts from "typescript";
+import { loadSummaryReport, reportData } from "./support/summary-report-fixture.mjs";
 
 // Dois pedidos do usuário (07/12/2026):
 // 1. "Preciso que o painel da leste puxe o faturamento termos e o status termos do mesmo lugar que o interior. Mas,
@@ -22,6 +23,8 @@ const run = (source) => {
 };
 const regions = run(await read("lib/regions.ts"));
 const dashboard = await read("app/dashboard-client.tsx");
+const page = await read("app/page.tsx");
+const claude = await read("CLAUDE.md");
 const plain = (value) => JSON.parse(JSON.stringify(value));
 const raiz = "Dashboard Executivo Interior";
 
@@ -106,8 +109,32 @@ test("in the Leste, Vendas only shows up when the period has a sale or a sales g
   assert.match(dashboard, /\{showSales \? "Vendas e Implantação" : "Implantação"\}/);
 });
 
+test("the Leste PDFs follow the same rule: without sales or a sales goal there is no Vendas block", () => {
+  // Pedido do usuário (07/12/2026): "Aplica a mesma regra de Vendas nos PDFs da Leste".
+  const report = loadSummaryReport();
+  const leste = reportData({ regionLabel: "Interior Leste", region: "leste" });
+  for (const build of [report.buildSummaryReportHtml, report.buildSummaryReportTreesHtml]) {
+    const com = build(leste, "t");
+    const sem = build({ ...leste, hideSales: true }, "t");
+    assert.match(com, /class="block s-sales"/);
+    assert.doesNotMatch(sem, /class="block s-sales"|<h2>Vendas<\/h2>/);
+    // Implantações e Termos seguem iguais.
+    assert.equal(sem.slice(sem.indexOf('class="block s-impl"')), com.slice(com.indexOf('class="block s-impl"')));
+  }
+  // O arquivo Lagos + Leste: a folha da Leste sem Vendas, a da Lagos com.
+  const lagos = reportData({ regionLabel: "Interior Lagos", region: "lagos" });
+  const both = report.buildSummaryReportSwitchHtml(lagos, { ...leste, hideSales: true }, "t");
+  const sheet = (id) => both.slice(both.indexOf(`<main id="${id}"`), both.indexOf("</main>", both.indexOf(`<main id="${id}"`)));
+  assert.match(sheet("regiao-lagos"), /class="block s-sales"/);
+  assert.doesNotMatch(sheet("regiao-leste"), /class="block s-sales"/);
+  // O painel manda o sinal só quando esconde Vendas na tela (na Lagos, nunca).
+  assert.match(dashboard, /\.\.\.\(showSales \? \{\} : \{ hideSales: true \}\),/);
+  assert.match(page, /const APP_BUILD = "2026-12-07-leste-pdf-sem-vendas";/);
+  assert.match(claude, /Aplica a mesma regra de Vendas nos PDFs da Leste/);
+});
+
 test("the visible change raised the APP_BUILD and the docs record both requests", async () => {
-  assert.match(await read("app/page.tsx"), /const APP_BUILD = "2026-12-07-leste-termos-e-vendas";/);
+  assert.match(await read("app/page.tsx"), /const APP_BUILD = "\d{4}-\d{2}-\d{2}-[a-z0-9-]+";/);
   const claude = await read("CLAUDE.md");
   assert.match(claude, /puxe o faturamento termos e o status termos do mesmo lugar que o interior/);
   assert.match(claude, /o campo de Vendas só apareça\s+quando houver algum dado para exibir/);
