@@ -383,48 +383,17 @@ button,
    verde VCG) e os PDFs não mudam. Fora das camadas do Tailwind, estas regras valem mais que as classes. */
 [data-region-theme] {
   --marca: #102840;
-  --cabecalho-tabela: #102840;
-  --cabecalho-tabela-2: #176b9c;
-  --linha-total: #102840;
   --topo-kpi: #102840;
 }
 [data-region-theme="leste"] {
   --marca: #0e7482;
-  --cabecalho-tabela: #16a5b8;
-  --cabecalho-tabela-2: #118a9b;
-  --linha-total: #0e7482;
   --topo-kpi: #16a5b8;
 }
 
-/* Cabeçalho das tabelas: 1ª linha na cor da marca e 2ª linha no tom intermediário, com texto branco. A matriz "por
-   dia" (data-heat-matrix) tem o desenho dela e fica de fora. */
-[data-region-theme] table:not([data-heat-matrix]) > thead > tr:first-child > th {
-  background-color: var(--cabecalho-tabela);
-  color: #ffffff;
-}
-[data-region-theme] table:not([data-heat-matrix]) > thead > tr:nth-child(2) > th {
-  background-color: var(--cabecalho-tabela-2);
-  color: #ffffff;
-}
-[data-region-theme] table:not([data-heat-matrix]) > thead > tr > th * {
-  color: #ffffff;
-}
-[data-region-theme] table:not([data-heat-matrix]) > thead > tr {
-  border-color: transparent;
-}
-/* Linha de Total / acumulado das tabelas. */
-[data-region-theme] [data-total-row],
-[data-region-theme] [data-total-row]:hover {
-  background-color: var(--linha-total);
-  border-color: var(--linha-total);
-}
-[data-region-theme] [data-total-row] > td,
-[data-region-theme] [data-total-row] > td * {
-  color: #ffffff;
-}
-[data-region-theme] [data-total-row] .bg-slate-200 {
-  background-color: rgb(255 255 255 / 0.25);
-}
+/* Cabeçalho das tabelas e linha de Total: como eram antes do padrão de cores (pedido do usuário, 07/12/2026, com o print da
+   tabela "Metas e realizado por frente" pintada: "Deixe essa parte como era antes"; nos PDFs ele já tinha pedido "Volte as
+   cores que eram antes nos quadros e deixe essa cor nova somente nos topos"). A cor da região fica no topo, nas abas, nos
+   botões, nos títulos e na borda dos KPIs. */
 /* Borda superior dos KPIs. */
 [data-region-theme] .dashboard-kpi-card {
   border-top: 3px solid var(--topo-kpi);

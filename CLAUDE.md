@@ -662,7 +662,7 @@ real" da caixa de troca vão ao servidor, veja "Trocar a matrícula provisória 
     Comuns: fundo **#F3F6F9**, texto **#1F2D3D**, fundo claro **#E7F0F6**, linhas **#DBE4EC**. **Como está no código**: a tela usa as
     cores do Interior nas classes (`text-[#102840]`, `bg-[#102840]`, hover `#0B1E30`, `bg-[#E7F0F6]`) e `app/globals.css` troca pelas
     da Leste em `[data-region-theme="leste"]`; as variáveis `--cabecalho-tabela`, `--cabecalho-tabela-2`, `--linha-total` e
-    `--topo-kpi` (por região) pintam **o cabeçalho de toda tabela** (menos a matriz "por dia", `data-heat-matrix`), **as linhas de
+    `--topo-kpi` (por região) pintavam (até o fim do mesmo dia; veja "Tabelas do painel como eram antes") **o cabeçalho de toda tabela** (menos a matriz "por dia", `data-heat-matrix`), **as linhas de
     Total** (`data-total-row`) e **a borda de cima dos KPIs** (`.dashboard-kpi-card`); faixa, abas e fundo em `REGION_THEMES`. O botão
     **LAGOS | LESTE** aceso é branco com a letra na cor da região; o **"Atualizar dashboard"** é branco; o **"Baixar Lagos + Leste"**
     vai do azul #176B9C ao ciano #16A5B8 (letra branca). **Ícone da aba** (`public/favicon.svg` e `public/favicon-leste.svg`,
@@ -695,6 +695,17 @@ real" da caixa de troca vão ao servidor, veja "Trocar a matrícula provisória 
     canais" (a linha "fora do total" e o cartão do PDF 2) some sem venda nem meta; o nó Comercial da árvore do PDF 2 também, e o
     nó da Base lá se chama "Venda VCG" (`lesteSalesTree`), como na tela. O Total não muda. Medido com Playwright: PDF 1 em 1 folha e
     PDF 2 em 2, também com 13 frentes de termos.
+  - **Tabelas do painel como eram antes e Comercial/Outros canais sem dado fora da tabela de metas da Leste (07/12/2026)**
+    (pedido do usuário, com os prints da tabela "Metas e realizado por frente" do Interior e da Leste pintadas: **"Deixe essa parte
+    como era antes. E, Comercial e outros canais não precisam aparecer pois estão sem dados."**). (1) **Na tela, o cabeçalho das
+    tabelas e as linhas de Total voltaram a ser como antes do padrão de cores** (cabeçalho claro com a letra cinza e Total em
+    negrito sobre o fundo cinza-claro): saíram de `app/globals.css` as regras de `thead` e de `[data-total-row]` e as variáveis
+    `--cabecalho-tabela`, `--cabecalho-tabela-2` e `--linha-total`. Vale para todas as tabelas, como nos PDFs ("deixe essa cor nova
+    somente nos topos"). **Ficam com a cor da região**: a faixa do topo, as abas, os botões, os títulos, a borda de cima dos KPIs e o
+    que já era colorido antes (a tabela "Mês de aplicação × mês de faturamento" dos Termos). A marca `data-total-row` segue nas
+    linhas (não pinta nada). (2) **Leste: Comercial e Outros canais sem venda e sem meta maior que zero saem da tabela de metas e
+    dos gráficos da evolução** (`isEmptyLesteSalesFront`, aplicado em `shownGoalCards` só na Leste); o Total de Vendas é o mesmo
+    (as linhas que saem são zero). Com venda ou meta, voltam. O Interior não mudou.
   - **Consulta Cliente da Leste (07/12/2026)** (pedido do usuário, com `Consulta_Cliente.xlsx` de São Gonçalo, na pasta
     `Leste\Consulta Cliente - Leste`: "Esse consulta cliente é de são gonçalo onde o vcg da leste atua. Inclua como já fazemos no
     interior"). **Nenhuma mudança de código**: o painel reconhece o Consulta Cliente pelas colunas (`N° da Ligação`, `Situação da

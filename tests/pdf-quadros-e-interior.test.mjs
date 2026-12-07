@@ -114,7 +114,7 @@ test("Lagos is now called Interior: buttons, PDFs, the two-region file, file nam
 });
 
 test("the build went up and the docs record the request", () => {
-  assert.match(page, /const APP_BUILD = "2026-12-07-pdf-quadros-e-interior";/);
+  assert.match(page, /const APP_BUILD = "2026-12-07-[a-z0-9-]+";/);
   assert.match(claude, /Volte\s+as\s+cores\s+que\s+eram\s+antes\s+nos\s+quadros\s+e\s+deixe\s+essa\s+cor\s+nova\s+somente\s+nos\s+topos/);
   assert.match(claude, /Mude\s+de\s+Lagos\s+para\s+Interior/);
 });

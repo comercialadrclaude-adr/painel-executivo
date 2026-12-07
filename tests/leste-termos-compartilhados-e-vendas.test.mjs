@@ -100,7 +100,7 @@ test("in the Leste, Vendas only shows up when the period has a sale or a sales g
   // O card Total de vendas, o bloco Vendas da tabela de metas, os gráficos de evolução de Vendas e a seção de Vendas.
   assert.match(dashboard, /\{showSales \? \(\s*<KpiCard\s+label="Total de vendas"/);
   assert.match(dashboard, /data-cards=\{showSales \? "3" : "2"\}/);
-  assert.match(dashboard, /: model\.goalCards\.filter\(\(card\) => card\.indicator !== "venda"\);/);
+  assert.match(dashboard, /showSales \? model\.goalCards : model\.goalCards\.filter\(\(card\) => card\.indicator !== "venda"\)/);
   assert.match(dashboard, /goalTableRows\(\s*shownGoalCards,/);
   assert.match(dashboard, /\{shownGoalCards\.map\(/);
   assert.doesNotMatch(dashboard, /model\.goalCards\.(map|length)/);

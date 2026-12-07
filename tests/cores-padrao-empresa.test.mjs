@@ -62,16 +62,13 @@ test("the old brand colors are gone from the screen (navy #0B3B66 family, teal, 
   assert.doesNotMatch(css, /#4a1d6b|#f3ecf8|#0B3B66/i);
 });
 
-test("tables get the brand header and total row, and KPIs the brand top border, per region", () => {
-  assert.match(css, /\[data-region-theme\] \{\s*--marca: #102840;\s*--cabecalho-tabela: #102840;\s*--cabecalho-tabela-2: #176b9c;\s*--linha-total: #102840;\s*--topo-kpi: #102840;/);
-  assert.match(css, /\[data-region-theme="leste"\] \{\s*--marca: #0e7482;\s*--cabecalho-tabela: #16a5b8;\s*--cabecalho-tabela-2: #118a9b;\s*--linha-total: #0e7482;\s*--topo-kpi: #16a5b8;/);
-  assert.match(css, /table:not\(\[data-heat-matrix\]\) > thead > tr:first-child > th \{\s*background-color: var\(--cabecalho-tabela\);\s*color: #ffffff;/);
-  assert.match(css, /table:not\(\[data-heat-matrix\]\) > thead > tr:nth-child\(2\) > th \{\s*background-color: var\(--cabecalho-tabela-2\);/);
-  assert.match(css, /\[data-total-row\]:hover \{\s*background-color: var\(--linha-total\);/);
+// Na tela, o cabeçalho das tabelas e a linha de Total voltaram a ser como antes (pedido do usuário, 07/12/2026, com o print
+// da tabela de metas pintada: "Deixe essa parte como era antes"); a borda dos KPIs segue na cor da região.
+test("tables keep their old header and total row; KPIs get the brand top border, per region", () => {
+  assert.match(css, /\[data-region-theme\] \{\s*--marca: #102840;\s*--topo-kpi: #102840;\s*\}/);
+  assert.match(css, /\[data-region-theme="leste"\] \{\s*--marca: #0e7482;\s*--topo-kpi: #16a5b8;\s*\}/);
+  assert.doesNotMatch(css, /--cabecalho-tabela|--linha-total|> thead > tr|\[data-total-row\]/);
   assert.match(css, /\.dashboard-kpi-card \{\s*border-top: 3px solid var\(--topo-kpi\);/);
-  // A matriz "por dia" tem o desenho dela e fica de fora; as linhas de Total estão marcadas.
-  assert.match(dashboard, /border-spacing-0\.5" data-heat-matrix>/);
-  assert.ok((dashboard.match(/data-total-row/g) ?? []).length >= 6);
   // Na Leste o azul-marinho da tela vira o ciano escuro.
   assert.match(css, /\[data-region-theme="leste"\] \.text-\\\[\\#102840\\\] \{\s*color: #0e7482;/);
   assert.match(css, /\[data-region-theme="leste"\] \.hover\\:bg-\\\[\\#0B1E30\\\]:hover \{\s*background-color: #0b5f6b;/);

@@ -1342,6 +1342,17 @@ function goalTableRows(
   }
   return rows;
 }
+// Na Leste, Comercial e Outros canais sem venda e sem meta (maior que zero) saem da tabela de metas e da evolução mês a mês
+// (pedido do usuário, 07/12/2026, com o print da tabela da Leste — Comercial 0 · 0 e Outros canais 0 · Sem meta: "Comercial e
+// outros canais não precisam aparecer pois estão sem dados"). É a mesma regra da árvore das vendas e dos PDFs da Leste.
+function isEmptyLesteSalesFront(card: Pick<GoalTableCard, "indicator" | "front" | "actual" | "goal">) {
+  return (
+    card.indicator === "venda" &&
+    (card.front === "Comercial" || card.front === "Outros canais") &&
+    card.actual === 0 &&
+    !((card.goal ?? 0) > 0)
+  );
+}
 // Cada indicador da tabela de metas tem uma faixa de título e uma barra lateral na própria cor, para Vendas,
 // Implantações e Termos não se confundirem (pedido do usuário, 21/10/2026, com o print da tabela: "Faça uma
 // separação pois está tudo muito igual ao outro"). As cores são as das abas: azul, verde e violeta.
@@ -11283,9 +11294,9 @@ function RegionDashboard({
   ]);
   // Na Leste, Vendas só aparece com algum dado no período (venda ou meta de venda); na Lagos, sempre (07/12/2026).
   const showSales = region !== "leste" || model.hasSalesData;
-  const shownGoalCards = showSales
-    ? model.goalCards
-    : model.goalCards.filter((card) => card.indicator !== "venda");
+  const shownGoalCards = (
+    showSales ? model.goalCards : model.goalCards.filter((card) => card.indicator !== "venda")
+  ).filter((card) => !(region === "leste" && isEmptyLesteSalesFront(card)));
 
   const hasData = store.files.length > 0;
   // O que este painel oferece ao arquivo das duas regiões (exportBothRegions, no painel que está na tela).
