@@ -152,3 +152,17 @@ export function buildTermTree(input: TermTreeInput): TermTree {
     consistent: citiesAddUp && branches.every((branch) => branch.consistent),
   };
 }
+
+// O que a árvore da aba Termos mostra (pedido do usuário, 07/12/2026, com o print da árvore cheia de zeros: "Quero que
+// aplique a regra de que só aparece se tiver dados nas árvores de termos também. Veja que tem muito espaço zerado"): só as
+// frentes com algum termo e, em cada uma, só as situações com algum termo. É só o desenho: o total, as frentes que ficam e
+// os números delas são os mesmos (o que sai é zero), e a conta da árvore (`buildTermTree`, a conferência e a árvore do
+// PDF 2) não muda.
+export function visibleTermTree(tree: TermTree): TermTree {
+  return {
+    ...tree,
+    branches: tree.branches
+      .filter((branch) => branch.value > 0)
+      .map((branch) => ({ ...branch, leaves: branch.leaves.filter((leaf) => leaf.value > 0) })),
+  };
+}

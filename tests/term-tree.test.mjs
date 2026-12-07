@@ -37,8 +37,9 @@ function run(code, require = () => ({})) {
 }
 const { buildTermTree } = run(treeSource);
 const viewModule = run(viewSource, (name) => (name === "react" ? React : {}));
+const treeModule = run(treeSource);
 const { TermTreeView } = run(termViewSource, (name) =>
-  name === "@/components/implantation-tree" ? viewModule : {},
+  name === "@/components/implantation-tree" ? viewModule : name === "@/lib/term-tree" ? treeModule : {},
 );
 const plain = (value) => JSON.parse(JSON.stringify(value));
 

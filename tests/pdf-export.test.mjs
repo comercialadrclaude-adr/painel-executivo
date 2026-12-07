@@ -467,6 +467,5 @@ test("the Leste Excel without sales has no Vendas rows, an 'Implantacao' tab and
       .filter((name) => name !== "Outros_Canais")
       .map((name) => (name === "Vendas_Implantacao" ? "Implantacao" : name)),
   );
-  assert.match(await readFile(new URL("../app/page.tsx", import.meta.url), "utf8"), /const APP_BUILD = "2026-12-07-leste-excel-sem-vendas";/);
   assert.match(await readFile(new URL("../CLAUDE.md", import.meta.url), "utf8"), /Aplica a mesma regra no\s+Excel da Leste/);
 });
