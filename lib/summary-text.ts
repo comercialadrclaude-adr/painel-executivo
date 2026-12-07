@@ -157,7 +157,9 @@ export function buildSummaryText(data: SummaryReportData) {
   ];
   return [
     header,
-    salesBlock(data),
+    // Na Leste sem venda nem meta de venda no período, o texto sai sem o bloco Vendas, como a tela e os PDFs (pedido do
+    // usuário, 07/12/2026: "Aplica a mesma regra no Copiar Resumo da Leste").
+    ...(data.hideSales ? [] : [salesBlock(data)]),
     implantationBlock(data),
     termsBlock(data),
     vcgBlock(data.vcg),

@@ -73,7 +73,8 @@ export type SummaryTrees = {
 
 export type SummaryReportData = {
   generatedAt: Date;
-  // Sem o bloco Vendas (pedido do usuário, 07/12/2026: "Aplica a mesma regra de Vendas nos PDFs da Leste"): o painel da
+  // Sem o bloco Vendas (pedido do usuário, 07/12/2026: "Aplica a mesma regra de Vendas nos PDFs da Leste", e depois "no
+  // Copiar Resumo da Leste": o texto do WhatsApp também o lê): o painel da
   // Leste manda true quando o período não tem venda nem meta de venda, como a tela, que esconde Vendas nesse caso. Sem ele
   // (ou false), o PDF é o de sempre, byte a byte.
   hideSales?: boolean;

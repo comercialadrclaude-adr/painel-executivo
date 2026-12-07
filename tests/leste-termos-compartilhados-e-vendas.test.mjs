@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 import vm from "node:vm";
 import ts from "typescript";
-import { loadSummaryReport, reportData } from "./support/summary-report-fixture.mjs";
+import { loadSummaryReport, loadSummaryText, reportData } from "./support/summary-report-fixture.mjs";
 
 // Dois pedidos do usuário (07/12/2026):
 // 1. "Preciso que o painel da leste puxe o faturamento termos e o status termos do mesmo lugar que o interior. Mas,
@@ -129,8 +129,24 @@ test("the Leste PDFs follow the same rule: without sales or a sales goal there i
   assert.doesNotMatch(sheet("regiao-leste"), /class="block s-sales"/);
   // O painel manda o sinal só quando esconde Vendas na tela (na Lagos, nunca).
   assert.match(dashboard, /\.\.\.\(showSales \? \{\} : \{ hideSales: true \}\),/);
-  assert.match(page, /const APP_BUILD = "2026-12-07-leste-pdf-sem-vendas";/);
   assert.match(claude, /Aplica a mesma regra de Vendas nos PDFs da Leste/);
+});
+
+test("the Leste Copiar Resumo follows the same rule: without sales or a sales goal there is no Vendas block", () => {
+  // Pedido do usuário (07/12/2026): "Aplica a mesma regra no Copiar Resumo da Leste".
+  const text = loadSummaryText();
+  const leste = reportData({ regionLabel: "Interior Leste", region: "leste" });
+  const com = text.buildSummaryText(leste);
+  const sem = text.buildSummaryText({ ...leste, hideSales: true });
+  assert.match(com, /\*VENDAS\*/);
+  assert.doesNotMatch(sem, /\*VENDAS\*/);
+  // O resto é o mesmo: Implantações, Termos e o bloco do VCG, na mesma ordem.
+  assert.equal(sem.slice(sem.indexOf("*IMPLANTAÇÕES*")), com.slice(com.indexOf("*IMPLANTAÇÕES*")));
+  assert.equal(sem.split("\n\n")[0], com.split("\n\n")[0]);
+  // Sem o sinal (a Lagos), o texto é o de antes.
+  assert.equal(text.buildSummaryText({ ...leste, hideSales: false }), com);
+  assert.match(page, /const APP_BUILD = "2026-12-07-leste-resumo-sem-vendas";/);
+  assert.match(claude, /Aplica a mesma regra no Copiar Resumo da Leste/);
 });
 
 test("the visible change raised the APP_BUILD and the docs record both requests", async () => {
