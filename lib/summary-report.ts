@@ -78,6 +78,11 @@ export type SummaryReportData = {
   // Leste manda true quando o período não tem venda nem meta de venda, como a tela, que esconde Vendas nesse caso. Sem ele
   // (ou false), o PDF é o de sempre, byte a byte.
   hideSales?: boolean;
+  // Interior Leste (pedido do usuário, 07/12/2026, com o print do quadro de Vendas da Leste, Comercial 0 · 0: "comercial não
+  // precisa aparecer pois não tem nenhum dado"): a linha Comercial do quadro de Vendas (e o nó dela na árvore do PDF 2) só
+  // aparece com venda comercial ou meta comercial maior que zero, e "Outros canais" só com venda ou meta. É a mesma regra da
+  // árvore das vendas da tela da Leste. Sem ele, o quadro é o de sempre.
+  hideEmptySalesFronts?: boolean;
   // "Interior Lagos" ou "Interior Leste" (o botão do cabeçalho do painel). Sem ele, o PDF diz Interior Lagos, como
   // sempre disse.
   regionLabel?: string;
@@ -200,7 +205,7 @@ const table = (
 // "Outros canais: N · fora do total" embaixo do quadro, e o PDF 2 com o cartão ao lado da meta).
 type SummaryOtherChannels = { label: string; value: number; goal?: number | null };
 function goalRows(
-  labels: [string, string],
+  labels: [string | null, string],
   split: SummaryFrontSplit,
   goal: number | null,
   frontGoals?: SummaryFrontGoals,
@@ -223,7 +228,8 @@ function goalRows(
   // A Recuperação de Cortados (só nos Termos) é uma linha entre Serviços e VCG; o Total não muda (ela já está nele).
   const recovery =
     split.recovery === undefined ? "" : frontRow(RECOVERY_LABEL, split.recovery, frontGoals?.recovery);
-  return `${frontRow(labels[0], split.services, frontGoals?.services)}${recovery}${frontRow(
+  // Sem rótulo, a primeira frente não tem linha (Comercial sem dado na Leste); o Total continua o mesmo.
+  return `${labels[0] === null ? "" : frontRow(labels[0], split.services, frontGoals?.services)}${recovery}${frontRow(
     labels[1],
     split.vcg,
     frontGoals?.vcg,
@@ -234,7 +240,7 @@ function goalRows(
   )}</td><td class="n">${escapeHtml(total.share)}</td></tr>`;
 }
 function goalTable(
-  labels: [string, string],
+  labels: [string | null, string],
   split: SummaryFrontSplit,
   goal: number | null,
   frontGoals?: SummaryFrontGoals,
@@ -297,7 +303,7 @@ function treeHtml(tree: SummaryTree) {
 // A meta e o que falta realizar, embaixo da árvore: o mesmo "Modelo A" do quadro Resultado do PDF 1
 // (uma linha por frente e o Total), ao lado do número fora do total quando existe.
 function goalsTable(
-  labels: [string, string],
+  labels: [string | null, string],
   split: SummaryFrontSplit,
   goal: number | null,
   frontGoals?: SummaryFrontGoals,
@@ -310,7 +316,7 @@ function goalsTable(
 // realizar, com o número fora do total ao lado da meta quando existe.
 function treePart(
   tree: SummaryTree,
-  labels: [string, string],
+  labels: [string | null, string],
   split: SummaryFrontSplit,
   goal: number | null,
   frontGoals?: SummaryFrontGoals,
@@ -329,7 +335,7 @@ function treePart(
 }
 
 function resultPart(
-  labels: [string, string],
+  labels: [string | null, string],
   split: SummaryFrontSplit,
   goal: number | null,
   other?: SummaryOtherChannels,
@@ -346,23 +352,41 @@ function resultPart(
 
 function salesSection(data: SummaryReportData, asTrees = false) {
   const { production } = data;
+  // Na Leste, a frente sem nenhum dado (nem venda nem meta) não aparece: Comercial e Outros canais (07/12/2026).
+  const hideEmpty = data.hideEmptySalesFronts === true;
+  const commercialEmpty =
+    hideEmpty && production.sales.services === 0 && !((production.frontGoals?.sales?.services ?? 0) > 0);
+  const otherEmpty = hideEmpty && production.otherChannelSales === 0 && !((production.otherChannelGoal ?? 0) > 0);
+  const labels: [string | null, string] = [commercialEmpty ? null : "Comercial", "Faturável (VCG)"];
+  const other: SummaryOtherChannels | undefined = otherEmpty
+    ? undefined
+    : { label: "Outros canais", value: production.otherChannelSales, goal: production.otherChannelGoal };
+  const salesTree = data.trees?.sales;
+  const tree =
+    salesTree && hideEmpty
+      ? {
+          ...salesTree,
+          branches: salesTree.branches.filter((branch) => !(commercialEmpty && branch.front === "services")),
+          apart: otherEmpty ? undefined : salesTree.apart,
+        }
+      : salesTree;
   const result =
-    asTrees && data.trees
+    asTrees && tree
       ? treePart(
-          data.trees.sales,
-          ["Comercial", "Faturável (VCG)"],
+          tree,
+          labels,
           production.sales,
           production.goals.sales,
           production.frontGoals?.sales,
           // O número fora do total já está no quadro ao lado da árvore; só a meta dele entra na tabela.
-          { label: "Outros canais", value: production.otherChannelSales, goal: production.otherChannelGoal },
+          other,
         )
       : resultPart(
-          ["Comercial", "Faturável (VCG)"],
+          labels,
           production.sales,
           production.goals.sales,
           // As vendas de outros canais ficam numa coluna à parte: não somam no total.
-          { label: "Outros canais", value: production.otherChannelSales, goal: production.otherChannelGoal },
+          other,
           production.frontGoals?.sales,
         );
   return `<section class="block s-sales"><h2>Vendas</h2>${result}</section>`;
@@ -496,12 +520,13 @@ const STYLES = `
 @page { size: A4 portrait; margin: 12mm; }
 * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 body { margin: 0; font: 11px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; color: #1f2d3d; background: #f3f6f9; }
-/* Padrão de cores dos painéis da empresa (pedido do usuário, 07/12/2026: "Aprovado, pode publicar e aplicar nos PDFs
-   também"), o mesmo do painel: o Interior (Lagos) em azul-marinho #102840 e azul #176B9C, com a faixa do topo em degradê
-   135° #0B2447 → #14375E → #1B4A76; a Leste em ciano #0E7482 / #16A5B8, faixa #0E7482 → #16A5B8. Só as cores mudam: os
-   blocos, as medidas e o que cada PDF mostra são os de antes. As cores de Implantações (verde) e Termos (violeta) ficam. */
-main { --marca: #102840; --cabecalho-tabela: #102840; --linha-total: #102840; --topo: linear-gradient(135deg, #0b2447 0%, #14375e 50%, #1b4a76 100%); }
-main.leste { --marca: #0e7482; --cabecalho-tabela: #16a5b8; --linha-total: #0e7482; --topo: linear-gradient(135deg, #0e7482 0%, #16a5b8 100%); }
+/* Padrão de cores dos painéis da empresa SÓ NO TOPO (pedido do usuário, 07/12/2026: "Aprovado, pode publicar e aplicar
+   nos PDFs também" e, ao ver os PDFs com as tabelas pintadas: "Volte as cores que eram antes nos quadros e deixe essa cor
+   nova somente nos topos"). A barra do alto e o cabeçalho da folha levam a cor da região: o Interior em azul-marinho
+   #102840, faixa em degradê 135° #0B2447 → #14375E → #1B4A76; a Leste em ciano #0E7482, faixa #0E7482 → #16A5B8. Os quadros
+   (Vendas, Implantações, Termos, tabelas, árvores) têm as cores de antes, iguais nas duas regiões. */
+main { --marca: #102840; --topo: linear-gradient(135deg, #0b2447 0%, #14375e 50%, #1b4a76 100%); }
+main.leste { --marca: #0e7482; --topo: linear-gradient(135deg, #0e7482 0%, #16a5b8 100%); }
 .toolbar { position: sticky; top: 0; z-index: 1; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 12px 16px; background: #102840; color: #fff; }
 body.leste .toolbar { background: #0e7482; }
 .toolbar strong { margin-right: auto; font-size: 14px; }
@@ -509,7 +534,7 @@ body.leste .toolbar { background: #0e7482; }
 .toolbar button:focus-visible { outline: 3px solid #176b9c; }
 main { max-width: 794px; margin: 16px auto; padding: 28px 32px; background: #fff; }
 header { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 8px 12px 10px; margin-bottom: 4px; border-radius: 8px; background: var(--topo); color: #fff; }
-h1 { margin: 2px 0 4px; font-size: 20px; color: var(--marca); }
+h1 { margin: 2px 0 4px; font-size: 20px; color: #0b3b66; }
 header h1 { color: #fff; }
 header p { margin: 0; color: rgb(255 255 255 / 0.85); }
 /* A região em destaque, à direita do título (pedido do usuário, 04/12/2026: "a gente vai ter que deixar mais claro
@@ -521,14 +546,14 @@ section { margin-top: 8px; }
    de destaque, para as seções não se misturarem na leitura. Um quadro nunca é
    cortado entre duas páginas: se não cabe no que sobrou, vai inteiro para a
    próxima. */
-section.block { --accent: var(--marca); --band: #e7f0f6; border: 1px solid #cbd5e1; border-left: 5px solid var(--accent); border-radius: 8px; padding: 0 12px 8px; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
-section.block > h2 { margin: 0 -12px 6px; padding: 4px 12px; border-bottom: 1px solid #dbe4ec; border-radius: 0 7px 0 0; background: var(--band); color: var(--accent); break-after: avoid; page-break-after: avoid; }
-section.s-sales { --accent: var(--marca); --band: #e7f0f6; }
+section.block { --accent: #0b3b66; --band: #eef4f9; border: 1px solid #cbd5e1; border-left: 5px solid var(--accent); border-radius: 8px; padding: 0 12px 8px; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+section.block > h2 { margin: 0 -12px 6px; padding: 4px 12px; border-bottom: 1px solid #dbe3ec; border-radius: 0 7px 0 0; background: var(--band); color: var(--accent); break-after: avoid; page-break-after: avoid; }
+section.s-sales { --accent: #0b3b66; --band: #eef4f9; }
 section.s-impl { --accent: #047857; --band: #ecfdf5; }
 section.s-terms { --accent: #5b21b6; --band: #f5f3ff; }
 section.block { break-inside: avoid; page-break-inside: avoid; }
 .part { break-inside: avoid; page-break-inside: avoid; }
-h2 { margin: 0 0 8px; padding-bottom: 4px; border-bottom: 1px solid #cbd5e1; font-size: 14px; color: var(--marca); }
+h2 { margin: 0 0 8px; padding-bottom: 4px; border-bottom: 1px solid #cbd5e1; font-size: 14px; color: #0b3b66; }
 h3 { margin: 6px 0 3px; font-size: 11px; color: #334155; break-after: avoid; page-break-after: avoid; }
 .bill { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 10px; padding: 9px 16px; border: 1px solid var(--accent); border-left-width: 5px; border-radius: 8px; background: var(--band); }
 .bill-main span { display: block; font-size: 9.5px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--accent); }
@@ -538,11 +563,11 @@ h3 { margin: 6px 0 3px; font-size: 11px; color: #334155; break-after: avoid; pag
 .bill-count small { color: #475569; font-size: 9.5px; }
 table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 th, td { padding: 2px 6px; border-bottom: 1px solid #e2e8f0; text-align: left; }
-th { font-size: 9.5px; text-transform: uppercase; letter-spacing: .03em; color: #fff; background: var(--cabecalho-tabela); }
+th { font-size: 9.5px; text-transform: uppercase; letter-spacing: .03em; color: #64748b; background: #f8fafc; }
 .n { text-align: right; }
-td.v { font-weight: 700; color: var(--marca); }
+tr.total td { font-weight: 700; border-top: 1px solid #94a3b8; }
+td.v { font-weight: 700; color: #0b3b66; }
 td.goal { color: #475569; }
-tr.total td, tr.total td.v, tr.total td.goal { font-weight: 700; color: #fff; background: var(--linha-total); border-top: 1px solid var(--linha-total); }
 .outros { margin: 3px 0 0; font-size: 9px; color: #64748b; }
 .outros b { color: #475569; }
 .part + .part { margin-top: 6px; }
@@ -578,15 +603,15 @@ body.leste .toolbar { background: #0e7482; }
 // O desenho das árvores do "Baixar PDF 2", só nele.
 const TREE_STYLES = `
 .tree { display: flex; align-items: center; margin: 4px 0 6px; break-inside: avoid; page-break-inside: avoid; }
-.t-root { flex: 0 0 auto; width: 112px; padding: 6px 8px; border: 1px solid #dbe4ec; border-radius: 9px; background: #e7f0f6; text-align: center; }
-.t-root small { display: block; font-size: 8px; font-weight: 700; letter-spacing: .12em; color: var(--marca); }
-.t-root b { display: block; font-size: 24px; line-height: 1.1; color: var(--marca); font-variant-numeric: tabular-nums; }
+.t-root { flex: 0 0 auto; width: 112px; padding: 6px 8px; border: 1px solid #b9cde0; border-radius: 9px; background: #eaf2f8; text-align: center; }
+.t-root small { display: block; font-size: 8px; font-weight: 700; letter-spacing: .12em; color: #0b3b66; }
+.t-root b { display: block; font-size: 24px; line-height: 1.1; color: #0b3b66; font-variant-numeric: tabular-nums; }
 .t-branches { position: relative; flex: 1; min-width: 0; margin-left: 20px; padding-left: 14px; border-left: 2px solid #cbd5e1; display: flex; flex-direction: column; gap: 6px; }
 .t-branches::before { content: ""; position: absolute; left: -20px; top: 50%; width: 18px; border-top: 2px solid #cbd5e1; }
 .t-branch { position: relative; display: flex; align-items: center; }
 .t-branch::before { content: ""; position: absolute; left: -14px; top: 50%; width: 12px; border-top: 2px solid #cbd5e1; }
 .t-node { flex: 0 0 auto; width: 104px; padding: 4px 8px; border: 1px solid; border-radius: 8px; }
-.t-node.services { border-color: #bfd9ee; background: #f0f7fc; color: var(--marca); }
+.t-node.services { border-color: #bfd9ee; background: #f0f7fc; color: #0b3b66; }
 .t-node.vcg { border-color: #b7e4d0; background: #effaf4; color: #065f46; }
 .t-node.recovery { border-color: #f3d19c; background: #fff8eb; color: #7c4a03; }
 .t-node span { display: block; font-size: 9px; font-weight: 700; }
@@ -601,7 +626,7 @@ const TREE_STYLES = `
 .t-leaf-row b { font-size: 12px; font-variant-numeric: tabular-nums; }
 .t-leaf.green i { background: #10b981; } .t-leaf.green b { color: #047857; }
 .t-leaf.amber i { background: #f59e0b; } .t-leaf.amber b { color: #b45309; }
-.t-leaf.blue i { background: #2f75b5; } .t-leaf.blue b { color: var(--marca); }
+.t-leaf.blue i { background: #2f75b5; } .t-leaf.blue b { color: #0b3b66; }
 .t-leaf.rose i { background: #f43f5e; } .t-leaf.rose b { color: #be123c; }
 .t-leaf.slate i { background: #94a3b8; } .t-leaf.slate b { color: #475569; }
 .t-sub { margin: 1px 0 1px 10px; padding: 0 0 0 8px; list-style: none; border-left: 2px solid #e2e8f0; }
@@ -610,7 +635,7 @@ const TREE_STYLES = `
 .t-foot { display: flex; align-items: stretch; gap: 14px; margin-top: 4px; }
 .t-apart { flex: 0 0 auto; display: flex; flex-direction: column; justify-content: center; padding: 3px 10px; border: 1px solid #e2e8f0; border-radius: 8px; background: #fff; }
 .t-apart span { display: block; font-size: 9px; font-weight: 700; color: #334155; }
-.t-apart b { font-size: 16px; color: var(--marca); font-variant-numeric: tabular-nums; }
+.t-apart b { font-size: 16px; color: #0b3b66; font-variant-numeric: tabular-nums; }
 .t-apart small { display: block; font-size: 8px; color: #64748b; }
 table.goals-only { width: auto; flex: 1; margin: 0; }
 /* No PDF 2 o quadro de metas fica mais baixo (letra e espaços menores): com uma linha por frente ele é
@@ -628,10 +653,11 @@ function isLesteReport(data: SummaryReportData) {
 // o id da região, que o interruptor mostra.
 function reportMain(data: SummaryReportData, asTrees: boolean, withSwitch = false) {
   const leste = isLesteReport(data);
-  // O nome da região, grande, no cabeçalho: "LAGOS" ou "LESTE" (sem "Interior", a pedido do usuário).
+  // O nome da região, grande, no cabeçalho: "INTERIOR" ou "LESTE" (era "LAGOS"; pedido do usuário, 07/12/2026: "Mude de
+  // Lagos para Interior").
   const tag = withSwitch
-    ? `<nav class="region-switch" aria-label="Trocar de região"><a class="sw-lagos${leste ? "" : " on"}" href="#regiao-lagos"${leste ? "" : ' aria-current="page" data-region-tag'}>LAGOS</a><a class="sw-leste${leste ? " on" : ""}" href="#regiao-leste"${leste ? ' aria-current="page" data-region-tag' : ""}>LESTE</a></nav>`
-    : `<p class="region-tag" data-region-tag>${leste ? "LESTE" : "LAGOS"}</p>`;
+    ? `<nav class="region-switch" aria-label="Trocar de região"><a class="sw-lagos${leste ? "" : " on"}" href="#regiao-lagos"${leste ? "" : ' aria-current="page" data-region-tag'}>INTERIOR</a><a class="sw-leste${leste ? " on" : ""}" href="#regiao-leste"${leste ? ' aria-current="page" data-region-tag' : ""}>LESTE</a></nav>`
+    : `<p class="region-tag" data-region-tag>${leste ? "LESTE" : "INTERIOR"}</p>`;
   const mainClass = [withSwitch ? "region-page" : "", leste ? "leste" : ""].filter(Boolean).join(" ");
   return `<main${withSwitch ? ` id="regiao-${leste ? "leste" : "lagos"}"` : ""}${mainClass ? ` class="${mainClass}"` : ""}><header${leste ? ' class="region-leste"' : ""}><div class="head-text"><h1>Painel Executivo</h1><p>${data.filters
     .map(escapeHtml)
@@ -716,11 +742,11 @@ export function buildSummaryReportSwitchHtml(
 ) {
   return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=860"><title>${escapeHtml(
     title,
-  )}</title><style>${STYLES}${ONE_SHEET_STYLES}${LESTE_HEADER_STYLES}${SWITCH_STYLES}</style></head><body><nav class="toolbar switch-bar" aria-label="Ações do relatório"><p class="tb-title"><span class="tb-lagos">RESUMO LAGOS</span><span class="tb-leste">RESUMO LESTE</span></p><button type="button" onclick="window.print()">Imprimir / Salvar PDF</button></nav>${reportMain(
+  )}</title><style>${STYLES}${ONE_SHEET_STYLES}${LESTE_HEADER_STYLES}${SWITCH_STYLES}</style></head><body><nav class="toolbar switch-bar" aria-label="Ações do relatório"><p class="tb-title"><span class="tb-lagos">RESUMO INTERIOR</span><span class="tb-leste">RESUMO LESTE</span></p><button type="button" onclick="window.print()">Imprimir / Salvar PDF</button></nav>${reportMain(
     { ...leste, region: "leste", regionLabel: "Interior Leste" },
     false,
     true,
-  )}${reportMain({ ...lagos, region: "lagos", regionLabel: "Interior Lagos" }, false, true)}</body></html>`;
+  )}${reportMain({ ...lagos, region: "lagos", regionLabel: "Interior" }, false, true)}</body></html>`;
 }
 
 export function buildSummaryReportHtml(data: SummaryReportData, title: string) {

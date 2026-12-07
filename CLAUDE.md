@@ -667,7 +667,7 @@ real" da caixa de troca vão ao servidor, veja "Trocar a matrícula provisória 
     **LAGOS | LESTE** aceso é branco com a letra na cor da região; o **"Atualizar dashboard"** é branco; o **"Baixar Lagos + Leste"**
     vai do azul #176B9C ao ciano #16A5B8 (letra branca). **Ícone da aba** (`public/favicon.svg` e `public/favicon-leste.svg`,
     `regionFaviconHref`): "PI" na gota azul sobre o azul-marinho no Interior e "L" branco sobre #16A5B8 na Leste; troca com a região.
-    **PDFs** (`lib/summary-report.ts`): as mesmas cores por variáveis (`main` = Interior, `main.leste` = Leste; `<body class="leste">`
+    **PDFs** (**desde o mesmo dia só no topo; veja o item seguinte**) (`lib/summary-report.ts`): as mesmas cores por variáveis (`main` = Interior, `main.leste` = Leste; `<body class="leste">`
     pinta a barra do alto): cabeçalho da folha com a faixa em degradê e o título branco, a etiqueta LAGOS/LESTE numa caixa branca
     com a letra da região, cabeçalho das tabelas e linha de Total cheios, títulos e números na cor da marca; no arquivo Lagos +
     Leste o interruptor e a barra "RESUMO LESTE" usam o ciano. **O lilás do PDF da Leste saiu.** Medido com Playwright: PDF 1 em
@@ -675,6 +675,26 @@ real" da caixa de troca vão ao servidor, veja "Trocar a matrícula provisória 
     verde, Recuperação âmbar), as faixas Vendas/Implantações/Termos da tabela de metas, o verde de Implantações e o violeta de
     Termos nos PDFs, os tons de alerta (o usuário pediu só as cores principais: zebra e laranja do padrão não foram aplicados).
     Ao pôr uma cor de marca nova na tela, use as do Interior e confira a regra da Leste (e o estado ativo e o do mouse).
+  - **PDFs: cor nova só no topo, "Interior" no lugar de "Lagos" e Comercial sem dado fora (07/12/2026)** (pedido do usuário,
+    com os prints dos PDFs do Interior e da Leste com as tabelas pintadas e o print do PDF de antes: **"Volte as cores que eram
+    antes nos quadros e deixe essa cor nova somente nos topos. E, Mude de Lagos para Interior. E, comercial não precisa aparecer
+    pois não tem nenhum dado."**). (1) **Nos PDFs a cor da região fica só no topo**: a barra do alto (azul-marinho #102840 no
+    Interior, ciano #0E7482 na Leste), o cabeçalho da folha (faixa em degradê com o título branco e a etiqueta numa caixa branca) e,
+    no arquivo das duas regiões, o interruptor e a barra "RESUMO …". **Os quadros voltaram às cores de antes, iguais nas duas
+    regiões**: cabeçalho das tabelas claro (#f8fafc, letra #64748b), linha de Total em negrito com uma linha em cima (sem
+    preenchimento), títulos e números em #0b3b66, Vendas com a faixa #eef4f9, árvores do PDF 2 como antes. As variáveis
+    `--cabecalho-tabela` e `--linha-total` saíram do PDF (ficam `--marca` e `--topo`). **O painel não mudou** (o usuário mostrou só os
+    PDFs; na tela os quadros seguem com o cabeçalho e o Total na cor da região, como na prévia aprovada). (2) **"Lagos" virou
+    "Interior"** em tudo que aparece: botão do cabeçalho **INTERIOR | LESTE** (`REGION_BUTTON_LABELS`), `REGION_LABELS.lagos =
+    "Interior"` (rodapé "Painel Executivo Interior"), etiqueta do PDF **INTERIOR**, interruptor e barra "RESUMO INTERIOR" do arquivo
+    das duas regiões, o botão **"Baixar Interior + Leste"**, os nomes dos arquivos (`Resumo_Executivo_Interior_…`,
+    `Resumo_Executivo_Arvores_Interior_…`, `Resumo_Executivo_Interior_e_Leste_…`), o título da aba do navegador e o nome do
+    aplicativo instalado ("Painel Executivo Interior"). **No código a região segue com o id `lagos`** (pastas, cache, chaves): só o
+    nome mostrado mudou. (3) **Leste: Comercial sem dado não aparece no quadro de Vendas dos PDFs** (`hideEmptySalesFronts`, que o
+    painel manda só na Leste): a linha Comercial some quando não há venda comercial nem meta comercial maior que zero, e "Outros
+    canais" (a linha "fora do total" e o cartão do PDF 2) some sem venda nem meta; o nó Comercial da árvore do PDF 2 também, e o
+    nó da Base lá se chama "Venda VCG" (`lesteSalesTree`), como na tela. O Total não muda. Medido com Playwright: PDF 1 em 1 folha e
+    PDF 2 em 2, também com 13 frentes de termos.
   - **Consulta Cliente da Leste (07/12/2026)** (pedido do usuário, com `Consulta_Cliente.xlsx` de São Gonçalo, na pasta
     `Leste\Consulta Cliente - Leste`: "Esse consulta cliente é de são gonçalo onde o vcg da leste atua. Inclua como já fazemos no
     interior"). **Nenhuma mudança de código**: o painel reconhece o Consulta Cliente pelas colunas (`N° da Ligação`, `Situação da

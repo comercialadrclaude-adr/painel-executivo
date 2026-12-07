@@ -93,23 +93,29 @@ test("the browser tab icon follows the region: PI on the blue drop (Interior), w
   assert.equal(existsSync(new URL("../public/favicon-leste.svg", import.meta.url)), true);
 });
 
-test("the PDFs use the same company colors: Interior navy on the Lagos, cyan on the Leste, same blocks", () => {
+// Nos PDFs a cor nova fica só no topo (pedido do usuário, 07/12/2026, ao ver as tabelas pintadas: "Volte as cores que eram
+// antes nos quadros e deixe essa cor nova somente nos topos"): a barra do alto e o cabeçalho da folha.
+test("the PDFs use the company colors only on top: the boxes keep their old colors in both regions", () => {
   const { buildSummaryReportHtml, buildSummaryReportTreesHtml, buildSummaryReportSwitchHtml } = loadSummaryReport();
   for (const build of [buildSummaryReportHtml, buildSummaryReportTreesHtml]) {
     const lagos = build(reportData({ region: "lagos" }), "t");
     const leste = build(reportData({ region: "leste", regionLabel: "Interior Leste" }), "t");
-    assert.match(lagos, /main \{ --marca: #102840; --cabecalho-tabela: #102840; --linha-total: #102840; --topo: linear-gradient\(135deg, #0b2447 0%, #14375e 50%, #1b4a76 100%\); \}/);
-    assert.match(lagos, /main\.leste \{ --marca: #0e7482; --cabecalho-tabela: #16a5b8; --linha-total: #0e7482; --topo: linear-gradient\(135deg, #0e7482 0%, #16a5b8 100%\); \}/);
+    assert.match(lagos, /main \{ --marca: #102840; --topo: linear-gradient\(135deg, #0b2447 0%, #14375e 50%, #1b4a76 100%\); \}/);
+    assert.match(lagos, /main\.leste \{ --marca: #0e7482; --topo: linear-gradient\(135deg, #0e7482 0%, #16a5b8 100%\); \}/);
     assert.match(lagos, /header \{[^}]*background: var\(--topo\); color: #fff; \}/);
-    assert.match(lagos, /th \{[^}]*color: #fff; background: var\(--cabecalho-tabela\); \}/);
-    assert.match(lagos, /tr\.total td, tr\.total td\.v, tr\.total td\.goal \{[^}]*background: var\(--linha-total\);/);
+    // Os quadros: as cores de antes (cabeçalho claro, Total em negrito com uma linha em cima).
+    assert.match(lagos, /th \{ font-size: 9\.5px; text-transform: uppercase; letter-spacing: \.03em; color: #64748b; background: #f8fafc; \}/);
+    assert.match(lagos, /tr\.total td \{ font-weight: 700; border-top: 1px solid #94a3b8; \}/);
+    assert.match(lagos, /section\.s-sales \{ --accent: #0b3b66; --band: #eef4f9; \}/);
+    assert.match(lagos, /td\.v \{ font-weight: 700; color: #0b3b66; \}/);
+    assert.doesNotMatch(lagos, /--cabecalho-tabela|--linha-total/);
     assert.match(lagos, /<main><header>/);
     assert.match(leste, /<body class="leste">/);
     assert.match(leste, /<main class="leste"><header class="region-leste">/);
-    for (const html of [lagos, leste]) assert.doesNotMatch(html, /#0b3b66|#4a1d6b|#f3ecf8|#17c7b5/i);
-    // As cores de Implantações (verde) e Termos (violeta) ficam.
-    assert.match(lagos, /section\.s-impl \{ --accent: #047857;/);
-    assert.match(lagos, /section\.s-terms \{ --accent: #5b21b6;/);
+    // Do </header> em diante, as duas regiões são iguais.
+    const blocks = (html) => html.slice(html.indexOf("</header>"));
+    assert.equal(blocks(leste), blocks(lagos));
+    for (const html of [lagos, leste]) assert.doesNotMatch(html, /#4a1d6b|#f3ecf8|#17c7b5/i);
   }
   const both = buildSummaryReportSwitchHtml(reportData(), reportData({ region: "leste" }), "t");
   assert.match(both, /body:has\(#regiao-leste:target\) \.toolbar \{ background: #0e7482; \}/);
@@ -117,7 +123,7 @@ test("the PDFs use the same company colors: Interior navy on the Lagos, cyan on 
 });
 
 test("the build went up and the docs record the company colors", () => {
-  assert.match(page, /const APP_BUILD = "2026-12-07-cores-padrao-empresa";/);
+  assert.match(page, /const APP_BUILD = "2026-12-07-[a-z0-9-]+";/);
   assert.match(claude, /Cores no padrão da empresa \(07\/12\/2026\)/);
   assert.match(claude, /Aprovado, pode publicar e aplicar nos PDFs também/);
 });

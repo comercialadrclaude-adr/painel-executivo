@@ -65,7 +65,7 @@ test("the Leste has the six cities, with Paquetá read from RIO DE JANEIRO - A",
   const paqueta = regions.LESTE_CITY_ZONES.find(({ city }) => city === "Paquetá");
   assert.deepEqual([...paqueta.aliases], ["Rio de Janeiro - A"]);
   assert.equal(paqueta.zone, "");
-  assert.equal(regions.REGION_LABELS.lagos, "Interior Lagos");
+  assert.equal(regions.REGION_LABELS.lagos, "Interior");
   assert.equal(regions.REGION_LABELS.leste, "Interior Leste");
   assert.equal(regions.parseRegion("leste"), "leste");
   assert.equal(regions.parseRegion(null), "lagos");
@@ -210,19 +210,19 @@ test("the PDF says the region in big letters; without it, it is the Lagos PDF", 
   // dois." e "Melhor é Painel Executivo").
   assert.match(lagos, /<div class="head-text"><h1>Painel Executivo<\/h1><p>/);
   assert.doesNotMatch(lagos, /class="brand"|<h1>Resumo executivo/);
-  assert.match(lagos, /<p class="region-tag" data-region-tag>LAGOS<\/p><\/header>/);
+  assert.match(lagos, /<p class="region-tag" data-region-tag>INTERIOR<\/p><\/header>/);
   assert.doesNotMatch(lagos, /Interior Lagos|Interior Leste/);
   assert.equal(buildSummaryReportHtml(reportData({ regionLabel: "Interior Lagos" }), "Resumo"), lagos);
   // O rótulo da Leste também vale sozinho (sem o campo region).
   const leste = buildSummaryReportHtml(reportData({ regionLabel: "Interior Leste" }), "Resumo");
   assert.match(leste, /<p class="region-tag" data-region-tag>LESTE<\/p><\/header>/);
-  assert.doesNotMatch(leste, /data-region-tag>LAGOS/);
+  assert.doesNotMatch(leste, /data-region-tag>(LAGOS|INTERIOR)/);
   // A etiqueta é o maior texto do cabeçalho (o título tem 20px).
   assert.match(lagos, /header \.region-tag \{[^}]*font-size: 30px;[^}]*font-weight: 800;/);
   assert.match(dashboard, /generatedAt: new Date\(\),\s*regionLabel,/);
   // O nome do arquivo também diz a região.
-  assert.match(dashboard, /const title = `Resumo_Executivo_\$\{region === "leste" \? "Leste" : "Lagos"\}_\$\{period\}`;/);
-  assert.match(dashboard, /const title = `Resumo_Executivo_Arvores_\$\{region === "leste" \? "Leste" : "Lagos"\}_\$\{period\}`;/);
+  assert.match(dashboard, /const title = `Resumo_Executivo_\$\{region === "leste" \? "Leste" : "Interior"\}_\$\{period\}`;/);
+  assert.match(dashboard, /const title = `Resumo_Executivo_Arvores_\$\{region === "leste" \? "Leste" : "Interior"\}_\$\{period\}`;/);
 });
 
 test("the big region tag raised the APP_BUILD", async () => {
@@ -264,7 +264,7 @@ test("switching back to a region already opened does not load it again: its pane
 
 // "Coloque nos botões somente LAGOS e LESTE" e "Temos que diferenciar as cores… O interior pode deixar como está."
 test("the buttons say LAGOS and LESTE, and each panel has the company colors of its region", async () => {
-  assert.equal(regions.REGION_BUTTON_LABELS.lagos, "LAGOS");
+  assert.equal(regions.REGION_BUTTON_LABELS.lagos, "INTERIOR");
   assert.equal(regions.REGION_BUTTON_LABELS.leste, "LESTE");
   assert.match(dashboard, /\{REGION_BUTTON_LABELS\[item\]\}/);
   assert.match(dashboard, /aria-label=\{REGION_LABELS\[item\]\}/);
@@ -341,11 +341,11 @@ test("the Leste PDFs use the Leste company colors (cyan); the blocks below are t
     // Sem a região, é o PDF da Lagos (Interior: azul-marinho).
     assert.equal(build(reportData({ regionLabel: "Interior Lagos", region: "lagos" }), "Resumo"), sempre);
     assert.doesNotMatch(sempre, /#f3ecf8|#4a1d6b|<main class="leste"|<body class="leste"/);
-    assert.match(sempre, /main \{ --marca: #102840;[^}]*--topo: linear-gradient\(135deg, #0b2447 0%, #14375e 50%, #1b4a76 100%\); \}/);
+    assert.match(sempre, /main \{ --marca: #102840; --topo: linear-gradient\(135deg, #0b2447 0%, #14375e 50%, #1b4a76 100%\); \}/);
     const leste = build(reportData({ regionLabel: "Interior Leste", region: "leste" }), "Resumo");
     assert.match(leste, /<body class="leste">/);
     assert.match(leste, /<main class="leste"><header class="region-leste"><div class="head-text"><h1>Painel Executivo<\/h1>/);
-    assert.match(leste, /main\.leste \{ --marca: #0e7482; --cabecalho-tabela: #16a5b8;[^}]*--topo: linear-gradient\(135deg, #0e7482 0%, #16a5b8 100%\); \}/);
+    assert.match(leste, /main\.leste \{ --marca: #0e7482; --topo: linear-gradient\(135deg, #0e7482 0%, #16a5b8 100%\); \}/);
     assert.doesNotMatch(leste, /#4a1d6b|#f3ecf8/);
     // Só a cor muda: do </header> em diante, os blocos são os mesmos da Lagos.
     const blocks = (html) => html.slice(html.indexOf("</header>"));

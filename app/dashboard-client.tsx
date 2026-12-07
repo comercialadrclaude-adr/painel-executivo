@@ -11442,6 +11442,9 @@ function RegionDashboard({
       region,
       // Na Leste sem venda nem meta de venda no período, os PDFs saem sem o bloco Vendas, como a tela (07/12/2026).
       ...(showSales ? {} : { hideSales: true }),
+      // Na Leste, Comercial e Outros canais sem dado não aparecem no quadro de Vendas dos PDFs (07/12/2026: "comercial não
+      // precisa aparecer pois não tem nenhum dado"), como na árvore das vendas da tela.
+      ...(region === "leste" ? { hideEmptySalesFronts: true } : {}),
       filters: [
         `Período: ${month === "all" ? "Todos os meses" : monthLabel(month)}`,
         `Cidade: ${city === "all" ? `Todas as ${INTERIOR_CITY_LABELS.length} cidades` : city}`,
@@ -11502,7 +11505,7 @@ function RegionDashboard({
       trees: {
         // A raiz do PDF 2 segue sem Outros canais (o quadro de metas embaixo dela é que os soma).
         sales: salesTreeForReport({
-          ...model.salesTree,
+          ...(region === "leste" ? lesteSalesTree(model.salesTree) : model.salesTree),
           total: model.salesTree.total - model.salesTree.otherChannels.value,
           otherChannels: { ...model.salesTree.otherChannels, value: model.otherSales },
         }),
@@ -11569,7 +11572,7 @@ function RegionDashboard({
     const previousTitle = document.title;
     const period = month === "all" ? "todos_periodos" : month;
     // A região também no nome do arquivo (pedido do usuário, 04/12/2026: deixar claro de qual região é o PDF).
-    const title = `Resumo_Executivo_${region === "leste" ? "Leste" : "Lagos"}_${period}`;
+    const title = `Resumo_Executivo_${region === "leste" ? "Leste" : "Interior"}_${period}`;
     document.querySelectorAll(".dashboard-print-frame").forEach((frame) => frame.remove());
     try {
       const frame = await openPrintPreview(
@@ -11599,7 +11602,7 @@ function RegionDashboard({
     setMessage(null);
     const previousTitle = document.title;
     const period = month === "all" ? "todos_periodos" : month;
-    const title = `Resumo_Executivo_Arvores_${region === "leste" ? "Leste" : "Lagos"}_${period}`;
+    const title = `Resumo_Executivo_Arvores_${region === "leste" ? "Leste" : "Interior"}_${period}`;
     document.querySelectorAll(".dashboard-print-frame").forEach((frame) => frame.remove());
     try {
       const frame = await openPrintPreview(
@@ -11657,7 +11660,7 @@ function RegionDashboard({
       const lesteData = lesteSource.data();
       activateRegion(region);
       const period = targetMonth === "all" ? "todos_periodos" : targetMonth;
-      const title = `Resumo_Executivo_Lagos_e_Leste_${period}`;
+      const title = `Resumo_Executivo_Interior_e_Leste_${period}`;
       const blob = new Blob([buildSummaryReportSwitchHtml(lagosData, lesteData, title)], {
         type: "text/html;charset=utf-8",
       });
@@ -13619,7 +13622,7 @@ function RegionDashboard({
                   ) : (
                     <FileText />
                   )}
-                  {exportingPdf ? "Preparando arquivo..." : "Baixar Lagos + Leste"}
+                  {exportingPdf ? "Preparando arquivo..." : "Baixar Interior + Leste"}
                 </Button>
                 <Button
                   variant="outline"

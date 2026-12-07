@@ -11,7 +11,7 @@ const root = fileURLToPath(new URL("..", import.meta.url));
 test("static export renders the dashboard shell", async () => {
   const html = await readFile(`${root}/out/index.html`, "utf8");
 
-  assert.match(html, /<title>Painel Executivo Interior Lagos<\/title>/);
+  assert.match(html, /<title>Painel Executivo Interior<\/title>/);
   // next/script (strategy="afterInteractive") only attaches the vendored XLSX
   // reader client-side, but Next still preloads it — confirms the basePath
   // wiring in app/page.tsx produced the right URL.

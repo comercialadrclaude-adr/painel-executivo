@@ -6,7 +6,7 @@ import "./globals.css";
 const basePath = process.env.NEXT_BASE_PATH ?? "";
 
 export const metadata: Metadata = {
-  title: "Painel Executivo Interior Lagos",
+  title: "Painel Executivo Interior",
   description:
     "Venda, implantação, termos, faturamento e produtividade VCG em uma única visão executiva.",
   icons: {

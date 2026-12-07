@@ -43,11 +43,11 @@ test("one sheet with the LAGOS | LESTE switch: the Lagos shows first and the swi
   // O interruptor fica no cabeçalho de cada folha, com a região dela acesa.
   assert.match(
     html,
-    /<main id="regiao-lagos" class="region-page"><header><div class="head-text">[\s\S]*?<nav class="region-switch" aria-label="Trocar de região"><a class="sw-lagos on" href="#regiao-lagos" aria-current="page" data-region-tag>LAGOS<\/a><a class="sw-leste" href="#regiao-leste">LESTE<\/a><\/nav><\/header>/,
+    /<main id="regiao-lagos" class="region-page"><header><div class="head-text">[\s\S]*?<nav class="region-switch" aria-label="Trocar de região"><a class="sw-lagos on" href="#regiao-lagos" aria-current="page" data-region-tag>INTERIOR<\/a><a class="sw-leste" href="#regiao-leste">LESTE<\/a><\/nav><\/header>/,
   );
   assert.match(
     html,
-    /<main id="regiao-leste" class="region-page leste"><header class="region-leste"><div class="head-text">[\s\S]*?<nav class="region-switch" aria-label="Trocar de região"><a class="sw-lagos" href="#regiao-lagos">LAGOS<\/a><a class="sw-leste on" href="#regiao-leste" aria-current="page" data-region-tag>LESTE<\/a><\/nav><\/header>/,
+    /<main id="regiao-leste" class="region-page leste"><header class="region-leste"><div class="head-text">[\s\S]*?<nav class="region-switch" aria-label="Trocar de região"><a class="sw-lagos" href="#regiao-lagos">INTERIOR<\/a><a class="sw-leste on" href="#regiao-leste" aria-current="page" data-region-tag>LESTE<\/a><\/nav><\/header>/,
   );
   // Imprime só a região na tela, numa folha (o zoom do PDF 1), com a etiqueta dela no lugar do interruptor.
   assert.match(html, /@media print \{ main \{ zoom: 0\.88; \} \}/);
@@ -62,7 +62,7 @@ test("one sheet with the LAGOS | LESTE switch: the Lagos shows first and the swi
   // usuário, 04/12/2026: "O botão ficou duplicado! Coloque no meio dessa barra superior 'RESUMO LAGOS'… e 'RESUMO LESTE'…").
   assert.match(
     html,
-    /<nav class="toolbar switch-bar" aria-label="Ações do relatório"><p class="tb-title"><span class="tb-lagos">RESUMO LAGOS<\/span><span class="tb-leste">RESUMO LESTE<\/span><\/p><button type="button" onclick="window\.print\(\)">/,
+    /<nav class="toolbar switch-bar" aria-label="Ações do relatório"><p class="tb-title"><span class="tb-lagos">RESUMO INTERIOR<\/span><span class="tb-leste">RESUMO LESTE<\/span><\/p><button type="button" onclick="window\.print\(\)">/,
   );
   assert.doesNotMatch(html, /tb-switch/);
   assert.equal((html.match(/class="region-switch"/g) ?? []).length, 2);
@@ -87,7 +87,7 @@ test("the region of each sheet comes from its place in the file, whatever the da
   const html = buildSummaryReportSwitchHtml(reportData(), reportData(), "t");
   assert.deepEqual(
     [...html.matchAll(/data-region-tag>([A-Z]+)</g)].map((m) => m[1]),
-    ["LESTE", "LAGOS"],
+    ["LESTE", "INTERIOR"],
   );
 });
 
@@ -98,14 +98,14 @@ test("the single-region PDFs did not change: no switch, no ids", () => {
       const html = build(data, "t");
       assert.match(html, /<main(?: class="leste")?><header/);
       assert.doesNotMatch(html, /region-switch|region-page|regiao-l/);
-      assert.match(html, /<p class="region-tag" data-region-tag>(LAGOS|LESTE)<\/p><\/header>/);
+      assert.match(html, /<p class="region-tag" data-region-tag>(INTERIOR|LESTE)<\/p><\/header>/);
     }
   }
 });
 
 test("the panel button downloads the file of both regions, and keeps the PDF buttons it had", () => {
   assert.match(dashboard, /onClick=\{\(\) => void exportBothRegions\(\)\}[\s\S]{0,120}data-both-regions-button/);
-  assert.match(dashboard, /"Baixar Lagos \+ Leste"/);
+  assert.match(dashboard, /"Baixar Interior \+ Leste"/);
   // Em destaque nas duas regiões, nas cores delas (pedido do usuário, 04/12/2026: "não tem uma cor que combine com as
   // cores dos paineis não?"): o verde-água da Lagos e o lilás da Leste, as cores do LAGOS | LESTE aceso.
   assert.match(
@@ -127,7 +127,7 @@ test("the panel button downloads the file of both regions, and keeps the PDF but
   assert.match(body, /buildSummaryReportSwitchHtml\(lagosData, lesteData, title\)/);
   assert.match(body, /link\.download = `\$\{title\}\.html`;/);
   assert.doesNotMatch(body, /openPrintPreview/);
-  assert.match(body, /const title = `Resumo_Executivo_Lagos_e_Leste_\$\{period\}`;/);
+  assert.match(body, /const title = `Resumo_Executivo_Interior_e_Leste_\$\{period\}`;/);
   // O PDF de duas folhas (Lagos na 1, Leste na 2) saiu (pedido do usuário, 04/12/2026: "retire o de PDF que criamos agora
   // pouco"): nem o botão nem o montador existem mais.
   assert.doesNotMatch(dashboard, /exportPdfBoth|data-pdf-both-button|Baixar PDF Lagos \+ Leste/);

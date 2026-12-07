@@ -8,7 +8,7 @@ export type RegionId = "lagos" | "leste";
 export const REGION_IDS: RegionId[] = ["lagos", "leste"];
 
 export const REGION_LABELS: Record<RegionId, string> = {
-  lagos: "Interior Lagos",
+  lagos: "Interior",
   leste: "Interior Leste",
 };
 
@@ -17,7 +17,7 @@ export const REGION_LABELS: Record<RegionId, string> = {
 // O texto dos botões do cabeçalho (pedido do usuário, 03/12/2026: "Coloque nos botões somente LAGOS e LESTE").
 // O nome inteiro (REGION_LABELS) segue no rodapé, no título da Leste e no PDF.
 export const REGION_BUTTON_LABELS: Record<RegionId, string> = {
-  lagos: "LAGOS",
+  lagos: "INTERIOR",
   leste: "LESTE",
 };
 

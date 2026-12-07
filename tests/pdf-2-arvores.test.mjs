@@ -254,7 +254,7 @@ test("the dashboard has the Baixar PDF 2 button, next to Baixar PDF, reading the
   // o quadro de metas embaixo dela é que a soma.
   assert.match(
     dashboard,
-    /sales: salesTreeForReport\(\{\s*\.\.\.model\.salesTree,\s*total: model\.salesTree\.total - model\.salesTree\.otherChannels\.value,\s*otherChannels: \{ \.\.\.model\.salesTree\.otherChannels, value: model\.otherSales \},\s*\}\),/,
+    /sales: salesTreeForReport\(\{\s*\.\.\.\(region === "leste" \? lesteSalesTree\(model\.salesTree\) : model\.salesTree\),\s*total: model\.salesTree\.total - model\.salesTree\.otherChannels\.value,\s*otherChannels: \{ \.\.\.model\.salesTree\.otherChannels, value: model\.otherSales \},\s*\}\),/,
   );
   assert.match(dashboard, /implantation: treeForReport\(model\.implantationSummaryTree\),/);
   // A árvore do PDF 2 é a da aba Termos, com o ramo da Recuperação de Cortados (07/12/2026).
