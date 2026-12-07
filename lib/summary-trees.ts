@@ -24,8 +24,8 @@ export function treeForReport(tree: TreeLike, label: string = tree.label): Summa
     branches: tree.branches.map((branch) => ({
       label: branch.label,
       value: branch.value,
-      // O PDF só tem as cores de Serviços e de VCG (a árvore dos termos do PDF 2 não separa a Recuperação de Cortados).
-      front: branch.key === "vcg" ? "vcg" : "services",
+      // A cor do nó: Serviços, Recuperação de Cortados (só nos Termos) ou VCG.
+      front: branch.key,
       leaves: branch.leaves.map((leaf) => ({
         label: leaf.label,
         value: leaf.value,

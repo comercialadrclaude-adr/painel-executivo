@@ -566,10 +566,21 @@ real" da caixa de troca vão ao servidor, veja "Trocar a matrícula provisória 
   Recuperação de Cortados · VCG · Total"). **A meta vem do `Metas.xlsx`** (nunca do código): a frente nova é lida da linha
   "Recuperação de Cortados" (`goalFront`; antes ela caía no **Total** de Termos, o que faria a meta total da Leste virar 30) e entra
   no total. **Para a Lagos mostrar os 90, o usuário põe a linha "dez/26 | Termos | Recuperação de Cortados | 90" no Metas.xlsx**;
-  sem ela, a linha diz "Sem meta". **Não mudou**: Vendas e Implantações; os **dois PDFs** e o **texto do WhatsApp** (seguem com
-  Serviços × VCG: lá Serviços é tudo o que não é VCG, com a Recuperação, e a meta de Serviços leva junto a dela,
-  `termGoalsWithRecovery`; a árvore do PDF 2 é `termTreeReport`, com os dois ramos de antes); a **matriz "por dia"** dos Termos
-  (idem); o Excel; `termFrontForTeam` (Serviços × VCG). Se o usuário quiser a frente nos PDFs, é outro pedido.
+  sem ela, a linha diz "Sem meta". **Não mudou**: Vendas e Implantações; `termFrontForTeam` (Serviços × VCG: o card VCG e os
+  cards de Serviços × VCG de outras abas seguem com a Recuperação dentro de Serviços).
+  **Em todo lugar dos Termos desde 07/12/2026** (pedido do usuário, com o print do quadro Resultado dos Termos no PDF, Serviços 60 ·
+  VCG 1 · Total 61: **"Está faltando o Recuperação de cortados no resumo por frente. Veja onde mais está faltando e insira."**): a
+  frente ganhou linha própria, entre Serviços e VCG, também (1) no **quadro Resultado dos Termos nos dois PDFs** (e no arquivo
+  Lagos + Leste, que usa o mesmo quadro): "Serviços · Recuperação de Cortados · VCG · Total", com Realizado, Meta, A Realizar e %
+  de cada uma; o **Total não muda** (ela já estava nele) e Serviços passa a ser **sem ela** (`SummaryFrontSplit.recovery`,
+  `SummaryFrontGoals.recovery`, `RECOVERY_LABEL` em `lib/summary-format.ts`; sem `recovery` nos dados o quadro é o de antes);
+  (2) na **árvore dos termos do PDF 2**, que agora é a mesma da aba (`treeForReport(model.termTree, …)`, nó âmbar `.t-node.recovery`;
+  o `termTreeReport` de dois ramos saiu); (3) no **texto do WhatsApp** (linha "Recuperação de Cortados" e a meta dela na linha da
+  Meta); (4) na **matriz "por dia" dos Termos** (linha âmbar claro `MATRIX_PALETTE.recovery`, com a meta diária dela; `recoveryLabel`
+  em `DailyMatrixInput`, só os Termos o passam; Vendas e Implantações seguem com duas linhas); (5) no **Excel** (abas de resumo:
+  "Comercial" dos Termos sem ela e a linha "Recuperação de Cortados"). A meta de Serviços **não leva mais** a dela
+  (`termGoalsWithRecovery` saiu): cada frente tem a sua, do `Metas.xlsx`. `model.termRecovery` é o ramo dela na árvore da aba.
+  Medido com Playwright: PDF 1 em 1 folha e PDF 2 em 2, também com 13 frentes de termos.
   **Arquivo de metas com o nome da região (04/12/2026)**: o usuário mandou `Metas_Leste.xlsx`, na pasta `Leste/Metas Leste`, e o
   painel só reconhecia `Metas.xlsx`; agora `isGoalsFile` aceita "Metas", "Metas Leste" e "Metas Lagos" (xlsx, xlsm, xls, csv), e a
   pasta decide a região. **`PARSER_VERSION` 27** (o arquivo já guardado como "Não reconhecido" é relido). O arquivo dele tem a

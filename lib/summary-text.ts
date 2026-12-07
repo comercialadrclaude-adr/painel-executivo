@@ -13,7 +13,7 @@
 // detalhe (produção por dia, meta por dia útil, termos por frente de serviço,
 // situação de cada frente) fica no painel e no Excel, para o analista.
 
-import { currency, missingToGoal, number, percent } from "./summary-format";
+import { RECOVERY_LABEL, currency, missingToGoal, number, percent } from "./summary-format";
 import type { SummaryFrontGoals, SummaryFrontSplit, SummaryReportData } from "./summary-report";
 
 const line = (label: string, value: string) => `*${label}:* ${value}`;
@@ -35,6 +35,7 @@ function goalLine(
 ) {
   const parts = [
     fronts?.services != null ? `${labels[0]} ${number(fronts.services)}` : null,
+    fronts?.recovery != null ? `${RECOVERY_LABEL} ${number(fronts.recovery)}` : null,
     fronts?.vcg != null ? `${labels[1]} ${number(fronts.vcg)}` : null,
     other ? `${other.label} ${number(other.goal)}` : null,
   ].filter((part): part is string => part !== null);
@@ -59,6 +60,8 @@ function resultLines(
   const missing = missingToGoal(realized, totalGoal);
   return [
     line(labels[0], number(split.services)),
+    // A Recuperação de Cortados (só nos Termos), entre Serviços e VCG, como no PDF.
+    ...(split.recovery === undefined ? [] : [line(RECOVERY_LABEL, number(split.recovery))]),
     line(labels[1], number(split.vcg)),
     ...(hasOther ? [line(other.label, number(other.value))] : []),
     line("Total", number(realized)),

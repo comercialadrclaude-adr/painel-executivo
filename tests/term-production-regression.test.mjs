@@ -44,7 +44,7 @@ test("produção diária usa os mesmos casos dos cartões, em matriz", () => {
   const daily = dashboard.slice(start, dashboard.indexOf("const termCasesFromReference", start));
   assert.match(daily, /termCases\.forEach/);
   assert.match(daily, /row\.application \?\? row\.notification/);
-  assert.match(daily, /total: row\.services \+ row\.vcg/);
+  assert.match(daily, /total: row\.services \+ row\.recovery \+ row\.vcg/);
   const panelStart = dashboard.indexOf('title="Produção diária por frente"');
   const panel = dashboard.slice(panelStart, dashboard.indexOf("</Panel>", panelStart));
   // A matriz mostra Serviços e VCG em linhas separadas, no mesmo quadro.

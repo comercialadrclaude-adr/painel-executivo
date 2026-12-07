@@ -11,13 +11,17 @@
 // - a cor da célula é a intensidade da produção do dia, numa escala própria
 //   de cada linha, em tons suaves de UMA cor por linha, nas três matrizes
 //   (Vendas, Implantações e Termos): azul claro na primeira linha (Comercial,
-//   Serviços) e verde claro na segunda (Faturável, VCG).
+//   Serviços) e verde claro na segunda (Faturável, VCG);
+// - só nos Termos, uma linha da Recuperação de Cortados entre as duas, em âmbar claro (pedido do usuário, 07/12/2026:
+//   "Está faltando o Recuperação de cortados no resumo por frente. Veja onde mais está faltando e insira"). Quando ela
+//   vem (`recoveryLabel`), `services` é Serviços SEM a Recuperação e as três linhas somam o total do dia.
 
 export type DailyMatrixDay = {
   day: string; // AAAA-MM-DD
   services: number;
   vcg: number;
   total: number;
+  recovery?: number;
 };
 
 // Meta diária de cada frente; `total` só vem quando o Metas.xlsx não abre a
@@ -26,6 +30,7 @@ export type DailyMatrixGoals = {
   services: number | null;
   vcg: number | null;
   total: number | null;
+  recovery?: number | null;
 };
 
 export type DailyMatrixInput = {
@@ -41,7 +46,9 @@ export type DailyMatrixInput = {
   monthGoal: number | null;
   // A meta do mês de cada frente (Metas.xlsx), só para a tela dizer "Serviços 215 · VCG 270 ·
   // Total 485" (pedido do usuário, 14/10/2026). O PDF não a lê.
-  frontMonthGoals?: { services: number | null; vcg: number | null };
+  frontMonthGoals?: { services: number | null; vcg: number | null; recovery?: number | null };
+  // A linha da Recuperação de Cortados (só nos Termos). Sem ela, a matriz tem as duas linhas de sempre.
+  recoveryLabel?: string;
 };
 
 export type MatrixColumn = {
@@ -51,6 +58,7 @@ export type MatrixColumn = {
   businessDay: boolean;
   services: number;
   vcg: number;
+  recovery: number;
   total: number;
   // A meta do dia (meta do mês ÷ dias úteis). Só nos dias úteis do mês da meta;
   // nos demais, null — sábado e domingo não têm meta.
@@ -61,8 +69,8 @@ export type MatrixBand = {
   month: string;
   label: string;
   columns: MatrixColumn[];
-  totals: { services: number; vcg: number; total: number };
-  max: { services: number; vcg: number };
+  totals: { services: number; vcg: number; recovery: number; total: number };
+  max: { services: number; vcg: number; recovery: number };
 };
 
 const MONTH_NAMES = [
@@ -104,7 +112,7 @@ export function buildDailyMatrix(input: DailyMatrixInput): MatrixBand[] {
   const dayGoal = goalPerBusinessDay(input)?.total ?? null;
   const byMonth = new Map<string, MatrixColumn[]>();
   [...input.days]
-    .filter((item) => item.day && item.services + item.vcg > 0)
+    .filter((item) => item.day && item.services + item.vcg + (item.recovery ?? 0) > 0)
     .sort((a, b) => a.day.localeCompare(b.day))
     .forEach((item) => {
       const month = item.day.slice(0, 7);
@@ -117,7 +125,8 @@ export function buildDailyMatrix(input: DailyMatrixInput): MatrixBand[] {
         businessDay,
         services: item.services,
         vcg: item.vcg,
-        total: item.services + item.vcg,
+        recovery: item.recovery ?? 0,
+        total: item.services + item.vcg + (item.recovery ?? 0),
         goal: businessDay && month === input.goalMonth ? dayGoal : null,
       });
       byMonth.set(month, columns);
@@ -129,11 +138,13 @@ export function buildDailyMatrix(input: DailyMatrixInput): MatrixBand[] {
     totals: {
       services: columns.reduce((sum, item) => sum + item.services, 0),
       vcg: columns.reduce((sum, item) => sum + item.vcg, 0),
+      recovery: columns.reduce((sum, item) => sum + item.recovery, 0),
       total: columns.reduce((sum, item) => sum + item.total, 0),
     },
     max: {
       services: Math.max(0, ...columns.map((item) => item.services)),
       vcg: Math.max(0, ...columns.map((item) => item.vcg)),
+      recovery: Math.max(0, ...columns.map((item) => item.recovery)),
     },
   }));
 }
@@ -146,6 +157,7 @@ export type GoalPerBusinessDay = {
   total: number;
   services: number | null;
   vcg: number | null;
+  recovery?: number | null;
 };
 
 export function goalPerBusinessDay(
@@ -159,6 +171,7 @@ export function goalPerBusinessDay(
     total: input.monthGoal / input.businessDays,
     services: input.goals.services,
     vcg: input.goals.vcg,
+    ...(input.goals.recovery === undefined ? {} : { recovery: input.goals.recovery }),
   };
 }
 
@@ -167,8 +180,8 @@ export function goalPerBusinessDay(
 // de meta. Cada uma tem `accent` (o pontinho da linha), `ink` (a tinta escura da
 // mesma cor, para os números e para o texto) e uma escala de sete tons do bem claro
 // a um tom claro-médio (a cor misturada com branco; nunca chega ao escuro). Os sete
-// tons têm contraste de pelo menos 4,5 com a tinta.
-export type MatrixFront = "services" | "vcg";
+// tons têm contraste de pelo menos 4,5 com a tinta. A Recuperação de Cortados (só nos Termos) é âmbar claro.
+export type MatrixFront = "services" | "vcg" | "recovery";
 
 export const MATRIX_PALETTE: Record<
   MatrixFront,
@@ -183,6 +196,11 @@ export const MATRIX_PALETTE: Record<
     accent: "#2E8B57",
     ink: "#113521",
     ramp: ["#eaf3ee", "#d9eae1", "#c9e1d3", "#b8d8c6", "#a7ceb8", "#97c5ab", "#86bc9e"],
+  },
+  recovery: {
+    accent: "#D97706",
+    ink: "#4a2804",
+    ramp: ["#fbf1e6", "#f9e8d5", "#f6ddc1", "#f2d2ad", "#f0c99b", "#edbe87", "#eab374"],
   },
 };
 

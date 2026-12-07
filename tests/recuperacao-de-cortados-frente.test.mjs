@@ -116,11 +116,11 @@ test("the term tree opens a Recuperação de Cortados branch between Serviços a
   assert.equal(report.total, 18);
 });
 
-test("the dashboard: tree, goal table and Termos badge with the new front; PDFs and the matrix keep Serviços x VCG", async () => {
-  // A árvore da aba Termos tem os três ramos; a do PDF 2, os dois de antes.
+test("the dashboard: tree, goal table and Termos badge with the new front", async () => {
+  // A árvore da aba Termos tem os três ramos, e o PDF 2 usa a mesma árvore (07/12/2026).
   assert.match(dashboard, /services: termTreeFront\("Serviços sem a Recuperação"\),\s*recovery: termTreeFront\("Recuperação de Cortados"\),\s*vcg: termTreeFront\("VCG"\),/);
-  assert.match(dashboard, /const termTreeReport = buildTermTree\(\{\s*services: termTreeFront\("Serviços"\),\s*vcg: termTreeFront\("VCG"\),\s*\}\);/);
-  assert.match(dashboard, /terms: treeForReport\(model\.termTreeReport, "TERMOS APLICADOS"\),/);
+  assert.doesNotMatch(dashboard, /termTreeReport/);
+  assert.match(dashboard, /terms: treeForReport\(model\.termTree, "TERMOS APLICADOS"\),/);
   // A tabela de metas do Resumo: a linha da Recuperação de Cortados, e Serviços sem ela.
   assert.match(dashboard, /label: "Termos · Recuperação de Cortados",\s*indicator: "termos",\s*front: "Recuperação de Cortados",\s*actual: "termsRecovery",/);
   assert.match(dashboard, /termsTotal: termsServices \+ termsRecovery \+ termsVcg,/);
@@ -129,12 +129,6 @@ test("the dashboard: tree, goal table and Termos badge with the new front; PDFs 
   assert.match(dashboard, /recovery=\{model\.goalReferenceFronts\.termos\.recovery\}/);
   const badge = await read("components/goal-split-badge.tsx");
   assert.match(badge, /label="Recuperação de Cortados"/);
-  // A matriz "por dia", os PDFs e o texto do WhatsApp seguem com Serviços × VCG: lá Serviços leva a meta da Recuperação.
-  assert.match(dashboard, /termos: frontDailyGoals\(termGoalsWithRecovery, goalReferenceMonth\)/);
-  assert.match(dashboard, /services: model\.termGoalsWithRecovery\.services,\s*vcg: model\.termGoalsWithRecovery\.vcg,/);
-  assert.match(dashboard, /terms: \{\s*services: model\.termServices,\s*vcg: model\.termVcg,/);
   // Nenhuma meta escrita no código: a de 90 vem do Metas.xlsx.
   assert.doesNotMatch(dashboard, /Recuperação de Cortados"[^\n]*\b90\b/);
-  const page = await read("app/page.tsx");
-  assert.match(page, /const APP_BUILD = "2026-12-04-recuperacao-de-cortados-termos";/);
 });

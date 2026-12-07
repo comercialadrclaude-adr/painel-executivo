@@ -346,7 +346,7 @@ test("feeds the PDF from the same fields as the dashboard cards", () => {
   for (const [field, source] of [
     ["services", "model.commercial"], ["vcg", "model.vcgSales"], ["total", "model.commercial \\+ model.vcgSales"],
     ["services", "model.implServices"], ["vcg", "model.implVcg"], ["total", "model.implantationTotal"],
-    ["services", "model.termServices"], ["vcg", "model.termVcg"], ["total", "model.termsProduced"],
+    ["services", "model.termServices - model.termRecovery"], ["recovery", "model.termRecovery"], ["vcg", "model.termVcg"], ["total", "model.termsProduced"],
     ["implantationValue", "model.billedValue"],
     ["termsValue", "model.termDashboardNegotiatedValue"],
     ["sales", "model.salesFieldGoal"],

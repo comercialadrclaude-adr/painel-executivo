@@ -577,23 +577,28 @@ type FrontDailyGoals = {
   services: number | null;
   vcg: number | null;
   total: number | null;
+  // Só nos Termos: a meta diária da Recuperação de Cortados (a linha própria da matriz, 07/12/2026).
+  recovery?: number | null;
 };
 // Uma linha de meta diária por frente (Comercial/Serviços e VCG). A frente sem
 // meta no Metas.xlsx fica sem linha. Só quando a planilha traz apenas a meta
 // total do indicador, sem abrir por frente, é que entra a linha única do total.
 function frontDailyGoals(
-  goals: { services: number | null; vcg: number | null; total: number | null },
+  goals: { services: number | null; vcg: number | null; total: number | null; recovery?: number | null },
   monthKeyValue: string,
 ): FrontDailyGoals {
   const services = dailyGoalValue(goals.services, monthKeyValue);
   const vcg = dailyGoalValue(goals.vcg, monthKeyValue);
+  const recovery =
+    goals.recovery === undefined ? undefined : dailyGoalValue(goals.recovery, monthKeyValue);
   return {
     services,
     vcg,
     total:
-      services === null && vcg === null
+      services === null && vcg === null && (recovery ?? null) === null
         ? dailyGoalValue(goals.total, monthKeyValue)
         : null,
+    ...(recovery === undefined ? {} : { recovery }),
   };
 }
 // Agrupa por dia (AAAA-MM-DD) quantos itens de cada frente caíram nele. A
@@ -5445,7 +5450,8 @@ function DailyGoalMatrix({ chart }: { chart: DailyMatrixInput }) {
           <>
             {chart.frontMonthGoals &&
             (chart.frontMonthGoals.services !== null ||
-              chart.frontMonthGoals.vcg !== null) ? (
+              chart.frontMonthGoals.vcg !== null ||
+              (chart.frontMonthGoals.recovery ?? null) !== null) ? (
               <p data-goal-split-line>
                 Meta de {chart.goalMonthLabel}:{" "}
                 <b style={{ color: MATRIX_PALETTE.services.ink }}>
@@ -5455,6 +5461,17 @@ function DailyGoalMatrix({ chart }: { chart: DailyMatrixInput }) {
                     : "sem meta"}
                 </b>{" "}
                 ·{" "}
+                {chart.recoveryLabel ? (
+                  <>
+                    <b style={{ color: MATRIX_PALETTE.recovery.ink }}>
+                      {chart.recoveryLabel}{" "}
+                      {(chart.frontMonthGoals.recovery ?? null) !== null
+                        ? brNumber(chart.frontMonthGoals.recovery as number)
+                        : "sem meta"}
+                    </b>{" "}
+                    ·{" "}
+                  </>
+                ) : null}
                 <b style={{ color: MATRIX_PALETTE.vcg.ink }}>
                   {chart.vcgLabel}{" "}
                   {chart.frontMonthGoals.vcg !== null
@@ -5467,7 +5484,8 @@ function DailyGoalMatrix({ chart }: { chart: DailyMatrixInput }) {
             <p>
               {chart.frontMonthGoals &&
               (chart.frontMonthGoals.services !== null ||
-                chart.frontMonthGoals.vcg !== null)
+                chart.frontMonthGoals.vcg !== null ||
+                (chart.frontMonthGoals.recovery ?? null) !== null)
                 ? "Total"
                 : `Meta de ${chart.goalMonthLabel}:`}{" "}
               <b className="text-[#0B3B66]">{brNumber(summary.monthGoal)}</b> ÷{" "}
@@ -5489,6 +5507,17 @@ function DailyGoalMatrix({ chart }: { chart: DailyMatrixInput }) {
                   : "sem meta"}
               </b>{" "}
               ·{" "}
+              {chart.recoveryLabel ? (
+                <>
+                  <b style={{ color: MATRIX_PALETTE.recovery.ink }}>
+                    {chart.recoveryLabel}{" "}
+                    {(summary.recovery ?? null) !== null
+                      ? brDecimal(summary.recovery as number)
+                      : "sem meta"}
+                  </b>{" "}
+                  ·{" "}
+                </>
+              ) : null}
               <b style={{ color: MATRIX_PALETTE.vcg.ink }}>
                 {chart.vcgLabel}{" "}
                 {summary.vcg !== null ? brDecimal(summary.vcg) : "sem meta"}
@@ -5547,6 +5576,10 @@ function DailyGoalMatrix({ chart }: { chart: DailyMatrixInput }) {
                 {(
                   [
                     ["services", chart.servicesLabel, MATRIX_PALETTE.services.accent],
+                    // A Recuperação de Cortados, só nos Termos (07/12/2026), entre Serviços e VCG.
+                    ...(chart.recoveryLabel
+                      ? ([["recovery", chart.recoveryLabel, MATRIX_PALETTE.recovery.accent]] as const)
+                      : []),
                     ["vcg", chart.vcgLabel, MATRIX_PALETTE.vcg.accent],
                   ] as const
                 ).map(([key, label, color]) => (
@@ -9818,7 +9851,7 @@ function RegionDashboard({
     // cada termo. Só reúne as MESMAS listas dos cards da aba Termos (Faturado,
     // Cancelado, Isento, Aguardando no prazo, Aguardando vencido e Sem Status), por
     // frente e por cidade, então a árvore tem de bater com eles.
-    // "Serviços" é tudo o que não é VCG (a árvore do PDF 2); "Serviços sem a Recuperação" e "Recuperação de Cortados" são
+    // "Serviços" é tudo o que não é VCG; "Serviços sem a Recuperação" e "Recuperação de Cortados" são
     // os dois ramos que a árvore do painel separa (pedido do usuário, 04/12/2026).
     const termTreeFront = (
       target: "Serviços" | "VCG" | "Serviços sem a Recuperação" | "Recuperação de Cortados",
@@ -9859,11 +9892,6 @@ function RegionDashboard({
           vcg: termTreeFront("VCG", inCity),
         };
       }),
-    });
-    // A árvore do PDF 2, como era: Serviços (com a Recuperação) e VCG.
-    const termTreeReport = buildTermTree({
-      services: termTreeFront("Serviços"),
-      vcg: termTreeFront("VCG"),
     });
     const termNonBillableReasons = [
       "Nome Genérico",
@@ -10117,7 +10145,7 @@ function RegionDashboard({
     const appliedTotal = termCases.length;
     const termDailyProductionMap = new Map<
       string,
-      { day: string; services: number; vcg: number }
+      { day: string; services: number; recovery: number; vcg: number }
     >();
     termCases.forEach((row) => {
       const day = dateKey(row.application ?? row.notification);
@@ -10125,15 +10153,18 @@ function RegionDashboard({
       const current = termDailyProductionMap.get(day) ?? {
         day,
         services: 0,
+        recovery: 0,
         vcg: 0,
       };
+      // A Recuperação de Cortados tem linha própria na matriz (07/12/2026): Serviços fica sem ela.
       if (row.front === "VCG") current.vcg += 1;
+      else if (isRecoveryTeam(row.team)) current.recovery += 1;
       else current.services += 1;
       termDailyProductionMap.set(day, current);
     });
     const termDailyProduction = [...termDailyProductionMap.values()]
       .sort((a, b) => a.day.localeCompare(b.day))
-      .map((row) => ({ ...row, total: row.services + row.vcg }));
+      .map((row) => ({ ...row, total: row.services + row.recovery + row.vcg }));
     // Os termos do card, abertos pela frente de serviço da equipe que os
     // aplicou: as linhas somam sempre o card "Termos aplicados".
     const { fronts: termsByServiceFront, unmappedTeams: termsUnmappedTeams } =
@@ -10838,22 +10869,13 @@ function RegionDashboard({
       implantacao: goalFronts("implantacao", "Serviços"),
       termos: goalFronts("termos", "Serviços"),
     };
-    // Onde os Termos seguem só em Serviços × VCG (a matriz "por dia", os PDFs e o texto do WhatsApp), "Serviços" é tudo o
-    // que não é VCG, com a Recuperação de Cortados: a meta dela entra junto na de Serviços, para a meta e o realizado
-    // falarem da mesma coisa.
-    const termGoalsWithRecovery = {
-      ...goalReferenceFronts.termos,
-      services:
-        goalReferenceFronts.termos.recovery === null
-          ? goalReferenceFronts.termos.services
-          : (goalReferenceFronts.termos.services ?? 0) + goalReferenceFronts.termos.recovery,
-    };
     const frontGoals = (indicator: GoalIndicator, servicesFront: GoalFront) =>
       frontDailyGoals(goalFronts(indicator, servicesFront), goalReferenceMonth);
     const dailyGoals = {
       venda: frontGoals("venda", "Comercial"),
       implantacao: frontGoals("implantacao", "Serviços"),
-      termos: frontDailyGoals(termGoalsWithRecovery, goalReferenceMonth),
+      // A Recuperação de Cortados tem a meta diária dela, na linha própria da matriz dos Termos (07/12/2026).
+      termos: frontDailyGoals(goalReferenceFronts.termos, goalReferenceMonth),
     };
     // O que a matriz "por dia" de cada aba (e o PDF) lê: a produção dos dias
     // com serviço, a meta diária de cada frente e a meta do mês com os dias
@@ -10864,7 +10886,8 @@ function RegionDashboard({
       days: DailyMatrixInput["days"],
       goals: FrontDailyGoals,
       monthGoal: number | null,
-      frontMonthGoals: { services: number | null; vcg: number | null },
+      frontMonthGoals: { services: number | null; vcg: number | null; recovery?: number | null },
+      recoveryLabel?: string,
     ): DailyMatrixInput => ({
       servicesLabel,
       vcgLabel,
@@ -10875,6 +10898,7 @@ function RegionDashboard({
       businessDays: businessDaysInMonth(goalReferenceMonth),
       monthGoal,
       frontMonthGoals,
+      ...(recoveryLabel ? { recoveryLabel } : {}),
     });
     const dailyCharts = {
       sales: dailyChart(
@@ -10899,7 +10923,8 @@ function RegionDashboard({
         termDailyProduction,
         dailyGoals.termos,
         goalReferenceTotals.termos,
-        termGoalsWithRecovery,
+        goalReferenceFronts.termos,
+        "Recuperação de Cortados",
       ),
     };
     const selectedGoalFront =
@@ -11011,6 +11036,9 @@ function RegionDashboard({
       avgImplVcgDay,
       avgSalesDay,
       termServices: appliedTotal - appliedVcg,
+      // Os termos da Recuperação de Cortados (já dentro de termServices): a linha própria do quadro Resultado dos PDFs,
+      // do texto do WhatsApp e do Excel (07/12/2026). É o mesmo número do ramo dela na árvore da aba Termos.
+      termRecovery: termTreeFront("Recuperação de Cortados").total,
       termVcg: appliedVcg,
       termsProduced: appliedTotal,
       termDailyProduction,
@@ -11125,7 +11153,6 @@ function RegionDashboard({
       termAverageNegotiationDays,
       termStatusDistribution,
       termTree,
-      termTreeReport,
       termNonBillableReasons,
       termMatrixColumns,
       termMatrixRows,
@@ -11163,7 +11190,6 @@ function RegionDashboard({
         ),
       consistencyChecks,
       termAging,
-      termGoalsWithRecovery,
       goalCards,
       goalReferenceMonth,
       goalReferenceTotals,
@@ -11401,8 +11427,10 @@ function RegionDashboard({
           vcg: model.implVcg,
           total: model.implantationTotal,
         },
+        // A Recuperação de Cortados tem linha própria (pedido do usuário, 07/12/2026): Serviços vai sem ela.
         terms: {
-          services: model.termServices,
+          services: model.termServices - model.termRecovery,
+          recovery: model.termRecovery,
           vcg: model.termVcg,
           total: model.termsProduced,
         },
@@ -11425,8 +11453,9 @@ function RegionDashboard({
             vcg: model.goalReferenceFronts.implantacao.vcg,
           },
           terms: {
-            services: model.termGoalsWithRecovery.services,
-            vcg: model.termGoalsWithRecovery.vcg,
+            services: model.goalReferenceFronts.termos.services,
+            recovery: model.goalReferenceFronts.termos.recovery,
+            vcg: model.goalReferenceFronts.termos.vcg,
           },
         },
       },
@@ -11439,7 +11468,8 @@ function RegionDashboard({
           otherChannels: { ...model.salesTree.otherChannels, value: model.otherSales },
         }),
         implantation: treeForReport(model.implantationSummaryTree),
-        terms: treeForReport(model.termTreeReport, "TERMOS APLICADOS"),
+        // A mesma árvore da aba Termos, com o ramo da Recuperação de Cortados (07/12/2026).
+        terms: treeForReport(model.termTree, "TERMOS APLICADOS"),
       },
       // As mesmas matrizes "por dia" das abas: a produção dos dias com
       // serviço, a meta diária e a meta do mês com os dias úteis dele.
@@ -11706,7 +11736,8 @@ function RegionDashboard({
           Valor: model.realizedWithoutRegistration,
         },
         { Indicador: "Termos aplicados", Valor: model.termsProduced },
-        { Indicador: "Termos aplicados — Comercial (saldo ajustado no histórico)", Valor: model.termServices },
+        { Indicador: "Termos aplicados — Comercial (saldo ajustado no histórico)", Valor: model.termServices - model.termRecovery },
+        { Indicador: "Termos aplicados — Recuperação de Cortados", Valor: model.termRecovery },
         { Indicador: "Termos aplicados — VCG", Valor: model.termVcg },
         { Indicador: "Termos aplicados e faturados — total, todas as frentes", Valor: model.termDashboardNegotiated },
         { Indicador: "Valor dos termos aplicados e faturados — total", Valor: model.termDashboardAppliedBilledValue },
@@ -11820,7 +11851,8 @@ function RegionDashboard({
       ]);
       appendSheet("Termos_Resumo", [
         { Indicador: "Termos aplicados", Valor: model.termsProduced },
-        { Indicador: "Comercial", Valor: model.termServices },
+        { Indicador: "Comercial", Valor: model.termServices - model.termRecovery },
+        { Indicador: "Recuperação de Cortados", Valor: model.termRecovery },
         { Indicador: "VCG", Valor: model.termVcg },
         { Indicador: "Aplicados neste mês e já faturados", Valor: model.termDashboardNegotiated },
         { Indicador: "Valor destes termos", Valor: model.termDashboardAppliedBilledValue },

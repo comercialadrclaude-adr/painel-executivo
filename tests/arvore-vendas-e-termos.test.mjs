@@ -221,7 +221,7 @@ test("the Termos tab shows the term tree instead of the three cards, named TERMO
   // O modelo da árvore segue o de sempre (as mesmas listas dos cards da aba).
   assert.match(dashboard, /const termTree = buildTermTree\(\{/);
   // Os campos que os outros lugares leem continuam no modelo (Excel e resumo).
-  assert.match(dashboard, /termServices,/);
+  assert.match(dashboard, /termServices: appliedTotal - appliedVcg,/);
   assert.match(dashboard, /termVcg,/);
 });
 

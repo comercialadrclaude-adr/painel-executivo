@@ -9,9 +9,12 @@
 // e o Cadastro e Venda VCG"); as duas coisas seguem no painel.
 
 import { type DailyMatrixGoals, type DailyMatrixInput } from "./daily-matrix";
-import { currency, missingToGoal, number, percent } from "./summary-format";
+import { RECOVERY_LABEL, currency, missingToGoal, number, percent } from "./summary-format";
 
-export type SummaryFrontSplit = { services: number; vcg: number; total: number };
+// `recovery` (só nos Termos; pedido do usuário, 07/12/2026: "Está faltando o Recuperação de cortados no resumo por
+// frente"): a Recuperação de Cortados, uma linha própria entre Serviços e VCG. Quando vem, `services` é Serviços SEM ela
+// e as três somam `total`. Sem ela, o quadro é o de sempre (Serviços e VCG).
+export type SummaryFrontSplit = { services: number; vcg: number; total: number; recovery?: number };
 
 export type SummaryImplantationFront = {
   name: string;
@@ -33,7 +36,7 @@ export type SummaryDailyGoals = DailyMatrixGoals;
 export type SummaryDailyChart = DailyMatrixInput;
 
 // A meta do mês de cada frente (Metas.xlsx); null na frente sem meta.
-export type SummaryFrontGoals = { services: number | null; vcg: number | null };
+export type SummaryFrontGoals = { services: number | null; vcg: number | null; recovery?: number | null };
 
 // As árvores dos totais de Vendas, Implantações e Termos, do "Baixar PDF 2" (pedido do usuário,
 // 14/10/2026: "nesse pdf os números totais de Vendas, Implantações e termos devem vir no formato das
@@ -50,8 +53,9 @@ export type SummaryTreeLeaf = {
 export type SummaryTreeBranch = {
   label: string;
   value: number;
-  // A cor do nó: azul claro (Comercial, Serviços) ou verde claro (Base Faturável, VCG).
-  front: "services" | "vcg";
+  // A cor do nó: azul claro (Comercial, Serviços), âmbar claro (Recuperação de Cortados) ou verde claro (Base
+  // Faturável, VCG).
+  front: "services" | "vcg" | "recovery";
   leaves: SummaryTreeLeaf[];
 };
 export type SummaryTree = {
@@ -211,7 +215,10 @@ function goalRows(
   const totalRealized = split.total + (hasOther ? other.value : 0);
   const totalGoal = goal !== null && hasOther ? goal + otherGoal : goal;
   const total = missingToGoal(totalRealized, totalGoal);
-  return `${frontRow(labels[0], split.services, frontGoals?.services)}${frontRow(
+  // A Recuperação de Cortados (só nos Termos) é uma linha entre Serviços e VCG; o Total não muda (ela já está nele).
+  const recovery =
+    split.recovery === undefined ? "" : frontRow(RECOVERY_LABEL, split.recovery, frontGoals?.recovery);
+  return `${frontRow(labels[0], split.services, frontGoals?.services)}${recovery}${frontRow(
     labels[1],
     split.vcg,
     frontGoals?.vcg,
@@ -572,6 +579,7 @@ const TREE_STYLES = `
 .t-node { flex: 0 0 auto; width: 104px; padding: 4px 8px; border: 1px solid; border-radius: 8px; }
 .t-node.services { border-color: #bfd9ee; background: #f0f7fc; color: #0b3b66; }
 .t-node.vcg { border-color: #b7e4d0; background: #effaf4; color: #065f46; }
+.t-node.recovery { border-color: #f3d19c; background: #fff8eb; color: #7c4a03; }
 .t-node span { display: block; font-size: 9px; font-weight: 700; }
 .t-node b { display: block; font-size: 18px; line-height: 1.15; font-variant-numeric: tabular-nums; }
 .t-leaves { position: relative; flex: 1; min-width: 0; margin: 0 0 0 22px; padding: 0 0 0 12px; list-style: none; border-left: 2px solid #cbd5e1; display: flex; flex-direction: column; gap: 2px; }

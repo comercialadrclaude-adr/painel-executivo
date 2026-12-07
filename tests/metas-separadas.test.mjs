@@ -156,12 +156,12 @@ test("the three tabs show the split badge, fed by the per-front goals of the mod
 
 test("the matrices by day say the goal by front before dividing the total by the business days", () => {
   // Cada matriz recebe a meta do mês de cada frente.
-  assert.match(matrixSource, /frontMonthGoals\?: \{ services: number \| null; vcg: number \| null \}/);
+  assert.match(matrixSource, /frontMonthGoals\?: \{ services: number \| null; vcg: number \| null; recovery\?: number \| null \}/);
   for (const indicador of ["venda", "implantacao"])
     assert.match(dashboard, new RegExp(`goalReferenceFronts\\.${indicador},\\n      \\),`));
-  // Os Termos: Serviços com a Recuperação de Cortados (04/12/2026).
-  assert.match(dashboard, /termGoalsWithRecovery,\n      \),/);
-  assert.match(dashboard, /frontMonthGoals,\n    \}\);/);
+  // Os Termos: Serviços, Recuperação de Cortados (linha própria desde 07/12/2026) e VCG.
+  assert.match(dashboard, /goalReferenceFronts\.termos,\n        "Recuperação de Cortados",\n      \),/);
+  assert.match(dashboard, /frontMonthGoals,\n      \.\.\.\(recoveryLabel \? \{ recoveryLabel \} : \{\}\),\n    \}\);/);
   // O cabeçalho: "Meta de out/26: Serviços 215 · VCG 270 · Total 485." e depois a divisão.
   const matriz = dashboard.slice(
     dashboard.indexOf("function DailyGoalMatrix("),
@@ -291,7 +291,8 @@ test("the summary data carries the per-front goals from the same model as the ba
   const corpo = dashboard.slice(dashboard.indexOf("function summaryReportData()"));
   assert.match(corpo, /frontGoals: \{\s*sales: \{\s*services: model\.goalReferenceFronts\.venda\.services,\s*vcg: model\.goalReferenceFronts\.venda\.vcg,/);
   assert.match(corpo, /model\.goalReferenceFronts\.implantacao\.services/);
-  assert.match(corpo, /model\.termGoalsWithRecovery\.vcg/);
+  assert.match(corpo, /recovery: model\.goalReferenceFronts\.termos\.recovery,/);
+  assert.match(corpo, /model\.goalReferenceFronts\.termos\.vcg/);
 });
 
 test("the implantation card puts the total billed in highlight, with the launches, and the smaller realized value below", () => {

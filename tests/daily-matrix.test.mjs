@@ -81,8 +81,8 @@ test("only dates with some service executed show up, weekends included", () => {
     plain(semana.columns.map((column) => column.businessDay)),
     [true, true, true, true, false, false, true],
   );
-  assert.deepEqual(plain(band.totals), { services: 13, vcg: 7, total: 20 });
-  assert.deepEqual(plain(band.max), { services: 11, vcg: 4 });
+  assert.deepEqual(plain(band.totals), { services: 13, vcg: 7, recovery: 0, total: 20 });
+  assert.deepEqual(plain(band.max), { services: 11, vcg: 4, recovery: 0 });
 });
 
 test("gives the day goal only to business days of the goal month, one value for the day", () => {

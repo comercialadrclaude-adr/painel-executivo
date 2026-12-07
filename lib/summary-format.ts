@@ -30,3 +30,6 @@ export const missingToGoal = (total: number, goal: number | null) =>
           missing: number(goal - total),
           share: percent((goal - total) / goal),
         };
+
+// O nome da frente dos Termos que tem linha própria no quadro Resultado dos PDFs e no texto do WhatsApp (07/12/2026).
+export const RECOVERY_LABEL = "Recuperação de Cortados";
