@@ -117,6 +117,6 @@ test("the dashboard applies the Leste tree only in the Leste, and the docs recor
     dashboard,
     /<SalesTreeView\s+tree=\{region === "leste" \? lesteSalesTree\(model\.salesTree\) : model\.salesTree\}[\s\S]{0,120}hideEmptyFronts=\{region === "leste"\}/,
   );
-  assert.match(page, /const APP_BUILD = "2026-12-07-leste-arvore-vendas";/);
+  assert.match(page, /const APP_BUILD = "2026-12-07-[a-z0-9-]+";/);
   assert.match(claude, /Coloque como Venda VCG e tire outros canais e comercial\.\s+Só devem aparecer se houver dado/);
 });

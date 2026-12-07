@@ -59,7 +59,7 @@ export function GoalSplitBadge({
   return (
     <div
       className={`flex max-w-full shrink-0 flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl bg-white px-3 py-1.5 ring-1 ${
-        tone === "emerald" ? "text-emerald-800 ring-emerald-200" : "text-[#0B3B66] ring-sky-200"
+        tone === "emerald" ? "text-emerald-800 ring-emerald-200" : "text-[#102840] ring-sky-200"
       }`}
       data-goal-split={name}
     >

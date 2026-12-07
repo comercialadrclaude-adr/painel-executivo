@@ -46,7 +46,7 @@ export const count = (value: number) => Math.round(value).toLocaleString("pt-BR"
 export const TONES: Record<TreeTone, { dot: string; value: string }> = {
   green: { dot: "bg-emerald-500", value: "text-emerald-700" },
   amber: { dot: "bg-amber-500", value: "text-amber-700" },
-  blue: { dot: "bg-[#2F75B5]", value: "text-[#0B3B66]" },
+  blue: { dot: "bg-[#2F75B5]", value: "text-[#102840]" },
   slate: { dot: "bg-slate-400", value: "text-slate-600" },
   rose: { dot: "bg-rose-500", value: "text-rose-700" },
 };
@@ -54,7 +54,7 @@ export const TONES: Record<TreeTone, { dot: string; value: string }> = {
 export const BRANCH_STYLES = {
   services: {
     box: "border-sky-200 bg-gradient-to-br from-sky-50 to-white",
-    title: "text-[#0B3B66]",
+    title: "text-[#102840]",
   },
   vcg: {
     box: "border-emerald-200 bg-gradient-to-br from-emerald-50 to-white",
@@ -306,17 +306,17 @@ export function TreeView({
         aria-label={ariaLabel}
       >
         <div
-          className={`rounded-2xl border border-[#0B3B66]/25 bg-[#EAF2F8] px-6 py-5 lg:shrink-0 ${
+          className={`rounded-2xl border border-[#102840]/25 bg-[#E7F0F6] px-6 py-5 lg:shrink-0 ${
             lnaOpen ? "lg:w-64" : "lg:w-44 text-center"
           }`}
         >
-          <p className="text-xs font-bold tracking-[0.18em] text-[#0B3B66]">
+          <p className="text-xs font-bold tracking-[0.18em] text-[#102840]">
             {tree.label}
           </p>
           <div
             className={`mt-1 flex items-center gap-2 ${lnaOpen ? "" : "justify-center"}`}
           >
-            <p className="text-4xl leading-tight font-bold text-[#0B3B66] tabular-nums">
+            <p className="text-4xl leading-tight font-bold text-[#102840] tabular-nums">
               {count(tree.total)}
             </p>
             <CityToggle

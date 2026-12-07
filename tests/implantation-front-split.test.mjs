@@ -157,6 +157,6 @@ test("keeps the front colours the tab already uses everywhere", () => {
   );
   // Azul para Serviços, verde para VCG — as mesmas cores dos cards de
   // Implantação Serviços e Implantação VCG logo acima.
-  assert.match(componente, /Serviços<\/span>\s*<span className="shrink-0 font-bold text-\[#0B3B66\]/);
+  assert.match(componente, /Serviços<\/span>\s*<span className="shrink-0 font-bold text-\[#102840\]/);
   assert.match(componente, /VCG<\/span>\s*<span className="shrink-0 font-bold text-emerald-700/);
 });

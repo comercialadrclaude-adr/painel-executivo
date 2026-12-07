@@ -16,9 +16,9 @@ const stagesComponent = dashboard.slice(
 
 test("as etapas do Backlog ficam numa caixinha recuada, estreita e sem negrito, separada de Faturadas, Social e Backlog", async () => {
   const container = stagesComponent.match(/className="([^"]+)"\s*data-backlog-stages/)?.[1] ?? "";
-  // Recuada, com fundo e a barra na cor do Backlog (#0B3B66), e mais estreita que o card: os números
+  // Recuada, com fundo e a barra na cor do Backlog (#102840), e mais estreita que o card: os números
   // das etapas não caem na coluna de Faturadas, Social e Backlog.
-  for (const classe of ["ml-3", "max-w-64", "bg-slate-50", "rounded-md", "border-l-2", "border-[#0B3B66]/40"])
+  for (const classe of ["ml-3", "max-w-64", "bg-slate-50", "rounded-md", "border-l-2", "border-[#102840]/40"])
     assert.ok(container.split(/\s+/).includes(classe), `falta a classe ${classe} na caixinha das etapas`);
   // Cada etapa abre com a seta de "dentro de" e o número não é em negrito (o do Backlog é).
   assert.match(stagesComponent, /aria-hidden="true"[^>]*>\s*↳\s*<\/span>/);

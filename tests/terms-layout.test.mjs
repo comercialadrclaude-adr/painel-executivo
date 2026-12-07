@@ -38,7 +38,7 @@ test("renders the term cycle as a scalable table with Excel downloads", async ()
   assert.match(usage, /onExport=\{\(bucket\) => void exportTermCycleExcel\(bucket\)\}/);
 
   const panel = matrixComponent(dashboard);
-  assert.match(panel, /bg-\[#123F69\] text-white/);
+  assert.match(panel, /bg-\[#102840\] text-white/);
   assert.match(panel, /monthStartLabel\(row\.applicationMonth\)/);
   assert.match(panel, /<Table/);
   for (const bucket of [

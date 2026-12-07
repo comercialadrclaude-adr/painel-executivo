@@ -127,7 +127,7 @@ export function ProvisionalMatriculaEditor({
       ) : null}
 
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-sm font-bold text-[#0B3B66]" data-provisional-count>
+        <p className="text-sm font-bold text-[#102840]" data-provisional-count>
           {pending.length} {pending.length === 1 ? "matrícula pendente" : "matrículas pendentes"}
           {edited.length ? (
             <span className="ml-2 font-medium text-slate-500">

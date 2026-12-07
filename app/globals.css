@@ -374,43 +374,81 @@ button,
   [data-no-print], .recharts-tooltip-wrapper { display: none !important; }
 }
 
-/* Cores do painel da Interior Leste (pedido do usuário, 03/12/2026: "Temos que diferenciar as cores de um painel para o
-   outro. O interior pode deixar como está"). A Lagos não muda; na Leste, o azul-marinho de marca dos títulos, botões,
-   cabeçalhos de tabela e quadros claros vira ameixa (roxo escuro) e lilás. Fora das camadas do Tailwind, estas regras
-   valem mais que as classes que trocam. Os gráficos e as cores das frentes (Serviços/Comercial azul, VCG verde) ficam
-   como estão. O cabeçalho, as abas e o fundo da página estão em lib/regions.ts (REGION_THEMES). */
-[data-region-theme="leste"] .text-\[\#0B3B66\],
-[data-region-theme="leste"] .text-\[\#072F55\],
-[data-region-theme="leste"] .text-\[\#071F38\] {
-  color: #4a1d6b;
+/* Padrão de cores dos painéis da empresa (pedido do usuário, 07/12/2026, com a tabela de cores de cada
+   superintendência: "padronize as cores deste dashboard para que fique igual aos de outros setores da empresa…
+   utilize somente as cores principais sem perder o estilo que já existe"). A Lagos é o Interior (padrão): azul-marinho
+   #102840 e azul #176B9C; a Leste é ciano: #0E7482 (escuro), #16A5B8 e #118A9B. O código da tela usa as cores do
+   Interior (text-[#102840], bg-[#102840]…) e as regras abaixo trocam pelas da Leste. A faixa do topo, as abas e o fundo
+   da página ficam em lib/regions.ts (REGION_THEMES). Os gráficos e as cores das frentes (azul Serviços/Comercial,
+   verde VCG) e os PDFs não mudam. Fora das camadas do Tailwind, estas regras valem mais que as classes. */
+[data-region-theme] {
+  --marca: #102840;
+  --cabecalho-tabela: #102840;
+  --cabecalho-tabela-2: #176b9c;
+  --linha-total: #102840;
+  --topo-kpi: #102840;
 }
-/* O roxo do passar o mouse não vale na aba ativa: ela é roxa e o texto dela é branco (pedido do usuário, 04/12/2026:
-   "quando o cursor do mouse está em cima do botão as palavras não ficam visíveis no painel da leste"). */
-[data-region-theme="leste"] .hover\:text-\[\#0B3B66\]:hover:not([data-state="active"]) {
-  color: #4a1d6b;
+[data-region-theme="leste"] {
+  --marca: #0e7482;
+  --cabecalho-tabela: #16a5b8;
+  --cabecalho-tabela-2: #118a9b;
+  --linha-total: #0e7482;
+  --topo-kpi: #16a5b8;
 }
-[data-region-theme="leste"] .bg-\[\#0B3B66\],
-[data-region-theme="leste"] .bg-\[\#123F69\],
-[data-region-theme="leste"] .hover\:bg-\[\#0B3B66\]:hover,
-[data-region-theme="leste"] .hover\:bg-\[\#123F69\]:hover {
-  background-color: #4a1d6b;
+
+/* Cabeçalho das tabelas: 1ª linha na cor da marca e 2ª linha no tom intermediário, com texto branco. A matriz "por
+   dia" (data-heat-matrix) tem o desenho dela e fica de fora. */
+[data-region-theme] table:not([data-heat-matrix]) > thead > tr:first-child > th {
+  background-color: var(--cabecalho-tabela);
+  color: #ffffff;
 }
-[data-region-theme="leste"] .hover\:bg-\[\#082F52\]:hover,
-[data-region-theme="leste"] .hover\:bg-\[\#0B355B\]:hover {
-  background-color: #3a1655;
+[data-region-theme] table:not([data-heat-matrix]) > thead > tr:nth-child(2) > th {
+  background-color: var(--cabecalho-tabela-2);
+  color: #ffffff;
 }
-[data-region-theme="leste"] .border-\[\#123F69\] {
-  border-color: #4a1d6b;
+[data-region-theme] table:not([data-heat-matrix]) > thead > tr > th * {
+  color: #ffffff;
 }
-[data-region-theme="leste"] .bg-\[\#EAF2F8\] {
-  background-color: #f3ecf8;
+[data-region-theme] table:not([data-heat-matrix]) > thead > tr {
+  border-color: transparent;
 }
-[data-region-theme="leste"] .hover\:bg-\[\#dbe9f4\]:hover {
-  background-color: #e8dcf1;
+/* Linha de Total / acumulado das tabelas. */
+[data-region-theme] [data-total-row],
+[data-region-theme] [data-total-row]:hover {
+  background-color: var(--linha-total);
+  border-color: var(--linha-total);
 }
-[data-region-theme="leste"] .from-\[\#EAF2F8\] {
-  --tw-gradient-from: #f3ecf8;
+[data-region-theme] [data-total-row] > td,
+[data-region-theme] [data-total-row] > td * {
+  color: #ffffff;
 }
-[data-region-theme="leste"] .to-\[\#EAF2F8\] {
-  --tw-gradient-to: #f3ecf8;
+[data-region-theme] [data-total-row] .bg-slate-200 {
+  background-color: rgb(255 255 255 / 0.25);
+}
+/* Borda superior dos KPIs. */
+[data-region-theme] .dashboard-kpi-card {
+  border-top: 3px solid var(--topo-kpi);
+}
+
+/* Leste: o azul-marinho do Interior vira o ciano escuro da Leste. */
+[data-region-theme="leste"] .text-\[\#102840\] {
+  color: #0e7482;
+}
+/* A cor do passar o mouse não vale na aba ativa: o texto dela é branco (pedido do usuário, 04/12/2026: "quando o
+   cursor do mouse está em cima do botão as palavras não ficam visíveis no painel da leste"). */
+[data-region-theme="leste"] .hover\:text-\[\#102840\]:hover:not([data-state="active"]) {
+  color: #0e7482;
+}
+[data-region-theme="leste"] .bg-\[\#102840\],
+[data-region-theme="leste"] .hover\:bg-\[\#102840\]:hover {
+  background-color: #0e7482;
+}
+[data-region-theme="leste"] .hover\:bg-\[\#0B1E30\]:hover {
+  background-color: #0b5f6b;
+}
+[data-region-theme="leste"] .border-\[\#102840\] {
+  border-color: #0e7482;
+}
+[data-region-theme="leste"] .text-\[\#176B9C\] {
+  color: #118a9b;
 }

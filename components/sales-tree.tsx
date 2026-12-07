@@ -169,7 +169,7 @@ export function SalesTreeView({
             >
               <p className="text-sm font-bold text-slate-700">{tree.otherChannels.label}</p>
               <div className="flex items-center gap-2">
-                <p className="text-3xl leading-tight font-bold text-[#0B3B66] tabular-nums">
+                <p className="text-3xl leading-tight font-bold text-[#102840] tabular-nums">
                   {count(tree.otherChannels.value)}
                 </p>
                 <CityToggle
@@ -196,14 +196,14 @@ export function SalesTreeView({
             ) : null}
             <div className="contents lg:my-auto lg:flex lg:items-center">
               <div
-                className={`rounded-2xl border border-[#0B3B66]/25 bg-[#EAF2F8] px-6 py-5 lg:shrink-0 ${
+                className={`rounded-2xl border border-[#102840]/25 bg-[#E7F0F6] px-6 py-5 lg:shrink-0 ${
                   totalOpen ? "lg:w-64" : "text-center lg:w-44"
                 }`}
                 data-sales-total
               >
-                <p className="text-xs font-bold tracking-[0.18em] text-[#0B3B66]">{tree.label}</p>
+                <p className="text-xs font-bold tracking-[0.18em] text-[#102840]">{tree.label}</p>
                 <div className={`mt-1 flex items-center gap-2 ${totalOpen ? "" : "justify-center"}`}>
-                  <p className="text-4xl leading-tight font-bold text-[#0B3B66] tabular-nums">
+                  <p className="text-4xl leading-tight font-bold text-[#102840] tabular-nums">
                     {count(tree.total)}
                   </p>
                   <CityToggle id="total" name={tree.label} isOpen={totalOpen} onToggle={onToggle} />

@@ -172,6 +172,7 @@ import {
   REGION_STORAGE_KEY,
   REGION_THEMES,
   filesForRegion,
+  regionFaviconHref,
   parseRegion,
   type RegionId,
 } from "@/lib/regions";
@@ -506,7 +507,7 @@ const EMPTY: DataStore = {
   rootName: "",
 };
 const COLORS = {
-  blue: "#0B3B66",
+  blue: "#102840",
   blue2: "#2F75B5",
   cyan: "#17C7B5",
   green: "#2E8B57",
@@ -523,7 +524,7 @@ function goalCardAccent(indicator: GoalIndicator) {
   return COLORS.cyan;
 }
 const DASHBOARD_TAB_BASE_CLASS =
-  "dashboard-navigation-item min-h-12 w-full whitespace-normal rounded-xl px-2 py-2.5 text-xs leading-tight font-semibold text-slate-600 sm:px-4 sm:text-sm hover:-translate-y-0.5 hover:bg-slate-50 hover:text-[#0B3B66] data-[state=active]:-translate-y-px data-[state=active]:bg-gradient-to-r data-[state=active]:text-white data-[state=active]:shadow-[0_8px_20px_-10px_rgba(11,59,102,0.9)] [&_svg]:box-content [&_svg]:size-4 [&_svg]:rounded-lg [&_svg]:bg-slate-100 [&_svg]:p-1.5 data-[state=active]:[&_svg]:bg-white/15";
+  "dashboard-navigation-item min-h-12 w-full whitespace-normal rounded-xl px-2 py-2.5 text-xs leading-tight font-semibold text-slate-600 sm:px-4 sm:text-sm hover:-translate-y-0.5 hover:bg-slate-50 hover:text-[#102840] data-[state=active]:-translate-y-px data-[state=active]:bg-gradient-to-r data-[state=active]:text-white data-[state=active]:shadow-[0_8px_20px_-10px_rgba(16,40,64,0.9)] [&_svg]:box-content [&_svg]:size-4 [&_svg]:rounded-lg [&_svg]:bg-slate-100 [&_svg]:p-1.5 data-[state=active]:[&_svg]:bg-white/15";
 // A aba ativa tem a cor do painel da região (lib/regions.ts, REGION_THEMES).
 const MONTH_NAMES = [
   "jan",
@@ -4993,7 +4994,7 @@ function FaturableKindLine({
     <div data-faturable-kind={kind}>
       <div className="flex items-baseline justify-between gap-3">
         <span className="text-slate-600">{label}</span>
-        <span className="shrink-0 font-bold text-[#0B3B66] tabular-nums">
+        <span className="shrink-0 font-bold text-[#102840] tabular-nums">
           {brNumber(counts.total)}
         </span>
       </div>
@@ -5251,7 +5252,7 @@ function WithoutRegistrationOrigins({
 function BacklogStages({ stages }: { stages: Record<BacklogStage, number> }) {
   return (
     <div
-      className="ml-3 max-w-64 space-y-0.5 rounded-md border-l-2 border-[#0B3B66]/40 bg-slate-50 py-1.5 pr-2.5 pl-2.5"
+      className="ml-3 max-w-64 space-y-0.5 rounded-md border-l-2 border-[#102840]/40 bg-slate-50 py-1.5 pr-2.5 pl-2.5"
       data-backlog-stages
     >
       {BACKLOG_STAGES.map((stage) => (
@@ -5337,7 +5338,7 @@ function KpiCard({
   surface?: "default" | "services" | "vcg";
 }) {
   const toneClass = {
-    blue: "bg-[#EAF2F8] text-[#0B3B66]",
+    blue: "bg-[#E7F0F6] text-[#102840]",
     green: "bg-emerald-50 text-emerald-700",
     yellow: "bg-amber-50 text-amber-700",
     red: "bg-red-50 text-red-700",
@@ -5433,7 +5434,7 @@ function FrontSplit({
     <div className="space-y-1.5 text-xs">
       <div className="flex items-baseline justify-between gap-3">
         <span className="text-slate-600">Serviços</span>
-        <span className="shrink-0 font-bold text-[#0B3B66] tabular-nums">
+        <span className="shrink-0 font-bold text-[#102840] tabular-nums">
           {brNumber(services)}
         </span>
       </div>
@@ -5496,7 +5497,7 @@ function DailyGoalMatrix({ chart }: { chart: DailyMatrixInput }) {
                     ? brNumber(chart.frontMonthGoals.vcg)
                     : "sem meta"}
                 </b>{" "}
-                · <b className="text-[#0B3B66]">Total {brNumber(summary.monthGoal)}</b>.
+                · <b className="text-[#102840]">Total {brNumber(summary.monthGoal)}</b>.
               </p>
             ) : null}
             <p>
@@ -5506,12 +5507,12 @@ function DailyGoalMatrix({ chart }: { chart: DailyMatrixInput }) {
                 (chart.frontMonthGoals.recovery ?? null) !== null)
                 ? "Total"
                 : `Meta de ${chart.goalMonthLabel}:`}{" "}
-              <b className="text-[#0B3B66]">{brNumber(summary.monthGoal)}</b> ÷{" "}
-              <b className="text-[#0B3B66]">
+              <b className="text-[#102840]">{brNumber(summary.monthGoal)}</b> ÷{" "}
+              <b className="text-[#102840]">
                 {brNumber(summary.businessDays)} dias úteis
               </b>{" "}
               = cada dia útil precisa render{" "}
-              <b className="text-sm text-[#0B3B66]">
+              <b className="text-sm text-[#102840]">
                 {brDecimal(summary.total)}
               </b>
               .
@@ -5555,7 +5556,7 @@ function DailyGoalMatrix({ chart }: { chart: DailyMatrixInput }) {
             key={band.month}
             className="overflow-x-auto rounded-lg border border-slate-200 p-1.5"
           >
-            <table className="w-full border-separate border-spacing-0.5">
+            <table className="w-full border-separate border-spacing-0.5" data-heat-matrix>
               <thead>
                 <tr>
                   <th className={`${labelCell} text-[11px] text-slate-500`}>
@@ -5629,7 +5630,7 @@ function DailyGoalMatrix({ chart }: { chart: DailyMatrixInput }) {
                         </td>
                       );
                     })}
-                    <td className="rounded bg-slate-100 text-center text-xs font-bold text-[#0B3B66] tabular-nums">
+                    <td className="rounded bg-slate-100 text-center text-xs font-bold text-[#102840] tabular-nums">
                       {brNumber(band.totals[key])}
                     </td>
                   </tr>
@@ -5649,7 +5650,7 @@ function DailyGoalMatrix({ chart }: { chart: DailyMatrixInput }) {
                       {column.total}
                     </td>
                   ))}
-                  <td className="rounded bg-slate-100 text-center text-xs font-bold text-[#0B3B66] tabular-nums">
+                  <td className="rounded bg-slate-100 text-center text-xs font-bold text-[#102840] tabular-nums">
                     {brNumber(band.totals.total)}
                   </td>
                 </tr>
@@ -5709,7 +5710,7 @@ function Panel({
             {step}
           </p>
         ) : null}
-        <CardTitle className="break-words text-sm leading-snug font-bold text-[#0B3B66]">
+        <CardTitle className="break-words text-sm leading-snug font-bold text-[#102840]">
           {title}
         </CardTitle>
         {subtitle ? (
@@ -5822,7 +5823,7 @@ function TermBillingMatrixPanel({
         </Button>
         <Button
           size="sm"
-          className="bg-[#123F69] text-white hover:bg-[#0B355B]"
+          className="bg-[#102840] text-white hover:bg-[#0B1E30]"
           onClick={() => onExport("total")}
           disabled={exporting || !totals.total}
           aria-label="Baixar Excel de todos os termos"
@@ -5833,7 +5834,7 @@ function TermBillingMatrixPanel({
       </div>
       {rows.length && columns.length ? (
         <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
-          <div className="bg-slate-100 px-3 py-2 text-center text-[10px] font-bold uppercase tracking-[0.06em] text-[#0B3B66] sm:text-[11px]">
+          <div className="bg-slate-100 px-3 py-2 text-center text-[10px] font-bold uppercase tracking-[0.06em] text-[#102840] sm:text-[11px]">
             {heading}
           </div>
           {/* Mesma tabela para todo mundo, em qualquer tamanho de
@@ -5842,8 +5843,8 @@ function TermBillingMatrixPanel({
           aberto por qualquer pessoa mostre sempre a mesma visão. */}
           <div className="overflow-x-auto">
             <Table className="w-full min-w-[920px] table-fixed text-[11px]">
-              <TableHeader className="bg-[#123F69] text-white">
-                <TableRow className="border-[#123F69] hover:bg-[#123F69]">
+              <TableHeader className="bg-[#102840] text-white">
+                <TableRow className="border-[#102840] hover:bg-[#102840]">
                   <TableHead className="w-[10%] whitespace-normal px-1.5 font-bold text-white">
                     Mês de aplicação
                   </TableHead>
@@ -5881,7 +5882,7 @@ function TermBillingMatrixPanel({
                     key={row.applicationMonth}
                     className="even:bg-slate-50/70"
                   >
-                    <TableCell className="font-semibold text-[#0B3B66]">
+                    <TableCell className="font-semibold text-[#102840]">
                       {monthStartLabel(row.applicationMonth)}
                     </TableCell>
                     {columns.map((column) => (
@@ -5914,7 +5915,7 @@ function TermBillingMatrixPanel({
                     </TableCell>
                   </TableRow>
                 ))}
-                <TableRow className="border-[#123F69] bg-[#123F69] font-bold text-white hover:bg-[#123F69]">
+                <TableRow className="border-[#102840] bg-[#102840] font-bold text-white hover:bg-[#102840]" data-total-row>
                   <TableCell className="text-center text-white">Total</TableCell>
                   {columns.map((column) => (
                     <TableCell
@@ -6074,7 +6075,15 @@ export default function DashboardClient() {
     () => regionStateVersion,
     () => 0,
   );
-  if (!region) return <main className="min-h-screen bg-[#F4F7FA]" />;
+  // O ícone da aba do navegador acompanha a região (padrão de cores da empresa, 07/12/2026): "PI" na gota azul sobre
+  // o azul-marinho no Interior e "L" branco sobre o ciano #16A5B8 na Leste.
+  useEffect(() => {
+    if (!region) return;
+    document.querySelectorAll<HTMLLinkElement>('link[rel~="icon"], link[rel="shortcut icon"]').forEach((link) => {
+      link.href = regionFaviconHref(link.href, region);
+    });
+  }, [region]);
+  if (!region) return <main className="min-h-screen bg-[#F3F6F9]" />;
   // As cidades da região na tela, antes de qualquer painel renderizar.
   activateRegion(region);
   visitedRegions.add(region);
@@ -13391,7 +13400,7 @@ function RegionDashboard({
 
   return (
     <main
-      className={`min-h-screen w-full overflow-x-clip ${theme.page} text-slate-950`}
+      className={`min-h-screen w-full overflow-x-clip ${theme.page} text-[#1F2D3D]`}
     >
       {recalculating ? (
         // O aviso grande enquanto as contas do filtro novo rodam (veja useDeferredValue, acima). Fica sobre a tela, que
@@ -13404,8 +13413,8 @@ function RegionDashboard({
           data-no-print
         >
           <div className="flex flex-col items-center gap-4 rounded-3xl border border-slate-200 bg-white px-10 py-8 text-center shadow-2xl">
-            <RefreshCw className="size-12 animate-spin text-[#0B3B66]" />
-            <p className="text-3xl font-extrabold tracking-tight text-[#0B3B66] sm:text-4xl">
+            <RefreshCw className="size-12 animate-spin text-[#102840]" />
+            <p className="text-3xl font-extrabold tracking-tight text-[#102840] sm:text-4xl">
               Carregando dados
             </p>
             <p className="text-sm text-slate-500">
@@ -13448,7 +13457,7 @@ function RegionDashboard({
         } as React.InputHTMLAttributes<HTMLInputElement>)}
       />
       <header
-        className={`border-b border-white/10 bg-gradient-to-r ${theme.header} text-white`}
+        className={`border-b border-white/10 ${theme.header} text-white`}
         data-region-header={region}
       >
         <div className="mx-auto flex max-w-[1500px] flex-col gap-4 px-3 py-4 sm:px-5 sm:py-5 lg:px-8 xl:flex-row xl:items-center xl:justify-between">
@@ -13521,7 +13530,7 @@ function RegionDashboard({
               </p>
               {autoSyncActive ? (
                 <p
-                  className="max-w-[280px] truncate text-[11px] text-[#52E0D1]/80"
+                  className="max-w-[280px] truncate text-[11px] text-white/75"
                   data-auto-sync
                 >
                   Atualização automática ligada
@@ -13537,7 +13546,7 @@ function RegionDashboard({
               ) : null}
             </div>
             <Button
-              className="w-full whitespace-nowrap bg-[#17C7B5] text-[#062A3D] hover:bg-[#52E0D1] xl:w-auto"
+              className="w-full whitespace-nowrap bg-white font-semibold text-[#102840] hover:bg-[#E7F0F6] xl:w-auto"
               onClick={() => updateDashboard(false)}
               disabled={loading}
               data-no-print
@@ -13595,11 +13604,11 @@ function RegionDashboard({
                 </Button>
                 {/* Em destaque nas duas regiões (pedido do usuário, 04/12/2026: "Coloque em uma cor de destaque tanto na lagos
                     quanto na leste" e, ao ver o âmbar, "não tem uma cor que combine com as cores dos paineis não?"): as cores
-                    de destaque das duas regiões, as do botão LAGOS | LESTE aceso, juntas num degradê, do verde-água da Lagos
-                    ao lilás da Leste, com a letra azul-marinho. */}
+                    das duas regiões juntas num degradê. Desde o padrão de cores da empresa (07/12/2026), do azul do Interior
+                    (#176B9C) ao ciano da Leste (#16A5B8), com a letra branca. */}
                 <Button
                   variant="outline"
-                  className="w-full whitespace-nowrap border-white/40 bg-gradient-to-r from-[#52E0D1] to-[#F0B8F5] font-bold text-[#071F38] shadow-md hover:brightness-105 hover:text-[#071F38] xl:w-auto"
+                  className="w-full whitespace-nowrap border-white/40 bg-gradient-to-r from-[#176B9C] to-[#16A5B8] font-bold text-white shadow-md hover:brightness-110 hover:text-white xl:w-auto"
                   onClick={() => void exportBothRegions()}
                   disabled={loading || exportingPdf}
                   data-no-print
@@ -13679,7 +13688,7 @@ function RegionDashboard({
               </span>
               <Button
                 size="sm"
-                className="shrink-0 bg-[#0B3B66] hover:bg-[#082F52]"
+                className="shrink-0 bg-[#102840] hover:bg-[#0B1E30]"
                 onClick={() => void updateDashboard(false, false)}
                 disabled={loading}
               >
@@ -13803,13 +13812,13 @@ function RegionDashboard({
       </section>
       <div className="mx-auto w-full max-w-[1500px] px-3 py-4 sm:px-5 sm:py-6 lg:px-8">
         {!hasData ? (
-          <Card className="overflow-hidden border-0 bg-gradient-to-br from-white to-[#EAF2F8] py-0 shadow-sm">
+          <Card className="overflow-hidden border-0 bg-gradient-to-br from-white to-[#E7F0F6] py-0 shadow-sm">
             <CardContent className="grid gap-8 px-4 py-8 sm:px-6 sm:py-10 lg:grid-cols-[1.1fr_.9fr] lg:px-10">
               <div className="flex flex-col justify-center">
-                <Badge className="mb-4 w-fit bg-[#0B3B66] text-white hover:bg-[#0B3B66]">
+                <Badge className="mb-4 w-fit bg-[#102840] text-white hover:bg-[#102840]">
                   PRONTO PARA ATUALIZAR
                 </Badge>
-                <h2 className="max-w-2xl text-2xl font-bold tracking-tight text-[#071F38] sm:text-3xl">
+                <h2 className="max-w-2xl text-2xl font-bold tracking-tight text-[#102840] sm:text-3xl">
                   Um painel único para decidir o que precisa de ação agora.
                 </h2>
                 <p className="mt-4 max-w-xl text-sm leading-6 text-slate-600">
@@ -13827,7 +13836,7 @@ function RegionDashboard({
                 <div className="mt-6 flex flex-wrap gap-3">
                   <Button
                     size="lg"
-                    className="bg-[#0B3B66] hover:bg-[#082F52]"
+                    className="bg-[#102840] hover:bg-[#0B1E30]"
                     onClick={() => updateDashboard(false)}
                   >
                     <UploadCloud />
@@ -13870,8 +13879,8 @@ function RegionDashboard({
                       key={String(title)}
                       className="rounded-2xl border border-slate-200 bg-white p-5"
                     >
-                      <I className="size-5 text-[#17A897]" />
-                      <p className="mt-4 text-sm font-bold text-[#0B3B66]">
+                      <I className="size-5 text-[#176B9C]" />
+                      <p className="mt-4 text-sm font-bold text-[#102840]">
                         {String(title)}
                       </p>
                       <p className="mt-1 text-xs leading-5 text-slate-500">
@@ -13902,8 +13911,8 @@ function RegionDashboard({
                 aria-label="Seções do dashboard"
                 className={
                   region === "leste"
-                    ? "dashboard-navigation grid h-auto w-full grid-cols-2 gap-2 overflow-hidden rounded-2xl border border-slate-200/90 bg-white/90 p-2 shadow-[0_10px_30px_-20px_rgba(11,59,102,0.55)] backdrop-blur-sm group-data-[orientation=horizontal]/tabs:h-auto sm:grid-cols-3 lg:grid-cols-4"
-                    : "dashboard-navigation grid h-auto w-full grid-cols-2 gap-2 overflow-hidden rounded-2xl border border-slate-200/90 bg-white/90 p-2 shadow-[0_10px_30px_-20px_rgba(11,59,102,0.55)] backdrop-blur-sm group-data-[orientation=horizontal]/tabs:h-auto sm:grid-cols-3 lg:grid-cols-5"
+                    ? "dashboard-navigation grid h-auto w-full grid-cols-2 gap-2 overflow-hidden rounded-2xl border border-slate-200/90 bg-white/90 p-2 shadow-[0_10px_30px_-20px_rgba(16,40,64,0.55)] backdrop-blur-sm group-data-[orientation=horizontal]/tabs:h-auto sm:grid-cols-3 lg:grid-cols-4"
+                    : "dashboard-navigation grid h-auto w-full grid-cols-2 gap-2 overflow-hidden rounded-2xl border border-slate-200/90 bg-white/90 p-2 shadow-[0_10px_30px_-20px_rgba(16,40,64,0.55)] backdrop-blur-sm group-data-[orientation=horizontal]/tabs:h-auto sm:grid-cols-3 lg:grid-cols-5"
                 }
               >
                 <TabsTrigger
@@ -14068,11 +14077,12 @@ function RegionDashboard({
                                 ) : null}
                                 <tr
                                   data-goal-row={card.indicator}
+                                  data-total-row={isTotal ? "" : undefined}
                                   className={`border-b border-slate-100 border-l-4 last:border-b-0 ${group.accent} ${
                                     isTotal ? "bg-slate-50/70 font-bold" : ""
                                   }`}
                                 >
-                                  <td className="px-4 py-2 text-[#0B3B66]">{goalRowLabel(card.label)}</td>
+                                  <td className="px-4 py-2 text-[#102840]">{goalRowLabel(card.label)}</td>
                                   <td className="px-3 py-2 text-right tabular-nums">{brNumber(card.actual)}</td>
                                   <td className="px-3 py-2 text-right tabular-nums">
                                     {card.goal === null ? "Sem meta" : brNumber(card.goal)}
@@ -14114,7 +14124,7 @@ function RegionDashboard({
                       <div className="flex flex-wrap items-start justify-between gap-2">
                         <div>
                           <div className="flex flex-wrap items-center gap-2">
-                            <p className="text-sm font-bold text-[#0B3B66]">
+                            <p className="text-sm font-bold text-[#102840]">
                               Vendas × Implantações
                             </p>
                             <Badge className="shrink-0 bg-indigo-100 text-indigo-700 hover:bg-indigo-100">
@@ -14261,7 +14271,7 @@ function RegionDashboard({
                   ) : null}
                   {shownGoalCards.length ? (
                     <details className="group rounded-2xl border border-slate-200 bg-white" data-goal-evolution>
-                      <summary className="cursor-pointer select-none px-4 py-3 text-sm font-bold text-[#0B3B66]">
+                      <summary className="cursor-pointer select-none px-4 py-3 text-sm font-bold text-[#102840]">
                         Evolução mês a mês por frente
                         <span className="ml-2 text-xs font-normal text-slate-500">
                           {shownGoalCards.length} gráficos · clique para abrir
@@ -14285,7 +14295,7 @@ function RegionDashboard({
                             <CardHeader className="border-b border-slate-100 bg-slate-50/70 px-4 py-3 sm:px-5">
                               <div className="flex items-center justify-between gap-3">
                                 <div className="flex flex-wrap items-center gap-2">
-                                  <CardTitle className="text-sm font-bold text-[#0B3B66]">
+                                  <CardTitle className="text-sm font-bold text-[#102840]">
                                     {label}
                                   </CardTitle>
                                   <Badge
@@ -14302,7 +14312,7 @@ function RegionDashboard({
                                 </div>
                                 <Badge
                                   variant="outline"
-                                  className="shrink-0 border-sky-200 bg-sky-50 text-[#0B3B66]"
+                                  className="shrink-0 border-sky-200 bg-sky-50 text-[#102840]"
                                 >
                                   {model.goalReferenceMonth
                                     ? monthLabel(model.goalReferenceMonth)
@@ -14324,7 +14334,7 @@ function RegionDashboard({
                                   <p className="text-xs font-semibold text-sky-800">
                                     Realizado
                                   </p>
-                                  <strong className="mt-1 block text-xl text-[#0B3B66] tabular-nums">
+                                  <strong className="mt-1 block text-xl text-[#102840] tabular-nums">
                                     {brNumber(actual)}
                                   </strong>
                                 </div>
@@ -14547,7 +14557,7 @@ function RegionDashboard({
                               {action}
                             </p>
                             <div className="mt-2 flex flex-wrap gap-1.5 text-[11px] font-semibold">
-                              <span className="rounded-full bg-sky-50 px-2 py-1 text-[#0B3B66] ring-1 ring-sky-200">
+                              <span className="rounded-full bg-sky-50 px-2 py-1 text-[#102840] ring-1 ring-sky-200">
                                 Serviços {brNumber(services)}
                               </span>
                               <span className="rounded-full bg-emerald-50 px-2 py-1 text-emerald-800 ring-1 ring-emerald-200">
@@ -14605,7 +14615,7 @@ function RegionDashboard({
               </div>
 
               <Alert className="border-sky-200 bg-sky-50">
-                <Lightbulb className="text-[#0B3B66]" />
+                <Lightbulb className="text-[#102840]" />
                 <AlertTitle>Como interpretar</AlertTitle>
                 <AlertDescription>
                   Os valores são diagnósticos calculados com a seleção atual. Estimativas usam o ticket médio efetivamente faturado e não substituem previsão contábil.
@@ -14624,10 +14634,10 @@ function RegionDashboard({
                     >
                       <div className="flex items-start justify-between gap-3">
                         <div className="flex min-w-0 items-center gap-3">
-                          <span className="rounded-xl bg-[#EAF2F8] p-2.5 text-[#0B3B66]">
+                          <span className="rounded-xl bg-[#E7F0F6] p-2.5 text-[#102840]">
                             <Wrench className="size-5" />
                           </span>
-                          <h3 className="text-base font-bold text-[#071F38]">
+                          <h3 className="text-base font-bold text-[#102840]">
                             {insight.title}
                           </h3>
                         </div>
@@ -14699,13 +14709,13 @@ function RegionDashboard({
               >
                 <div className="flex flex-wrap items-center justify-between gap-3 border-b border-sky-100 pb-3">
                   <div className="flex items-center gap-3">
-                    <span className="rounded-xl bg-sky-100 p-2.5 text-[#0B3B66]">
+                    <span className="rounded-xl bg-sky-100 p-2.5 text-[#102840]">
                       <TrendingUp className="size-5" />
                     </span>
                     <div>
                       <h2
                         id="sales-section-title"
-                        className="text-base font-bold text-[#0B3B66]"
+                        className="text-base font-bold text-[#102840]"
                       >
                         Vendas
                       </h2>
@@ -15037,7 +15047,7 @@ function RegionDashboard({
                       implantações anteriores que saiu agora — dois números diferentes que a mesma
                       pessoa precisa, lado a lado em vez de em abas distintas. */}
                   <div
-                    className="min-w-0 rounded-2xl border border-sky-200 bg-gradient-to-br from-[#EAF2F8] to-white p-4 shadow-sm"
+                    className="min-w-0 rounded-2xl border border-sky-200 bg-gradient-to-br from-[#E7F0F6] to-white p-4 shadow-sm"
                     data-billed-highlight
                   >
                     <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -15049,7 +15059,7 @@ function RegionDashboard({
                         outros meses
                       </p>
                     </div>
-                    <p className="mt-2 break-words text-3xl leading-tight font-bold text-[#0B3B66] tabular-nums sm:text-4xl">
+                    <p className="mt-2 break-words text-3xl leading-tight font-bold text-[#102840] tabular-nums sm:text-4xl">
                       {brCurrency(model.billedValue)}
                     </p>
                     <p className="mt-0.5 text-sm font-semibold text-slate-600 tabular-nums">
@@ -15064,7 +15074,7 @@ function RegionDashboard({
                           · implantações realizadas no período selecionado
                         </span>
                       </p>
-                      <p className="text-lg font-bold text-[#0B3B66] tabular-nums">
+                      <p className="text-lg font-bold text-[#102840] tabular-nums">
                         {brCurrency(model.realizedBilledValue)}
                       </p>
                     </div>
@@ -15088,7 +15098,7 @@ function RegionDashboard({
                   </div>
                   <div className="mt-5 border-t border-slate-100 pt-4">
                     <div className="mb-3">
-                      <p className="text-sm font-bold text-[#0B3B66]">
+                      <p className="text-sm font-bold text-[#102840]">
                         Percentual faturado por frente
                       </p>
                       <p className="mt-0.5 text-xs text-slate-500">
@@ -15101,7 +15111,7 @@ function RegionDashboard({
                           label: "Serviços",
                           metrics: model.realizedBillingServices,
                           surface: "border-sky-200 bg-sky-50/60",
-                          title: "text-[#0B3B66]",
+                          title: "text-[#102840]",
                         },
                         {
                           label: "VCG",
@@ -15305,7 +15315,7 @@ function RegionDashboard({
                               </TableRow>
                             );
                           })}
-                          <TableRow className="border-t-2 border-slate-300 font-bold">
+                          <TableRow className="border-t-2 border-slate-300 font-bold" data-total-row>
                             <TableCell>Total</TableCell>
                             <TableCell className="text-right tabular-nums">
                               {brNumber(
@@ -15386,7 +15396,7 @@ function RegionDashboard({
                           Como a linha de {periodLabel} fecha com as Faturadas
                         </p>
                         <p>
-                          <strong className="text-[#0B3B66]">Serviços:</strong>{" "}
+                          <strong className="text-[#102840]">Serviços:</strong>{" "}
                           {billedReconciliationText(
                             model.billedReconciliationServices,
                           )}
@@ -15545,7 +15555,7 @@ function RegionDashboard({
                                 <p className="text-[10px] font-bold tracking-[0.06em] text-slate-500 uppercase">
                                   Matrícula
                                 </p>
-                                <p className="mt-1 text-lg font-bold text-[#0B3B66] tabular-nums">
+                                <p className="mt-1 text-lg font-bold text-[#102840] tabular-nums">
                                   {record.connection}
                                 </p>
                               </div>
@@ -15647,7 +15657,7 @@ function RegionDashboard({
                               ? "text-red-700"
                               : faixa.min >= 61
                                 ? "text-amber-700"
-                                : "text-[#0B3B66]"
+                                : "text-[#102840]"
                           }`}
                         >
                           {brNumber(faixa.count)}
@@ -15677,7 +15687,7 @@ function RegionDashboard({
                             <td className="py-2 pr-3 font-medium text-slate-700">
                               {item.month ? monthLabel(item.month) : "Sem mês"}
                             </td>
-                            <td className="py-2 pr-3 text-right font-bold tabular-nums text-[#0B3B66]">
+                            <td className="py-2 pr-3 text-right font-bold tabular-nums text-[#102840]">
                               {brNumber(item.count)}
                             </td>
                             <td className="py-2 text-right tabular-nums text-slate-600">
@@ -15685,11 +15695,11 @@ function RegionDashboard({
                             </td>
                           </tr>
                         ))}
-                        <tr className="border-t-2 border-slate-300">
+                        <tr className="border-t-2 border-slate-300" data-total-row>
                           <td className="py-2 pr-3 font-bold text-slate-700">
                             Estoque hoje
                           </td>
-                          <td className="py-2 pr-3 text-right font-bold tabular-nums text-[#0B3B66]">
+                          <td className="py-2 pr-3 text-right font-bold tabular-nums text-[#102840]">
                             {brNumber(model.vcgProvisionalSale)}
                           </td>
                           <td className="py-2 text-right text-xs text-slate-500">
@@ -15751,7 +15761,7 @@ function RegionDashboard({
                         <p className="text-[10px] leading-tight text-slate-500">
                           {String(label)}
                         </p>
-                        <p className="mt-1 text-base font-bold text-[#0B3B66] tabular-nums">
+                        <p className="mt-1 text-base font-bold text-[#102840] tabular-nums">
                           {brDecimal(Number(value))}
                         </p>
                       </div>
@@ -15771,7 +15781,7 @@ function RegionDashboard({
                   <div>
                     <h2
                       id="terms-production-title"
-                      className="text-base font-bold text-[#0B3B66]"
+                      className="text-base font-bold text-[#102840]"
                     >
                       Produção do período
                     </h2>
@@ -15840,7 +15850,7 @@ function RegionDashboard({
                             <td className="px-2 py-1.5 sm:px-3 text-left text-slate-800">
                               {item.name}
                             </td>
-                            <td className="px-2 py-1.5 sm:px-3 text-right font-semibold text-[#0B3B66] tabular-nums">
+                            <td className="px-2 py-1.5 sm:px-3 text-right font-semibold text-[#102840] tabular-nums">
                               {brNumber(item.count)}
                             </td>
                             <td className="px-2 py-1.5 sm:px-3 text-right text-slate-600 tabular-nums">
@@ -15854,7 +15864,7 @@ function RegionDashboard({
                             >
                               <div className="h-2 rounded-full bg-slate-100">
                                 <div
-                                  className="h-2 rounded-full bg-[#1F4E79]"
+                                  className="h-2 rounded-full bg-[#102840]"
                                   style={{
                                     width: `${
                                       model.termsProduced
@@ -15877,9 +15887,9 @@ function RegionDashboard({
                             </td>
                           </tr>
                         )}
-                        <tr className="border-t-2 border-slate-300 bg-slate-50/70 font-bold">
+                        <tr className="border-t-2 border-slate-300 bg-slate-50/70 font-bold" data-total-row>
                           <td className="px-2 py-1.5 sm:px-3 text-left">Total</td>
-                          <td className="px-2 py-1.5 sm:px-3 text-right text-[#0B3B66] tabular-nums">
+                          <td className="px-2 py-1.5 sm:px-3 text-right text-[#102840] tabular-nums">
                             {brNumber(model.termsProduced)}
                           </td>
                           <td className="px-2 py-1.5 sm:px-3 text-right tabular-nums">
@@ -15943,7 +15953,7 @@ function RegionDashboard({
                               {billingCycleRangeLabel(month)}
                             </span>
                           </p>
-                          <p className="shrink-0 text-lg font-bold text-[#072F55] tabular-nums">
+                          <p className="shrink-0 text-lg font-bold text-[#102840] tabular-nums">
                             {brNumber(model.termCycleBilledInPeriod)}
                           </p>
                         </div>
@@ -15978,7 +15988,7 @@ function RegionDashboard({
                 <div>
                   <h2
                     id="terms-status-title"
-                    className="text-base font-bold text-[#0B3B66]"
+                    className="text-base font-bold text-[#102840]"
                   >
                     Situação e prazos
                   </h2>
@@ -16083,11 +16093,11 @@ function RegionDashboard({
                     subtitle="Notificação do Status Termos até a data do Faturamento Termos"
                   >
                     <div className="grid gap-3 sm:grid-cols-3 xl:grid-cols-1 2xl:grid-cols-3">
-                      <div className="rounded-xl bg-[#EAF2F8] p-4">
+                      <div className="rounded-xl bg-[#E7F0F6] p-4">
                         <p className="text-xs font-semibold text-slate-500">
                           Média de dias
                         </p>
-                        <p className="mt-2 text-3xl font-bold text-[#0B3B66]">
+                        <p className="mt-2 text-3xl font-bold text-[#102840]">
                           {brDecimal(model.termAverageNegotiationDays)}
                         </p>
                       </div>
@@ -16139,7 +16149,7 @@ function RegionDashboard({
                 <div>
                   <h2
                     id="terms-billable-title"
-                    className="text-base font-bold text-[#0B3B66]"
+                    className="text-base font-bold text-[#102840]"
                   >
                     Fila faturável e previsão
                   </h2>
@@ -16172,7 +16182,7 @@ function RegionDashboard({
                           <span className="text-slate-600">
                             Ainda no prazo · liberam depois
                           </span>
-                          <span className="shrink-0 font-bold text-[#0B3B66] tabular-nums">
+                          <span className="shrink-0 font-bold text-[#102840] tabular-nums">
                             {brNumber(model.termBillableWithinDeadline)}
                           </span>
                         </div>
@@ -16231,7 +16241,7 @@ function RegionDashboard({
                       <Button
                         size="sm"
                         variant="outline"
-                        className="h-8 w-full border-[#0B3B66]/20 bg-[#EAF2F8] text-xs text-[#0B3B66] hover:bg-[#dbe9f4]"
+                        className="h-8 w-full border-[#102840]/20 bg-[#E7F0F6] text-xs text-[#102840] hover:bg-[#DBE4EC]"
                         onClick={() => void exportUpcomingTermsExcel()}
                         disabled={
                           exportingExcel || !model.termBillableWithinDeadline
@@ -16391,7 +16401,7 @@ function RegionDashboard({
                               {model.termBillableEarlierMonthsLabel ||
                                 "Nenhum mês anterior neste ano"}
                             </span>
-                            <span className="shrink-0 font-bold text-[#072F55] tabular-nums">
+                            <span className="shrink-0 font-bold text-[#102840] tabular-nums">
                               {brNumber(model.termBillableEarlierMonths.count)} ·{" "}
                               {brCurrency(model.termBillableEarlierMonths.value)}
                             </span>
@@ -16400,7 +16410,7 @@ function RegionDashboard({
                             <span className="text-slate-600">
                               {periodLabel}
                             </span>
-                            <span className="shrink-0 font-bold text-[#072F55] tabular-nums">
+                            <span className="shrink-0 font-bold text-[#102840] tabular-nums">
                               {brNumber(model.termBillableCurrentMonth.count)} ·{" "}
                               {brCurrency(model.termBillableCurrentMonth.value)}
                             </span>
@@ -16454,7 +16464,7 @@ function RegionDashboard({
                               className="border-b border-slate-100 tabular-nums"
                               data-current={item.month === month}
                             >
-                              <td className="py-2 pr-3 font-bold text-[#0B3B66]">
+                              <td className="py-2 pr-3 font-bold text-[#102840]">
                                 {monthLabel(item.month)}
                               </td>
                               <td className="py-2 pr-3 text-right text-slate-600">
@@ -16469,7 +16479,7 @@ function RegionDashboard({
                               <td className="py-2 pr-3 text-right text-slate-600">
                                 {item.recurrent ? brNumber(item.recurrent) : "—"}
                               </td>
-                              <td className="py-2 pr-3 text-right font-bold text-[#072F55]">
+                              <td className="py-2 pr-3 text-right font-bold text-[#102840]">
                                 {brNumber(item.count)}
                               </td>
                               <td className="py-2 text-right text-slate-600">
@@ -16477,7 +16487,7 @@ function RegionDashboard({
                               </td>
                             </tr>
                           ))}
-                          <tr className="tabular-nums">
+                          <tr className="tabular-nums" data-total-row>
                             <td className="py-2 pr-3 text-xs font-bold uppercase tracking-[0.04em] text-slate-500">
                               Total
                             </td>
@@ -16513,10 +16523,10 @@ function RegionDashboard({
                                 ),
                               )}
                             </td>
-                            <td className="py-2 pr-3 text-right font-bold text-[#072F55]">
+                            <td className="py-2 pr-3 text-right font-bold text-[#102840]">
                               {brNumber(model.termBillableYearTotal.count)}
                             </td>
-                            <td className="py-2 text-right font-bold text-[#072F55]">
+                            <td className="py-2 text-right font-bold text-[#102840]">
                               {brCurrency(model.termBillableYearTotal.value)}
                             </td>
                           </tr>
@@ -16595,22 +16605,22 @@ function RegionDashboard({
                   <Table className="table-fixed text-[12px] sm:text-[13px]">
                     <TableHeader className="bg-slate-50/90">
                       <TableRow>
-                        <TableHead className="w-[17%] whitespace-normal text-[10px] font-bold uppercase tracking-[0.06em] text-[#0B3B66]">
+                        <TableHead className="w-[17%] whitespace-normal text-[10px] font-bold uppercase tracking-[0.06em] text-[#102840]">
                           O.S. / matrícula
                         </TableHead>
-                        <TableHead className="w-[17%] whitespace-normal text-[10px] font-bold uppercase tracking-[0.06em] text-[#0B3B66]">
+                        <TableHead className="w-[17%] whitespace-normal text-[10px] font-bold uppercase tracking-[0.06em] text-[#102840]">
                           Cidade
                         </TableHead>
-                        <TableHead className="w-[10%] whitespace-normal text-[10px] font-bold uppercase tracking-[0.06em] text-[#0B3B66]">
+                        <TableHead className="w-[10%] whitespace-normal text-[10px] font-bold uppercase tracking-[0.06em] text-[#102840]">
                           Frente
                         </TableHead>
-                        <TableHead className="w-[26%] whitespace-normal text-[10px] font-bold uppercase tracking-[0.06em] text-[#0B3B66]">
+                        <TableHead className="w-[26%] whitespace-normal text-[10px] font-bold uppercase tracking-[0.06em] text-[#102840]">
                           Datas do processo
                         </TableHead>
-                        <TableHead className="w-[22%] whitespace-normal text-[10px] font-bold uppercase tracking-[0.06em] text-[#0B3B66]">
+                        <TableHead className="w-[22%] whitespace-normal text-[10px] font-bold uppercase tracking-[0.06em] text-[#102840]">
                           Situação e cobrança
                         </TableHead>
-                        <TableHead className="w-[8%] text-center text-[10px] font-bold uppercase tracking-[0.06em] text-[#0B3B66]">
+                        <TableHead className="w-[8%] text-center text-[10px] font-bold uppercase tracking-[0.06em] text-[#102840]">
                           Dias
                         </TableHead>
                       </TableRow>
@@ -16638,7 +16648,7 @@ function RegionDashboard({
                             className="align-top even:bg-slate-50/45"
                           >
                             <TableCell className="whitespace-normal align-top">
-                              <p className="font-bold text-[#0B3B66]">
+                              <p className="font-bold text-[#102840]">
                                 {row.os}
                               </p>
                               <p className="mt-1 break-all text-[11px] text-slate-500 tabular-nums">
@@ -16649,7 +16659,7 @@ function RegionDashboard({
                               {interiorCityLabel(row.city) || "—"}
                             </TableCell>
                             <TableCell className="whitespace-normal align-top">
-                              <span className="inline-flex rounded-lg bg-sky-50 px-2 py-1 text-[11px] font-semibold text-[#0B3B66] ring-1 ring-sky-100">
+                              <span className="inline-flex rounded-lg bg-sky-50 px-2 py-1 text-[11px] font-semibold text-[#102840] ring-1 ring-sky-100">
                                 {row.front}
                               </span>
                             </TableCell>
@@ -16725,7 +16735,7 @@ function RegionDashboard({
               data-print-section
               data-print-title="5. Cadastro e Venda VCG"
             >
-              <div className="flex flex-col gap-4 rounded-2xl bg-[#35558D] px-4 py-4 text-white sm:flex-row sm:items-center sm:justify-between sm:px-6">
+              <div className="flex flex-col gap-4 rounded-2xl bg-[linear-gradient(135deg,#102840_0%,#176B9C_100%)] px-4 py-4 text-white sm:flex-row sm:items-center sm:justify-between sm:px-6">
                 <div>
                   <h2 className="text-base font-bold sm:text-lg">
                     Painel de Produtividade e Resultados — VCG
@@ -16824,7 +16834,7 @@ function RegionDashboard({
                         ) : null}
                         <div className="flex items-baseline justify-between gap-3">
                           <span className="text-slate-600">Backlog</span>
-                          <span className="shrink-0 font-bold text-[#0B3B66] tabular-nums">
+                          <span className="shrink-0 font-bold text-[#102840] tabular-nums">
                             {brNumber(model.vcgFaturableBacklog)}
                           </span>
                         </div>
@@ -17044,10 +17054,10 @@ function RegionDashboard({
                       ) : null}
                     </div>
                     <div className="min-w-0 rounded-2xl border border-sky-200 bg-gradient-to-br from-sky-50/80 to-white p-4 shadow-sm">
-                      <p className="text-xs font-bold uppercase tracking-[0.04em] text-[#0B3B66]">
+                      <p className="text-xs font-bold uppercase tracking-[0.04em] text-[#102840]">
                         Titularidade trocada
                       </p>
-                      <p className="mt-2 text-3xl font-bold tabular-nums text-[#0B3B66]">
+                      <p className="mt-2 text-3xl font-bold tabular-nums text-[#102840]">
                         {brNumber(model.vcgCadastralOwnerChange)}
                       </p>
                       <p className="mt-1 text-xs text-slate-600">
@@ -17181,7 +17191,7 @@ function RegionDashboard({
                   <TableBody>
                     {model.teams.map((row) => (
                       <TableRow key={row.team}>
-                        <TableCell className="font-semibold text-[#0B3B66]">
+                        <TableCell className="font-semibold text-[#102840]">
                           {row.team}
                         </TableCell>
                         <TableCell className="text-right">
@@ -17360,7 +17370,7 @@ function RegionDashboard({
                     <TableBody>
                       {model.consistencyChecks.map((check) => (
                         <TableRow key={check.indicator}>
-                          <TableCell className="font-semibold text-[#0B3B66]">
+                          <TableCell className="font-semibold text-[#102840]">
                             {check.indicator}
                           </TableCell>
                           <TableCell className="text-right tabular-nums">
@@ -17467,7 +17477,7 @@ function RegionDashboard({
         <Button
           type="button"
           size="icon"
-          className="fixed right-4 bottom-4 z-50 size-11 rounded-full bg-[#0B3B66] text-white shadow-lg hover:bg-[#082F52] sm:right-6 sm:bottom-6"
+          className="fixed right-4 bottom-4 z-50 size-11 rounded-full bg-[#102840] text-white shadow-lg hover:bg-[#0B1E30] sm:right-6 sm:bottom-6"
           onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
           aria-label="Voltar ao topo"
           title="Voltar ao topo"

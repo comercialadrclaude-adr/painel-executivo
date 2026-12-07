@@ -75,7 +75,7 @@ export function BillingTreeCard({
             <Link />
             <div className="rounded-2xl border border-slate-200 bg-white px-5 py-3 lg:w-56 lg:shrink-0">
               <p className="text-sm font-bold text-slate-700">{branch.label}</p>
-              <p className="text-3xl leading-tight font-bold text-[#0B3B66] tabular-nums">
+              <p className="text-3xl leading-tight font-bold text-[#102840] tabular-nums">
                 {count(branch.count)}
               </p>
             </div>

@@ -34,7 +34,7 @@ test("one sheet with the LAGOS | LESTE switch: the Lagos shows first and the swi
   const html = buildSummaryReportSwitchHtml(reportData(), leste(), "Resumo_Executivo_Lagos_e_Leste_2026-09");
   // A Leste vem antes no HTML, para a regra "Leste escolhida esconde a Lagos" (~) funcionar sem :has().
   assert.deepEqual(
-    [...html.matchAll(/<main id="([^"]+)" class="region-page">/g)].map((m) => m[1]),
+    [...html.matchAll(/<main id="([^"]+)" class="region-page(?: leste)?">/g)].map((m) => m[1]),
     ["regiao-leste", "regiao-lagos"],
   );
   // Só CSS (:target), sem JavaScript: a Lagos aparece ao abrir; LESTE mostra a Leste e esconde a Lagos.
@@ -47,7 +47,7 @@ test("one sheet with the LAGOS | LESTE switch: the Lagos shows first and the swi
   );
   assert.match(
     html,
-    /<main id="regiao-leste" class="region-page"><header class="region-leste"><div class="head-text">[\s\S]*?<nav class="region-switch" aria-label="Trocar de região"><a class="sw-lagos" href="#regiao-lagos">LAGOS<\/a><a class="sw-leste on" href="#regiao-leste" aria-current="page" data-region-tag>LESTE<\/a><\/nav><\/header>/,
+    /<main id="regiao-leste" class="region-page leste"><header class="region-leste"><div class="head-text">[\s\S]*?<nav class="region-switch" aria-label="Trocar de região"><a class="sw-lagos" href="#regiao-lagos">LAGOS<\/a><a class="sw-leste on" href="#regiao-leste" aria-current="page" data-region-tag>LESTE<\/a><\/nav><\/header>/,
   );
   // Imprime só a região na tela, numa folha (o zoom do PDF 1), com a etiqueta dela no lugar do interruptor.
   assert.match(html, /@media print \{ main \{ zoom: 0\.88; \} \}/);
@@ -68,9 +68,12 @@ test("one sheet with the LAGOS | LESTE switch: the Lagos shows first and the swi
   assert.equal((html.match(/class="region-switch"/g) ?? []).length, 2);
   assert.match(html, /\.toolbar\.switch-bar \.tb-title \{ position: absolute; left: 50%; top: 50%; transform: translate\(-50%, -50%\);/);
   assert.match(html, /\.toolbar \.tb-leste \{ display: none; \}\s*body:has\(#regiao-leste:target\) \.toolbar \.tb-lagos \{ display: none; \}\s*body:has\(#regiao-leste:target\) \.toolbar \.tb-leste \{ display: inline; \}/);
-  assert.match(html, /body:has\(#regiao-leste:target\) \.toolbar \{ background: #4a1d6b; \}/);
+  assert.match(html, /body:has\(#regiao-leste:target\) \.toolbar \{ background: #0e7482; \}/);
   assert.match(html, /\.region-page \{ display: none; scroll-margin-top: 80px; \}/);
-  assert.match(html, /header\.region-leste \{[^}]*#f3ecf8/);
+  // Cores do padrão da empresa (07/12/2026): a folha da Leste é ciano (main.leste), a da Lagos é o Interior.
+  assert.match(html, /main\.leste \{ --marca: #0e7482;/);
+  assert.match(html, /\.region-switch a\.sw-lagos\.on \{ background: #102840; color: #fff; \}\s*\.region-switch a\.sw-leste\.on \{ background: #0e7482; color: #fff; \}/);
+  assert.doesNotMatch(html, /#4a1d6b|#f3ecf8/);
   // Os blocos de cada folha são os do PDF 1 da região.
   const blocks = (page) => page.slice(page.indexOf("</header>"), page.indexOf("</main>"));
   const lestePage = html.slice(html.indexOf('<main id="regiao-leste"'), html.indexOf('<main id="regiao-lagos"'));
@@ -93,7 +96,7 @@ test("the single-region PDFs did not change: no switch, no ids", () => {
   for (const build of [buildSummaryReportHtml, buildSummaryReportTreesHtml]) {
     for (const data of [reportData(), leste()]) {
       const html = build(data, "t");
-      assert.match(html, /<main><header/);
+      assert.match(html, /<main(?: class="leste")?><header/);
       assert.doesNotMatch(html, /region-switch|region-page|regiao-l/);
       assert.match(html, /<p class="region-tag" data-region-tag>(LAGOS|LESTE)<\/p><\/header>/);
     }
@@ -107,7 +110,7 @@ test("the panel button downloads the file of both regions, and keeps the PDF but
   // cores dos paineis não?"): o verde-água da Lagos e o lilás da Leste, as cores do LAGOS | LESTE aceso.
   assert.match(
     dashboard,
-    /className="w-full whitespace-nowrap border-white\/40 bg-gradient-to-r from-\[#52E0D1\] to-\[#F0B8F5\] font-bold text-\[#071F38\] shadow-md hover:brightness-105 hover:text-\[#071F38\] xl:w-auto"\s*onClick=\{\(\) => void exportBothRegions\(\)\}/,
+    /className="w-full whitespace-nowrap border-white\/40 bg-gradient-to-r from-\[#176B9C\] to-\[#16A5B8\] font-bold text-white shadow-md hover:brightness-110 hover:text-white xl:w-auto"\s*onClick=\{\(\) => void exportBothRegions\(\)\}/,
   );
   // Sem aviso depois de baixar ("Isso não precisa!").
   assert.doesNotMatch(dashboard, /Arquivo baixado: abra no navegador/);

@@ -642,7 +642,7 @@ real" da caixa de troca vão ao servidor, veja "Trocar a matrícula provisória 
     **só o que entrou ou mudou** (`loadFiles` reaproveita o resto); só aí aparece o carregando. Vale também para a conferência de
     minuto em minuto e para a volta a uma região (`autoSyncFolder` não mexe mais em `loading`). Cada painel lê a pasta com a
     região dele (`collectDirectoryFiles(handle, region)`), e o painel que ficou escondido no meio da conferência não lê.
-  - **Cores** (pedido do usuário, 03/12/2026: "Temos que diferenciar as cores de um painel para o outro. O interior pode deixar
+  - **Cores** (**histórico: desde 07/12/2026 valem as "Cores no padrão da empresa", logo abaixo**; pedido do usuário, 03/12/2026: "Temos que diferenciar as cores de um painel para o outro. O interior pode deixar
     como está"): a **Lagos não mudou** (azul-marinho e verde-água); a **Leste é ameixa (roxo escuro) com lilás**:
     cabeçalho, ícone, botões LAGOS/LESTE, aba ativa e fundo em `REGION_THEMES` (`lib/regions.ts`), e os títulos, botões,
     cabeçalhos de tabela e quadros claros de marca em `app/globals.css` (`[data-region-theme="leste"]`, fora das camadas do
@@ -651,6 +651,41 @@ real" da caixa de troca vão ao servidor, veja "Trocar a matrícula provisória 
     não ficam visíveis no painel da leste"), porque a regra da Leste que pinta de roxo o `hover:text-[#0B3B66]` vale mais que
     o `data-[state=active]:text-white` do Tailwind; agora ela tem `:not([data-state="active"])`. **Ao trocar mais uma cor de
     marca na Leste, confira o estado ativo e o do mouse** (a regra da Leste, fora das camadas, ganha das variantes).
+  - **Cores no padrão da empresa (07/12/2026)** (pedido do usuário, com a tabela de cores de cada superintendência: **"preciso que
+    padronize as cores deste dashboard para que fique igual aos de outros setores da empresa… utilize somente as cores principais
+    sem perder o estilo que já existe em nosso painel. Antes de implementar, coloque prévias das abas aqui para validação."**; viu
+    as prévias de todas as abas e respondeu **"Aprovado, pode publicar e aplicar nos PDFs também"**). No lugar do azul-marinho/
+    verde-água da Lagos e do ameixa/lilás da Leste: **Lagos = Interior (padrão)**: faixa do topo em degradê 135° #0B2447 → #14375E →
+    #1B4A76, azul-marinho **#102840** (abas, botões, títulos, cabeçalho das tabelas, linha de Total, borda de cima dos KPIs) e azul
+    **#176B9C** (2ª linha do cabeçalho, fim do degradê da aba ativa); **Leste**: faixa #0E7482 → #16A5B8, **#0E7482** (abas,
+    botões, títulos, linha de Total), **#16A5B8** (cabeçalho das tabelas, borda dos KPIs) e **#118A9B** (2ª linha do cabeçalho).
+    Comuns: fundo **#F3F6F9**, texto **#1F2D3D**, fundo claro **#E7F0F6**, linhas **#DBE4EC**. **Como está no código**: a tela usa as
+    cores do Interior nas classes (`text-[#102840]`, `bg-[#102840]`, hover `#0B1E30`, `bg-[#E7F0F6]`) e `app/globals.css` troca pelas
+    da Leste em `[data-region-theme="leste"]`; as variáveis `--cabecalho-tabela`, `--cabecalho-tabela-2`, `--linha-total` e
+    `--topo-kpi` (por região) pintam **o cabeçalho de toda tabela** (menos a matriz "por dia", `data-heat-matrix`), **as linhas de
+    Total** (`data-total-row`) e **a borda de cima dos KPIs** (`.dashboard-kpi-card`); faixa, abas e fundo em `REGION_THEMES`. O botão
+    **LAGOS | LESTE** aceso é branco com a letra na cor da região; o **"Atualizar dashboard"** é branco; o **"Baixar Lagos + Leste"**
+    vai do azul #176B9C ao ciano #16A5B8 (letra branca). **Ícone da aba** (`public/favicon.svg` e `public/favicon-leste.svg`,
+    `regionFaviconHref`): "PI" na gota azul sobre o azul-marinho no Interior e "L" branco sobre #16A5B8 na Leste; troca com a região.
+    **PDFs** (`lib/summary-report.ts`): as mesmas cores por variáveis (`main` = Interior, `main.leste` = Leste; `<body class="leste">`
+    pinta a barra do alto): cabeçalho da folha com a faixa em degradê e o título branco, a etiqueta LAGOS/LESTE numa caixa branca
+    com a letra da região, cabeçalho das tabelas e linha de Total cheios, títulos e números na cor da marca; no arquivo Lagos +
+    Leste o interruptor e a barra "RESUMO LESTE" usam o ciano. **O lilás do PDF da Leste saiu.** Medido com Playwright: PDF 1 em
+    1 folha e PDF 2 em 2, também com 13 frentes de termos. **Não mudaram**: as cores dos gráficos e das frentes (Serviços azul, VCG
+    verde, Recuperação âmbar), as faixas Vendas/Implantações/Termos da tabela de metas, o verde de Implantações e o violeta de
+    Termos nos PDFs, os tons de alerta (o usuário pediu só as cores principais: zebra e laranja do padrão não foram aplicados).
+    Ao pôr uma cor de marca nova na tela, use as do Interior e confira a regra da Leste (e o estado ativo e o do mouse).
+  - **Consulta Cliente da Leste (07/12/2026)** (pedido do usuário, com `Consulta_Cliente.xlsx` de São Gonçalo, na pasta
+    `Leste\Consulta Cliente - Leste`: "Esse consulta cliente é de são gonçalo onde o vcg da leste atua. Inclua como já fazemos no
+    interior"). **Nenhuma mudança de código**: o painel reconhece o Consulta Cliente pelas colunas (`N° da Ligação`, `Situação da
+    Ligação`, `Sub-Categoria`) e o arquivo na pasta Leste só entra na Leste, com as mesmas regras do Interior (Social pela
+    sub-categoria, "Ativa + titular válido" libera o serviço adicional da VCG, Troca de titularidade, etapas do Backlog). O arquivo é
+    o formato de 49 colunas com a Sub-Categoria em texto (o mesmo de Rio Bonito). **Ele veio cortado em 100.000 linhas** (matrículas
+    100.563.745 a 101.770.963) e as matrículas do VCG da Leste são quase todas de 102,7 a 103,4 milhões: das 9.974 implantações VCG
+    de 2026 em São Gonçalo só 888 estão nele, e das 4.288 vendas VCG, 160. Em nov/26 (atividades de out e nov) o efeito medido foi
+    Social 0 → 8 (1 Serviços, 7 VCG), VCG sem cadastro 445 → 418, Backlog VCG 149 → 169, e na Venda VCG Pendente de Tratativa 167 → 161
+    e Aguardando faturamento 2 → 8. **Recomendei exportar em partes de menos de 100 mil linhas** (por faixa de matrícula ou setor
+    comercial) na mesma pasta: o painel junta os arquivos (a matrícula repetida vale pelo arquivo modificado por último).
   - **Cidades**: as listas `INTERIOR_CITY_*` passam a ser as da região na tela (`activateRegion` troca o conteúdo antes de
     montar o painel). **Lagos: as 12 de sempre.** **Leste: 6** — São Gonçalo (zona 16), Maricá (12), Itaboraí (9), Saquarema
     (18), Tanguá (19), lidas das atividades de 01 e 02/12/2026 e do arquivo "Atividades-INT-LESTE_Não agendado" (o "Código
@@ -682,7 +717,8 @@ real" da caixa de troca vão ao servidor, veja "Trocar a matrícula provisória 
     (`lib/summary-report.ts`): faixa lilás clara (#f3ecf8 → #fbf8fd), título e linha de baixo em ameixa (#4a1d6b), rótulo
     em #7a3a93. **Só o cabeçalho**: os blocos de Vendas, Implantações e Termos são os mesmos; o PDF da Lagos não leva o lilás.
     Medido com Playwright: PDF 1 em 1 folha e PDF 2 em 2, também com 13 frentes de termos. Na Leste o título é "Interior Leste ·
-    Venda, Implantação e Termos".
+    Venda, Implantação e Termos". **Desde 07/12/2026 o lilás saiu**: os PDFs seguem as "Cores no padrão da empresa" (faixa ciano na
+    Leste, azul-marinho do Interior na Lagos).
   - **As duas regiões num arquivo só, com interruptor (04/12/2026)** (pedido do usuário: "Preciso compartilhar um só PDF das
     duas superintendencias… Primeiro o da Lagos como está e nele terá um botão para mudar para o da Leste"; a primeira versão,
     um PDF com a Lagos na folha 1 e a Leste na folha 2 e um link que pulava de uma para a outra (#182), ele recusou: **"Ficou um

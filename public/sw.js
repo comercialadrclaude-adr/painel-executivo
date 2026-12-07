@@ -23,6 +23,7 @@ const ASSET_LIST_KEY = `${SCOPE_PATH}__painel-offline-arquivos`;
 const EXTRA_FILES = [
   "vendor/xlsx.full.min.js",
   "favicon.svg",
+  "favicon-leste.svg",
   "manifest.webmanifest",
   "icon-192.png",
   "icon-512.png",

@@ -22,8 +22,9 @@ export const REGION_BUTTON_LABELS: Record<RegionId, string> = {
 };
 
 // As cores de cada painel (pedido do usuário, 03/12/2026: "Temos que diferenciar as cores de um painel para o outro. O
-// interior pode deixar como está"). A Lagos fica com o azul-marinho e o verde-água de sempre; a Leste é ameixa (roxo
-// escuro) com lilás. Os gráficos e as cores das frentes (azul Serviços/Comercial, verde VCG) não mudam: a cor é a da
+// interior pode deixar como está"). Desde 07/12/2026 as duas seguem o padrão de cores dos painéis dos outros setores da
+// empresa (pedido do usuário, com a tabela de cores): a Lagos é o Interior (azul-marinho #102840 e azul #176B9C) e a
+// Leste é ciano (#0E7482 e #16A5B8). Os gráficos e as cores das frentes (azul Serviços/Comercial, verde VCG) não mudam: a cor é a da
 // "moldura" do painel (cabeçalho, abas, botões, títulos e fundo). O resto das cores de marca da Leste fica em
 // app/globals.css, em [data-region-theme="leste"].
 export type RegionTheme = {
@@ -36,25 +37,29 @@ export type RegionTheme = {
   tabActive: string;
 };
 export const REGION_THEMES: Record<RegionId, RegionTheme> = {
+  // Interior (padrão da empresa, 07/12/2026): faixa do topo em degradê 135° #0B2447 → #14375E → #1B4A76 e o
+  // azul-marinho #102840 nas abas, botões e títulos, com o azul #176B9C.
   lagos: {
-    header: "from-[#071F38] via-[#0B3B66] to-[#0D4B73]",
-    iconBox: "border-[#17C7B5]/40 bg-[#17C7B5]/15",
-    icon: "text-[#52E0D1]",
-    switchOn: "bg-[#52E0D1] text-[#071F38]",
-    switchOff: "text-[#52E0D1] hover:bg-white/10",
-    page: "bg-[#F4F7FA]",
+    header: "bg-[linear-gradient(135deg,#0B2447_0%,#14375E_50%,#1B4A76_100%)]",
+    iconBox: "border-white/25 bg-white/10",
+    icon: "text-white",
+    switchOn: "bg-white text-[#102840]",
+    switchOff: "text-white/80 hover:bg-white/10",
+    page: "bg-[#F3F6F9]",
     tabActive:
-      "data-[state=active]:border-[#0B3B66]/10 data-[state=active]:from-[#0B3B66] data-[state=active]:to-[#146B88]",
+      "data-[state=active]:border-[#102840]/10 data-[state=active]:from-[#102840] data-[state=active]:to-[#176B9C]",
   },
+  // Leste (padrão da empresa, 07/12/2026): faixa do topo em degradê 135° #0E7482 → #16A5B8 e o ciano escuro
+  // #0E7482 nas abas, botões e títulos.
   leste: {
-    header: "from-[#24102F] via-[#4A1D6B] to-[#5E2A7E]",
-    iconBox: "border-[#D58BE3]/40 bg-[#D58BE3]/15",
-    icon: "text-[#F0B8F5]",
-    switchOn: "bg-[#F0B8F5] text-[#24102F]",
-    switchOff: "text-[#F0B8F5] hover:bg-white/10",
-    page: "bg-[#F8F5FB]",
+    header: "bg-[linear-gradient(135deg,#0E7482_0%,#16A5B8_100%)]",
+    iconBox: "border-white/25 bg-white/10",
+    icon: "text-white",
+    switchOn: "bg-white text-[#0E7482]",
+    switchOff: "text-white/80 hover:bg-white/10",
+    page: "bg-[#F3F6F9]",
     tabActive:
-      "data-[state=active]:border-[#4A1D6B]/10 data-[state=active]:from-[#4A1D6B] data-[state=active]:to-[#7A3A93]",
+      "data-[state=active]:border-[#0E7482]/10 data-[state=active]:from-[#0E7482] data-[state=active]:to-[#16A5B8]",
   },
 };
 
@@ -170,4 +175,10 @@ export const REGION_STORAGE_KEY = "painel-executivo:regiao";
 
 export function parseRegion(value: unknown): RegionId {
   return value === "leste" ? "leste" : "lagos";
+}
+
+// O ícone da aba de cada região (padrão de cores da empresa, 07/12/2026): favicon.svg no Interior (Lagos) e
+// favicon-leste.svg na Leste. Troca só o nome do arquivo no endereço, mantendo o caminho do site.
+export function regionFaviconHref(href: string, region: RegionId) {
+  return href.replace(/favicon(-leste)?\.svg/, region === "leste" ? "favicon-leste.svg" : "favicon.svg");
 }

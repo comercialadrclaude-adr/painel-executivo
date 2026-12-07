@@ -263,32 +263,32 @@ test("switching back to a region already opened does not load it again: its pane
 });
 
 // "Coloque nos botões somente LAGOS e LESTE" e "Temos que diferenciar as cores… O interior pode deixar como está."
-test("the buttons say LAGOS and LESTE, and the Leste panel has its own colors while the Lagos keeps its own", async () => {
+test("the buttons say LAGOS and LESTE, and each panel has the company colors of its region", async () => {
   assert.equal(regions.REGION_BUTTON_LABELS.lagos, "LAGOS");
   assert.equal(regions.REGION_BUTTON_LABELS.leste, "LESTE");
   assert.match(dashboard, /\{REGION_BUTTON_LABELS\[item\]\}/);
   assert.match(dashboard, /aria-label=\{REGION_LABELS\[item\]\}/);
 
   const { lagos, leste } = regions.REGION_THEMES;
-  // A Lagos é a de sempre: o mesmo cabeçalho, ícone, abas e fundo de antes.
-  assert.equal(lagos.header, "from-[#071F38] via-[#0B3B66] to-[#0D4B73]");
-  assert.equal(lagos.iconBox, "border-[#17C7B5]/40 bg-[#17C7B5]/15");
-  assert.equal(lagos.icon, "text-[#52E0D1]");
-  assert.equal(lagos.page, "bg-[#F4F7FA]");
-  assert.match(lagos.tabActive, /from-\[#0B3B66\].*to-\[#146B88\]/);
-  // A Leste tem outra cor em cada parte.
-  for (const key of Object.keys(lagos)) assert.notEqual(leste[key], lagos[key], key);
-  assert.match(leste.header, /#4A1D6B/);
-  assert.match(dashboard, /className=\{`border-b border-white\/10 bg-gradient-to-r \$\{theme\.header\} text-white`\}/);
+  // Padrão de cores da empresa (07/12/2026): a Lagos é o Interior, a Leste é ciano.
+  assert.equal(lagos.header, "bg-[linear-gradient(135deg,#0B2447_0%,#14375E_50%,#1B4A76_100%)]");
+  assert.equal(leste.header, "bg-[linear-gradient(135deg,#0E7482_0%,#16A5B8_100%)]");
+  assert.equal(lagos.page, "bg-[#F3F6F9]");
+  assert.equal(leste.page, "bg-[#F3F6F9]");
+  assert.match(lagos.tabActive, /from-\[#102840\].*to-\[#176B9C\]/);
+  assert.match(leste.tabActive, /from-\[#0E7482\].*to-\[#16A5B8\]/);
+  assert.equal(lagos.switchOn, "bg-white text-[#102840]");
+  assert.equal(leste.switchOn, "bg-white text-[#0E7482]");
+  assert.match(dashboard, /className=\{`border-b border-white\/10 \$\{theme\.header\} text-white`\}/);
   assert.match(dashboard, /const DASHBOARD_TAB_CLASS = `\$\{DASHBOARD_TAB_BASE_CLASS\} \$\{theme\.tabActive\}`;/);
   assert.match(dashboard, /data-region-theme=\{item\}/);
 
   // As demais cores de marca só mudam dentro do painel da Leste.
   const css = await read("app/globals.css");
-  const leste_ = css.slice(css.indexOf("Cores do painel da Interior Leste"));
-  assert.match(leste_, /\[data-region-theme="leste"\] \.text-\\\[\\#0B3B66\\\]/);
-  assert.match(leste_, /\[data-region-theme="leste"\] \.bg-\\\[\\#0B3B66\\\]/);
-  assert.doesNotMatch(css, /\[data-region-theme="lagos"\]/);
+  const leste_ = css.slice(css.indexOf("Padrão de cores dos painéis da empresa"));
+  assert.match(leste_, /\[data-region-theme="leste"\] \.text-\\\[\\#102840\\\] \{\s*color: #0e7482;/);
+  assert.match(leste_, /\[data-region-theme="leste"\] \.bg-\\\[\\#102840\\\],/);
+  assert.doesNotMatch(css, /#4a1d6b/i);
 });
 
 // "Para o faturamento, pode usar a mesma pasta do faturamento que o interior Lagos usa" (03/12/2026; a pasta se chama
@@ -332,24 +332,24 @@ test("the Leste also reads the Lagos 'Faturamento' folder (the term folders are 
 
 // Pedido do usuário (04/12/2026): "os PDF… estão muito parecidos. Em cima ali, coloca a cor, na leste, coloca o
 // roxozinho, que a gente já predefiniu para ele, mas não muito exagerado. Só lá em cima, no cabeçalho".
-test("the Leste PDFs get a light lilac header; the blocks below are the same as the Lagos ones", async () => {
+// Desde o padrão de cores da empresa (07/12/2026: "Aprovado, pode publicar e aplicar nos PDFs também") a Leste deixou o
+// lilás: o PDF dela é ciano (main.leste) e o da Lagos é o Interior; os blocos são os mesmos.
+test("the Leste PDFs use the Leste company colors (cyan); the blocks below are the same as the Lagos ones", async () => {
   const { buildSummaryReportHtml, buildSummaryReportTreesHtml } = loadSummaryReport();
   for (const build of [buildSummaryReportHtml, buildSummaryReportTreesHtml]) {
     const sempre = build(reportData(), "Resumo");
-    // Sem a região, é o PDF da Lagos; a Lagos não leva o lilás.
+    // Sem a região, é o PDF da Lagos (Interior: azul-marinho).
     assert.equal(build(reportData({ regionLabel: "Interior Lagos", region: "lagos" }), "Resumo"), sempre);
-    assert.doesNotMatch(sempre, /region-leste|#f3ecf8/);
+    assert.doesNotMatch(sempre, /#f3ecf8|#4a1d6b|<main class="leste"|<body class="leste"/);
+    assert.match(sempre, /main \{ --marca: #102840;[^}]*--topo: linear-gradient\(135deg, #0b2447 0%, #14375e 50%, #1b4a76 100%\); \}/);
     const leste = build(reportData({ regionLabel: "Interior Leste", region: "leste" }), "Resumo");
-    assert.match(leste, /<main><header class="region-leste"><div class="head-text"><h1>Painel Executivo<\/h1>/);
-    assert.match(leste, /header\.region-leste \.region-tag \{ border-color: #4a1d6b; color: #4a1d6b; \}/);
-    assert.match(leste, /header\.region-leste \{[^}]*background: linear-gradient\(90deg, #f3ecf8, #fbf8fd\)/);
-    assert.match(leste, /header\.region-leste h1 \{ color: #4a1d6b; \}/);
-    // Só o cabeçalho muda: do </header> em diante, os blocos são os mesmos da Lagos.
+    assert.match(leste, /<body class="leste">/);
+    assert.match(leste, /<main class="leste"><header class="region-leste"><div class="head-text"><h1>Painel Executivo<\/h1>/);
+    assert.match(leste, /main\.leste \{ --marca: #0e7482; --cabecalho-tabela: #16a5b8;[^}]*--topo: linear-gradient\(135deg, #0e7482 0%, #16a5b8 100%\); \}/);
+    assert.doesNotMatch(leste, /#4a1d6b|#f3ecf8/);
+    // Só a cor muda: do </header> em diante, os blocos são os mesmos da Lagos.
     const blocks = (html) => html.slice(html.indexOf("</header>"));
     assert.equal(blocks(leste), blocks(sempre));
-    // A regra só toca o header.region-leste.
-    const extra = leste.slice(leste.indexOf("header.region-leste {"), leste.indexOf("</style>"));
-    for (const rule of extra.trim().split("\n")) assert.match(rule, /^header\.region-leste/);
   }
   // O painel manda a região para os dois PDFs.
   assert.match(dashboard, /generatedAt: new Date\(\),\s*regionLabel,\s*region,/);

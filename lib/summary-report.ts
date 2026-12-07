@@ -495,32 +495,40 @@ function termsSection(data: SummaryReportData, asTrees = false) {
 const STYLES = `
 @page { size: A4 portrait; margin: 12mm; }
 * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-body { margin: 0; font: 11px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; color: #0f172a; background: #f1f5f9; }
-.toolbar { position: sticky; top: 0; z-index: 1; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 12px 16px; background: #0b3b66; color: #fff; }
+body { margin: 0; font: 11px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; color: #1f2d3d; background: #f3f6f9; }
+/* Padrão de cores dos painéis da empresa (pedido do usuário, 07/12/2026: "Aprovado, pode publicar e aplicar nos PDFs
+   também"), o mesmo do painel: o Interior (Lagos) em azul-marinho #102840 e azul #176B9C, com a faixa do topo em degradê
+   135° #0B2447 → #14375E → #1B4A76; a Leste em ciano #0E7482 / #16A5B8, faixa #0E7482 → #16A5B8. Só as cores mudam: os
+   blocos, as medidas e o que cada PDF mostra são os de antes. As cores de Implantações (verde) e Termos (violeta) ficam. */
+main { --marca: #102840; --cabecalho-tabela: #102840; --linha-total: #102840; --topo: linear-gradient(135deg, #0b2447 0%, #14375e 50%, #1b4a76 100%); }
+main.leste { --marca: #0e7482; --cabecalho-tabela: #16a5b8; --linha-total: #0e7482; --topo: linear-gradient(135deg, #0e7482 0%, #16a5b8 100%); }
+.toolbar { position: sticky; top: 0; z-index: 1; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 12px 16px; background: #102840; color: #fff; }
+body.leste .toolbar { background: #0e7482; }
 .toolbar strong { margin-right: auto; font-size: 14px; }
 .toolbar button { border: 1px solid #8caac2; border-radius: 6px; padding: 8px 12px; font: 600 13px system-ui, sans-serif; cursor: pointer; }
-.toolbar button:focus-visible { outline: 3px solid #17c7b5; }
+.toolbar button:focus-visible { outline: 3px solid #176b9c; }
 main { max-width: 794px; margin: 16px auto; padding: 28px 32px; background: #fff; }
-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; border-bottom: 2px solid #0b3b66; padding-bottom: 10px; margin-bottom: 4px; }
-h1 { margin: 2px 0 4px; font-size: 20px; color: #0b3b66; }
-header p { margin: 0; color: #475569; }
+header { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 8px 12px 10px; margin-bottom: 4px; border-radius: 8px; background: var(--topo); color: #fff; }
+h1 { margin: 2px 0 4px; font-size: 20px; color: var(--marca); }
+header h1 { color: #fff; }
+header p { margin: 0; color: rgb(255 255 255 / 0.85); }
 /* A região em destaque, à direita do título (pedido do usuário, 04/12/2026: "a gente vai ter que deixar mais claro
    que trata-se do PDF da leste… Pode botar bem grande… não precisa colocar interior Lagos ou interior leste. Pode
    botar Lagos e leste"). É o maior texto do cabeçalho. */
-header .region-tag { flex: 0 0 auto; margin: 0; padding: 2px 16px; border: 2px solid #0b3b66; border-radius: 10px; font-size: 30px; font-weight: 800; line-height: 1.15; letter-spacing: .08em; color: #0b3b66; background: #fff; }
+header .region-tag { flex: 0 0 auto; margin: 0; padding: 2px 16px; border: 2px solid #fff; border-radius: 10px; font-size: 30px; font-weight: 800; line-height: 1.15; letter-spacing: .08em; color: var(--marca); background: #fff; }
 section { margin-top: 8px; }
 /* Cada serviço (aba do painel) num quadro próprio, com faixa de título e cor
    de destaque, para as seções não se misturarem na leitura. Um quadro nunca é
    cortado entre duas páginas: se não cabe no que sobrou, vai inteiro para a
    próxima. */
-section.block { --accent: #0b3b66; --band: #eef4f9; border: 1px solid #cbd5e1; border-left: 5px solid var(--accent); border-radius: 8px; padding: 0 12px 8px; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
-section.block > h2 { margin: 0 -12px 6px; padding: 4px 12px; border-bottom: 1px solid #dbe3ec; border-radius: 0 7px 0 0; background: var(--band); color: var(--accent); break-after: avoid; page-break-after: avoid; }
-section.s-sales { --accent: #0b3b66; --band: #eef4f9; }
+section.block { --accent: var(--marca); --band: #e7f0f6; border: 1px solid #cbd5e1; border-left: 5px solid var(--accent); border-radius: 8px; padding: 0 12px 8px; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+section.block > h2 { margin: 0 -12px 6px; padding: 4px 12px; border-bottom: 1px solid #dbe4ec; border-radius: 0 7px 0 0; background: var(--band); color: var(--accent); break-after: avoid; page-break-after: avoid; }
+section.s-sales { --accent: var(--marca); --band: #e7f0f6; }
 section.s-impl { --accent: #047857; --band: #ecfdf5; }
 section.s-terms { --accent: #5b21b6; --band: #f5f3ff; }
 section.block { break-inside: avoid; page-break-inside: avoid; }
 .part { break-inside: avoid; page-break-inside: avoid; }
-h2 { margin: 0 0 8px; padding-bottom: 4px; border-bottom: 1px solid #cbd5e1; font-size: 14px; color: #0b3b66; }
+h2 { margin: 0 0 8px; padding-bottom: 4px; border-bottom: 1px solid #cbd5e1; font-size: 14px; color: var(--marca); }
 h3 { margin: 6px 0 3px; font-size: 11px; color: #334155; break-after: avoid; page-break-after: avoid; }
 .bill { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 10px; padding: 9px 16px; border: 1px solid var(--accent); border-left-width: 5px; border-radius: 8px; background: var(--band); }
 .bill-main span { display: block; font-size: 9.5px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--accent); }
@@ -530,11 +538,11 @@ h3 { margin: 6px 0 3px; font-size: 11px; color: #334155; break-after: avoid; pag
 .bill-count small { color: #475569; font-size: 9.5px; }
 table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 th, td { padding: 2px 6px; border-bottom: 1px solid #e2e8f0; text-align: left; }
-th { font-size: 9.5px; text-transform: uppercase; letter-spacing: .03em; color: #64748b; background: #f8fafc; }
+th { font-size: 9.5px; text-transform: uppercase; letter-spacing: .03em; color: #fff; background: var(--cabecalho-tabela); }
 .n { text-align: right; }
-tr.total td { font-weight: 700; border-top: 1px solid #94a3b8; }
-td.v { font-weight: 700; color: #0b3b66; }
+td.v { font-weight: 700; color: var(--marca); }
 td.goal { color: #475569; }
+tr.total td, tr.total td.v, tr.total td.goal { font-weight: 700; color: #fff; background: var(--linha-total); border-top: 1px solid var(--linha-total); }
 .outros { margin: 3px 0 0; font-size: 9px; color: #64748b; }
 .outros b { color: #475569; }
 .part + .part { margin-top: 6px; }
@@ -560,29 +568,25 @@ const ONE_SHEET_STYLES = `
 @media print { main { zoom: 0.88; } }
 `;
 
-// O cabeçalho do PDF da Interior Leste (pedido do usuário, 04/12/2026: "os PDF… estão muito parecidos. Em cima ali,
-// coloca a cor, na leste, coloca o roxozinho, que a gente já predefiniu para ele, mas não muito exagerado. Só lá em
-// cima, no cabeçalho"). Só o cabeçalho: uma faixa lilás clara (o lilás de fundo do painel da Leste), o título e a linha
-// de baixo em ameixa (o roxo do cabeçalho do painel). Os blocos de Vendas, Implantações e Termos não mudam, e o PDF da
-// Lagos não leva nada disto. Vale nos dois PDFs.
+// O cabeçalho do PDF da Interior Leste. Foi lilás (pedido do usuário, 04/12/2026: "na leste, coloca o roxozinho… Só lá
+// em cima, no cabeçalho"); desde o padrão de cores da empresa (07/12/2026) as cores da Leste vêm das variáveis de
+// main.leste (faixa do topo ciano, títulos e tabelas em ciano). Aqui fica só o que é da Leste fora da folha.
 const LESTE_HEADER_STYLES = `
-header.region-leste { padding: 8px 12px 10px; border-bottom-color: #4a1d6b; border-radius: 8px 8px 0 0; background: linear-gradient(90deg, #f3ecf8, #fbf8fd); }
-header.region-leste h1 { color: #4a1d6b; }
-header.region-leste .region-tag { border-color: #4a1d6b; color: #4a1d6b; }
+body.leste .toolbar { background: #0e7482; }
 `;
 
 // O desenho das árvores do "Baixar PDF 2", só nele.
 const TREE_STYLES = `
 .tree { display: flex; align-items: center; margin: 4px 0 6px; break-inside: avoid; page-break-inside: avoid; }
-.t-root { flex: 0 0 auto; width: 112px; padding: 6px 8px; border: 1px solid #b9cde0; border-radius: 9px; background: #eaf2f8; text-align: center; }
-.t-root small { display: block; font-size: 8px; font-weight: 700; letter-spacing: .12em; color: #0b3b66; }
-.t-root b { display: block; font-size: 24px; line-height: 1.1; color: #0b3b66; font-variant-numeric: tabular-nums; }
+.t-root { flex: 0 0 auto; width: 112px; padding: 6px 8px; border: 1px solid #dbe4ec; border-radius: 9px; background: #e7f0f6; text-align: center; }
+.t-root small { display: block; font-size: 8px; font-weight: 700; letter-spacing: .12em; color: var(--marca); }
+.t-root b { display: block; font-size: 24px; line-height: 1.1; color: var(--marca); font-variant-numeric: tabular-nums; }
 .t-branches { position: relative; flex: 1; min-width: 0; margin-left: 20px; padding-left: 14px; border-left: 2px solid #cbd5e1; display: flex; flex-direction: column; gap: 6px; }
 .t-branches::before { content: ""; position: absolute; left: -20px; top: 50%; width: 18px; border-top: 2px solid #cbd5e1; }
 .t-branch { position: relative; display: flex; align-items: center; }
 .t-branch::before { content: ""; position: absolute; left: -14px; top: 50%; width: 12px; border-top: 2px solid #cbd5e1; }
 .t-node { flex: 0 0 auto; width: 104px; padding: 4px 8px; border: 1px solid; border-radius: 8px; }
-.t-node.services { border-color: #bfd9ee; background: #f0f7fc; color: #0b3b66; }
+.t-node.services { border-color: #bfd9ee; background: #f0f7fc; color: var(--marca); }
 .t-node.vcg { border-color: #b7e4d0; background: #effaf4; color: #065f46; }
 .t-node.recovery { border-color: #f3d19c; background: #fff8eb; color: #7c4a03; }
 .t-node span { display: block; font-size: 9px; font-weight: 700; }
@@ -597,7 +601,7 @@ const TREE_STYLES = `
 .t-leaf-row b { font-size: 12px; font-variant-numeric: tabular-nums; }
 .t-leaf.green i { background: #10b981; } .t-leaf.green b { color: #047857; }
 .t-leaf.amber i { background: #f59e0b; } .t-leaf.amber b { color: #b45309; }
-.t-leaf.blue i { background: #2f75b5; } .t-leaf.blue b { color: #0b3b66; }
+.t-leaf.blue i { background: #2f75b5; } .t-leaf.blue b { color: var(--marca); }
 .t-leaf.rose i { background: #f43f5e; } .t-leaf.rose b { color: #be123c; }
 .t-leaf.slate i { background: #94a3b8; } .t-leaf.slate b { color: #475569; }
 .t-sub { margin: 1px 0 1px 10px; padding: 0 0 0 8px; list-style: none; border-left: 2px solid #e2e8f0; }
@@ -606,7 +610,7 @@ const TREE_STYLES = `
 .t-foot { display: flex; align-items: stretch; gap: 14px; margin-top: 4px; }
 .t-apart { flex: 0 0 auto; display: flex; flex-direction: column; justify-content: center; padding: 3px 10px; border: 1px solid #e2e8f0; border-radius: 8px; background: #fff; }
 .t-apart span { display: block; font-size: 9px; font-weight: 700; color: #334155; }
-.t-apart b { font-size: 16px; color: #0b3b66; font-variant-numeric: tabular-nums; }
+.t-apart b { font-size: 16px; color: var(--marca); font-variant-numeric: tabular-nums; }
 .t-apart small { display: block; font-size: 8px; color: #64748b; }
 table.goals-only { width: auto; flex: 1; margin: 0; }
 /* No PDF 2 o quadro de metas fica mais baixo (letra e espaços menores): com uma linha por frente ele é
@@ -628,7 +632,8 @@ function reportMain(data: SummaryReportData, asTrees: boolean, withSwitch = fals
   const tag = withSwitch
     ? `<nav class="region-switch" aria-label="Trocar de região"><a class="sw-lagos${leste ? "" : " on"}" href="#regiao-lagos"${leste ? "" : ' aria-current="page" data-region-tag'}>LAGOS</a><a class="sw-leste${leste ? " on" : ""}" href="#regiao-leste"${leste ? ' aria-current="page" data-region-tag' : ""}>LESTE</a></nav>`
     : `<p class="region-tag" data-region-tag>${leste ? "LESTE" : "LAGOS"}</p>`;
-  return `<main${withSwitch ? ` id="regiao-${leste ? "leste" : "lagos"}" class="region-page"` : ""}><header${leste ? ' class="region-leste"' : ""}><div class="head-text"><h1>Painel Executivo</h1><p>${data.filters
+  const mainClass = [withSwitch ? "region-page" : "", leste ? "leste" : ""].filter(Boolean).join(" ");
+  return `<main${withSwitch ? ` id="regiao-${leste ? "leste" : "lagos"}"` : ""}${mainClass ? ` class="${mainClass}"` : ""}><header${leste ? ' class="region-leste"' : ""}><div class="head-text"><h1>Painel Executivo</h1><p>${data.filters
     .map(escapeHtml)
     .join(" · ")}</p><p>Gerado em ${escapeHtml(
     data.generatedAt.toLocaleString("pt-BR"),
@@ -638,10 +643,10 @@ function reportMain(data: SummaryReportData, asTrees: boolean, withSwitch = fals
   )}${implantationSection(data, asTrees)}${termsSection(data, asTrees)}</main>`;
 }
 
-function reportDocument(title: string, heading: string, styles: string, mains: string) {
+function reportDocument(title: string, heading: string, styles: string, mains: string, leste = false) {
   return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>${escapeHtml(
     title,
-  )}</title><style>${styles}</style></head><body><nav class="toolbar" aria-label="Ações do relatório"><strong>${heading}</strong><button type="button" data-action="print">Imprimir / Salvar PDF</button><button type="button" data-action="close">Voltar ao painel</button></nav>${mains}</body></html>`;
+  )}</title><style>${styles}</style></head><body${leste ? ' class="leste"' : ""}><nav class="toolbar" aria-label="Ações do relatório"><strong>${heading}</strong><button type="button" data-action="print">Imprimir / Salvar PDF</button><button type="button" data-action="close">Voltar ao painel</button></nav>${mains}</body></html>`;
 }
 
 function renderReport(data: SummaryReportData, title: string, asTrees: boolean) {
@@ -652,6 +657,7 @@ function renderReport(data: SummaryReportData, title: string, asTrees: boolean) 
     heading,
     `${STYLES}${asTrees ? TREE_STYLES : ONE_SHEET_STYLES}${leste ? LESTE_HEADER_STYLES : ""}`,
     reportMain(data, asTrees),
+    leste,
   );
 }
 
@@ -671,10 +677,10 @@ const SWITCH_STYLES = `
 #regiao-leste:target ~ #regiao-lagos { display: none; }
 .region-switch { flex: 0 0 auto; display: flex; border: 2px solid #cbd5e1; border-radius: 12px; overflow: hidden; background: #fff; }
 .region-switch a { padding: 4px 16px; font-size: 26px; font-weight: 800; line-height: 1.15; letter-spacing: .08em; text-decoration: none; }
-.region-switch a.sw-lagos { color: #0b3b66; }
-.region-switch a.sw-leste { color: #4a1d6b; }
-.region-switch a.sw-lagos.on { background: #0b3b66; color: #fff; }
-.region-switch a.sw-leste.on { background: #4a1d6b; color: #fff; }
+.region-switch a.sw-lagos { color: #102840; }
+.region-switch a.sw-leste { color: #0e7482; }
+.region-switch a.sw-lagos.on { background: #102840; color: #fff; }
+.region-switch a.sw-leste.on { background: #0e7482; color: #fff; }
 .region-switch a:not(.on):hover { background: #f1f5f9; }
 /* A barra fixa do alto diz, no meio, de qual região é a folha na tela: "RESUMO LAGOS" ou "RESUMO LESTE" (pedido do usuário,
    04/12/2026: "O botão ficou duplicado! Coloque no meio dessa barra superior 'RESUMO LAGOS' quando for da lagos e 'RESUMO
@@ -686,7 +692,7 @@ const SWITCH_STYLES = `
 .toolbar .tb-leste { display: none; }
 body:has(#regiao-leste:target) .toolbar .tb-lagos { display: none; }
 body:has(#regiao-leste:target) .toolbar .tb-leste { display: inline; }
-body:has(#regiao-leste:target) .toolbar { background: #4a1d6b; }
+body:has(#regiao-leste:target) .toolbar { background: #0e7482; }
 /* No celular (tela de toque) a folha aparece inteira, como um PDF na tela (viewport de 860 px, ver o <meta>), e por isso
    fica menor: a barra do alto cresce. */
 @media (pointer: coarse) {
