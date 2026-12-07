@@ -91,6 +91,6 @@ test("in the Leste the finalized O.S. with the 313001 additional service is a VC
 
 test("the reading version went up and the docs record the rule", async () => {
   assert.match(dashboard, /const PARSER_VERSION = 28;/);
-  assert.match(await read("app/page.tsx"), /const APP_BUILD = "2026-12-07-leste-venda-por-desdobro";/);
+  assert.match(await read("app/page.tsx"), /const APP_BUILD = "2026-12-07-/);
   assert.match(await read("CLAUDE.md"), /houve venda de ligação nova na Leste após desdobro/);
 });

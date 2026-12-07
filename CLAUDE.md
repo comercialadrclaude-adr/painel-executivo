@@ -800,6 +800,15 @@ real" da caixa de troca vão ao servidor, veja "Trocar a matrícula provisória 
     da aba de vendas e implantação, que passa a se chamar **`Implantacao`** (como a aba do painel), e **sem a aba `Outros_Canais`**;
     as outras abas são as mesmas, na mesma ordem. **Não mudou**: o gráfico "Vendas × Implantações" do Resumo (é mês a mês, não do
     período) e a aba `Conferencias` do Excel (as conferências de Vendas, zeradas, seguem); se o usuário quiser, é outro pedido.
+  - **Árvore das vendas da Leste (07/12/2026)** (pedido do usuário, com o print da árvore da Leste — TOTAL DE VENDAS 22 ·
+    Venda Outros Canais 0 · Venda comercial 0 · Base Faturável 22: **"Coloque como Venda VCG e tire outros canais e comercial.
+    Só devem aparecer se houver dado"**): na Leste, a **Base Faturável da árvore se chama "Venda VCG"** (`lesteSalesTree`,
+    `LESTE_FATURABLE_LABEL` em `lib/sales-tree.ts`) e o nó **Venda comercial** só aparece com venda comercial, e o cartão **Venda
+    Outros Canais** só com venda ou com meta de Outros canais (`salesTreeFrontsShown`; `hideEmptyFronts` do `SalesTreeView`).
+    **Só o desenho da árvore na tela da Leste**: números, conferências, o total e as folhas (Faturadas, Social, Backlog) são os
+    mesmos; a **Lagos não mudou** (segue "Base Faturável" e as três frentes sempre, mesmo em zero). **Não mudaram**: a árvore do
+    PDF 2, os quadros Resultado dos PDFs, a tabela de metas, o texto do WhatsApp e o Excel (lá a Base segue "Faturável (VCG)" e o
+    Comercial aparece); se o usuário quiser o mesmo neles, é outro pedido.
   - **Venda VCG por desdobro na Leste (07/12/2026)** (pedido do usuário, com o "Desdobro para venda - Leste.xlsx" e o arquivo
     original "Atividades-INT-LESTE_04_12_26.xlsx": **"houve venda de ligação nova na Leste após desdobro. Veja como podemos mapear
     e trazer essas vendas no painel."**). Na Leste, desde jul/26, a venda da ligação nova **não vem mais como O.S. 313001 própria**:

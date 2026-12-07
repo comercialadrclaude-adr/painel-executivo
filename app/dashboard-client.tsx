@@ -118,7 +118,7 @@ import {
   folderSignature,
   isDataFileName,
 } from "@/lib/folder-watch";
-import { buildSalesTree } from "@/lib/sales-tree";
+import { buildSalesTree, lesteSalesTree } from "@/lib/sales-tree";
 import {
   MATRICULA_EDITS_POLL_MS,
   applyMatriculaEdits,
@@ -14733,8 +14733,9 @@ function RegionDashboard({
                     Social e Backlog (e as etapas do Backlog): as partes somam o número
                     de cima. Os detalhes de cada caixinha ficam logo abaixo da árvore. */}
                 <SalesTreeView
-                  tree={model.salesTree}
+                  tree={region === "leste" ? lesteSalesTree(model.salesTree) : model.salesTree}
                   otherGoal={model.goalReferenceFronts.venda.other}
+                  hideEmptyFronts={region === "leste"}
                 />
                 {model.salesTree.consistent ? null : (
                   <p className="mt-3 text-xs font-medium text-red-700">

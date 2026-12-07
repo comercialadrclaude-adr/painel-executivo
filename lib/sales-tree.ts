@@ -146,3 +146,25 @@ export function buildSalesTree(input: SalesTreeInput): SalesTree {
     consistent: Object.values(checks).every(Boolean),
   };
 }
+
+// Interior Leste (pedido do usuário, 07/12/2026, com o print da árvore da Leste: "Coloque como Venda VCG e tire
+// outros canais e comercial. Só devem aparecer se houver dado"): lá a Base Faturável se chama "Venda VCG". Só o
+// nome do nó muda; os números e as conferências são os mesmos. A Lagos segue com "Base Faturável".
+export const LESTE_FATURABLE_LABEL = "Venda VCG";
+
+export function lesteSalesTree(tree: SalesTree): SalesTree {
+  return { ...tree, faturable: { ...tree.faturable, label: LESTE_FATURABLE_LABEL } };
+}
+
+// Na Leste, a Venda comercial e a Venda Outros Canais só aparecem com dado: a comercial com venda; a de Outros
+// canais com venda ou com meta (o cartão dela mostra a meta). Na Lagos as duas aparecem sempre.
+export function salesTreeFrontsShown(
+  tree: SalesTree,
+  hideEmptyFronts: boolean,
+  otherGoal: number | null = null,
+) {
+  return {
+    commercial: !hideEmptyFronts || tree.commercial.value > 0,
+    otherChannels: !hideEmptyFronts || tree.otherChannels.value > 0 || (otherGoal ?? 0) > 0,
+  };
+}

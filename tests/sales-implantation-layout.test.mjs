@@ -23,7 +23,7 @@ test("combines sales and implantation while preserving separate sections", async
   assert.match(combinedTab, /id="sales-section-title"/);
   assert.match(combinedTab, /id="implantation-section-title"/);
   // Os quatro cards de Vendas viraram a árvore das vendas (14/10/2026).
-  assert.match(combinedTab, /<SalesTreeView\s+tree=\{model\.salesTree\}/);
+  assert.match(combinedTab, /<SalesTreeView\s+tree=\{region === "leste" \? lesteSalesTree\(model\.salesTree\) : model\.salesTree\}/);
   assert.doesNotMatch(combinedTab, /label="Total de vendas"/);
   // Os cards "Implantações", "Implantação Serviços" e "Implantação VCG" viraram uma mini árvore.
   assert.match(combinedTab, /data-implantation-summary-tree/);

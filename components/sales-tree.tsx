@@ -10,6 +10,7 @@ import {
   toggleTreeNode,
 } from "@/components/implantation-tree";
 import type { SalesTree, SalesTreeCity, SalesTreeLeaf } from "@/lib/sales-tree";
+import { salesTreeFrontsShown } from "@/lib/sales-tree";
 
 // A árvore das vendas, no mesmo desenho das outras árvores do painel: TOTAL DE VENDAS à
 // esquerda → Comercial e Base Faturável no meio → Faturadas, Social e Backlog (com as três
@@ -129,8 +130,11 @@ export function SalesTreeView({
   tree,
   defaultOpen = [],
   otherGoal = null,
+  hideEmptyFronts = false,
 }: {
   tree: SalesTree;
+  // Interior Leste (07/12/2026): a Venda comercial e a Venda Outros Canais só aparecem com dado.
+  hideEmptyFronts?: boolean;
   // A meta das vendas de outros canais, do Metas.xlsx (pedido do usuário, 15/10/2026): aparece no cartão
   // da Venda Outros Canais. Sem meta cadastrada, o cartão traz só o número.
   otherGoal?: number | null;
@@ -141,6 +145,7 @@ export function SalesTreeView({
   const onToggle = (id: string) => setOpen((current) => toggleTreeNode(current, id));
   const totalOpen = open.includes("total");
   const otherOpen = open.includes("otherChannels");
+  const shown = salesTreeFrontsShown(tree, hideEmptyFronts, otherGoal);
   return (
     <TreeScope.Provider value={{ idPrefix: "vendas-", noCitiesText: "Nenhuma venda por cidade." }}>
       <div data-sales-tree>
@@ -155,6 +160,7 @@ export function SalesTreeView({
               espaço a ganhar e ele segue no fim da pilha. O traço do TOTAL vai junto com ele, para
               continuar saindo do meio do cartão. */}
           <div className="contents lg:flex lg:shrink-0 lg:flex-col lg:gap-3 lg:self-stretch">
+            {shown.otherChannels ? (
             <div
               className={`order-last rounded-2xl border border-slate-200 bg-white px-5 py-3 lg:order-none lg:mr-7 ${
                 otherOpen ? "lg:w-64" : "w-fit"
@@ -187,6 +193,7 @@ export function SalesTreeView({
               )}
               {otherOpen ? <CityList id="otherChannels" cities={tree.otherChannels.cities} /> : null}
             </div>
+            ) : null}
             <div className="contents lg:my-auto lg:flex lg:items-center">
               <div
                 className={`rounded-2xl border border-[#0B3B66]/25 bg-[#EAF2F8] px-6 py-5 lg:shrink-0 ${
@@ -207,15 +214,17 @@ export function SalesTreeView({
             </div>
           </div>
           <div className="flex min-w-0 flex-1 flex-col gap-5 border-l-2 border-slate-300 pl-4 lg:gap-6 lg:self-stretch lg:justify-center lg:pl-0">
-            <Branch
-              branchKey="commercial"
-              style="services"
-              label={tree.commercial.label}
-              value={tree.commercial.value}
-              cities={tree.commercial.cities}
-              open={open}
-              onToggle={onToggle}
-            />
+            {shown.commercial ? (
+              <Branch
+                branchKey="commercial"
+                style="services"
+                label={tree.commercial.label}
+                value={tree.commercial.value}
+                cities={tree.commercial.cities}
+                open={open}
+                onToggle={onToggle}
+              />
+            ) : null}
             <Branch
               branchKey="faturable"
               style="vcg"

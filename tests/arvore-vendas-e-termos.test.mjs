@@ -46,10 +46,17 @@ function run(code, require = () => ({})) {
   );
   return context.exports;
 }
-const { buildSalesTree } = run(modelSource);
+const treeModel = run(modelSource);
+const { buildSalesTree } = treeModel;
 const baseView = run(baseViewSource, (name) => (name === "react" ? React : {}));
 const { SalesTreeView } = run(viewSource, (name) =>
-  name === "@/components/implantation-tree" ? baseView : name === "react" ? React : {},
+  name === "@/components/implantation-tree"
+    ? baseView
+    : name === "react"
+      ? React
+      : name === "@/lib/sales-tree"
+        ? treeModel
+        : {},
 );
 const plain = (value) => JSON.parse(JSON.stringify(value));
 
@@ -185,7 +192,7 @@ test("the Vendas tab shows the tree instead of the four cards, with the Base Fat
   );
   assert.ok(secao.length > 0, "a seção de Vendas foi encontrada");
   assert.doesNotMatch(secao, /<KpiCard/);
-  assert.match(secao, /<SalesTreeView\s+tree=\{model\.salesTree\}/);
+  assert.match(secao, /<SalesTreeView\s+tree=\{region === "leste" \? lesteSalesTree\(model\.salesTree\) : model\.salesTree\}/);
   // A árvore diz quando não fecha (como a mini árvore das implantações).
   assert.match(secao, /model\.salesTree\.consistent \? null/);
   // Os detalhes da Base Faturável ficam embaixo, na mesma ordem de antes.

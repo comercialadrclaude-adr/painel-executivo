@@ -23,7 +23,6 @@ const run = (source) => {
 };
 const regions = run(await read("lib/regions.ts"));
 const dashboard = await read("app/dashboard-client.tsx");
-const page = await read("app/page.tsx");
 const claude = await read("CLAUDE.md");
 const plain = (value) => JSON.parse(JSON.stringify(value));
 const raiz = "Dashboard Executivo Interior";

@@ -522,7 +522,7 @@ const MELHORIAS = [
       contem(
         dashboard,
         "<SalesTreeView",
-        "tree={model.salesTree}",
+        "lesteSalesTree(model.salesTree) : model.salesTree}",
         "buildSalesTree({",
         'indicator: "Árvore das vendas"',
       ),

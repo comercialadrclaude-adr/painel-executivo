@@ -52,9 +52,16 @@ const palette = run(matrixSource);
 const { GoalSplitBadge } = run(badgeSource, (name) =>
   name === "@/components/implantation-tree" ? baseView : name === "@/lib/daily-matrix" ? palette : {},
 );
-const { buildSalesTree } = run(treeModelSource);
+const treeModel = run(treeModelSource);
+const { buildSalesTree } = treeModel;
 const { SalesTreeView } = run(treeViewSource, (name) =>
-  name === "@/components/implantation-tree" ? baseView : name === "react" ? React : {},
+  name === "@/components/implantation-tree"
+    ? baseView
+    : name === "react"
+      ? React
+      : name === "@/lib/sales-tree"
+        ? treeModel
+        : {},
 );
 const textOf = (html) => html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
 
