@@ -384,7 +384,7 @@ test("keeps audit outside the main navigation", () => {
   assert.doesNotMatch(navigation, /value="auditoria"/);
 });
 
-test("round-trips the Excel export with every tab and numeric matrix totals", async () => {
+async function exportWorkbook(extra = {}) {
   const source = dashboard.slice(dashboard.indexOf("  async function exportExcel() {"), dashboard.indexOf("  function exportAudit() {"));
   const arrays = Object.fromEntries([...source.matchAll(/model\.(\w+)\.(?:map|join)\(/g)].map((match) => [match[1], []]));
   const dataArrays = Object.fromEntries([...source.matchAll(/model\.exportData\.(\w+)\.map\(/g)].map((match) => [match[1], []]));
@@ -402,6 +402,8 @@ test("round-trips the Excel export with every tab and numeric matrix totals", as
     // As funções do painel fixam as cidades da região delas antes de contar (as duas regiões ficam abertas).
     activateRegion: () => {},
     region: "lagos",
+    showSales: true,
+    ...extra,
     model, month: "all", city: "all", front: "all", day: "all", vcgDay: "all", activeTabLabel: "Resumo executivo",
     revenueInsights: { recoverableCases: 2, recoverableRevenue: 250, conversionOpportunity: 1, actions: [], citiesBelowAverage: [] },
     store: { files: [{ name: "Teste.csv", kind: "Atividades", rows: 8, status: "ok", note: "Teste" }] },
@@ -420,7 +422,12 @@ test("round-trips the Excel export with every tab and numeric matrix totals", as
   await context.exportExcel();
   assert.deepEqual(messages, []);
   assert.ok(bytes, "export did not write an Excel workbook");
-  const book = context.XLSX.read(bytes, { type: "array" });
+  return { book: context.XLSX.read(bytes, { type: "array" }), XLSX: context.XLSX };
+}
+
+test("round-trips the Excel export with every tab and numeric matrix totals", async () => {
+  const { book, XLSX } = await exportWorkbook();
+  const context = { XLSX };
   const expected = ["Resumo", "Insights", "Vendas_Implantacao", "Termos_Resumo", "Cadastro_VCG", "Atividades", "Forms_VCG", "Faturamento_Mes", "Faturamento_Por_Mes_Implantacao", "Faturamento_Consolidado", "Situacao_Implantacoes", "Termos", "Matriz_Termos", "Matriz_Termos_21a20", "Faturamento_Termos", "Outros_Canais", "VCG_Atividades", "VCG_Equipes", "Conciliacao_Faturamento", "Conferencias", "Auditoria"];
   assert.deepEqual(Array.from(book.SheetNames), expected);
   const rows = (sheet) => context.XLSX.utils.sheet_to_json(book.Sheets[sheet]);
@@ -431,4 +438,35 @@ test("round-trips the Excel export with every tab and numeric matrix totals", as
   assert.equal(book.Sheets.Matriz_Termos_21a20.C2.t, "n");
   // A aba do mês inteiro saiu do Excel (14/10/2026, "Pode tirar"): só a do ciclo 21 a 20 fica.
   assert.ok(!book.SheetNames.includes("Matriz_Termos_MesInteiro"));
+});
+
+// Pedido do usuário (07/12/2026): "Aplica a mesma regra no Excel da Leste". Na Leste sem venda nem meta de venda no
+// período (a tela esconde Vendas), o Excel sai sem as linhas de Vendas do Resumo, sem a parte de Vendas da aba de vendas
+// e implantação (que se chama "Implantacao", como a aba do painel) e sem a aba Outros_Canais.
+test("the Leste Excel without sales has no Vendas rows, an 'Implantacao' tab and no Outros_Canais tab", async () => {
+  const { book, XLSX } = await exportWorkbook({ showSales: false, region: "leste" });
+  const names = Array.from(book.SheetNames);
+  assert.ok(names.includes("Implantacao"));
+  assert.ok(!names.includes("Vendas_Implantacao"));
+  assert.ok(!names.includes("Outros_Canais"));
+  const rows = (sheet) => XLSX.utils.sheet_to_json(book.Sheets[sheet]);
+  const indicadores = rows("Resumo").map((row) => row.Indicador);
+  for (const venda of ["Total de vendas", "Venda comercial", "Faturável VCG", "Venda Outros Canais"])
+    assert.ok(!indicadores.includes(venda), venda);
+  assert.ok(indicadores.includes("Implantação Serviços"));
+  assert.ok(indicadores.includes("Termos aplicados"));
+  const implantacao = rows("Implantacao");
+  assert.ok(implantacao.length > 0);
+  assert.ok(implantacao.every((row) => !/Vendas/.test(String(row.Seção))));
+  assert.ok(implantacao.some((row) => row.Seção === "Implantação"));
+  // As outras abas são as mesmas, na mesma ordem.
+  const { book: lagos } = await exportWorkbook();
+  assert.deepEqual(
+    names,
+    Array.from(lagos.SheetNames)
+      .filter((name) => name !== "Outros_Canais")
+      .map((name) => (name === "Vendas_Implantacao" ? "Implantacao" : name)),
+  );
+  assert.match(await readFile(new URL("../app/page.tsx", import.meta.url), "utf8"), /const APP_BUILD = "2026-12-07-leste-excel-sem-vendas";/);
+  assert.match(await readFile(new URL("../CLAUDE.md", import.meta.url), "utf8"), /Aplica a mesma regra no\s+Excel da Leste/);
 });

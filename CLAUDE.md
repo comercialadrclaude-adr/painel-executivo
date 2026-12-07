@@ -782,8 +782,12 @@ real" da caixa de troca vão ao servidor, veja "Trocar a matrícula provisória 
     `lib/summary-report.ts`; sem `hideSales`, o PDF é o de antes, byte a byte). Medido com Playwright: PDF 1 em 1 folha e PDF 2
     em 2, também com 13 frentes de termos. **O Copiar Resumo (texto do WhatsApp) da Leste também** (pedido do usuário, 07/12/2026:
     **"Aplica a mesma regra no Copiar Resumo da Leste"**): com `hideSales`, `buildSummaryText` (`lib/summary-text.ts`) sai sem o
-    bloco *VENDAS*; o resto do texto é o mesmo. **Não mudaram**: o Excel e o gráfico "Vendas × Implantações" do Resumo (é mês a
-    mês, não do período); se o usuário quiser, é outro pedido.
+    bloco *VENDAS*; o resto do texto é o mesmo. **E o Excel da Leste** (pedido do usuário, 07/12/2026: **"Aplica a mesma regra no
+    Excel da Leste"**): com `showSales` falso, o "Exportar Excel" (`exportExcel`) sai sem as quatro linhas de Vendas da aba
+    `Resumo` (Total de vendas, Venda comercial, Faturável VCG, Venda Outros Canais), sem a parte de Vendas (totais e os dois rankings)
+    da aba de vendas e implantação, que passa a se chamar **`Implantacao`** (como a aba do painel), e **sem a aba `Outros_Canais`**;
+    as outras abas são as mesmas, na mesma ordem. **Não mudou**: o gráfico "Vendas × Implantações" do Resumo (é mês a mês, não do
+    período) e a aba `Conferencias` do Excel (as conferências de Vendas, zeradas, seguem); se o usuário quiser, é outro pedido.
   - **O arquivo "Atividades-INT-LESTE_Não agendado.xlsx"** (151 MB, 143.446 atividades, todas "Pendente" e sem data) é a fila
     de serviços não agendados: não muda nenhum número do painel e pesa no navegador; recomendei não pô-lo na pasta.
 - **Gráficos do painel**: Recharts (os "por dia" viraram matriz).

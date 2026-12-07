@@ -11701,10 +11701,16 @@ function RegionDashboard({
               ? "Todas as datas do período"
               : dateLabel(parseDate(vcgDay)),
         },
-        { Indicador: "Total de vendas", Valor: model.salesTotal },
-        { Indicador: "Venda comercial", Valor: model.commercial },
-        { Indicador: "Faturável VCG", Valor: model.vcgSales },
-        { Indicador: "Venda Outros Canais", Valor: model.otherSales },
+        // Na Leste sem venda nem meta de venda no período, o Excel sai sem Vendas, como a tela, os PDFs e o Copiar Resumo
+        // (pedido do usuário, 07/12/2026: "Aplica a mesma regra no Excel da Leste").
+        ...(showSales
+          ? [
+              { Indicador: "Total de vendas", Valor: model.salesTotal },
+              { Indicador: "Venda comercial", Valor: model.commercial },
+              { Indicador: "Faturável VCG", Valor: model.vcgSales },
+              { Indicador: "Venda Outros Canais", Valor: model.otherSales },
+            ]
+          : []),
         { Indicador: "Implantação Serviços", Valor: model.implServices },
         { Indicador: "Implantação VCG", Valor: model.implVcg },
         {
@@ -11832,21 +11838,26 @@ function RegionDashboard({
           Valor: item.value,
         })),
       ]);
-      appendSheet("Vendas_Implantacao", [
-        { Seção: "Vendas", Indicador: "Total de vendas", Valor: model.salesTotal },
-        { Seção: "Vendas", Indicador: "Venda comercial", Valor: model.commercial },
-        { Seção: "Vendas", Indicador: "Faturável", Valor: model.vcgSales },
-        { Seção: "Vendas", Indicador: "Outros Canais", Valor: model.otherSales },
-        ...model.salesByTeam.map((item) => ({
-          Seção: "Ranking de vendas por equipe",
-          Indicador: item.name,
-          Valor: item.value,
-        })),
-        ...model.salesByCity.map((item) => ({
-          Seção: "Ranking de vendas por cidade",
-          Indicador: item.name,
-          Valor: item.value,
-        })),
+      // Sem Vendas (Leste sem venda nem meta), a aba fica só com a Implantação e se chama "Implantacao", como a aba do painel.
+      appendSheet(showSales ? "Vendas_Implantacao" : "Implantacao", [
+        ...(showSales
+          ? [
+              { Seção: "Vendas", Indicador: "Total de vendas", Valor: model.salesTotal },
+              { Seção: "Vendas", Indicador: "Venda comercial", Valor: model.commercial },
+              { Seção: "Vendas", Indicador: "Faturável", Valor: model.vcgSales },
+              { Seção: "Vendas", Indicador: "Outros Canais", Valor: model.otherSales },
+              ...model.salesByTeam.map((item) => ({
+                Seção: "Ranking de vendas por equipe",
+                Indicador: item.name,
+                Valor: item.value,
+              })),
+              ...model.salesByCity.map((item) => ({
+                Seção: "Ranking de vendas por cidade",
+                Indicador: item.name,
+                Valor: item.value,
+              })),
+            ]
+          : []),
         { Seção: "Implantação", Indicador: "Total", Valor: model.implantationTotal },
         { Seção: "Implantação", Indicador: "Serviços", Valor: model.implServices },
         { Seção: "Implantação", Indicador: "VCG", Valor: model.implVcg },
@@ -12020,10 +12031,12 @@ function RegionDashboard({
         "Faturamento_Termos",
         model.exportData.termBillingRows.map(exportableRow),
       );
-      appendSheet(
-        "Outros_Canais",
-        model.exportData.otherRows.map(exportableRow),
-      );
+      // A Venda Outros Canais também sai do Excel da Leste sem Vendas (a aba ficaria vazia).
+      if (showSales)
+        appendSheet(
+          "Outros_Canais",
+          model.exportData.otherRows.map(exportableRow),
+        );
       appendSheet(
         "VCG_Atividades",
         model.exportData.vcgActivities.map(exportableRow),

@@ -145,7 +145,6 @@ test("the Leste Copiar Resumo follows the same rule: without sales or a sales go
   assert.equal(sem.split("\n\n")[0], com.split("\n\n")[0]);
   // Sem o sinal (a Lagos), o texto é o de antes.
   assert.equal(text.buildSummaryText({ ...leste, hideSales: false }), com);
-  assert.match(page, /const APP_BUILD = "2026-12-07-leste-resumo-sem-vendas";/);
   assert.match(claude, /Aplica a mesma regra no Copiar Resumo da Leste/);
 });
 
