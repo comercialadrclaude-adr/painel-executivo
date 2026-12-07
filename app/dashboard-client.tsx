@@ -138,7 +138,7 @@ import {
   buildImplantationSummaryTree,
   buildImplantationTree,
 } from "@/lib/implantation-tree";
-import { buildTermTree, type TermFrontInput } from "@/lib/term-tree";
+import { buildTermTree, type TermFrontInput, visibleTermTree } from "@/lib/term-tree";
 import {
   SOCIAL_PLACE_LABEL,
   socialPlace,
@@ -11480,8 +11480,9 @@ function RegionDashboard({
           otherChannels: { ...model.salesTree.otherChannels, value: model.otherSales },
         }),
         implantation: treeForReport(model.implantationSummaryTree),
-        // A mesma árvore da aba Termos, com o ramo da Recuperação de Cortados (07/12/2026).
-        terms: treeForReport(model.termTree, "TERMOS APLICADOS"),
+        // A mesma árvore da aba Termos, com o ramo da Recuperação de Cortados e, como na tela, sem as frentes e as situações
+        // zeradas (pedido do usuário, 07/12/2026: "Aplica a mesma regra no PDF 2").
+        terms: treeForReport(visibleTermTree(model.termTree), "TERMOS APLICADOS"),
       },
       // As mesmas matrizes "por dia" das abas: a produção dos dias com
       // serviço, a meta diária e a meta do mês com os dias úteis dele.

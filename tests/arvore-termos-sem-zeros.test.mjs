@@ -5,6 +5,7 @@ import vm from "node:vm";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import ts from "typescript";
+import { loadSummaryReport, loadSummaryTrees, reportData } from "./support/summary-report-fixture.mjs";
 
 // Pedido do usuário (07/12/2026), com o print da árvore dos termos da aba Termos (Serviços 50 com 28 Sem Status e 22 Isento e
 // as outras quatro situações em 0; VCG 1 com cinco zeros): "Quero que aplique a regra de que só aparece se tiver dados nas
@@ -74,8 +75,40 @@ test("the Termos tab draws the tree without the zero lines", async () => {
   assert.doesNotMatch(html, /data-leaf="waitingOnTime"|data-leaf="waitingExpired"/);
   // A VCG zerada não aparece.
   assert.doesNotMatch(html, />VCG</);
-  // O PDF 2 continua lendo a árvore inteira do modelo (o desenho do papel não mudou).
-  assert.match(dashboard, /terms: treeForReport\(model\.termTree, "TERMOS APLICADOS"\),/);
-  assert.match(await read("app/page.tsx"), /const APP_BUILD = "2026-12-07-arvore-termos-sem-zeros";/);
   assert.match(await read("CLAUDE.md"), /Veja que tem muito espaço\s+zerado/);
+});
+
+// Pedido do usuário (07/12/2026): "Aplica a mesma regra no PDF 2". A árvore dos termos do PDF 2 também sai sem as frentes e as
+// situações zeradas: o painel passa a árvore já filtrada (visibleTermTree) para o PDF.
+test("PDF 2 draws the term tree without the zero lines too", async () => {
+  assert.match(dashboard, /terms: treeForReport\(visibleTermTree\(model\.termTree\), "TERMOS APLICADOS"\),/);
+  const report = loadSummaryReport();
+  const mappers = loadSummaryTrees();
+  const tree = treeModule.buildTermTree({ ...DEZ, vcg: front() });
+  const data = {
+    ...reportData(),
+    trees: {
+      sales: mappers.salesTreeForReport({
+        label: "TOTAL DE VENDAS",
+        total: 0,
+        commercial: { label: "Venda comercial", value: 0 },
+        faturable: { label: "Base Faturável", value: 0, leaves: [] },
+        otherChannels: { label: "Venda Outros Canais", value: 0 },
+      }),
+      implantation: mappers.treeForReport({ label: "IMPLANTAÇÕES TOTAL", total: 0, branches: [] }),
+      terms: mappers.treeForReport(treeModule.visibleTermTree(tree), "TERMOS APLICADOS"),
+    },
+  };
+  const html = report.buildSummaryReportTreesHtml(data, "t");
+  const termos = html.slice(html.indexOf('class="block s-terms"'));
+  const arvore = termos.slice(0, termos.indexOf('class="t-foot"'));
+  // Só Serviços e Recuperação de Cortados (a VCG zerada sai), e só as situações com termos.
+  assert.match(arvore, /<div class="t-node services"><span>Serviços<\/span><b>50<\/b>/);
+  assert.match(arvore, /<div class="t-node recovery">/);
+  assert.doesNotMatch(arvore, /t-node vcg/);
+  assert.doesNotMatch(arvore, /Aguardando no prazo|Aguardando vencido/);
+  assert.equal((arvore.match(/>Faturado</g) ?? []).length, 1);
+  assert.match(arvore, /<small>TERMOS APLICADOS<\/small><b>60<\/b>/);
+  assert.match(await read("app/page.tsx"), /const APP_BUILD = "2026-12-07-pdf2-termos-sem-zeros";/);
+  assert.match(await read("CLAUDE.md"), /Aplica a mesma regra no\s+PDF 2/);
 });

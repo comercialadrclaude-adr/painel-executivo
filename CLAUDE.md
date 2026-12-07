@@ -164,9 +164,10 @@ real" da caixa de troca vão ao servidor, veja "Trocar a matrícula provisória 
     **"Quero que aplique a regra de que só aparece se tiver dados nas árvores de termos também. Veja que tem muito espaço
     zerado."**): na tela, a árvore dos termos mostra **só as frentes com algum termo e, em cada uma, só as situações com
     algum termo** (`visibleTermTree` em `lib/term-tree.ts`, aplicado em `TermTreeView`); nas duas regiões. **Só o desenho**:
-    `buildTermTree` segue com as seis situações de cada frente (zeros inclusive), então a conferência, a aba Conferências e a
-    **árvore dos termos do PDF 2 não mudaram** (o PDF não foi pedido; se o usuário quiser, é aplicar `visibleTermTree` em
-    `treeForReport`). A árvore das implantações **continua com as quatro folhas sempre**, mesmo em zero (pedido de 09/10/2026).
+    `buildTermTree` segue com as seis situações de cada frente (zeros inclusive), então a conferência e a aba Conferências não
+    mudaram. **A árvore dos termos do PDF 2 segue a mesma regra desde 07/12/2026** (pedido do usuário: **"Aplica a mesma regra no
+    PDF 2"**): `summaryReportData().trees.terms` é `treeForReport(visibleTermTree(model.termTree), …)`; o total e os números das
+    frentes que ficam são os mesmos. O PDF 1 (quadro Resultado) não tem árvore e não mudou. A árvore das implantações **continua com as quatro folhas sempre**, mesmo em zero (pedido de 09/10/2026).
 - **Árvores do faturamento dos termos** (aba Termos, painel "Faturamento dos termos"; pedido do
   usuário, 09/10/2026, com o print da aba: "Vamos colocar o faturamento de termos em formato de
   árvore também"): os **dois cards** viraram duas árvores, no mesmo desenho da árvore do faturamento

@@ -120,7 +120,7 @@ test("the dashboard: tree, goal table and Termos badge with the new front", asyn
   // A árvore da aba Termos tem os três ramos, e o PDF 2 usa a mesma árvore (07/12/2026).
   assert.match(dashboard, /services: termTreeFront\("Serviços sem a Recuperação"\),\s*recovery: termTreeFront\("Recuperação de Cortados"\),\s*vcg: termTreeFront\("VCG"\),/);
   assert.doesNotMatch(dashboard, /termTreeReport/);
-  assert.match(dashboard, /terms: treeForReport\(model\.termTree, "TERMOS APLICADOS"\),/);
+  assert.match(dashboard, /terms: treeForReport\(visibleTermTree\(model\.termTree\), "TERMOS APLICADOS"\),/);
   // A tabela de metas do Resumo: a linha da Recuperação de Cortados, e Serviços sem ela.
   assert.match(dashboard, /label: "Termos · Recuperação de Cortados",\s*indicator: "termos",\s*front: "Recuperação de Cortados",\s*actual: "termsRecovery",/);
   assert.match(dashboard, /termsTotal: termsServices \+ termsRecovery \+ termsVcg,/);
