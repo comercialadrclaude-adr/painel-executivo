@@ -1007,6 +1007,18 @@ function hasAdditionalService(row: Row | null | undefined) {
 // (hasDesdobro), pela marca de serviço adicional que já está gravada, então não precisa
 // reler a pasta. Só muda a contagem informativa "Faturáveis com desdobro".
 const DESDOBRO_FLAG = "__DESDOBRO";
+// Marca da linha que traz a venda 313001 como desdobro (serviço adicional executado) de outra O.S. Na Interior Leste a venda
+// da ligação nova passou a ser registrada assim, dentro da própria O.S. de implantação (pedido do usuário, 07/12/2026, com o
+// "Desdobro para venda - Leste.xlsx": "houve venda de ligação nova na Leste após desdobro. Veja como podemos mapear e trazer
+// essas vendas no painel"): a RIOVCGEXTLT executa a 317007 (implantação 3/4" terra), a 345014 (triagem) ou a 317030
+// (retrabalho) e lança "313001 - VENDAS FACTÍVEL ÁGUA" em "Serviço adicionais resposta" (e o 313001 no "Body Adicional
+// Executado"). As duas colunas são reduzidas aos códigos de termo na leitura, então a marca nasce em normalizedRow.
+const SALE_ADDITIONAL_FLAG = "__VENDA_313001_ADICIONAL";
+const SALE_ADDITIONAL_PATTERN = /\b313001\b/;
+const SALE_ADDITIONAL_COLUMN_KEYS = new Set([...ADDITIONAL_SERVICE_COLUMN_KEYS, "BODY ADICIONAL EXECUTADO"]);
+function hasAdditionalSale(row: Row | null | undefined) {
+  return row?.[SALE_ADDITIONAL_FLAG] === true;
+}
 function isDesdobroResponse(value: unknown) {
   const response = norm(value);
   if (!response) return false;
@@ -1114,6 +1126,8 @@ function normalizedRow(
       output[ADDITIONAL_SERVICE_FLAG] = true;
       if (isDesdobroResponse(value)) output[DESDOBRO_FLAG] = true;
     }
+    if (SALE_ADDITIONAL_COLUMN_KEYS.has(normalizedKey) && SALE_ADDITIONAL_PATTERN.test(String(value ?? "")))
+      output[SALE_ADDITIONAL_FLAG] = true;
     if (normalizedKey === OBSERVATION_COLUMN_KEY && isProjectVcgObservation(value))
       output[PROJECT_VCG_FLAG] = true;
     if (normalizedKey === DEBTS_COLUMN_KEY && value) {
@@ -1964,7 +1978,10 @@ function resolveTermSourceKind(rows: Row[], path: string): SourceKind {
 // pasta nenhuma matrícula teria hidrômetro e a regra nunca valeria.
 // A versão 27 reconhece o arquivo de metas com o nome da região ("Metas_Leste.xlsx", 04/12/2026): o que já estava na
 // pasta tinha sido guardado como "Não reconhecido" e só é lido de novo com a versão nova.
-const PARSER_VERSION = 27;
+// A versão 28 marca, já na leitura, a venda 313001 lançada como desdobro de outra O.S. (SALE_ADDITIONAL_FLAG; as vendas da
+// Leste depois de jul/26, 07/12/2026). O "Serviço adicionais resposta" e o "Body Adicional Executado" não sobrevivem à
+// leitura, então sem reler a pasta nenhuma dessas vendas apareceria.
+const PARSER_VERSION = 28;
 
 function appendRows<T>(target: T[], rows: T[]) {
   rows.forEach((row) => target.push(row));
@@ -3718,14 +3735,15 @@ function isCommercialSale(row: Row) {
 // 03/12/2026: "Conta como venda VCG" e, ao ver que a RIOVCGEXTLT, a RIOCMMCM, a RIOSETLT e a RIOCOMLT também tinham 313001,
 // "Sim, toda 313001 conta como venda VCG"). Na Lagos segue só a 313001 das equipes VCG_TEAMS. O 113001 e o 213001 seguem
 // Comercial nas duas.
+// Na Leste, a venda 313001 lançada como desdobro de outra O.S. finalizada também é venda VCG (07/12/2026, veja
+// SALE_ADDITIONAL_FLAG): a venda vale no mês e na matrícula da O.S. que a trouxe, e a Base Faturável conta "mês + matrícula"
+// uma vez só, então a mesma venda em O.S. própria e em desdobro não conta duas vezes. Na Lagos não muda.
 function isVcgSale(row: Row) {
   const team = activityTeam(row),
     code = activityCode(row);
-  return (
-    (ACTIVE_REGION === "leste" || VCG_TEAMS.includes(team)) &&
-    code === "313001" &&
-    activityStatus(row) === "FINALIZADA"
-  );
+  if (activityStatus(row) !== "FINALIZADA") return false;
+  if (ACTIVE_REGION === "leste") return code === "313001" || hasAdditionalSale(row);
+  return VCG_TEAMS.includes(team) && code === "313001";
 }
 // Pelo VCG, quem implanta é só a equipe RIOVCGEXTIN (Rio Bonito). As outras
 // equipes com nome de VCG (RIOVCGPOPIN, RIOVCGVENIN, RIOVCGVARTIN…) não

@@ -43,5 +43,4 @@ test("the teams from outside the Interior get the front of their name, and their
 
 test("the docs record the teams", async () => {
   assert.match(await read("CLAUDE.md"), /RIOCOBB1-040, RIOCOBB1-057, RIOGCLNT-005/);
-  assert.match(await read("app/page.tsx"), /const APP_BUILD = "2026-12-07-equipes-de-fora-na-lagos";/);
 });

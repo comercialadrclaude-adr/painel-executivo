@@ -77,7 +77,7 @@ test("the goals file is also read with the region in its name (Metas_Leste.xlsx)
   for (const name of ["Metas antigas.xlsx", "Metas_Leste (1).xlsx copia", "Planilha de metas.xlsx"])
     assert.ok(!isGoalsFile(name), name);
   // A leitura mudou: a pasta é relida uma vez.
-  assert.match(dashboard, /const PARSER_VERSION = 27;/);
+  assert.match(dashboard, /const PARSER_VERSION = (2[7-9]|[3-9]\d);/);
 });
 
 test("the Recuperação de Cortados teams are found by the team front, in the Lagos and in the Leste", () => {

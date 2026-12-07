@@ -50,6 +50,8 @@ const extracted = [
   "activityTeam",
   "activityType",
   "isCommercialSale",
+  "SALE_ADDITIONAL_FLAG",
+  "hasAdditionalSale",
   "isVcgSale",
 ]
   .map(declaration)

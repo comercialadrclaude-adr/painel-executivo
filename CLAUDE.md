@@ -800,6 +800,23 @@ real" da caixa de troca vão ao servidor, veja "Trocar a matrícula provisória 
     da aba de vendas e implantação, que passa a se chamar **`Implantacao`** (como a aba do painel), e **sem a aba `Outros_Canais`**;
     as outras abas são as mesmas, na mesma ordem. **Não mudou**: o gráfico "Vendas × Implantações" do Resumo (é mês a mês, não do
     período) e a aba `Conferencias` do Excel (as conferências de Vendas, zeradas, seguem); se o usuário quiser, é outro pedido.
+  - **Venda VCG por desdobro na Leste (07/12/2026)** (pedido do usuário, com o "Desdobro para venda - Leste.xlsx" e o arquivo
+    original "Atividades-INT-LESTE_04_12_26.xlsx": **"houve venda de ligação nova na Leste após desdobro. Veja como podemos mapear
+    e trazer essas vendas no painel."**). Na Leste, desde jul/26, a venda da ligação nova **não vem mais como O.S. 313001 própria**:
+    a RIOVCGEXTLT executa a 317007 (implantação 3/4" terra), a 345014 (triagem) ou a 317030 (retrabalho) e lança **"313001 -
+    VENDAS FACTÍVEL ÁGUA"** como serviço adicional ("Serviço adicionais resposta" e `"cadServicoDefinicaoExecutado":313001` no
+    "Body Adicional Executado"). **Agora, na Leste, a O.S. FINALIZADA com esse desdobro também é venda VCG** (Base Faturável),
+    no mês e na matrícula da O.S. que a trouxe (`SALE_ADDITIONAL_FLAG = "__VENDA_313001_ADICIONAL"`, marcada em `normalizedRow`;
+    `isVcgSale`). A Base conta "mês + matrícula" uma vez só, então a venda em O.S. própria e em desdobro não conta duas vezes.
+    **`PARSER_VERSION` 28** (as duas colunas são reduzidas na leitura; a pasta é relida uma vez). "Encerrada com Ocorrência" não
+    conta (como a 313001 própria). **Na Lagos nada muda** (a venda VCG de lá segue a O.S. 313001 das equipes VCG e o Forms).
+    **Efeito, apurado no histórico anual da Leste** (vendas VCG por mês, antes → depois): jun 971 → 980, jul 200 → 519, ago 97 →
+    539, set 34 → 555, out 0 → 517, nov 2 → 175 (o histórico de nov/26 é parcial); jan a mai não mudam. Os arquivos mensais que
+    entreguei em 03/12/2026 guardam o "Serviço adicionais resposta" inteiro, então também pegam essas vendas. **A mesma O.S.
+    segue contando como implantação** (venda e implantação na mesma visita). **Pendente de decisão do usuário**: essas
+    implantações têm o "Serviço adicionais resposta" preenchido, então na VCG caem em **"Com serviço adicional" → Clientes sem
+    cadastro** (regra de 20/10/2026), a menos que o Consulta Cliente mostre Ativa com titular válido (a Leste ainda não tem
+    Consulta Cliente); se a venda 313001 não deve contar como impedimento, é outro ajuste.
   - **O arquivo "Atividades-INT-LESTE_Não agendado.xlsx"** (151 MB, 143.446 atividades, todas "Pendente" e sem data) é a fila
     de serviços não agendados: não muda nenhum número do painel e pesa no navegador; recomendei não pô-lo na pasta.
 - **Gráficos do painel**: Recharts (os "por dia" viraram matriz).
