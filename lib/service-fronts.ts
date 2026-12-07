@@ -201,6 +201,12 @@ const SERVICE_FRONT_TABLE: [string, string][] = [
   ["RIOCORB2", "Corregedoria"],
   ["RIOTRVLT", "Triagem"],
   ["RIOTRVTLT", "Triagem"],
+  // Equipes de fora do Interior que vieram fazer serviços na Lagos (pedido do usuário, 07/12/2026: "RIOCOBB1-040, RIOCOBB1-057,
+  // RIOGCLNT-005, RIOGCLNT-006, RIOGCLNT-008. Vamos mapear essas equipes no painel da lagos também. Não são daqui mas vieram
+  // fazer serviços aqui. Pode atrelar a suas frentes"): a frente é a do nome, como as equipes parecidas da tabela (RIOCOBIN e
+  // RIOCOBLT são Cobrança; RIOGCLLT e RIOGCLLNT, Grandes Clientes). Nenhuma é VCG: o termo delas conta em Serviços.
+  ["RIOCOBB1", "Cobrança"],
+  ["RIOGCLNT", "Grandes Clientes"],
 ];
 
 // Do prefixo mais longo para o mais curto: o primeiro que casa vence.

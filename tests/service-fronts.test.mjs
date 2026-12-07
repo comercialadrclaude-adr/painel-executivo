@@ -48,9 +48,10 @@ test("ignores case and spaces, and the longest matching prefix wins", () => {
 });
 
 test("keeps the teams without a registered prefix as 'Não mapeada'", () => {
-  // Os dois recursos que a planilha de amostra do Pós-Corte também não mapeia.
-  assert.equal(serviceFrontForTeam("RIOGCLNT-001"), NOT_MAPPED_FRONT);
-  assert.equal(serviceFrontForTeam("RIOCOBB1-001"), NOT_MAPPED_FRONT);
+  // Prefixos que a tabela não tem. (RIOGCLNT e RIOCOBB1, os dois que a planilha de amostra do Pós-Corte não mapeava, entraram
+  // na tabela em 07/12/2026, a pedido do usuário.)
+  assert.equal(serviceFrontForTeam("RIOXYZNT-001"), NOT_MAPPED_FRONT);
+  assert.equal(serviceFrontForTeam("RIOABCB1-001"), NOT_MAPPED_FRONT);
   assert.equal(serviceFrontForTeam(""), NOT_MAPPED_FRONT);
   assert.equal(serviceFrontForTeam(undefined), NOT_MAPPED_FRONT);
   assert.equal(NOT_MAPPED_FRONT, "Não mapeada");
@@ -63,8 +64,8 @@ test("groups one team per term, sorted by quantity, and the rows add up to the t
     ...Array(3).fill("RIOCERIN-002"),
     "RIOPCRIN-001",
     "RIOVCGEXTIN-001",
-    ...Array(2).fill("RIOGCLNT-001"),
-    "RIOCOBB1-001",
+    ...Array(2).fill("RIOXYZNT-001"),
+    "RIOABCB1-001",
     "",
   ];
   const { fronts, unmappedTeams } = groupTermsByServiceFront(equipes);
@@ -82,7 +83,7 @@ test("groups one team per term, sorted by quantity, and the rows add up to the t
     equipes.length,
   );
   // As equipes sem frente vêm listadas, uma vez cada, em ordem.
-  assert.deepEqual(plain(unmappedTeams), ["RIOCOBB1-001", "RIOGCLNT-001", "sem equipe"]);
+  assert.deepEqual(plain(unmappedTeams), ["RIOABCB1-001", "RIOXYZNT-001", "sem equipe"]);
 });
 
 test("does not invent a front when there are no terms", () => {
@@ -179,11 +180,12 @@ test("keeps the 52 prefixes of the Pós-Corte table and adds the 4 new nomenclat
   const prefixos = [...source.matchAll(/\["(RIO[A-Z0-9]+)", "([^"]+)"\]/g)];
   // 56 da Interior Lagos + 18 da Interior Leste (03/12/2026: os 11 do arquivo de grupos e 7 vistos nas atividades) + 73 de
   // 04/12/2026 (os que o usuário deu e os que estavam em "Não mapeada", pelo padrão das O.S. da Leste).
-  assert.equal(prefixos.length, 147);
+  // + 2 de 07/12/2026 (equipes de fora do Interior que fizeram serviços na Lagos: RIOCOBB1 e RIOGCLNT).
+  assert.equal(prefixos.length, 149);
   // Nenhum prefixo repetido: duas frentes para o mesmo prefixo seriam ambíguas.
-  assert.equal(new Set(prefixos.map((item) => item[1])).size, 147);
+  assert.equal(new Set(prefixos.map((item) => item[1])).size, 149);
   // Os 52 de antes seguem na tabela (os nomes antigos ainda aparecem nos arquivos de meses anteriores).
-  const leste = [...LESTE, ...LESTE_04_12].map(([prefixo]) => prefixo);
+  const leste = [...LESTE, ...LESTE_04_12].map(([prefixo]) => prefixo).concat(["RIOCOBB1", "RIOGCLNT"]);
   assert.equal(prefixos.filter((item) => !NOVOS.includes(item[1]) && !leste.includes(item[1])).length, 52);
   for (const novo of NOVOS) assert.ok(prefixos.some((item) => item[1] === novo), novo);
   const frentes = new Set(prefixos.map((item) => item[2]));
@@ -209,7 +211,7 @@ test("the term front (Serviços or VCG) comes from the team nomenclature, never 
   assert.equal(termFrontForTeam("RIOFSCIN-001"), "Serviços");
   assert.equal(termFrontForTeam("RIOCERIN-002"), "Serviços");
   // Sem prefixo cadastrado, ou sem equipe: Serviços (e "Não mapeada" na tabela).
-  assert.equal(termFrontForTeam("RIOGCLNT-001"), "Serviços");
+  assert.equal(termFrontForTeam("RIOXYZNT-001"), "Serviços");
   assert.equal(termFrontForTeam(""), "Serviços");
   assert.equal(termFrontForTeam(undefined), "Serviços");
 });

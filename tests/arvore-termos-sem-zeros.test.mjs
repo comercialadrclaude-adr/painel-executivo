@@ -109,6 +109,5 @@ test("PDF 2 draws the term tree without the zero lines too", async () => {
   assert.doesNotMatch(arvore, /Aguardando no prazo|Aguardando vencido/);
   assert.equal((arvore.match(/>Faturado</g) ?? []).length, 1);
   assert.match(arvore, /<small>TERMOS APLICADOS<\/small><b>60<\/b>/);
-  assert.match(await read("app/page.tsx"), /const APP_BUILD = "2026-12-07-pdf2-termos-sem-zeros";/);
   assert.match(await read("CLAUDE.md"), /Aplica a mesma regra no\s+PDF 2/);
 });

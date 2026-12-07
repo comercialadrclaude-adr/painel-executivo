@@ -559,7 +559,12 @@ real" da caixa de troca vão ao servidor, veja "Trocar a matrícula provisória 
   frente RIOCADCS (viabilidade técnica), RIOLAB, RIOIAGLT, RIOESF*, RIOOFC e duas VCG com 1–2 O.S. (0,09% das O.S.). Nenhuma das
   novas é VCG (o termo delas conta em Serviços). A tabela tem **147 prefixos**. Muda a tabela "Termos aplicados por frente de
   serviço" (e o PDF, que a lê) da Leste; os cards Serviços/VCG não mudam. **Se o usuário discordar de uma alocação, é só trocar a
-  frente do prefixo** (não foi conferida com ele uma a uma). O botão para trocar entre
+  frente do prefixo** (não foi conferida com ele uma a uma). **Equipes de fora do Interior na Lagos (07/12/2026)** (pedido do
+  usuário: **"RIOCOBB1-040, RIOCOBB1-057, RIOGCLNT-005, RIOGCLNT-006, RIOGCLNT-008. Vamos mapear essas equipes no painel da lagos
+  também. Não são daqui mas vieram fazer serviços aqui. Pode atrelar a suas frentes"**): **RIOCOBB1 → Cobrança** e **RIOGCLNT →
+  Grandes Clientes** (a frente do nome, como RIOCOBIN/RIOCOBLT e RIOGCLLT/RIOGCLLNT); saem de "Não mapeada" na tabela "Termos
+  aplicados por frente de serviço" (e no PDF, que a lê). Nenhuma é VCG (o termo delas segue em Serviços). A tabela tem **149
+  prefixos**; vale nas duas regiões (a tabela é uma só). O botão para trocar entre
   **Interior Lagos e Interior Leste** foi feito no mesmo dia (veja "Interior Lagos × Interior Leste").
 - **Recuperação de Cortados como frente própria dos Termos (04/12/2026)** (pedido do usuário: "No painel da lagos, Separe do
   time de serviços o que for de Recuperação de cortados e abra essa nova frente na árvore e no resumo da tela inicial"; às
