@@ -797,8 +797,16 @@ export function buildSummaryReportBothHtml(
 // Termos à direita. Os quadros e os números são os mesmos do PDF 1 (reportMain); muda só a posição. Sem o zoom do PDF 1: em
 // paisagem cada região cabe numa folha com a letra do tamanho da tela (medido também com 13 frentes de termos). Sem Vendas
 // (a Leste sem venda), Implantações sobe para o alto da coluna da esquerda.
+// Na tela, uma folha de cada vez (pedido do usuário, 08/12/2026, com o print da Leste e o fim da folha do Interior aparecendo
+// em cima: "Ficou aparecendo uma parte do outro em cima"). A folha encolhe para caber na janela (fitSheetsToWindow), então a
+// página não tinha para onde rolar e o fim do Interior ficava em cima da Leste. Agora o botão troca a folha: "Ver LESTE ›"
+// mostra só a Leste e "‹ Ver INTERIOR" só o Interior. Só na tela: o PDF salvo segue com as duas folhas e os links internos.
 const LANDSCAPE_STYLES = `
 @page { size: A4 landscape; margin: 10mm; }
+@media screen {
+  #regiao-leste:not(:target) { display: none; }
+  body:has(#regiao-leste:target) #regiao-lagos { display: none; }
+}
 main { max-width: 1123px; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: auto auto 1fr; column-gap: 12px; align-items: start; }
 main > header { grid-column: 1 / -1; }
 main > section.s-sales, main > section.s-impl { grid-column: 1; }

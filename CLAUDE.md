@@ -826,6 +826,11 @@ real" da caixa de troca vão ao servidor, veja "Trocar a matrícula provisória 
     `lib/print-dashboard.ts`) encolhe as folhas **só na tela** (`@media screen { main { zoom } }`) até caberem inteiras na altura
     e na largura da janela; ao aumentar a janela elas voltam a crescer, nunca acima do tamanho real (mínimo 0,4). **O PDF salvo
     e a impressão não mudam** (cada região já cabe numa folha A4 deitada). Só o PDF em paisagem faz isso.
+    **Uma folha de cada vez na tela (08/12/2026)** (pedido do usuário, com o print da Leste e o fim do Interior em cima: **"Ficou
+    aparecendo uma parte do outro em cima"**): com a folha cabendo na janela, a página não tinha para onde rolar e o clique em
+    "Ver LESTE ›" deixava o fim do Interior à mostra. Agora, **só na tela**, o PDF em paisagem mostra uma folha de cada vez
+    (`LANDSCAPE_STYLES`: `#regiao-leste:not(:target)` e `body:has(#regiao-leste:target) #regiao-lagos` escondidos) e o botão troca
+    a folha. **O PDF salvo segue com as duas folhas e os links internos**; o "Baixar PDF" (retrato) não mudou.
   - **O que segue igual na Leste, sem conferir com a base dela** (o usuário ainda não mandou Metas, Atendimento, Consulta
     Cliente nem faturamento da Leste): todas as regras de conta da Lagos; os três usuários excluídos de Outros canais (Elba,
     Beatriz e Yandra, do time da Lagos); os 90 dias da Troca de titularidade; o Social pelo Consulta Cliente. **Sem
