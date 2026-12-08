@@ -687,13 +687,28 @@ const DEFAULT_EXECUTIVE_FILTERS = {
   vcgDay: "all",
 };
 
+// norm() é chamada milhões de vezes ao abrir o painel (cada val() normaliza os nomes de coluna, cada cidade e cada situação
+// passam por ela), e o perfil da abertura mostrou ~20 s só nela (08/12/2026, "Está travando até na troca de aba"). O
+// resultado de um mesmo texto é sempre o mesmo, então fica guardado: o texto curto já visto sai da memória, sem refazer a
+// troca de acentos e de símbolos. Texto longo (observações, JSON) não é guardado, e a memória é esvaziada se passar de 200 mil
+// textos. A memória fica no globalThis (e não numa constante do módulo) porque o módulo chama norm() já ao carregar e porque
+// os testes copiam só esta função.
 function norm(value: unknown) {
-  return String(value ?? "")
+  const raw = typeof value === "string" ? value : String(value ?? "");
+  const memory = ((globalThis as { __painelNorm?: Map<string, string> }).__painelNorm ??= new Map<string, string>());
+  const cached = memory.get(raw);
+  if (cached !== undefined) return cached;
+  const result = raw
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .replace(/[^A-Za-z0-9]+/g, " ")
     .trim()
     .toUpperCase();
+  if (raw.length <= 120) {
+    if (memory.size >= 200_000) memory.clear();
+    memory.set(raw, result);
+  }
+  return result;
 }
 function standardSalesCategory(value: unknown): SalesCategory {
   const category = norm(value);

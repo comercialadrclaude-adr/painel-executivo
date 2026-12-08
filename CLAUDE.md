@@ -1047,6 +1047,16 @@ real" da caixa de troca vão ao servidor, veja "Trocar a matrícula provisória 
   juntos para as contas, então a leitura de dados novos que também troca o mês faz as contas uma vez só (eram duas). **A conta
   em si não ficou mais rápida**; para isso seria preciso medir, com a pasta real, que parte do `model` pesa mais. O seletor de
   cidade passou a dizer "Todas as N cidades" (6 na Leste).
+- **Painel mais leve (08/12/2026)** (pedido do usuário: "O painel está travando muito, será que é preciso fazer uma limpeza?" e
+  **"Está travando até na troca de aba"**). Medido no Chromium com os dados da Leste de jan a nov/26: a troca de aba leva 0,2 a
+  0,5 s, mas **abrir o painel pela cópia guardada travava a tela por blocos de 12 a 17 s** (38 s até ficar pronto), e o perfil
+  mostrou ~20 s só em `norm()`, chamada milhões de vezes com os mesmos textos (`val()` normaliza os nomes de coluna a cada
+  chamada; `interiorCityLabel` normaliza as 12 cidades a cada linha). **Agora `norm()` guarda o resultado** de cada texto curto
+  (`globalThis.__painelNorm`, até 200 mil textos de até 120 caracteres; o resultado é o mesmo de antes, um teste compara). Medido: reabrir
+  pela cópia **38 s → 12 s**, maior trava **17 s → 5,7 s**; ler a pasta inteira, de 123 s para 83 s de tela travada. A memória fica no
+  `globalThis` porque o módulo chama `norm()` ao carregar e os testes copiam só a função. **Não limpe os dados do site
+  no navegador para "desafogar"**: o fechamento mensal das implantações fica no `localStorage`. Ainda pesam: a leitura do XLSX
+  na mesma linha da tela (`XLSX.read`, sem Web Worker) e as duas regiões carregadas juntas.
 - **SheetJS**: vendorizado em `public/vendor/xlsx.full.min.js`.
 
 ## Siglas e nomes

@@ -28,6 +28,17 @@ Pedido do usuário (14/10/2026): quando alguém puser um arquivo novo na pasta o
 - **O que ainda pede um clique:** o Chrome e o Edge pedem a autorização da pasta de novo depois de fechar e reabrir o navegador. Enquanto isso não acontece, o painel mostra a faixa "Nova atualização disponível" e o botão **Atualizar dashboard** (um clique autoriza, e dali em diante volta a ser automático). Abas escondidas não conferem a pasta; ao voltar para a aba, a conferência roda na hora.
 - A atualização automática espera quando o painel está lendo a pasta ou gerando PDF/Excel, para não trocar os dados no meio.
 
+### Se o painel estiver lento ou travando
+
+Pedido do usuário (08/12/2026): "O painel está travando muito, será que é preciso fazer uma limpeza?" e "Está travando até na troca de aba".
+
+- **Não precisa limpar nada, e não apague os dados do site no navegador.** O fechamento de cada mês das implantações fica guardado ali (os números de um mês encerrado podem mudar se ele for apagado), e sem a cópia guardada a pasta inteira é lida de novo, o que demora muito mais.
+- **O que travava era a abertura do painel, não a troca de aba.** Medido com os dados da Leste de jan a nov/26: trocar de aba leva 0,2 a 0,5 s, mas abrir pela cópia guardada deixava a tela parada por blocos de 12 a 17 segundos (38 s até ficar pronto); um clique numa aba nesse meio-tempo só respondia depois. Quase metade desse tempo era uma única conta repetida milhões de vezes: padronizar textos (nomes de coluna, cidades, situações) sem acento e sem símbolo.
+- **Desde 08/12/2026 o painel guarda o resultado dessa padronização** e não a refaz para o mesmo texto. Nenhum número muda. Medido: abrir pela cópia **38 s → 12,8 s**; maior trava **17 s → 6,4 s**; ler a pasta inteira, de 123 s para 83 s de tela parada. No seu computador os tempos são outros, mas a proporção do ganho é parecida.
+- **Quando é normal demorar mais:** na primeira abertura depois de uma atualização que muda a forma de ler as planilhas (a pasta inteira é relida uma vez), e quando entra um arquivo novo na pasta (ele é lido uma vez; depois vem da cópia).
+- **O que ainda pesa** (melhorias possíveis, ainda não feitas): a leitura das planilhas roda junto com a tela (ao ler um arquivo novo, a tela ainda para alguns segundos), e as duas regiões (Interior e Leste) ficam carregadas juntas, o que dobra a memória usada.
+- **Confira a pasta:** arquivos muito grandes, como o "Atividades-INT-LESTE_Não agendado" (151 MB) ou o "Anual Field Leste" (303 MB), não devem ficar nela.
+
 ### Trocar a matrícula provisória pela real
 
 Pedido do usuário (21/10/2026). A venda de ligação nova nasce com uma matrícula provisória de 11 dígitos (926…) e só vira matrícula real (9 dígitos, começando em 1) depois da tratativa; o número provisório não fica guardado em nenhum arquivo. Em vez de corrigir a planilha do Forms **e** a do Field todos os dias, a aba **Cadastro - VCG** tem o painel **"Trocar a matrícula provisória pela real"** (logo abaixo dos cards do topo, antes de "Produtividade e efetividade por equipe"; o painel "Matrículas provisórias de venda" segue na aba Vendas e Implantação):
