@@ -1538,6 +1538,17 @@ real" da caixa de troca vão ao servidor, veja "Trocar a matrícula provisória 
     ("BAIRRO LEGAL 14", "BAIRROLEGAL5") em "BAIRRO LEGAL". Vale nas duas regiões e em todo lugar que já lia a lista (Social das
     Implantações, Social da Base Faturável). Sem novo `PARSER_VERSION` (a sub-categoria já era guardada inteira). Os textos do
     card Social e do critério do Excel das faturáveis passaram a citar o Bairro Legal.
+  - **Variantes e códigos da sub-categoria Social (08/12/2026)** (pedido do usuário, com as telas do sistema "Utilização
+    (Sub-Categoria)" **272 "BAIRRO LEGAL - COMERCIAL"** e **607 "CAD UNICO"**: **"Revise! O que for cad unico também é social"**):
+    `canonicalSubCategory` passou a aceitar a sub-categoria que **traz** uma das sociais com outra coisa junto ("CAD UNICO -
+    COMERCIAL", "BAIRRO LEGAL - COMERCIAL", "BAIXA RENDA RESIDENCIAL", "TARIFA SOCIAL", "607 - CAD UNICO") e o **código do
+    sistema sozinho** (`SOCIAL_SUB_CATEGORY_CODES`: **607 = CAD UNICO, 272 = BAIRRO LEGAL**; são os dois códigos que o usuário
+    mostrou). Antes só valia o texto exato (ou "BAIRRO LEGAL" + número). **O Bairro Legal comercial conta como Social** (foi o
+    que o usuário mostrou ao pedir a revisão). Não valem "BAIRRO LEGALIZADO", "SOCIALIZADO" nem outro código. PROJETOS segue só
+    exato (a palavra é genérica demais). O registro guarda o nome da lista ("CAD UNICO", "BAIRRO LEGAL"), então o Excel e o cartão
+    da revisão mostram esse nome. **Os outros códigos numéricos do Consulta Cliente de 12 cidades (o que traz a Sub-Categoria em
+    código) continuam desconhecidos**: se o usuário mandar a tabela código → nome, os códigos sociais entram no mapa. Sem novo
+    `PARSER_VERSION` (a sub-categoria já era guardada inteira).
   - **Excel do Backlog e de Clientes sem cadastro** (botões "Baixar Excel" dos dois cards): trazem
     **as mesmas implantações que o número do card conta**, escolhidas por `implantationSituationKey`
     (a conta de `countImplantationSituations`) e não pelo status guardado. Pedido do usuário,

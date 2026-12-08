@@ -2648,12 +2648,27 @@ const NON_BILLING_SUB_CATEGORIES = new Set([
 // vale como a da lista: a comparação ignora os espaços. Pedido do usuário, 09/10/2026: a
 // matrícula 103122641 "é na categoria CadUnico, ou seja, Social" e aparecia no Backlog.
 // O que não está na lista segue como veio.
+// Pedido do usuário (08/12/2026, com as telas do sistema "Utilização (Sub-Categoria)": 272 "BAIRRO LEGAL - COMERCIAL" e
+// 607 "CAD UNICO"): "Revise! O que for cad unico também é social". A sub-categoria que TRAZ uma das sociais vale como ela,
+// com o que vier junto ("CAD UNICO - COMERCIAL", "BAIRRO LEGAL - COMERCIAL", "TARIFA SOCIAL", "607 - CAD UNICO"), e o
+// arquivo que traz só o código do sistema também é lido pelo código (o Consulta Cliente de 12 cidades vem assim).
+const SOCIAL_SUB_CATEGORY_CODES = new Map([
+  ["607", "CAD UNICO"],
+  ["272", "BAIRRO LEGAL"],
+]);
 function canonicalSubCategory(value: string) {
   const compact = value.replace(/ /g, "");
-  // "BAIRRO LEGAL 14", "BAIRRO LEGAL 28", "BAIRROLEGAL5": todas são o Bairro Legal.
-  if (/^BAIRROLEGAL\d*$/.test(compact)) return "BAIRRO LEGAL";
+  const byCode = SOCIAL_SUB_CATEGORY_CODES.get(compact);
+  if (byCode) return byCode;
   for (const name of NON_BILLING_SUB_CATEGORIES)
     if (name.replace(/ /g, "") === compact) return name;
+  // As palavras da sub-categoria, já normalizadas por norm() (maiúsculas, sem acento, sem pontuação).
+  const words = ` ${value.replace(/\s+/g, " ").trim()} `;
+  if (/ CAD ?UNICO\b/.test(words)) return "CAD UNICO";
+  if (/ BAIXA ?RENDA\b/.test(words)) return "BAIXA RENDA";
+  // "BAIRRO LEGAL 14", "BAIRRO LEGAL - COMERCIAL", "BAIRROLEGAL5": todas são o Bairro Legal ("BAIRRO LEGALIZADO" não).
+  if (/ BAIRRO ?LEGAL(?=\d| )/.test(words)) return "BAIRRO LEGAL";
+  if (/ SOCIAL /.test(words)) return "SOCIAL";
   return value;
 }
 // O que o Consulta Cliente diz da matrícula, para o cartão da revisão mostrar o motivo de
