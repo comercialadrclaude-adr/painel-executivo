@@ -766,6 +766,11 @@ const BOTH_REGIONS_STYLES = `
 .region-jump { display: block; padding: 4px 12px; border: 2px solid #fff; border-radius: 8px; background: #0e7482; color: #fff; font-size: 13px; font-weight: 800; letter-spacing: .06em; text-align: center; text-decoration: none; }
 main.leste .region-jump { background: #102840; }
 main + main { break-before: page; page-break-before: always; }
+/* Ao clicar no botão, a folha para logo abaixo da barra fixa do alto, sem o cabeçalho ficar escondido atrás dela (pedido do
+   usuário, 08/12/2026, com o print da folha da Leste cortada em cima: "Faça o alinhamento após apertar o botão pois está ficando
+   desalinhado"). Só na tela: a impressão não tem a barra. */
+main { scroll-margin-top: 74px; }
+@media (pointer: coarse) { main { scroll-margin-top: 110px; } }
 `;
 
 export function buildSummaryReportBothHtml(

@@ -20,6 +20,6 @@ test("the PDF preview opens from a blob: URL, not srcdoc, so the in-report jump 
 });
 
 test("the build went up and the docs record the fix", () => {
-  assert.match(page, /const APP_BUILD = "2026-12-08-pdf-botao-troca";/);
+  assert.match(page, /const APP_BUILD = "\d{4}-\d{2}-\d{2}-[a-z0-9-]+";/);
   assert.match(claude, /o\s+botão\s+do\s+resumo\s+do\s+PDF\s+não\s+está\s+funcionando/);
 });

@@ -803,6 +803,11 @@ real" da caixa de troca vão ao servidor, veja "Trocar a matrícula provisória 
     `blob:`** (`URL.createObjectURL`, liberado ao fechar): o "#" é a própria folha, o clique rola até a Leste e o PDF salvo tem os
     botões como destinos internos (conferido: nenhum link externo). Vale para os três relatórios da prévia (PDF das duas regiões,
     PDF 2); o conteúdo não mudou. **Não volte para `srcdoc`.**
+    **Folha alinhada depois do clique (08/12/2026)** (pedido do usuário, com o print da folha da Leste cortada em cima: **"Faça o
+    alinhamento após apertar o botão pois está ficando desalinhado"**): a folha parava colada no topo e a barra fixa do alto
+    ("Imprimir / Salvar PDF") cobria o cabeçalho dela. Agora cada folha tem `scroll-margin-top: 74px` (110 px em tela de toque,
+    onde a barra é maior), em `BOTH_REGIONS_STYLES`: o clique para logo abaixo da barra, com o cabeçalho inteiro à vista, nas
+    duas direções (medido no Chromium: barra até 58 px, cabeçalho a partir de 102 px). Só a tela: a impressão não tem a barra.
   - **O que segue igual na Leste, sem conferir com a base dela** (o usuário ainda não mandou Metas, Atendimento, Consulta
     Cliente nem faturamento da Leste): todas as regras de conta da Lagos; os três usuários excluídos de Outros canais (Elba,
     Beatriz e Yandra, do time da Lagos); os 90 dias da Troca de titularidade; o Social pelo Consulta Cliente. **Sem
