@@ -820,6 +820,12 @@ real" da caixa de troca vão ao servidor, veja "Trocar a matrícula provisória 
     chama mais `buildSummaryReportTreesHtml`, mas a função, os testes dela e `summaryReportData().trees` ficaram, para ele poder
     voltar sem refazer a conta; onde este arquivo fala do "PDF 2" com árvores, leia como histórico. O "Baixar PDF" (retrato) e o
     "Baixar Interior + Leste" não mudaram.
+    **A folha inteira na prévia (08/12/2026)** (pedido do usuário, com o print da prévia cortada embaixo: **"É só não cortar o
+    conteúdo. Faça de forma que apareça o resumo sem cortar"**): a folha deitada tem ~670 px de altura e a janela, abaixo da
+    barra, costuma ter menos. O PDF em paisagem leva `<body data-fit-sheet>` e a prévia (`fitSheetsToWindow` em
+    `lib/print-dashboard.ts`) encolhe as folhas **só na tela** (`@media screen { main { zoom } }`) até caberem inteiras na altura
+    e na largura da janela; ao aumentar a janela elas voltam a crescer, nunca acima do tamanho real (mínimo 0,4). **O PDF salvo
+    e a impressão não mudam** (cada região já cabe numa folha A4 deitada). Só o PDF em paisagem faz isso.
   - **O que segue igual na Leste, sem conferir com a base dela** (o usuário ainda não mandou Metas, Atendimento, Consulta
     Cliente nem faturamento da Leste): todas as regras de conta da Lagos; os três usuários excluídos de Outros canais (Elba,
     Beatriz e Yandra, do time da Lagos); os 90 dias da Troca de titularidade; o Social pelo Consulta Cliente. **Sem

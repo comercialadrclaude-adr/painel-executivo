@@ -674,10 +674,10 @@ function reportMain(data: SummaryReportData, asTrees: boolean, withSwitch = fals
   )}${implantationSection(data, asTrees)}${termsSection(data, asTrees)}</main>`;
 }
 
-function reportDocument(title: string, heading: string, styles: string, mains: string, leste = false) {
+function reportDocument(title: string, heading: string, styles: string, mains: string, leste = false, fitSheet = false) {
   return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>${escapeHtml(
     title,
-  )}</title><style>${styles}</style></head><body${leste ? ' class="leste"' : ""}><nav class="toolbar" aria-label="Ações do relatório"><strong>${heading}</strong><button type="button" data-action="print">Imprimir / Salvar PDF</button><button type="button" data-action="close">Voltar ao painel</button></nav>${mains}</body></html>`;
+  )}</title><style>${styles}</style></head><body${leste ? ' class="leste"' : ""}${fitSheet ? " data-fit-sheet" : ""}><nav class="toolbar" aria-label="Ações do relatório"><strong>${heading}</strong><button type="button" data-action="print">Imprimir / Salvar PDF</button><button type="button" data-action="close">Voltar ao painel</button></nav>${mains}</body></html>`;
 }
 
 function renderReport(data: SummaryReportData, title: string, asTrees: boolean) {
@@ -821,6 +821,9 @@ export function buildSummaryReportLandscapeHtml(
       false,
       true,
     )}`,
+    false,
+    // Na prévia, a folha deitada aparece inteira na janela (lib/print-dashboard.ts, fitSheetsToWindow).
+    true,
   );
 }
 
