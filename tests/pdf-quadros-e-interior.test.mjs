@@ -107,7 +107,7 @@ test("Lagos is now called Interior: buttons, PDFs, the two-region file, file nam
   assert.doesNotMatch(both.slice(both.indexOf("<body")), /LAGOS/);
   assert.match(dashboard, /"Baixar Interior \+ Leste"/);
   assert.match(dashboard, /`Resumo_Executivo_Interior_e_Leste_\$\{both\.period\}`/);
-  assert.match(dashboard, /`Resumo_Executivo_Arvores_\$\{region === "leste" \? "Leste" : "Interior"\}_\$\{period\}`/);
+  assert.match(dashboard, /`Resumo_Executivo_Paisagem_Interior_e_Leste_\$\{both\.period\}`/);
   assert.doesNotMatch(dashboard, /"Baixar Lagos \+ Leste"|Resumo_Executivo_Lagos/);
   assert.match(layout, /title: "Painel Executivo Interior",/);
   assert.match(manifest, /"name": "Painel Executivo Interior",/);

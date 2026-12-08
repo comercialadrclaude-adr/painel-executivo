@@ -808,6 +808,18 @@ real" da caixa de troca vão ao servidor, veja "Trocar a matrícula provisória 
     ("Imprimir / Salvar PDF") cobria o cabeçalho dela. Agora cada folha tem `scroll-margin-top: 74px` (110 px em tela de toque,
     onde a barra é maior), em `BOTH_REGIONS_STYLES`: o clique para logo abaixo da barra, com o cabeçalho inteiro à vista, nas
     duas direções (medido no Chromium: barra até 58 px, cabeçalho a partir de 102 px). Só a tela: a impressão não tem a barra.
+  - **"Baixar PDF 2" = Interior + Leste em paisagem, no lugar do PDF das árvores (08/12/2026)** (pedido do usuário: "Me mostre
+    como ficaria um modelo de pdf estilo paisagem com estes dados" e, ao ver a prévia, **"Faça no lugar do pdf de árvore"**). O
+    botão "Baixar PDF 2" (`exportPdfLandscape`, `data-pdf-landscape-button`) abre a prévia de `buildSummaryReportLandscapeHtml`
+    (`lib/summary-report.ts`): **as mesmas duas folhas do "Baixar PDF"** (Interior na 1ª, Leste na 2ª, com o botão de troca e a
+    mesma espera da outra região, `bothRegionsData()`), em **A4 paisagem** (`LANDSCAPE_STYLES`), com os quadros em **duas
+    colunas**: Vendas e, embaixo, Implantações à esquerda; Termos à direita (sem Vendas, Implantações sobe). **Sem o zoom de
+    0,88** do PDF 1: cada região cabe numa folha deitada com a letra normal (medido no Chromium, também com 13 frentes de termos).
+    Os quadros e números são os de `reportMain`, iguais ao "Baixar PDF" (um teste compara o HTML das folhas). Arquivo
+    `Resumo_Executivo_Paisagem_Interior_e_Leste_<mês>`. **O PDF das árvores saiu do painel** (decisão do usuário): nenhum botão
+    chama mais `buildSummaryReportTreesHtml`, mas a função, os testes dela e `summaryReportData().trees` ficaram, para ele poder
+    voltar sem refazer a conta; onde este arquivo fala do "PDF 2" com árvores, leia como histórico. O "Baixar PDF" (retrato) e o
+    "Baixar Interior + Leste" não mudaram.
   - **O que segue igual na Leste, sem conferir com a base dela** (o usuário ainda não mandou Metas, Atendimento, Consulta
     Cliente nem faturamento da Leste): todas as regras de conta da Lagos; os três usuários excluídos de Outros canais (Elba,
     Beatriz e Yandra, do time da Lagos); os 90 dias da Troca de titularidade; o Social pelo Consulta Cliente. **Sem

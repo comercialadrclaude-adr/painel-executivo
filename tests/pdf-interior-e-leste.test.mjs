@@ -37,14 +37,14 @@ test("one PDF with the Interior on sheet 1 and the Leste on sheet 2, each with a
 });
 
 test("the Baixar PDF button opens the two-region PDF; Baixar Interior + Leste and Baixar PDF 2 stay", () => {
-  const exportPdf = dashboard.slice(dashboard.indexOf("  async function exportPdf() {"), dashboard.indexOf("  async function exportPdfTrees() {"));
+  const exportPdf = dashboard.slice(dashboard.indexOf("  async function exportPdf() {"), dashboard.indexOf("  async function exportPdfLandscape() {"));
   assert.match(exportPdf, /const both = await bothRegionsData\(\);/);
   assert.match(exportPdf, /openPrintPreview\(\s*buildSummaryReportBothHtml\(both\.lagosData, both\.lesteData, title\)/);
   assert.match(exportPdf, /const title = `Resumo_Executivo_Interior_e_Leste_\$\{both\.period\}`;/);
   // Os outros dois seguem.
   assert.match(dashboard, /exportingPdf \? "Preparando arquivo\.\.\." : "Baixar Interior \+ Leste"/);
   assert.match(dashboard, /buildSummaryReportSwitchHtml\(both\.lagosData, both\.lesteData, title\)/);
-  assert.match(dashboard, /buildSummaryReportTreesHtml\(summaryReportData\(\), title\)/);
+  assert.match(dashboard, /buildSummaryReportLandscapeHtml\(both\.lagosData, both\.lesteData, title\)/);
   assert.equal(typeof buildSummaryReportSwitchHtml, "function");
 });
 

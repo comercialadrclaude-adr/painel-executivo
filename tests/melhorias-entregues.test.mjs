@@ -198,16 +198,16 @@ const MELHORIAS = [
   },
   {
     area: "Visual e navegação",
-    nome: "Botão “Baixar PDF 2”, com os totais de Vendas, Implantações e Termos em árvores",
+    nome: "Botão “Baixar PDF 2”, com o PDF das duas regiões em paisagem (no lugar do PDF das árvores, 08/12/2026)",
     porque:
-      "o usuário vai validar com o gestor qual dos dois PDFs fica melhor para compartilhar; o PDF 1 não muda",
+      "o usuário pediu o PDF deitado no lugar do PDF das árvores; o PDF 1 não muda",
     presente: () =>
       contem(
         dashboard,
         "Baixar PDF 2",
-        "exportPdfTrees",
-        "buildSummaryReportTreesHtml",
-        "data-pdf-trees-button",
+        "exportPdfLandscape",
+        "buildSummaryReportLandscapeHtml",
+        "data-pdf-landscape-button",
       ),
   },
   {

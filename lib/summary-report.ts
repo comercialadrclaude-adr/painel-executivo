@@ -791,6 +791,39 @@ export function buildSummaryReportBothHtml(
   );
 }
 
+// O "Baixar PDF 2" em paisagem (pedido do usuário, 08/12/2026: ao ver a prévia do PDF deitado, "Faça no lugar do pdf de
+// árvore"): o mesmo PDF das duas regiões do "Baixar PDF" (o Interior na primeira folha e a Leste na segunda, com o botão que
+// pula de uma para a outra), mas em A4 paisagem, com os quadros em duas colunas: Vendas e, embaixo, Implantações à esquerda;
+// Termos à direita. Os quadros e os números são os mesmos do PDF 1 (reportMain); muda só a posição. Sem o zoom do PDF 1: em
+// paisagem cada região cabe numa folha com a letra do tamanho da tela (medido também com 13 frentes de termos). Sem Vendas
+// (a Leste sem venda), Implantações sobe para o alto da coluna da esquerda.
+const LANDSCAPE_STYLES = `
+@page { size: A4 landscape; margin: 10mm; }
+main { max-width: 1123px; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: auto auto 1fr; column-gap: 12px; align-items: start; }
+main > header { grid-column: 1 / -1; }
+main > section.s-sales, main > section.s-impl { grid-column: 1; }
+main > section.s-terms { grid-column: 2; grid-row: 2 / span 2; }
+main > section { margin-top: 8px; }
+`;
+
+export function buildSummaryReportLandscapeHtml(
+  interior: SummaryReportData,
+  leste: SummaryReportData,
+  title: string,
+) {
+  return reportDocument(
+    title,
+    "Resumo executivo · Interior e Leste · paisagem",
+    `${STYLES}${LESTE_HEADER_STYLES}${BOTH_REGIONS_STYLES}${LANDSCAPE_STYLES}`,
+    `${reportMain({ ...interior, region: "lagos", regionLabel: "Interior" }, false, false, true)}${reportMain(
+      { ...leste, region: "leste", regionLabel: "Interior Leste" },
+      false,
+      false,
+      true,
+    )}`,
+  );
+}
+
 export function buildSummaryReportHtml(data: SummaryReportData, title: string) {
   return renderReport(data, title, false);
 }

@@ -238,28 +238,21 @@ test("PDF 2 escapes the labels it receives", () => {
   assert.match(html, /&lt;img src=x onerror=alert\(1\)&gt;/);
 });
 
-test("the dashboard has the Baixar PDF 2 button, next to Baixar PDF, reading the same model", () => {
-  assert.match(dashboard, /async function exportPdfTrees\(\)/);
-  assert.match(dashboard, /buildSummaryReportTreesHtml\(summaryReportData\(\), title\)/);
-  assert.match(dashboard, /onClick=\{\(\) => void exportPdfTrees\(\)\}/);
-  assert.match(dashboard, /data-pdf-trees-button/);
+// Desde 08/12/2026 o "Baixar PDF 2" é o PDF em paisagem (pedido do usuário: "Faça no lugar do pdf de árvore"): o painel não
+// gera mais o PDF das árvores, mas a função e as árvores do modelo ficam, para ele poder voltar.
+test("the PDF of trees is no longer on a button, but its builder and the model trees stay", () => {
+  assert.doesNotMatch(dashboard, /exportPdfTrees|data-pdf-trees-button|buildSummaryReportTreesHtml/);
+  assert.match(dashboard, /onClick=\{\(\) => void exportPdfLandscape\(\)\}/);
   assert.match(dashboard, /exportingPdf \? "Preparando PDF\.\.\." : "Baixar PDF 2"/);
-  // O botão "Baixar PDF" segue como era, e o PDF 2 vem logo depois dele.
   const um = dashboard.indexOf('"Baixar PDF"}');
   const dois = dashboard.indexOf('"Baixar PDF 2"}');
   assert.ok(um > 0 && dois > um, "PDF 2 depois do PDF");
-  // Desde 08/12/2026 o "Baixar PDF" junta o Interior e a Leste (buildSummaryReportBothHtml); o PDF 2 segue de uma região.
-  assert.match(dashboard, /buildSummaryReportBothHtml\(both\.lagosData, both\.lesteData, title\)/);
-  assert.match(dashboard, /buildSummaryReportTreesHtml\(summaryReportData\(\), title\)/);
   // As árvores vêm do modelo do painel (os mesmos números das abas), sem fonte própria.
-  // A raiz da árvore de vendas do PDF 2 segue sem a Venda Outros Canais (que soma no total do painel desde 21/10/2026):
-  // o quadro de metas embaixo dela é que a soma.
   assert.match(
     dashboard,
     /sales: salesTreeForReport\(\{\s*\.\.\.\(region === "leste" \? lesteSalesTree\(model\.salesTree\) : model\.salesTree\),\s*total: model\.salesTree\.total - model\.salesTree\.otherChannels\.value,\s*otherChannels: \{ \.\.\.model\.salesTree\.otherChannels, value: model\.otherSales \},\s*\}\),/,
   );
   assert.match(dashboard, /implantation: treeForReport\(model\.implantationSummaryTree\),/);
-  // A árvore do PDF 2 é a da aba Termos, com o ramo da Recuperação de Cortados (07/12/2026).
   assert.match(dashboard, /terms: treeForReport\(visibleTermTree\(model\.termTree\), "TERMOS APLICADOS"\),/);
   // O texto do WhatsApp não lê as árvores: continua curto.
   assert.doesNotMatch(textSource, /trees|salesTreeForReport|treeForReport/);

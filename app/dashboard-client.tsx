@@ -178,7 +178,7 @@ import {
 } from "@/lib/regions";
 import {
   buildSummaryReportBothHtml,
-  buildSummaryReportTreesHtml,
+  buildSummaryReportLandscapeHtml,
   buildSummaryReportSwitchHtml,
   type SummaryReportData,
 } from "@/lib/summary-report";
@@ -11512,7 +11512,8 @@ function RegionDashboard({
           },
         },
       },
-      // As árvores dos totais das abas, só para o "Baixar PDF 2" (o PDF 1 não as lê).
+      // As árvores dos totais das abas, que o PDF das árvores lia (lib/summary-report.ts). Desde 08/12/2026 o "Baixar
+      // PDF 2" é o PDF em paisagem e nenhum botão as lê; ficam aqui para o PDF das árvores voltar sem refazer a conta.
       trees: {
         // A raiz do PDF 2 segue sem Outros canais (o quadro de metas embaixo dela é que os soma).
         sales: salesTreeForReport({
@@ -11637,21 +11638,22 @@ function RegionDashboard({
     }
   }
 
-  // O "Baixar PDF 2": o mesmo resumo com os totais de Vendas, Implantações e Termos no formato das
-  // árvores das abas (pedido do usuário, 14/10/2026), para ele comparar com o PDF e escolher qual
-  // compartilhar com o gestor. O PDF 1 não muda.
-  async function exportPdfTrees() {
+  // O "Baixar PDF 2": o PDF das duas regiões em A4 paisagem, no lugar do PDF das árvores (pedido do usuário, 08/12/2026, ao
+  // ver a prévia: "Faça no lugar do pdf de árvore"; lib/summary-report.ts, buildSummaryReportLandscapeHtml). Os mesmos dados
+  // e o mesmo mês do "Baixar PDF" (bothRegionsData); muda só a folha, deitada, com os quadros em duas colunas.
+  async function exportPdfLandscape() {
     activateRegion(region);
     if (exportingPdf) return;
     setExportingPdf(true);
     setMessage(null);
     const previousTitle = document.title;
-    const period = month === "all" ? "todos_periodos" : month;
-    const title = `Resumo_Executivo_Arvores_${region === "leste" ? "Leste" : "Interior"}_${period}`;
     document.querySelectorAll(".dashboard-print-frame").forEach((frame) => frame.remove());
     try {
+      const both = await bothRegionsData();
+      if (!both) return;
+      const title = `Resumo_Executivo_Paisagem_Interior_e_Leste_${both.period}`;
       const frame = await openPrintPreview(
-        buildSummaryReportTreesHtml(summaryReportData(), title),
+        buildSummaryReportLandscapeHtml(both.lagosData, both.lesteData, title),
         () => {
           document.title = previousTitle;
         },
@@ -11662,6 +11664,7 @@ function RegionDashboard({
       document.title = previousTitle;
       setMessage(error instanceof Error ? error.message : "Não foi possível gerar o PDF. Tente novamente.");
     } finally {
+      activateRegion(readRegion());
       setExportingPdf(false);
     }
   }
@@ -13613,10 +13616,10 @@ function RegionDashboard({
                 <Button
                   variant="outline"
                   className="w-full whitespace-nowrap border-white/25 bg-white/10 text-white hover:bg-white/20 hover:text-white xl:w-auto"
-                  onClick={() => void exportPdfTrees()}
+                  onClick={() => void exportPdfLandscape()}
                   disabled={loading || exportingPdf}
                   data-no-print
-                  data-pdf-trees-button
+                  data-pdf-landscape-button
                 >
                   {exportingPdf ? (
                     <RefreshCw className="animate-spin" />
