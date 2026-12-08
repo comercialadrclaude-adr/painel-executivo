@@ -27,7 +27,7 @@ const claude = await read("CLAUDE.md");
 const plain = (value) => JSON.parse(JSON.stringify(value));
 const raiz = "Dashboard Executivo Interior";
 
-test("the Leste reads Status Termos and Faturamento Termos from the Lagos folders, and stops reading its own copies", () => {
+test("the Leste reads Status Termos and Faturamento Termos from the Lagos folders, and its own copies only for Paquetá", () => {
   const arquivos = [
     { path: "Status Termos/Status 11-2026.xlsx" },
     { path: "Faturamento Termos/Faturamento 11-2026.xlsx" },
@@ -42,6 +42,8 @@ test("the Leste reads Status Termos and Faturamento Termos from the Lagos folder
     "Status Termos/Status 11-2026.xlsx",
     "Faturamento Termos/Faturamento 11-2026.xlsx",
     "Interior/Status Termos/Status 12-2026.xlsx",
+    "Interior/Leste/Status Termos/Status_Termos_Leste_2026.xlsx",
+    "Interior/Leste/Faturamento Termos/Faturamento_Termos_Leste_2026.xlsx",
     "Interior/Leste/Atividades-INT-LESTE_2026-11_novembro.xlsx",
   ]);
   // A Lagos segue lendo o que sempre leu (as pastas dela), e nada da Leste.
@@ -52,11 +54,23 @@ test("the Leste reads Status Termos and Faturamento Termos from the Lagos folder
     "Interior/Atividades-INTERIOR_01_12_26.xlsx",
     "Metas/Metas.xlsx",
   ]);
-  // Sem a pasta compartilhada de um tipo, a cópia da Leste daquele tipo continua valendo (não fica sem dado).
-  const soStatus = arquivos.filter((item) => !item.path.startsWith("Faturamento Termos"));
-  const leste = regions.filesForRegion(soStatus, "leste", raiz).map((item) => item.path);
-  assert.ok(leste.includes("Interior/Leste/Faturamento Termos/Faturamento_Termos_Leste_2026.xlsx"));
-  assert.ok(!leste.includes("Interior/Leste/Status Termos/Status_Termos_Leste_2026.xlsx"));
+  // Desde 08/12/2026 as pastas de termos da Leste são lidas sempre; é nas linhas que se escolhe (lesteTermRows): com a
+  // pasta compartilhada do mesmo tipo, só os termos de Paquetá da Leste entram; sem ela, a cópia da Leste vale inteira.
+  const linha = (path, paqueta = false) => ({ __PATH: path, ...(paqueta ? { __PAQUETA_TERMO: true } : {}) });
+  const status = [
+    linha("Status Termos/Status 11-2026.xlsx"),
+    linha("Interior/Leste/Termos da Leste/Status Termos - Leste/Paqueta.xlsx", true),
+    linha("Interior/Leste/Termos da Leste/Status Termos - Leste/Paqueta.xlsx"),
+  ];
+  assert.deepEqual(
+    plain(regions.lesteTermRows(status, "__PAQUETA_TERMO").map((row) => [row.__PATH, Boolean(row.__PAQUETA_TERMO)])),
+    [
+      ["Status Termos/Status 11-2026.xlsx", false],
+      ["Interior/Leste/Termos da Leste/Status Termos - Leste/Paqueta.xlsx", true],
+    ],
+  );
+  const soLeste = [linha("Interior/Leste/Faturamento Termos/Faturamento_Termos_Leste_2026.xlsx")];
+  assert.equal(regions.lesteTermRows(soLeste, "__PAQUETA_TERMO").length, 1);
 });
 
 test("the term folders are found by name: Termo(s) with Status or Faturamento", () => {
@@ -87,7 +101,7 @@ test("each panel counts only its zones; zone 1 (Rio, Zona Sul) and 11 (Magé) ar
   const paqueta = regions.LESTE_CITY_ZONES.find((item) => item.city === "Paquetá");
   assert.equal(paqueta.zone, "");
   // O filtro por zona já existia nas contas: o faturamento pela cidade/zona da linha, o status também.
-  assert.match(dashboard, /store\.termBilling\.filter\(\s*\(row\) => termBillingDate\(row\) && isInteriorCity\(termBillingCity\(row\)\),/);
+  assert.match(dashboard, /termBillingRowsRead\.filter\(\s*\(row\) => termBillingDate\(row\) && isInteriorCity\(termBillingCity\(row\)\),/);
   assert.match(dashboard, /\.filter\(\(row\) => !row\.city \|\| isInteriorCity\(row\.city\)\);/);
 });
 

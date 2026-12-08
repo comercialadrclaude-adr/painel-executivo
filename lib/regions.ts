@@ -148,9 +148,10 @@ export function isSharedTermPath(path: string, rootName = "") {
 }
 
 // Os arquivos que o painel de cada região lê: os da região e, na Leste, também os das pastas compartilhadas (faturamento
-// das implantações, Status Termos e Faturamento Termos). Quando a pasta compartilhada de um tipo de termos tem arquivo, a
-// pasta de mesmo tipo de dentro da Leste (a cópia anual que entreguei em 03/12/2026) deixa de ser lida, para os termos da
-// Leste virem de um lugar só, o mesmo do interior.
+// das implantações, Status Termos e Faturamento Termos). As pastas de termos de dentro da Leste continuam lidas (desde
+// 08/12/2026 elas trazem os termos de Paquetá, que a pasta compartilhada não tem: "Leste/Termos da Leste/Status Termos -
+// Leste" e "… /Faturamento Termos - Leste"); quando a pasta compartilhada do mesmo tipo tem arquivo, só os termos de
+// Paquetá delas entram na conta (lesteTermRows), para os termos das outras cidades virem de um lugar só, o mesmo do interior.
 export function filesForRegion<T extends { path: string }>(
   files: T[],
   region: RegionId,
@@ -158,17 +159,27 @@ export function filesForRegion<T extends { path: string }>(
 ) {
   if (region !== "leste")
     return files.filter((file) => regionOfPath(file.path, rootName) === region);
-  const sharedTermKinds = new Set(
-    files
-      .filter((file) => isSharedTermPath(file.path, rootName))
-      .map((file) => termFolderKind(file.path)),
+  return files.filter(
+    (file) =>
+      regionOfPath(file.path, rootName) === "leste" ||
+      isSharedBillingPath(file.path, rootName) ||
+      isSharedTermPath(file.path, rootName),
   );
-  return files.filter((file) => {
-    if (regionOfPath(file.path, rootName) === "leste") {
-      const kind = termFolderKind(file.path);
-      return kind === null || !sharedTermKinds.has(kind);
-    }
-    return isSharedBillingPath(file.path, rootName) || isSharedTermPath(file.path, rootName);
+}
+
+// As linhas de termos (Status ou Faturamento) que a conta usa: a linha de uma pasta de termos da Leste só entra se for de
+// Paquetá (a marca `paquetaFlag`, posta na leitura) ou se não houver pasta compartilhada daquele tipo (aí a pasta da Leste é
+// a única fonte dos termos da Leste, como antes de 07/12/2026). Nada muda nas outras linhas.
+export function lesteTermRows<T extends Record<string, unknown>>(rows: T[], paquetaFlag: string) {
+  const pathOf = (row: T) => String(row.__PATH ?? "");
+  const sharedKinds = new Set(
+    rows.filter((row) => isSharedTermPath(pathOf(row))).map((row) => termFolderKind(pathOf(row))),
+  );
+  return rows.filter((row) => {
+    const path = pathOf(row);
+    if (regionOfPath(path) !== "leste") return true;
+    const kind = termFolderKind(path);
+    return kind === null || !sharedKinds.has(kind) || row[paquetaFlag] === true;
   });
 }
 

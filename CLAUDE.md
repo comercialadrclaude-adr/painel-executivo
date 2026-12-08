@@ -745,6 +745,19 @@ real" da caixa de troca vão ao servidor, veja "Trocar a matrícula provisória 
     trazer Paquetá pelo **distrito 7** é preciso saber em que coluna o distrito vem em cada arquivo (o painel não lê distrito; o
     "Código Localidade" das atividades de Paquetá começa com "001.10…") e o usuário precisa pôr na pasta Leste um extrato que
     inclua Paquetá.
+    **Termos de Paquetá (08/12/2026)** (pedido do usuário, com os caminhos `Leste\Termos da Leste\Status Termos - Leste` e
+    `Leste\Termos da Leste\Faturamento Termos - Leste`: **"Preciso que pegue o faturamento e o status de termos de Paquetá destas
+    pastas."**). (1) As duas pastas são reconhecidas **pelo nome** (`termFolderKindOf`: "Termo(s)" + "Status"/"Faturamento"; antes
+    só valia o nome exato "Status Termos"/"Faturamento Termos" e a da Leste caía na regra das colunas). (2) **Na leitura**
+    (`isPaquetaTermRow` em `normalizedRow`, `PARSER_VERSION` 30), a linha de pasta de termos é de Paquetá quando o **bairro** é
+    PAQUETA, ou é da **zona 1 / Rio de Janeiro com distrito 7** (coluna com "Distrito" no nome), ou, **numa pasta de termos da
+    Leste**, é da zona 1 / Rio e o arquivo não traz bairro nem distrito; com bairro ou distrito de outro lugar, fica fora. A linha
+    marcada (`__PAQUETA_TERMO`) ganha CIDADE e LOCALIDADE "PAQUETA" e conta na Leste. (3) **As pastas de termos da Leste voltaram
+    a ser lidas** (`filesForRegion`), mas, com a pasta compartilhada do mesmo tipo, **só os termos de Paquetá delas entram na conta**
+    (`lesteTermRows` em `lib/regions.ts`); as outras cidades seguem vindo da pasta compartilhada. (4) O faturamento de termos usa,
+    por mês, o arquivo mais novo; **Paquetá tem a escolha dela** (`termBillingPeriodKey`, mês + "|PAQUETA"), para o arquivo de
+    Paquetá não tomar o lugar do arquivo das outras cidades. **Não apurado com os arquivos** (não os tenho): se o relatório de
+    Paquetá trouxer outra zona que não a 1 (ou "RIO DE JANEIRO" na localidade), a linha não é reconhecida.
   - **VCG na Leste**: o usuário disse "Lá não tem VCG", mas as atividades da Leste têm equipes VCG — **RIOVCGEXTLT** (52
     Ligações de Água finalizadas em 01–02/12, contra 26 das outras equipes; 20.610 pendentes no arquivo "Não agendado"),
     RIOVCGVENLT e RIOVCGCALTLT — e O.S. 313001. Mostrei isso e ele decidiu: **"Pode deixar como VCG mesmo"** (03/12/2026): a

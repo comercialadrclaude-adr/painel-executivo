@@ -127,7 +127,7 @@ test("prepares source joins only when the loaded files change", async () => {
 
   assert.match(
     preparation,
-    /buildTermCases\(\s*scopedActivities,\s*store\.termStatus,\s*store\.termBilling,\s*store\.termReference,\s*NON_BILLING_TERM_OS,\s*\)/,
+    /buildTermCases\(\s*scopedActivities,\s*termStatusRows,\s*termBillingRowsRead,\s*store\.termReference,\s*NON_BILLING_TERM_OS,\s*\)/,
   );
   // O preparo lê as linhas do Forms e do Field já com a matrícula provisória trocada (lib/provisional-matricula.ts),
   // que só mudam quando os arquivos ou as trocas mudam.

@@ -106,7 +106,7 @@ test("passes store.termReference into buildTermCases and counts the gap it fills
 
   assert.match(
     dashboard,
-    /buildTermCases\(\s*scopedActivities,\s*store\.termStatus,\s*store\.termBilling,\s*store\.termReference,\s*NON_BILLING_TERM_OS,\s*\)/,
+    /buildTermCases\(\s*scopedActivities,\s*termStatusRows,\s*termBillingRowsRead,\s*store\.termReference,\s*NON_BILLING_TERM_OS,\s*\)/,
   );
 
   assert.match(

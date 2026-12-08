@@ -172,6 +172,7 @@ import {
   REGION_STORAGE_KEY,
   REGION_THEMES,
   filesForRegion,
+  lesteTermRows,
   regionFaviconHref,
   parseRegion,
   type RegionId,
@@ -1137,6 +1138,60 @@ function isPaquetaRow(row: Record<string, unknown>) {
     if (PAQUETA_BAIRRO_KEYS.has(norm(key)) && norm(value) === PAQUETA_CITY) return true;
   return false;
 }
+// Termos de Paquetá (pedido do usuário, 08/12/2026: "Preciso que pegue o faturamento e o status de termos de Paquetá destas
+// pastas", as pastas Leste/Termos da Leste/Status Termos - Leste e …/Faturamento Termos - Leste; antes: "Paquetá não tem zona
+// ele é o distrito 7"). Os relatórios de termos dizem a zona (LOCALIDADE) e Paquetá é um distrito da zona 1, a do Rio de
+// Janeiro. A linha de uma pasta de termos é de Paquetá quando: o bairro é PAQUETA; ou é da zona 1 / Rio de Janeiro e o
+// distrito é 7; ou, numa pasta de termos DA LESTE, é da zona 1 / Rio de Janeiro e o arquivo não traz bairro nem distrito para
+// separar (o usuário pôs ali os termos de Paquetá). Com bairro ou distrito de outro lugar, a linha da zona 1 fica fora.
+// A linha marcada ganha a cidade "PAQUETA" (PAQUETA_TERM_FLAG) e conta na Leste.
+const PAQUETA_TERM_FLAG = "__PAQUETA_TERMO";
+const TERM_ZONE_KEYS = new Set([
+  "CIDADE", "D CADASTRO CIDADE", "LOCALIDADE", "NOME DA LOCALIDADE", "ZONA", "COD ZONA", "CODIGO DA ZONA", "MUNICIPIO",
+]);
+function pathFolders(path: string) {
+  return String(path ?? "").split(/[\\/]/).slice(0, -1).map(norm);
+}
+// O mesmo que termFolderKind de lib/regions.ts (a pasta cujo nome tem "Termo(s)" e "Status" ou "Faturamento"), aqui para
+// a leitura das planilhas, que roda sem os módulos de lib/ nos testes.
+function termFolderKindOf(path: string): "Status Termos" | "Faturamento Termos" | null {
+  for (const folder of pathFolders(path)) {
+    const words = folder.split(" ");
+    if (!words.includes("TERMO") && !words.includes("TERMOS")) continue;
+    if (words.includes("STATUS")) return "Status Termos";
+    if (words.includes("FATURAMENTO")) return "Faturamento Termos";
+  }
+  return null;
+}
+function isLesteFolderPath(path: string) {
+  return pathFolders(path).some((folder) => folder.split(" ").includes("LESTE"));
+}
+function isPaquetaTermRow(row: Record<string, unknown>, path: string) {
+  if (!termFolderKindOf(path)) return false;
+  let bairroSeen = false;
+  let distritoSeen = false;
+  let distrito7 = false;
+  let rio = false;
+  for (const [key, value] of Object.entries(row)) {
+    const column = norm(key);
+    const content = norm(value);
+    if (!content) continue;
+    if (column.split(" ").includes("BAIRRO")) {
+      if (content === PAQUETA_CITY) return true;
+      bairroSeen = true;
+    }
+    if (column.split(" ").includes("DISTRITO")) {
+      distritoSeen = true;
+      if (zoneKey(value) === "7") distrito7 = true;
+    }
+    if (TERM_ZONE_KEYS.has(column) && (zoneKey(value) === "1" || content.startsWith("RIO DE JANEIRO") || content === PAQUETA_CITY))
+      rio = true;
+  }
+  if (!rio) return false;
+  if (distritoSeen) return distrito7;
+  if (bairroSeen) return false;
+  return isLesteFolderPath(path);
+}
 function normalizedRow(
   row: Record<string, unknown>,
   file: string,
@@ -1152,6 +1207,7 @@ function normalizedRow(
     __FILE_MODIFIED: fileModified,
   };
   const paqueta = isPaquetaRow(row);
+  const paquetaTerm = isPaquetaTermRow(row, path);
   Object.entries(row).forEach(([key, rawValue]) => {
     const normalizedKey = norm(key);
     const value =
@@ -1179,6 +1235,11 @@ function normalizedRow(
       ? preservedServiceMarkers(value)
       : value;
   });
+  if (paquetaTerm) {
+    output[PAQUETA_TERM_FLAG] = true;
+    output.CIDADE = PAQUETA_CITY;
+    for (const key of TERM_ZONE_KEYS) if (key in output) output[key] = PAQUETA_CITY;
+  }
   return output;
 }
 function val(row: Row | null | undefined, ...aliases: string[]) {
@@ -1919,11 +1980,10 @@ function classifyRows(rows: Row[]): SourceKind {
 }
 
 function resolveTermSourceKind(rows: Row[], path: string): SourceKind {
-  const folders = path.split("/").slice(0, -1).map(norm);
-  if (folders.some((folder) => folder === "FATURAMENTO TERMOS"))
-    return "Faturamento Termos";
-  if (folders.some((folder) => folder === "STATUS TERMOS"))
-    return "Status Termos";
+  // A pasta decide: "Status Termos", "Faturamento Termos" e também "Status Termos - Leste", "Faturamento Termos - Leste"
+  // (08/12/2026; antes só o nome exato valia, e a pasta da Leste caía na regra das colunas).
+  const folderKind = termFolderKindOf(path);
+  if (folderKind) return folderKind;
 
   const billingRows = rows.filter(
     (row) =>
@@ -2028,9 +2088,11 @@ function resolveTermSourceKind(rows: Row[], path: string): SourceKind {
 // A versão 28 marca, já na leitura, a venda 313001 lançada como desdobro de outra O.S. (SALE_ADDITIONAL_FLAG; as vendas da
 // Leste depois de jul/26, 07/12/2026). O "Serviço adicionais resposta" e o "Body Adicional Executado" não sobrevivem à
 // leitura, então sem reler a pasta nenhuma dessas vendas apareceria.
+// A versão 30 marca, na leitura, os termos de Paquetá (PAQUETA_TERM_FLAG) e reconhece as pastas "Status Termos - Leste" e
+// "Faturamento Termos - Leste" pelo nome (termFolderKindOf).
 // A versão 29 troca, na leitura, a cidade "RIO DE JANEIRO - A" da linha do bairro PAQUETA por "PAQUETA" (Paquetá pelo
 // bairro, 08/12/2026). O bairro não sobrevive à leitura, então sem reler a pasta a troca não aconteceria.
-const PARSER_VERSION = 29;
+const PARSER_VERSION = 30;
 
 function appendRows<T>(target: T[], rows: T[]) {
   rows.forEach((row) => target.push(row));
@@ -7393,22 +7455,30 @@ function RegionDashboard({
         ).map(toClosedImplantationRecord),
       );
     });
+    // Das pastas de termos da Leste, quando a pasta compartilhada do mesmo tipo existe, só entram os termos de Paquetá (o
+    // resto vem da pasta compartilhada, como desde 07/12/2026; lib/regions.ts, lesteTermRows).
+    const termStatusRows = lesteTermRows(store.termStatus, PAQUETA_TERM_FLAG);
+    const termBillingRowsRead = lesteTermRows(store.termBilling, PAQUETA_TERM_FLAG);
     const allTermCases = buildTermCases(
       scopedActivities,
-      store.termStatus,
-      store.termBilling,
+      termStatusRows,
+      termBillingRowsRead,
       store.termReference,
       NON_BILLING_TERM_OS,
     );
-    const termBillingCandidates = store.termBilling.filter(
+    const termBillingCandidates = termBillingRowsRead.filter(
       (row) => termBillingDate(row) && isInteriorCity(termBillingCity(row)),
     );
     const latestTermBillingSourceByPeriod = new Map<
       string,
       { source: string; modified: number }
     >();
+    // O faturamento de cada mês vem do arquivo mais novo daquele mês; os termos de Paquetá (que vêm de outra pasta) têm a
+    // escolha deles, para o arquivo de Paquetá não tomar o lugar do arquivo das outras cidades (nem o contrário).
+    const termBillingPeriodKey = (row: Row) =>
+      (monthKey(termBillingDate(row)) || "SEM PERIODO") + (row[PAQUETA_TERM_FLAG] === true ? "|PAQUETA" : "");
     termBillingCandidates.forEach((row) => {
-      const period = monthKey(termBillingDate(row)) || "SEM PERIODO",
+      const period = termBillingPeriodKey(row),
         source = String(row.__PATH ?? row.__FILE ?? "SEM ARQUIVO"),
         modified = numeric(row.__FILE_MODIFIED),
         current = latestTermBillingSourceByPeriod.get(period);
@@ -7420,7 +7490,7 @@ function RegionDashboard({
         latestTermBillingSourceByPeriod.set(period, { source, modified });
     });
     const scopedTermBillingRows = termBillingCandidates.filter((row) => {
-      const period = monthKey(termBillingDate(row)) || "SEM PERIODO",
+      const period = termBillingPeriodKey(row),
         selected = latestTermBillingSourceByPeriod.get(period),
         source = String(row.__PATH ?? row.__FILE ?? "SEM ARQUIVO");
       return selected?.source === source;
@@ -7432,7 +7502,7 @@ function RegionDashboard({
       0,
       termBillingCandidates.length - scopedTermBillingRows.length,
     );
-    const scopedTermsAll = termRecords(store.termStatus)
+    const scopedTermsAll = termRecords(termStatusRows)
       .map((row) => ({
         ...row,
         city:

@@ -83,13 +83,13 @@ test("reconciles records, unique matriculas and displayed totals", async () => {
 test("keeps term billing and term status in separate folder sources", async () => {
   const dashboard = await dashboardSource();
 
-  assert.match(dashboard, /folder === "FATURAMENTO TERMOS"/);
-  assert.match(dashboard, /folder === "STATUS TERMOS"/);
+  assert.match(dashboard, /if \(words\.includes\("STATUS"\)\) return "Status Termos";/);
+  assert.match(dashboard, /if \(words\.includes\("FATURAMENTO"\)\) return "Faturamento Termos";/);
   assert.match(dashboard, /appendRows\(parsed\.termBilling, rows\)/);
   assert.match(dashboard, /appendRows\(parsed\.termStatus, rows\)/);
   assert.match(
     dashboard,
-    /buildTermCases\(\s*scopedActivities,\s*store\.termStatus,\s*store\.termBilling,\s*store\.termReference,\s*NON_BILLING_TERM_OS,\s*\)/,
+    /buildTermCases\(\s*scopedActivities,\s*termStatusRows,\s*termBillingRowsRead,\s*store\.termReference,\s*NON_BILLING_TERM_OS,\s*\)/,
   );
   assert.match(dashboard, /const negotiations = billingItems/);
   assert.match(dashboard, /const notifications = statusItems/);

@@ -241,7 +241,7 @@ test("the dashboard passes the list to buildTermCases and lists the reason in Mo
   assert.match(dashboard, /import \{ NON_BILLING_TERM_OS \} from "@\/lib\/non-billing-terms";/);
   assert.match(
     dashboard,
-    /buildTermCases\(\s*scopedActivities,\s*store\.termStatus,\s*store\.termBilling,\s*store\.termReference,\s*NON_BILLING_TERM_OS,\s*\)/,
+    /buildTermCases\(\s*scopedActivities,\s*termStatusRows,\s*termBillingRowsRead,\s*store\.termReference,\s*NON_BILLING_TERM_OS,\s*\)/,
   );
   // O gráfico Motivos de Isenção soma o total de isentos: o motivo novo tem de estar nele.
   const motivos = dashboard.slice(

@@ -316,10 +316,12 @@ test("the Leste also reads the Lagos 'Faturamento' folder (the term folders are 
     "Faturamento/Servico Avulso 11-2026.csv",
     "Faturamento/Implantacao/Faturamento Implantacao.xlsx",
     "Interior/Faturamento Implantação/out.xlsx",
-    // Desde 07/12/2026 a Leste lê o Status Termos e o Faturamento Termos da Lagos, e a cópia dela deixa de ser lida.
+    // Desde 07/12/2026 a Leste lê o Status Termos e o Faturamento Termos da Lagos; desde 08/12/2026 a pasta de termos da
+    // Leste também é lida, mas só os termos de Paquetá dela entram na conta (lesteTermRows).
     "Faturamento Termos/Termos 11-2026.xlsx",
     "Status Termos/Status.xlsx",
     "Interior/Leste/Atividades-INT-LESTE_2026-10_outubro.xlsx",
+    "Interior/Leste/Faturamento Termos/Faturamento_Termos_Leste_2026.xlsx",
   ]);
   // A Lagos continua lendo tudo o que é dela, a pasta Faturamento inclusive.
   const lagos = filesForRegion(arquivos, "lagos", raiz).map((item) => item.path);
