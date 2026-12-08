@@ -796,6 +796,13 @@ real" da caixa de troca vão ao servidor, veja "Trocar a matrícula provisória 
     `Resumo_Executivo_Interior_e_Leste_<mês>`. **Ficam como estavam**: o "Baixar Interior + Leste" (o arquivo .html com o
     interruptor na mesma folha) e o "Baixar PDF 2" (árvores, de uma região). `buildSummaryReportHtml` (o PDF 1 de uma região)
     continua no código e é a base de cada folha. Medido com Playwright: 2 folhas A4, também com 13 frentes de termos.
+    **Botão de troca consertado (08/12/2026)** (pedido do usuário: **"dê uma olhada que o botão do resumo do PDF não está
+    funcionando"**): a prévia (`openPrintPreview`, `lib/print-dashboard.ts`) abria o relatório num iframe **`srcdoc`**, e num
+    documento srcdoc o link `#regiao-leste` vale contra o endereço do painel: o clique em "Ver LESTE ›" **carregava o painel
+    dentro da prévia** (reproduzido no Chromium) e o PDF salvo levaria um link para o site. **Agora a prévia abre por um endereço
+    `blob:`** (`URL.createObjectURL`, liberado ao fechar): o "#" é a própria folha, o clique rola até a Leste e o PDF salvo tem os
+    botões como destinos internos (conferido: nenhum link externo). Vale para os três relatórios da prévia (PDF das duas regiões,
+    PDF 2); o conteúdo não mudou. **Não volte para `srcdoc`.**
   - **O que segue igual na Leste, sem conferir com a base dela** (o usuário ainda não mandou Metas, Atendimento, Consulta
     Cliente nem faturamento da Leste): todas as regras de conta da Lagos; os três usuários excluídos de Outros canais (Elba,
     Beatriz e Yandra, do time da Lagos); os 90 dias da Troca de titularidade; o Social pelo Consulta Cliente. **Sem

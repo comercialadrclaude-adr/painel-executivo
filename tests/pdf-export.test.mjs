@@ -372,7 +372,9 @@ test("opens the summary from the dashboard numbers, without mounting the tabs", 
   assert.doesNotMatch(dashboard, /pdf-export-preparing|print-report-heading|createPrintReport/);
   // O "Baixar PDF" junta as duas regiões (08/12/2026), cada uma com os números do painel dela (summaryReportData).
   assert.match(dashboard, /openPrintPreview\(\s*buildSummaryReportBothHtml\(both\.lagosData, both\.lesteData, title\)/);
-  assert.match(printing, /frame\.srcdoc = html/);
+  // A prévia abre por blob: (08/12/2026), para o botão que troca de folha no PDF das duas regiões funcionar.
+  assert.match(printing, /URL\.createObjectURL\(new Blob\(\[html\]/);
+  assert.match(printing, /frame\.src = url;/);
   assert.match(printing, /\[data-action="print"\]/);
   assert.match(printing, /\[data-action="close"\]/);
   assert.doesNotMatch(css, /dashboard-print-report|pdf-export-preparing/);

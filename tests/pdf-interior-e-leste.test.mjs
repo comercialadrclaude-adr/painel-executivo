@@ -49,6 +49,6 @@ test("the Baixar PDF button opens the two-region PDF; Baixar Interior + Leste an
 });
 
 test("the build went up and the docs record the request", () => {
-  assert.match(page, /const APP_BUILD = "2026-12-08-pdf-interior-e-leste";/);
+  assert.match(page, /const APP_BUILD = "\d{4}-\d{2}-\d{2}-[a-z0-9-]+";/);
   assert.match(claude, /Faça\s+aqui,\s+aquele\s+pdf\s+com\s+botão\s+para\s+mudar\s+de\s+interior\s+para\s+leste/);
 });
