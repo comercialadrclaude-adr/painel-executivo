@@ -101,7 +101,7 @@ test("a legenda do Social das Implantações, que não foi citada, continua", ()
   );
   assert.match(
     card(implantacao, "Social"),
-    /Categoria Social, Cad Único, Projetos ou Baixa Renda/,
+    /Categoria Social, Cad Único, Projetos, Baixa Renda ou Bairro Legal/,
   );
 });
 

@@ -1532,6 +1532,12 @@ real" da caixa de troca vão ao servidor, veja "Trocar a matrícula provisória 
     pasta do usuário); em outubro, os 17 Social da exportação vinham todos da categoria Social da
     O.S., nenhum só do Consulta Cliente. Se o cartão ainda disser outra coisa que não `CAD UNICO`,
     o problema é o arquivo lido, não a regra.
+  - **Bairro Legal conta como Social (08/12/2026)** (pedido do usuário, ao ver o Consulta Cliente de Itaboraí, com ~10 mil
+    ligações em "BAIRRO LEGAL 14", "BAIRRO LEGAL 28", "BAIRRO LEGAL 5"…: **"Sim, Bairro Legal conta como Social"**): a lista
+    `NON_BILLING_SUB_CATEGORIES` ganhou **"BAIRRO LEGAL"**, e `canonicalSubCategory` junta todas as variantes com número
+    ("BAIRRO LEGAL 14", "BAIRROLEGAL5") em "BAIRRO LEGAL". Vale nas duas regiões e em todo lugar que já lia a lista (Social das
+    Implantações, Social da Base Faturável). Sem novo `PARSER_VERSION` (a sub-categoria já era guardada inteira). Os textos do
+    card Social e do critério do Excel das faturáveis passaram a citar o Bairro Legal.
   - **Excel do Backlog e de Clientes sem cadastro** (botões "Baixar Excel" dos dois cards): trazem
     **as mesmas implantações que o número do card conta**, escolhidas por `implantationSituationKey`
     (a conta de `countImplantationSituations`) e não pelo status guardado. Pedido do usuário,
