@@ -774,7 +774,11 @@ real" da caixa de troca vão ao servidor, veja "Trocar a matrícula provisória 
     Esse botão de Lagos/Leste que está na barra pode tirar e deixa somente o que está no cabeçalho"): **o interruptor fica só
     no cabeçalho da folha**, e a barra diz no meio **"RESUMO LAGOS"** ou **"RESUMO LESTE"** (troca por `:has`, e a barra fica
     ameixa na Leste), com o "Imprimir / Salvar PDF" à direita. Não recoloque o interruptor na barra. Não volte
-    a `width=device-width`: o desenho da folha não é responsivo. **Onde funciona**: no computador abre direto; no Android, pelo
+    a `width=device-width`: o desenho da folha não é responsivo. **Deitado no computador, em pé no celular (08/12/2026)** (pedido
+    do usuário: "Tem como fazer para computador 'Paisagem' e celular 'Retrato'?" e **"Estava me referindo a um só que se adeque
+    as telas dos dispositivos"**): numa tela de 1.100 px ou mais o arquivo mostra a folha deitada, com os quadros em duas colunas
+    (`ADAPTIVE_SWITCH_STYLES`, a mesma grade `LANDSCAPE_GRID` do PDF em paisagem); no celular (a folha de 860 px) e em janela
+    estreita, a folha em pé de sempre. A impressão não mudou (A4 em pé, a região da tela). **Onde funciona**: no computador abre direto; no Android, pelo
     WhatsApp, costuma pedir "Abrir com" o navegador; no iPhone a prévia do WhatsApp pode não deixar o interruptor funcionar
     (abrir no Safari). **As duas no mesmo mês**: usa o mês do painel na
     tela; se a outra região está em outro mês, ela passa para esse mês (`setMonth` em `regionReportSources`) e o botão espera as

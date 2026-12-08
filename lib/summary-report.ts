@@ -701,6 +701,15 @@ function renderReport(data: SummaryReportData, title: string, asTrees: boolean) 
 // sem internet. A Leste vem antes no HTML para a regra "Leste escolhida esconde a Lagos" (~) funcionar sem :has(). Imprimir
 // sai só a região que está na tela, numa folha A4 (o zoom do PDF 1), com a etiqueta dela no lugar do interruptor. Os PDFs
 // de uma região só não mudam.
+// A folha deitada, com os quadros em duas colunas (o PDF em paisagem e o arquivo das duas regiões no computador).
+const LANDSCAPE_GRID = `
+main { max-width: 1123px; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: auto auto 1fr; column-gap: 12px; align-items: start; }
+main > header { grid-column: 1 / -1; }
+main > section.s-sales, main > section.s-impl { grid-column: 1; }
+main > section.s-terms { grid-column: 2; grid-row: 2 / span 2; }
+main > section { margin-top: 8px; }
+`;
+
 const SWITCH_STYLES = `
 .region-page { display: none; scroll-margin-top: 80px; }
 #regiao-lagos { display: block; }
@@ -740,6 +749,20 @@ body:has(#regiao-leste:target) .toolbar { background: #0e7482; }
 }
 `;
 
+// O arquivo das duas regiões se ajusta à tela de quem abre (pedido do usuário, 08/12/2026: "Tem como fazer para computador
+// 'Paisagem' e celular 'Retrato'?" e "Estava me referindo a um só que se adeque as telas dos dispositivos"). No computador (tela
+// com 1.100 px ou mais) a folha fica deitada, com os quadros em duas colunas, como o PDF em paisagem; no celular (a folha de
+// 860 px do <meta viewport>) e em janela estreita, fica em pé, um quadro embaixo do outro, como o PDF 1. A impressão não muda
+// (folha A4 em pé, a região da tela). O interruptor continua só CSS: as regras de mostrar/esconder a região são refeitas aqui
+// com "grid" no lugar de "block".
+const ADAPTIVE_SWITCH_STYLES = `
+@media screen and (min-width: 1100px) {
+${LANDSCAPE_GRID.replace(/^main \{/m, "main.region-page {").replace("display: grid; ", "")}
+  #regiao-lagos, #regiao-leste:target { display: grid; }
+  #regiao-leste:target ~ #regiao-lagos { display: none; }
+}
+`;
+
 export function buildSummaryReportSwitchHtml(
   lagos: SummaryReportData,
   leste: SummaryReportData,
@@ -747,7 +770,7 @@ export function buildSummaryReportSwitchHtml(
 ) {
   return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=860"><title>${escapeHtml(
     title,
-  )}</title><style>${STYLES}${ONE_SHEET_STYLES}${LESTE_HEADER_STYLES}${SWITCH_STYLES}</style></head><body><nav class="toolbar switch-bar" aria-label="Ações do relatório"><p class="tb-title"><span class="tb-lagos">RESUMO INTERIOR</span><span class="tb-leste">RESUMO LESTE</span></p><button type="button" onclick="window.print()">Imprimir / Salvar PDF</button></nav>${reportMain(
+  )}</title><style>${STYLES}${ONE_SHEET_STYLES}${LESTE_HEADER_STYLES}${SWITCH_STYLES}${ADAPTIVE_SWITCH_STYLES}</style></head><body><nav class="toolbar switch-bar" aria-label="Ações do relatório"><p class="tb-title"><span class="tb-lagos">RESUMO INTERIOR</span><span class="tb-leste">RESUMO LESTE</span></p><button type="button" onclick="window.print()">Imprimir / Salvar PDF</button></nav>${reportMain(
     { ...leste, region: "leste", regionLabel: "Interior Leste" },
     false,
     true,
@@ -807,12 +830,7 @@ const LANDSCAPE_STYLES = `
   #regiao-leste:not(:target) { display: none; }
   body:has(#regiao-leste:target) #regiao-lagos { display: none; }
 }
-main { max-width: 1123px; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: auto auto 1fr; column-gap: 12px; align-items: start; }
-main > header { grid-column: 1 / -1; }
-main > section.s-sales, main > section.s-impl { grid-column: 1; }
-main > section.s-terms { grid-column: 2; grid-row: 2 / span 2; }
-main > section { margin-top: 8px; }
-`;
+${LANDSCAPE_GRID}`;
 
 export function buildSummaryReportLandscapeHtml(
   interior: SummaryReportData,
