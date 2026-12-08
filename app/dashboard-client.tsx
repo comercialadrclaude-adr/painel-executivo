@@ -4857,6 +4857,26 @@ function uniqueRows(rows: Row[], keyFn: (row: Row) => string) {
   });
 }
 
+// O Excel do painel: quantas células cabem numa aba. Com "Todos os meses" a aba Atividades da Leste tinha ~550 mil linhas
+// × ~30 colunas e a biblioteca do Excel quebrava ("Too many properties to enumerate"); com 6 milhões de células ela ainda monta a
+// aba (medido); 2 milhões dá folga. Acima disso a aba é dividida em partes com as mesmas colunas: a 1ª guarda o nome, as outras
+// ganham "_2", "_3"… (o nome da aba no Excel tem no máximo 31 caracteres), todas com as mesmas colunas na mesma ordem.
+const EXCEL_SHEET_MAX_CELLS = 2_000_000;
+function excelSheetParts<T extends Record<string, unknown>>(name: string, rows: T[], maxCells = EXCEL_SHEET_MAX_CELLS) {
+  const columns = new Set<string>();
+  for (const row of rows) for (const key of Object.keys(row)) columns.add(key);
+  const rowsPerPart = Math.max(1, Math.floor(maxCells / Math.max(1, columns.size)));
+  if (rows.length <= rowsPerPart) return [{ name, rows, header: undefined as string[] | undefined }];
+  // Todas as partes com as mesmas colunas, na mesma ordem (senão cada parte só teria as colunas das suas linhas).
+  const header = [...columns];
+  const parts: Array<{ name: string; rows: T[]; header: string[] | undefined }> = [];
+  for (let start = 0; start < rows.length; start += rowsPerPart) {
+    const index = parts.length + 1;
+    const suffix = index === 1 ? "" : `_${index}`;
+    parts.push({ name: `${name.slice(0, 31 - suffix.length)}${suffix}`, rows: rows.slice(start, start + rowsPerPart), header });
+  }
+  return parts;
+}
 function exportableRow(row: Row): Record<string, unknown> {
   const { __FILE, __SHEET, __PATH, __FILE_MODIFIED, ...data } = row;
   void __FILE_MODIFIED;
@@ -11850,11 +11870,17 @@ function RegionDashboard({
         rows: Record<string, unknown>[],
         emptyMessage = "Nenhum registro encontrado para os filtros atuais",
       ) => {
-        const worksheet = XLSX.utils.json_to_sheet(
-          rows.length ? rows : [{ Informação: emptyMessage }],
-          { cellDates: true, dateNF: "dd/mm/yyyy" },
-        );
-        XLSX.utils.book_append_sheet(workbook, worksheet, name);
+        // Uma aba grande demais vira várias (pedido do usuário, 08/12/2026: "a exportação excel não está funcionando"):
+        // com "Todos os meses" a aba Atividades da Leste passava de 500 mil linhas, e a biblioteca do Excel quebrava
+        // ("Too many properties to enumerate"). Cada parte tem no máximo EXCEL_SHEET_MAX_CELLS células; as linhas são
+        // as mesmas, na mesma ordem, e a 2ª parte em diante se chama "<aba>_2", "<aba>_3"…
+        for (const part of excelSheetParts(name, rows)) {
+          const worksheet = XLSX.utils.json_to_sheet(
+            part.rows.length ? part.rows : [{ Informação: emptyMessage }],
+            { cellDates: true, dateNF: "dd/mm/yyyy", ...(part.header ? { header: part.header } : {}) },
+          );
+          XLSX.utils.book_append_sheet(workbook, worksheet, part.name);
+        }
       };
       appendSheet("Resumo", [
         { Indicador: "Data da exportação", Valor: new Date() },
@@ -12285,7 +12311,9 @@ function RegionDashboard({
         `dados_painel_executivo_${period}_${new Date().toISOString().slice(0, 10)}.xlsx`,
         { compression: true, cellDates: true },
       );
-    } catch {
+    } catch (error) {
+      // O motivo vai para o console do navegador (F12), para a próxima falha não ficar escondida atrás da mensagem.
+      console.error("Exportar Excel falhou:", error);
       setMessage(
         "Não foi possível gerar o Excel. Os dados do dashboard permanecem intactos; tente novamente.",
       );

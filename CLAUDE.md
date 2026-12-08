@@ -1081,7 +1081,17 @@ real" da caixa de troca vão ao servidor, veja "Trocar a matrícula provisória 
   `globalThis` porque o módulo chama `norm()` ao carregar e os testes copiam só a função. **Não limpe os dados do site
   no navegador para "desafogar"**: o fechamento mensal das implantações fica no `localStorage`. Ainda pesam: a leitura do XLSX
   na mesma linha da tela (`XLSX.read`, sem Web Worker) e as duas regiões carregadas juntas.
-- **SheetJS**: vendorizado em `public/vendor/xlsx.full.min.js`.
+- **SheetJS**: vendorizado em `public/vendor/xlsx.full.min.js` (versão 0.18.5, sem o modo `dense` para gravar).
+- **Exportar Excel com "Todos os meses" (08/12/2026)** (pedido do usuário, com o print do botão: **"De uma olhada pois a exportação
+  excel não está funcionando"**). Reproduzido no Chromium com os dados da Leste de jan a dez/26: com um mês escolhido o Excel saía;
+  com **"Todos os meses"** a aba `Atividades` tinha ~550 mil linhas × ~30 colunas e o `json_to_sheet` do SheetJS quebrava com
+  **"Too many properties to enumerate"** (a aba guarda uma propriedade por célula), e o painel só dizia "Não foi possível gerar o
+  Excel". **Agora a aba grande vira várias** (`excelSheetParts`, `EXCEL_SHEET_MAX_CELLS = 2_000_000` em
+  `app/dashboard-client.tsx`, usado pelo `appendSheet` do `exportExcel`): a 1ª parte guarda o nome e as outras se chamam
+  `Atividades_2`, `Atividades_3`… (o nome é cortado para caber em 31 caracteres), com as mesmas linhas na mesma ordem e **todas as partes com as mesmas colunas, na mesma ordem** (`header`). Medido: com a Leste de jan a dez/26 em "Todos os meses" o Excel saiu em ~40 s, com 170 MB e a aba Atividades em 8 partes (~77 mil linhas cada). Aba pequena
+  não muda (com um mês escolhido o Excel é o de antes). O erro de verdade agora vai para o console do navegador (`console.error
+  ("Exportar Excel falhou:", …)`). Os outros botões de Excel (faturáveis, reincidentes, Backlog…) exportam listas pequenas e não
+  mudaram.
 
 ## Siglas e nomes
 

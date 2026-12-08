@@ -415,6 +415,8 @@ async function exportWorkbook(extra = {}) {
     // função, definida fora do trecho extraído — como exportableRow acima,
     // o vm sandbox precisa do stub porque não inclui o resto do módulo.
     exportableTermCase: (record) => record,
+    // A aba grande vira várias (08/12/2026); aqui as abas são pequenas e ficam inteiras.
+    excelSheetParts: (name, rows) => [{ name, rows, header: undefined }],
     setExportingExcel: () => {}, setMessage: (message) => { if (message) messages.push(message); },
   });
   vm.runInContext(await readFile(new URL("../public/vendor/xlsx.full.min.js", import.meta.url), "utf8"), context);
