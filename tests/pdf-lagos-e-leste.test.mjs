@@ -169,9 +169,11 @@ test("the read keeps the Atendimento rows of any region; the count keeps only th
       "USUÁRIO EMITIU O.S.": "BALCONISTA",
     });
   // A leitura não depende da região na tela.
-  for (const cidade of ["RIO BONITO", "SAO GONCALO", "RIO DE JANEIRO - A"])
+  for (const cidade of ["RIO BONITO", "SAO GONCALO", "PAQUETA"])
     assert.equal(h.isOtherChannelAttendanceRowAtRead(linha(cidade)), true, cidade);
   assert.equal(h.isOtherChannelAttendanceRowAtRead(linha("NITEROI")), false);
+  // O resto do Rio-A não é Paquetá (Paquetá é pelo bairro desde 08/12/2026).
+  assert.equal(h.isOtherChannelAttendanceRowAtRead(linha("RIO DE JANEIRO - A")), false);
   // A conta é por região.
   h.activateRegion("lagos");
   assert.equal(h.isOtherChannelAttendanceRow(linha("RIO BONITO")), true);

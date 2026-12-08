@@ -12,8 +12,6 @@ export const REGION_LABELS: Record<RegionId, string> = {
   leste: "Interior Leste",
 };
 
-// aliases: outros nomes com que a cidade vem nas planilhas (a Paquetá vem como "RIO DE JANEIRO - A"). zone vazia:
-// a cidade não tem zona própria (a 001 é do Rio de Janeiro inteiro, não só de Paquetá).
 // O texto dos botões do cabeçalho (pedido do usuário, 03/12/2026: "Coloque nos botões somente LAGOS e LESTE").
 // O nome inteiro (REGION_LABELS) segue no rodapé, no título da Leste e no PDF.
 export const REGION_BUTTON_LABELS: Record<RegionId, string> = {
@@ -69,12 +67,16 @@ export type CityZone = { city: string; zone: string; aliases?: string[] };
 // São Gonçalo, Maricá, Itaboraí, Saquarema e Tanguá, e o "Código Localidade" começa com o número da zona, na mesma
 // numeração da Lagos (Rio Bonito é 014 nos dois arquivos). As poucas linhas de outras cidades (Rio de Janeiro,
 // Rio Bonito, São João de Meriti…) ficam fora, como na Lagos. A sexta cidade, Paquetá, veio do usuário (03/12/2026:
-// "São Gonçalo, Itaboraí, Paquetá, que deve ser esse Rio A, Maricá, Saquarema e Tanguá"): nas planilhas ela é a
-// "RIO DE JANEIRO - A". O "RIO DE JANEIRO" sem o "- A" não é Paquetá e fica fora.
+// "São Gonçalo, Itaboraí, Paquetá, que deve ser esse Rio A, Maricá, Saquarema e Tanguá"). Nas planilhas ela não tem cidade
+// própria: vem com a localidade "RIO DE JANEIRO - A" e o BAIRRO "PAQUETA". A "RIO DE JANEIRO - A" é um pedaço grande do Rio
+// (88 bairros no Serviço Avulso de dez/26: Penha, Irajá, Centro, Tijuca…), então desde 08/12/2026 Paquetá é reconhecida pelo
+// bairro (pedido do usuário: "Pode corrigir a regra pelo bairro"): a leitura troca a cidade da linha do bairro PAQUETA por
+// "PAQUETA" (PAQUETA_BAIRRO_KEYS em app/dashboard-client.tsx), e o resto do Rio-A fica fora. zone vazia: sem zona própria (a
+// 001 é do Rio de Janeiro inteiro). aliases: outros nomes com que a cidade vem nas planilhas (hoje nenhuma cidade tem).
 export const LESTE_CITY_ZONES: CityZone[] = [
   { city: "Itaboraí", zone: "9" },
   { city: "Maricá", zone: "12" },
-  { city: "Paquetá", zone: "", aliases: ["Rio de Janeiro - A"] },
+  { city: "Paquetá", zone: "" },
   { city: "São Gonçalo", zone: "16" },
   { city: "Saquarema", zone: "18" },
   { city: "Tanguá", zone: "19" },

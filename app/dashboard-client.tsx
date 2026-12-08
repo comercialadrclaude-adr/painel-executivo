@@ -718,8 +718,9 @@ const INTERIOR_CITY_BY_ZONE = new Map<string, string>(
 const INTERIOR_ZONE_BY_CITY = new Map<string, string>(
   INTERIOR_CITY_ZONES.map(({ city, zone }) => [norm(city), zone]),
 );
-// Outro nome com que a cidade da região vem nas planilhas → o nome do painel (só a Leste tem: "RIO DE JANEIRO - A" é
-// Paquetá). O apelido também entra em INTERIOR_CITY_KEYS, para a linha contar como da região.
+// Outro nome com que a cidade da região vem nas planilhas → o nome do painel (hoje nenhuma cidade tem; Paquetá, que era o
+// "RIO DE JANEIRO - A", é reconhecida pelo bairro desde 08/12/2026, PAQUETA_BAIRRO_KEYS). O apelido também entra em
+// INTERIOR_CITY_KEYS, para a linha contar como da região.
 const INTERIOR_CITY_ALIASES = new Map<string, string>();
 // Interior Lagos × Interior Leste (03/12/2026, lib/regions.ts). As listas acima são as cidades da região que está
 // na tela: o botão do cabeçalho troca o conteúdo delas (activateRegion) antes de o painel da região ser montado, e
@@ -1107,6 +1108,20 @@ const DESDOBRO_MATRICULA_FLAG = "__DESDOBRO_MATRICULA";
 function isDesdobroMatricula(row: Row | null | undefined) {
   return row?.[DESDOBRO_MATRICULA_FLAG] === true;
 }
+// Paquetá pelo bairro (pedido do usuário, 08/12/2026: "Pode corrigir a regra pelo bairro"; lib/regions.ts). Nas planilhas
+// Paquetá vem com a cidade/localidade "RIO DE JANEIRO - A" (um pedaço grande do Rio, com 88 bairros) e o bairro "PAQUETA".
+// Na leitura, a linha do bairro PAQUETA tem a cidade trocada por "PAQUETA" (nas colunas de cidade/localidade que dizem "RIO
+// DE JANEIRO…"), e assim conta como Paquetá na Leste; o resto do Rio-A segue "RIO DE JANEIRO - A" e fica fora das duas
+// regiões. Vale para as atividades (Cidade + Bairro), o Serviço Avulso (Nome da Localidade + Nome do Bairro) e qualquer
+// planilha com essas colunas.
+const PAQUETA_BAIRRO_KEYS = new Set(["BAIRRO", "NOME DO BAIRRO", "NOME BAIRRO"]);
+const PAQUETA_CITY_KEYS = new Set(["CIDADE", "NOME DA LOCALIDADE", "LOCALIDADE", "MUNICIPIO", "NOME DO MUNICIPIO"]);
+const PAQUETA_CITY = "PAQUETA";
+function isPaquetaRow(row: Record<string, unknown>) {
+  for (const [key, value] of Object.entries(row))
+    if (PAQUETA_BAIRRO_KEYS.has(norm(key)) && norm(value) === PAQUETA_CITY) return true;
+  return false;
+}
 function normalizedRow(
   row: Record<string, unknown>,
   file: string,
@@ -1121,8 +1136,13 @@ function normalizedRow(
     __PATH: path,
     __FILE_MODIFIED: fileModified,
   };
-  Object.entries(row).forEach(([key, value]) => {
+  const paqueta = isPaquetaRow(row);
+  Object.entries(row).forEach(([key, rawValue]) => {
     const normalizedKey = norm(key);
+    const value =
+      paqueta && PAQUETA_CITY_KEYS.has(normalizedKey) && norm(rawValue).startsWith("RIO DE JANEIRO")
+        ? PAQUETA_CITY
+        : rawValue;
     if (ADDITIONAL_SERVICE_COLUMN_KEYS.has(normalizedKey) && norm(value)) {
       output[ADDITIONAL_SERVICE_FLAG] = true;
       if (isDesdobroResponse(value)) output[DESDOBRO_FLAG] = true;
@@ -1993,7 +2013,9 @@ function resolveTermSourceKind(rows: Row[], path: string): SourceKind {
 // A versão 28 marca, já na leitura, a venda 313001 lançada como desdobro de outra O.S. (SALE_ADDITIONAL_FLAG; as vendas da
 // Leste depois de jul/26, 07/12/2026). O "Serviço adicionais resposta" e o "Body Adicional Executado" não sobrevivem à
 // leitura, então sem reler a pasta nenhuma dessas vendas apareceria.
-const PARSER_VERSION = 28;
+// A versão 29 troca, na leitura, a cidade "RIO DE JANEIRO - A" da linha do bairro PAQUETA por "PAQUETA" (Paquetá pelo
+// bairro, 08/12/2026). O bairro não sobrevive à leitura, então sem reler a pasta a troca não aconteceria.
+const PARSER_VERSION = 29;
 
 function appendRows<T>(target: T[], rows: T[]) {
   rows.forEach((row) => target.push(row));

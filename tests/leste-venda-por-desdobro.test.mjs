@@ -90,7 +90,7 @@ test("in the Leste the finalized O.S. with the 313001 additional service is a VC
 });
 
 test("the reading version went up and the docs record the rule", async () => {
-  assert.match(dashboard, /const PARSER_VERSION = 28;/);
+  assert.match(dashboard, /const PARSER_VERSION = (2[89]|[3-9]\d);/);
   assert.match(await read("app/page.tsx"), /const APP_BUILD = "\d{4}-\d{2}-\d{2}-/);
   assert.match(await read("CLAUDE.md"), /houve venda de ligação nova na Leste após desdobro/);
 });

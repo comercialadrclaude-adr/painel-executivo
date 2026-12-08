@@ -721,8 +721,19 @@ real" da caixa de troca vão ao servidor, veja "Trocar a matrícula provisória 
     montar o painel). **Lagos: as 12 de sempre.** **Leste: 6** — São Gonçalo (zona 16), Maricá (12), Itaboraí (9), Saquarema
     (18), Tanguá (19), lidas das atividades de 01 e 02/12/2026 e do arquivo "Atividades-INT-LESTE_Não agendado" (o "Código
     Localidade" segue a numeração das zonas da Lagos), e **Paquetá**, que o usuário informou ("Paquetá, que deve ser esse Rio
-    A"): nas planilhas ela é **"RIO DE JANEIRO - A"** (apelido em `INTERIOR_CITY_ALIASES`; o painel mostra "Paquetá"), sem zona
-    própria (a 001 é do Rio inteiro). O "RIO DE JANEIRO" sem o "- A" fica fora. O filtro e os Excel dizem "Todas as N cidades".
+    A"), sem zona própria (a 001 é do Rio inteiro). O filtro e os Excel dizem "Todas as N cidades". **Paquetá pelo bairro
+    (08/12/2026)** (pedido do usuário: **"Pode corrigir a regra pelo bairro"**): de 03 a 08/12 o painel tratava a localidade
+    "RIO DE JANEIRO - A" inteira como Paquetá (apelido em `INTERIOR_CITY_ALIASES`), mas ela é um pedaço grande do Rio (88
+    bairros no Serviço Avulso de dez/26: Penha, Irajá, Centro, Tijuca…; Paquetá eram 17 de 2.876 linhas). Agora a **leitura**
+    (`normalizedRow`, `isPaquetaRow`, `PAQUETA_BAIRRO_KEYS`/`PAQUETA_CITY_KEYS`) troca por "PAQUETA" a cidade/localidade que
+    diz "RIO DE JANEIRO…" na linha cujo **bairro** ("Bairro", "Nome do Bairro") é PAQUETA; o resto do Rio-A fica fora das duas
+    regiões. Paquetá não tem mais apelido em `LESTE_CITY_ZONES`. **`PARSER_VERSION` 29** (o bairro não sobrevive à leitura; a
+    pasta é relida uma vez). A Arrecadação (R1/R3/R4) não traz o bairro, então nela Paquetá não se separa. **Onde está
+    Paquetá nos arquivos** (apurado em 08/12/2026): nenhuma linha nas atividades "INT-LESTE" de jan a nov/26 nem nos termos da
+    Leste; o arquivo da empresa inteira "Atividades-ÁGUAS_DO_RIO_07_12_26.xlsx" (21.434 atividades de 07/12) tem **14
+    atividades em Paquetá, todas de equipes da Leste**: RIOSTDLT-002 (Setorizada; 12 cortes por débito e 1 substituição de HD) e
+    RIOMLTLT-043 (Manutenção; verificação de pressão baixa), com "Código Localidade" 001.10…; ou seja, o extrato "INT-LESTE"
+    deixa de fora o serviço das equipes da Leste em Paquetá.
   - **VCG na Leste**: o usuário disse "Lá não tem VCG", mas as atividades da Leste têm equipes VCG — **RIOVCGEXTLT** (52
     Ligações de Água finalizadas em 01–02/12, contra 26 das outras equipes; 20.610 pendentes no arquivo "Não agendado"),
     RIOVCGVENLT e RIOVCGCALTLT — e O.S. 313001. Mostrei isso e ele decidiu: **"Pode deixar como VCG mesmo"** (03/12/2026): a

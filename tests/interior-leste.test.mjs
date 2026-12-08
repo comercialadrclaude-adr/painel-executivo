@@ -59,11 +59,12 @@ test("a file inside a folder named Leste belongs to the Leste, and everything el
   assert.equal(lagos.length + leste.length, arquivos.length);
 });
 
-test("the Leste has the six cities, with Paquetá read from RIO DE JANEIRO - A", () => {
+test("the Leste has the six cities; Paquetá has no zone and no alias (it is read by the bairro)", () => {
   const cidades = regions.LESTE_CITY_ZONES.map(({ city }) => city);
   assert.deepEqual([...cidades].sort(), ["Itaboraí", "Maricá", "Paquetá", "Saquarema", "São Gonçalo", "Tanguá"].sort());
   const paqueta = regions.LESTE_CITY_ZONES.find(({ city }) => city === "Paquetá");
-  assert.deepEqual([...paqueta.aliases], ["Rio de Janeiro - A"]);
+  // Desde 08/12/2026 Paquetá não é mais a localidade "RIO DE JANEIRO - A" inteira: é reconhecida pelo bairro.
+  assert.equal(paqueta.aliases, undefined);
   assert.equal(paqueta.zone, "");
   assert.equal(regions.REGION_LABELS.lagos, "Interior");
   assert.equal(regions.REGION_LABELS.leste, "Interior Leste");
@@ -116,9 +117,11 @@ test("the switch changes the cities of the dashboard, and switching back gives t
   assert.equal(api.isInteriorCity("SAO GONCALO"), true);
   assert.equal(api.interiorCityLabel("SAO GONCALO"), "São Gonçalo");
   assert.equal(api.interiorCityLabel("MARICA"), "Maricá");
-  // Paquetá vem como "RIO DE JANEIRO - A"; o Rio de Janeiro sem o "- A" não é da Leste.
-  assert.equal(api.isInteriorCity("RIO DE JANEIRO - A"), true);
-  assert.equal(api.interiorCityLabel("RIO DE JANEIRO - A"), "Paquetá");
+  // Paquetá é a cidade "PAQUETA" que a leitura põe na linha do bairro PAQUETA; o resto do Rio (com ou sem "- A") não é da
+  // Leste (08/12/2026: "Pode corrigir a regra pelo bairro").
+  assert.equal(api.isInteriorCity("PAQUETA"), true);
+  assert.equal(api.interiorCityLabel("PAQUETA"), "Paquetá");
+  assert.equal(api.isInteriorCity("RIO DE JANEIRO - A"), false);
   assert.equal(api.isInteriorCity("RIO DE JANEIRO"), false);
   // As cidades da Lagos ficam fora da Leste (as atividades da Leste trazem algumas linhas de Rio Bonito).
   assert.equal(api.isInteriorCity("RIO BONITO"), false);
