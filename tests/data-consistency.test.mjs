@@ -114,7 +114,7 @@ test("maps the twelve official zones to the executive city filter", async () => 
   ]) {
     assert.match(dashboard, new RegExp(`city: "${city}".*zone: "${zone}"`));
   }
-  assert.match(dashboard, /Zona \{interiorCityZone\(name\)\}/);
+  assert.match(dashboard, /· Zona \$\{interiorCityZone\(name\)\}/);
 });
 
 test("calculates the monthly term value directly from Faturamento Termos", async () => {

@@ -13833,7 +13833,8 @@ function RegionDashboard({
                 </SelectItem>
                 {model.cityOptions.map((name) => (
                   <SelectItem key={name} value={name}>
-                    {name} · Zona {interiorCityZone(name)}
+                    {/* Cidade sem zona própria (Paquetá, distrito da zona 1 do Rio) mostra só o nome. */}
+                    {interiorCityZone(name) ? `${name} · Zona ${interiorCityZone(name)}` : name}
                   </SelectItem>
                 ))}
               </SelectContent>

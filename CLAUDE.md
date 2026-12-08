@@ -734,6 +734,17 @@ real" da caixa de troca vão ao servidor, veja "Trocar a matrícula provisória 
     atividades em Paquetá, todas de equipes da Leste**: RIOSTDLT-002 (Setorizada; 12 cortes por débito e 1 substituição de HD) e
     RIOMLTLT-043 (Manutenção; verificação de pressão baixa), com "Código Localidade" 001.10…; ou seja, o extrato "INT-LESTE"
     deixa de fora o serviço das equipes da Leste em Paquetá.
+    **Paquetá zerado no painel (08/12/2026)** (pedido do usuário, com o print da Leste filtrada em Paquetá, tudo 0: "Paqueta não
+    está apresentando serviços nenhum. Veja o que está acontecendo"; antes, sobre a regra: **"Paquetá não tem zona ele é o distrito
+    7. Só preciso dele."**). **Não é conta errada, é falta de dado**: os extratos "INT-LESTE" não trazem Paquetá, os termos não
+    têm linha de Paquetá e as 14 atividades do arquivo da empresa inteira são cortes, substituição de HD e verificação de pressão,
+    que não entram em nenhum card (o painel conta venda, Ligação de Água e termo). O filtro mostrava "Paquetá · Zona" sem número
+    e agora mostra só "Paquetá" (a cidade sem zona própria não ganha o " · Zona"). **A tabela de metas e os gráficos mês a mês não
+    seguem o filtro de cidade** (são por frente, da região inteira; `monthlyEvolution` usa `scopedActivities` e `allTermCases`),
+    por isso mostravam 143 implantações com Paquetá filtrada: é o comportamento de sempre, nas duas regiões. **Pendente**: para
+    trazer Paquetá pelo **distrito 7** é preciso saber em que coluna o distrito vem em cada arquivo (o painel não lê distrito; o
+    "Código Localidade" das atividades de Paquetá começa com "001.10…") e o usuário precisa pôr na pasta Leste um extrato que
+    inclua Paquetá.
   - **VCG na Leste**: o usuário disse "Lá não tem VCG", mas as atividades da Leste têm equipes VCG — **RIOVCGEXTLT** (52
     Ligações de Água finalizadas em 01–02/12, contra 26 das outras equipes; 20.610 pendentes no arquivo "Não agendado"),
     RIOVCGVENLT e RIOVCGCALTLT — e O.S. 313001. Mostrei isso e ele decidiu: **"Pode deixar como VCG mesmo"** (03/12/2026): a

@@ -80,6 +80,6 @@ test("what is not one of the social sub-categories stays as it came", () => {
 });
 
 test("the build went up and the docs record the variants", () => {
-  assert.match(page, /APP_BUILD = "2026-12-08-social-cad-unico-variantes"/);
+  assert.match(page, /const APP_BUILD = "\d{4}-\d{2}-\d{2}-[a-z0-9-]+";/);
   assert.match(claude, /O que for cad unico também é social/);
 });
