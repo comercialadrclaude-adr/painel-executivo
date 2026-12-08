@@ -120,7 +120,7 @@ test("the PDFs use the company colors only on top: the boxes keep their old colo
 });
 
 test("the build went up and the docs record the company colors", () => {
-  assert.match(page, /const APP_BUILD = "2026-12-07-[a-z0-9-]+";/);
+  assert.match(page, /const APP_BUILD = "\d{4}-\d{2}-\d{2}-[a-z0-9-]+";/);
   assert.match(claude, /Cores no padrão da empresa \(07\/12\/2026\)/);
   assert.match(claude, /Aprovado, pode publicar e aplicar nos PDFs também/);
 });

@@ -120,19 +120,22 @@ test("the panel button downloads the file of both regions, and keeps the PDF but
   assert.match(dashboard, /\{exportingPdf \? "Preparando PDF\.\.\." : "Baixar PDF 2"\}/);
   const start = dashboard.indexOf("async function exportBothRegions() {");
   const body = dashboard.slice(start, dashboard.indexOf("\n  async function exportExcel()", start));
-  // As duas no mesmo mês: a outra região passa para o mês desta e o arquivo espera as contas dela.
-  assert.match(body, /source\.setMonth\(targetMonth\)/);
-  assert.match(body, /source\?\.ready && source\.month === targetMonth/);
+  // As duas no mesmo mês: a outra região passa para o mês desta e o arquivo espera as contas dela (bothRegionsData, que o
+  // "Baixar PDF" também usa desde 08/12/2026).
+  const both = dashboard.slice(dashboard.indexOf("async function bothRegionsData() {"), dashboard.indexOf("async function exportPdf() {"));
+  assert.match(both, /source\.setMonth\(targetMonth\)/);
+  assert.match(both, /source\?\.ready && source\.month === targetMonth/);
+  assert.match(body, /const both = await bothRegionsData\(\);/);
   // Baixa o arquivo de página (não abre a prévia de PDF).
-  assert.match(body, /buildSummaryReportSwitchHtml\(lagosData, lesteData, title\)/);
+  assert.match(body, /buildSummaryReportSwitchHtml\(both\.lagosData, both\.lesteData, title\)/);
   assert.match(body, /link\.download = `\$\{title\}\.html`;/);
   assert.doesNotMatch(body, /openPrintPreview/);
-  assert.match(body, /const title = `Resumo_Executivo_Interior_e_Leste_\$\{period\}`;/);
-  // O PDF de duas folhas (Lagos na 1, Leste na 2) saiu (pedido do usuário, 04/12/2026: "retire o de PDF que criamos agora
-  // pouco"): nem o botão nem o montador existem mais.
+  assert.match(body, /const title = `Resumo_Executivo_Interior_e_Leste_\$\{both\.period\}`;/);
+  // O PDF de duas folhas voltou, no próprio "Baixar PDF" (pedido do usuário, 08/12/2026: "Faça aqui, aquele pdf com botão
+  // para mudar de interior para leste que você havia feito antes mas, preserve o Baixar Interior + Leste"); não há botão à parte.
   assert.doesNotMatch(dashboard, /exportPdfBoth|data-pdf-both-button|Baixar PDF Lagos \+ Leste/);
   const { buildSummaryReportBothHtml } = loadSummaryReport();
-  assert.equal(buildSummaryReportBothHtml, undefined);
+  assert.equal(typeof buildSummaryReportBothHtml, "function");
   assert.match(dashboard, /regionReportSources\.set\(region, \{\s*ready: hasData && !loading && !recalculating,/);
 });
 

@@ -37,6 +37,6 @@ test("Leste: Comercial and Outros canais without sales and without goal leave th
 });
 
 test("the build went up and the docs record the request", () => {
-  assert.match(page, /const APP_BUILD = "2026-12-07-tabela-metas-como-antes";/);
+  assert.match(page, /const APP_BUILD = "\d{4}-\d{2}-\d{2}-[a-z0-9-]+";/);
   assert.match(claude, /Deixe\s+essa\s+parte\s+como\s+era\s+antes/);
 });

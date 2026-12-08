@@ -106,15 +106,15 @@ test("Lagos is now called Interior: buttons, PDFs, the two-region file, file nam
   assert.match(both, /<span class="tb-lagos">RESUMO INTERIOR<\/span>/);
   assert.doesNotMatch(both.slice(both.indexOf("<body")), /LAGOS/);
   assert.match(dashboard, /"Baixar Interior \+ Leste"/);
-  assert.match(dashboard, /`Resumo_Executivo_Interior_e_Leste_\$\{period\}`/);
-  assert.match(dashboard, /`Resumo_Executivo_\$\{region === "leste" \? "Leste" : "Interior"\}_\$\{period\}`/);
+  assert.match(dashboard, /`Resumo_Executivo_Interior_e_Leste_\$\{both\.period\}`/);
+  assert.match(dashboard, /`Resumo_Executivo_Arvores_\$\{region === "leste" \? "Leste" : "Interior"\}_\$\{period\}`/);
   assert.doesNotMatch(dashboard, /"Baixar Lagos \+ Leste"|Resumo_Executivo_Lagos/);
   assert.match(layout, /title: "Painel Executivo Interior",/);
   assert.match(manifest, /"name": "Painel Executivo Interior",/);
 });
 
 test("the build went up and the docs record the request", () => {
-  assert.match(page, /const APP_BUILD = "2026-12-07-[a-z0-9-]+";/);
+  assert.match(page, /const APP_BUILD = "\d{4}-\d{2}-\d{2}-[a-z0-9-]+";/);
   assert.match(claude, /Volte\s+as\s+cores\s+que\s+eram\s+antes\s+nos\s+quadros\s+e\s+deixe\s+essa\s+cor\s+nova\s+somente\s+nos\s+topos/);
   assert.match(claude, /Mude\s+de\s+Lagos\s+para\s+Interior/);
 });

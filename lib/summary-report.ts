@@ -651,15 +651,20 @@ function isLesteReport(data: SummaryReportData) {
 // O relatório de uma região: o cabeçalho (com a região em destaque) e os três blocos. Com `withSwitch` (o arquivo das
 // duas regiões, buildSummaryReportSwitchHtml), a etiqueta da região vira o interruptor LAGOS | LESTE e o relatório ganha
 // o id da região, que o interruptor mostra.
-function reportMain(data: SummaryReportData, asTrees: boolean, withSwitch = false) {
+function reportMain(data: SummaryReportData, asTrees: boolean, withSwitch = false, withJump = false) {
   const leste = isLesteReport(data);
   // O nome da região, grande, no cabeçalho: "INTERIOR" ou "LESTE" (era "LAGOS"; pedido do usuário, 07/12/2026: "Mude de
   // Lagos para Interior").
   const tag = withSwitch
     ? `<nav class="region-switch" aria-label="Trocar de região"><a class="sw-lagos${leste ? "" : " on"}" href="#regiao-lagos"${leste ? "" : ' aria-current="page" data-region-tag'}>INTERIOR</a><a class="sw-leste${leste ? " on" : ""}" href="#regiao-leste"${leste ? ' aria-current="page" data-region-tag' : ""}>LESTE</a></nav>`
-    : `<p class="region-tag" data-region-tag>${leste ? "LESTE" : "INTERIOR"}</p>`;
+    : withJump
+      ? // O PDF das duas regiões (buildSummaryReportBothHtml): embaixo da etiqueta, o botão que pula para a outra folha.
+        `<div class="region-box"><p class="region-tag" data-region-tag>${leste ? "LESTE" : "INTERIOR"}</p><a class="region-jump" href="#regiao-${
+          leste ? "lagos" : "leste"
+        }" data-region-jump>${leste ? "‹ Ver INTERIOR" : "Ver LESTE ›"}</a></div>`
+      : `<p class="region-tag" data-region-tag>${leste ? "LESTE" : "INTERIOR"}</p>`;
   const mainClass = [withSwitch ? "region-page" : "", leste ? "leste" : ""].filter(Boolean).join(" ");
-  return `<main${withSwitch ? ` id="regiao-${leste ? "leste" : "lagos"}"` : ""}${mainClass ? ` class="${mainClass}"` : ""}><header${leste ? ' class="region-leste"' : ""}><div class="head-text"><h1>Painel Executivo</h1><p>${data.filters
+  return `<main${withSwitch || withJump ? ` id="regiao-${leste ? "leste" : "lagos"}"` : ""}${mainClass ? ` class="${mainClass}"` : ""}><header${leste ? ' class="region-leste"' : ""}><div class="head-text"><h1>Painel Executivo</h1><p>${data.filters
     .map(escapeHtml)
     .join(" · ")}</p><p>Gerado em ${escapeHtml(
     data.generatedAt.toLocaleString("pt-BR"),
@@ -747,6 +752,38 @@ export function buildSummaryReportSwitchHtml(
     false,
     true,
   )}${reportMain({ ...lagos, region: "lagos", regionLabel: "Interior" }, false, true)}</body></html>`;
+}
+
+// O "Baixar PDF": as duas regiões num PDF só (pedido do usuário, 08/12/2026, apontando o botão "Baixar PDF": "Faça aqui,
+// aquele pdf com botão para mudar de interior para leste que você havia feito antes mas, preserve o Baixar Interior +
+// Leste"). É o PDF de duas folhas de 04/12/2026 (#182), agora com as cores e os nomes de hoje: o Interior na primeira folha
+// e a Leste na segunda, cada uma o PDF 1 da região (o mesmo quadro, o mesmo zoom de uma folha), e embaixo da etiqueta da
+// região um botão que pula para a outra ("Ver LESTE ›" no Interior, "‹ Ver INTERIOR" na Leste). É um link interno do PDF:
+// continua funcionando no arquivo salvo. O arquivo de página com o interruptor ("Baixar Interior + Leste",
+// buildSummaryReportSwitchHtml) e o PDF 2 não mudam.
+const BOTH_REGIONS_STYLES = `
+.region-box { flex: 0 0 auto; display: flex; flex-direction: column; align-items: stretch; gap: 6px; }
+.region-jump { display: block; padding: 4px 12px; border: 2px solid #fff; border-radius: 8px; background: #0e7482; color: #fff; font-size: 13px; font-weight: 800; letter-spacing: .06em; text-align: center; text-decoration: none; }
+main.leste .region-jump { background: #102840; }
+main + main { break-before: page; page-break-before: always; }
+`;
+
+export function buildSummaryReportBothHtml(
+  interior: SummaryReportData,
+  leste: SummaryReportData,
+  title: string,
+) {
+  return reportDocument(
+    title,
+    "Resumo executivo · Interior e Leste",
+    `${STYLES}${ONE_SHEET_STYLES}${LESTE_HEADER_STYLES}${BOTH_REGIONS_STYLES}`,
+    `${reportMain({ ...interior, region: "lagos", regionLabel: "Interior" }, false, false, true)}${reportMain(
+      { ...leste, region: "leste", regionLabel: "Interior Leste" },
+      false,
+      false,
+      true,
+    )}`,
+  );
 }
 
 export function buildSummaryReportHtml(data: SummaryReportData, title: string) {

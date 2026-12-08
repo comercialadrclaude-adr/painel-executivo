@@ -248,7 +248,9 @@ test("the dashboard has the Baixar PDF 2 button, next to Baixar PDF, reading the
   const um = dashboard.indexOf('"Baixar PDF"}');
   const dois = dashboard.indexOf('"Baixar PDF 2"}');
   assert.ok(um > 0 && dois > um, "PDF 2 depois do PDF");
-  assert.match(dashboard, /buildSummaryReportHtml\(summaryReportData\(\), title\)/);
+  // Desde 08/12/2026 o "Baixar PDF" junta o Interior e a Leste (buildSummaryReportBothHtml); o PDF 2 segue de uma região.
+  assert.match(dashboard, /buildSummaryReportBothHtml\(both\.lagosData, both\.lesteData, title\)/);
+  assert.match(dashboard, /buildSummaryReportTreesHtml\(summaryReportData\(\), title\)/);
   // As árvores vêm do modelo do painel (os mesmos números das abas), sem fonte própria.
   // A raiz da árvore de vendas do PDF 2 segue sem a Venda Outros Canais (que soma no total do painel desde 21/10/2026):
   // o quadro de metas embaixo dela é que a soma.

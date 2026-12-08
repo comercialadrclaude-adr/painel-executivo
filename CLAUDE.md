@@ -781,7 +781,21 @@ real" da caixa de troca vão ao servidor, veja "Trocar a matrícula provisória 
     contas dela (até 2 minutos). Cidade e frente são as de cada painel. **"Baixar PDF" e "Baixar PDF 2" continuam** (o usuário
     vai validar; não tire nenhum sem ele decidir). Os PDFs de uma região só são os de antes (um teste confere). **O PDF de duas
     folhas (#182, botão "Baixar PDF Lagos + Leste", `buildSummaryReportBothHtml`) saiu** a pedido do usuário, ao aprovar o
-    interruptor ("Ficou bom, pode publicar. E, retire o de PDF que criamos agora pouco"): **não recoloque**.
+    interruptor ("Ficou bom, pode publicar. E, retire o de PDF que criamos agora pouco"). **Voltou em 08/12/2026, no próprio
+    "Baixar PDF"** (veja "Baixar PDF = Interior + Leste" logo abaixo).
+  - **"Baixar PDF" = Interior + Leste num PDF de duas folhas (08/12/2026)** (pedido do usuário, com o print do botão "Baixar
+    PDF": **"Faça aqui, aquele pdf com botão para mudar de interior para leste que você havia feito antes mas, preserve o Baixar
+    Interior + Leste"**). O "Baixar PDF" (`exportPdf`) abre a prévia de **um PDF com as duas regiões** (`buildSummaryReportBothHtml`
+    em `lib/summary-report.ts`): o **Interior na primeira folha e a Leste na segunda** (`main + main { break-before: page }`), cada
+    uma o PDF 1 da região (o mesmo quadro, o mesmo zoom de uma folha, a regra da Leste sem Vendas e sem Comercial/Outros canais
+    vazios), e **embaixo da etiqueta INTERIOR/LESTE um botão que pula para a outra folha** ("Ver LESTE ›" no Interior, ciano;
+    "‹ Ver INTERIOR" na Leste, azul-marinho; `data-region-jump`, `#regiao-lagos`/`#regiao-leste`). É um **link interno do PDF**:
+    o Chrome o grava como destino nomeado e ele funciona no PDF salvo (conferido: o PDF gerado tem os dois links). **Vale nas duas
+    regiões**: o PDF sempre começa pelo Interior, apertado na tela de qualquer uma. As duas no mesmo mês, como o arquivo de
+    página: `bothRegionsData()` espera a outra região (e a passa para o mês desta) até 2 minutos. O nome é
+    `Resumo_Executivo_Interior_e_Leste_<mês>`. **Ficam como estavam**: o "Baixar Interior + Leste" (o arquivo .html com o
+    interruptor na mesma folha) e o "Baixar PDF 2" (árvores, de uma região). `buildSummaryReportHtml` (o PDF 1 de uma região)
+    continua no código e é a base de cada folha. Medido com Playwright: 2 folhas A4, também com 13 frentes de termos.
   - **O que segue igual na Leste, sem conferir com a base dela** (o usuário ainda não mandou Metas, Atendimento, Consulta
     Cliente nem faturamento da Leste): todas as regras de conta da Lagos; os três usuários excluídos de Outros canais (Elba,
     Beatriz e Yandra, do time da Lagos); os 90 dias da Troca de titularidade; o Social pelo Consulta Cliente. **Sem

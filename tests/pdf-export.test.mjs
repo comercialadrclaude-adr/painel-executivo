@@ -370,7 +370,8 @@ test("feeds the PDF from the same fields as the dashboard cards", () => {
 test("opens the summary from the dashboard numbers, without mounting the tabs", () => {
   assert.doesNotMatch(dashboard, /forceMount=\{exportingPdf/);
   assert.doesNotMatch(dashboard, /pdf-export-preparing|print-report-heading|createPrintReport/);
-  assert.match(dashboard, /openPrintPreview\(\s*buildSummaryReportHtml\(summaryReportData\(\), title\)/);
+  // O "Baixar PDF" junta as duas regiões (08/12/2026), cada uma com os números do painel dela (summaryReportData).
+  assert.match(dashboard, /openPrintPreview\(\s*buildSummaryReportBothHtml\(both\.lagosData, both\.lesteData, title\)/);
   assert.match(printing, /frame\.srcdoc = html/);
   assert.match(printing, /\[data-action="print"\]/);
   assert.match(printing, /\[data-action="close"\]/);

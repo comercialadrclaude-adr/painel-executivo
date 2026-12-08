@@ -221,7 +221,8 @@ test("the PDF says the region in big letters; without it, it is the Lagos PDF", 
   assert.match(lagos, /header \.region-tag \{[^}]*font-size: 30px;[^}]*font-weight: 800;/);
   assert.match(dashboard, /generatedAt: new Date\(\),\s*regionLabel,/);
   // O nome do arquivo também diz a região.
-  assert.match(dashboard, /const title = `Resumo_Executivo_\$\{region === "leste" \? "Leste" : "Interior"\}_\$\{period\}`;/);
+  // O "Baixar PDF" traz as duas regiões desde 08/12/2026, e o nome diz as duas.
+  assert.match(dashboard, /const title = `Resumo_Executivo_Interior_e_Leste_\$\{both\.period\}`;/);
   assert.match(dashboard, /const title = `Resumo_Executivo_Arvores_\$\{region === "leste" \? "Leste" : "Interior"\}_\$\{period\}`;/);
 });
 

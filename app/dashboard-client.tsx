@@ -177,7 +177,7 @@ import {
   type RegionId,
 } from "@/lib/regions";
 import {
-  buildSummaryReportHtml,
+  buildSummaryReportBothHtml,
   buildSummaryReportTreesHtml,
   buildSummaryReportSwitchHtml,
   type SummaryReportData,
@@ -11575,19 +11575,52 @@ function RegionDashboard({
     };
   }
 
+  // Os dados das duas regiões no mesmo mês, para os arquivos que juntam as duas ("Baixar PDF" e "Baixar Interior + Leste").
+  // Se a outra região está em outro mês, ela passa para o mês desta e a função espera as contas dela (até 2 minutos).
+  // Devolve null (com a mensagem na tela) se a outra região não terminar de carregar a tempo.
+  async function bothRegionsData() {
+    const other: RegionId = region === "lagos" ? "leste" : "lagos";
+    const targetMonth = month;
+    const deadline = Date.now() + 120_000;
+    let asked = false;
+    for (;;) {
+      const source = regionReportSources.get(other);
+      if (source?.ready && source.month === targetMonth) break;
+      if (source?.ready && source.month !== targetMonth && !asked) {
+        source.setMonth(targetMonth);
+        asked = true;
+      }
+      if (Date.now() > deadline) {
+        setMessage(`A ${REGION_LABELS[other]} ainda não terminou de carregar. Tente de novo em instantes.`);
+        return null;
+      }
+      await new Promise<void>((resolve) => window.setTimeout(resolve, 250));
+    }
+    const lagosSource = regionReportSources.get("lagos");
+    const lesteSource = regionReportSources.get("leste");
+    if (!lagosSource || !lesteSource) return null;
+    const lagosData = lagosSource.data();
+    const lesteData = lesteSource.data();
+    activateRegion(region);
+    return { lagosData, lesteData, period: targetMonth === "all" ? "todos_periodos" : targetMonth };
+  }
+
+  // O "Baixar PDF": o Interior na primeira folha e a Leste na segunda, com o botão que pula de uma para a outra (pedido do
+  // usuário, 08/12/2026: "Faça aqui, aquele pdf com botão para mudar de interior para leste que você havia feito antes mas,
+  // preserve o Baixar Interior + Leste"; lib/summary-report.ts, buildSummaryReportBothHtml). As duas no mesmo mês.
   async function exportPdf() {
     activateRegion(region);
     if (exportingPdf) return;
     setExportingPdf(true);
     setMessage(null);
     const previousTitle = document.title;
-    const period = month === "all" ? "todos_periodos" : month;
-    // A região também no nome do arquivo (pedido do usuário, 04/12/2026: deixar claro de qual região é o PDF).
-    const title = `Resumo_Executivo_${region === "leste" ? "Leste" : "Interior"}_${period}`;
     document.querySelectorAll(".dashboard-print-frame").forEach((frame) => frame.remove());
     try {
+      const both = await bothRegionsData();
+      if (!both) return;
+      const title = `Resumo_Executivo_Interior_e_Leste_${both.period}`;
       const frame = await openPrintPreview(
-        buildSummaryReportHtml(summaryReportData(), title),
+        buildSummaryReportBothHtml(both.lagosData, both.lesteData, title),
         () => {
           document.title = previousTitle;
         },
@@ -11599,6 +11632,7 @@ function RegionDashboard({
       document.title = previousTitle;
       setMessage(error instanceof Error ? error.message : "Não foi possível gerar o PDF. Tente novamente.");
     } finally {
+      activateRegion(readRegion());
       setExportingPdf(false);
     }
   }
@@ -11640,39 +11674,14 @@ function RegionDashboard({
   async function exportBothRegions() {
     activateRegion(region);
     if (exportingPdf) return;
-    const other: RegionId = region === "lagos" ? "leste" : "lagos";
-    const otherLabel = REGION_LABELS[other];
     setExportingPdf(true);
     setMessage(null);
     const previousTitle = document.title;
     try {
-      const targetMonth = month;
-      const deadline = Date.now() + 120_000;
-      let asked = false;
-      for (;;) {
-        const source = regionReportSources.get(other);
-        if (source?.ready && source.month === targetMonth) break;
-        if (source?.ready && source.month !== targetMonth && !asked) {
-          source.setMonth(targetMonth);
-          asked = true;
-        }
-        if (Date.now() > deadline) {
-          setMessage(
-            `A ${otherLabel} ainda não terminou de carregar. Tente de novo em instantes.`,
-          );
-          return;
-        }
-        await new Promise<void>((resolve) => window.setTimeout(resolve, 250));
-      }
-      const lagosSource = regionReportSources.get("lagos");
-      const lesteSource = regionReportSources.get("leste");
-      if (!lagosSource || !lesteSource) return;
-      const lagosData = lagosSource.data();
-      const lesteData = lesteSource.data();
-      activateRegion(region);
-      const period = targetMonth === "all" ? "todos_periodos" : targetMonth;
-      const title = `Resumo_Executivo_Interior_e_Leste_${period}`;
-      const blob = new Blob([buildSummaryReportSwitchHtml(lagosData, lesteData, title)], {
+      const both = await bothRegionsData();
+      if (!both) return;
+      const title = `Resumo_Executivo_Interior_e_Leste_${both.period}`;
+      const blob = new Blob([buildSummaryReportSwitchHtml(both.lagosData, both.lesteData, title)], {
         type: "text/html;charset=utf-8",
       });
       const url = URL.createObjectURL(blob);
