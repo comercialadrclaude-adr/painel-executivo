@@ -530,6 +530,19 @@ real" da caixa de troca vão ao servidor, veja "Trocar a matrícula provisória 
   e Nada a Fazer no Local; nelas a observação é o texto do pedido, "FAVOR REALIZAR IMPLANTAÇÃO…", não um motivo). **Limite que o
   usuário tem de saber**: a situação é a do arquivo; o pedido que só está num arquivo antigo fica como estava nele até um arquivo
   novo trazê-lo (o relatório é por data do pedido).
+- **Pendentes da Venda Outros Canais no PDF (10/12/2026)** (pedido do usuário, com o print do quadro Resultado de Vendas do PDF,
+  Comercial 77 · Faturável (VCG) 20 · Outros canais 0 · Total 97: **"Coloque os pendentes no pdf de uma forma limpa"** e
+  **"Eles não entram na conta"**). No quadro de Vendas dos PDFs, **na linha do título "Resultado", à direita**, uma linha pequena e
+  cinza com a barra âmbar: **"Pendentes de Outros canais 3 · 2 não programadas · 1 Exoc — não entram na conta"**
+  (`otherChannelPendingLine` em `lib/summary-report.ts`, `production.otherChannelPending`). Só as partes que existem (Não
+  programadas, Programadas — no PDF sem o "aguardando execução", para caber — e Exoc), no singular ou no plural. **Não entram
+  na conta**: o quadro, o Total, a meta e o A Realizar são os mesmos. **Só as quatro contagens vão ao PDF**: a Exoc com
+  matrícula e motivo (que traz dados pessoais) fica no "+" do painel. Vale nos PDFs que usam o quadro (o "Baixar PDF" das duas
+  regiões, o PDF 2 em paisagem e o "Baixar Interior + Leste"); sem Vendas (Leste sem venda) não há linha. **Sem pendente, o PDF é
+  o de antes, byte a byte.** **Por que no título e não embaixo do quadro**: embaixo a linha somava ~16 px e o PDF 1 do caso mais
+  pesado (13 frentes de termos e 5 equipes sem frente) passava de 1021 px para 1037 px, acima dos 1032 px da folha; no título ela
+  não aumenta a altura (medido no Chromium: 1021 px com e sem a linha; PDF retrato em 2 folhas, paisagem em 2, interruptor em 1).
+  No PDF em paisagem, em coluna estreita, a linha quebra entre as partes. O texto do WhatsApp e o Excel não mudaram.
 - **Card do faturamento das implantações** (aba Vendas e Implantação, dentro de "Situação das
   implantações finalizadas"; pedido do usuário, 14/10/2026: "o faturamento total deve estar em
   destaque"): o **destaque é o total faturado no período**, "Implantações Faturadas no Mês / R$

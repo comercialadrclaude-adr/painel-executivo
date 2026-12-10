@@ -101,6 +101,11 @@ export type SummaryReportData = {
     // A meta das vendas de outros canais (Metas.xlsx; pedido do usuário, 15/10/2026): fora da meta
     // total, como a própria venda de outros canais. null/ausente = sem meta cadastrada.
     otherChannelGoal?: number | null;
+    // Os pendentes da Venda Outros Canais (pedido do usuário, 10/12/2026, com o print do quadro Resultado de Vendas:
+    // "Coloque os pendentes no pdf de uma forma limpa" e "Eles não entram na conta"): uma linha discreta embaixo do quadro
+    // de Vendas. Não somam no realizado, no Total nem no A Realizar. Só as contagens (a Exoc com o motivo fica no painel,
+    // no "+" do cartão). Sem pendente (ou sem o campo), o PDF é o de antes, byte a byte.
+    otherChannelPending?: { total: number; notScheduled: number; scheduled: number; exoc: number };
     // A meta total do mês de cada indicador (Metas.xlsx); null sem meta.
     goals: { sales: number | null; implantation: number | null; terms: number | null };
     // A meta do mês de cada frente, só para o texto do WhatsApp dizer "Serviços 215 · VCG 270 ·
@@ -340,14 +345,34 @@ function resultPart(
   goal: number | null,
   other?: SummaryOtherChannels,
   frontGoals?: SummaryFrontGoals,
+  pending = "",
 ) {
+  // Os pendentes de Outros canais (só em Vendas) ficam na linha do título "Resultado", à direita: assim não aumentam a
+  // altura do bloco e o PDF 1 continua numa folha só (embaixo do quadro, a linha passava a folha no caso mais pesado).
+  const heading = pending ? `<div class="part-head"><h3>Resultado</h3>${pending}</div>` : "<h3>Resultado</h3>";
   // O número fora do total (hoje, as vendas de outros canais) fica numa linha embaixo do quadro; quando
   // o Metas.xlsx traz a meta dele, vira uma linha do próprio quadro (realizado, meta e A Realizar).
-  return `<div class="part"><h3>Resultado</h3>${goalTable(labels, split, goal, frontGoals, "", other)}${
+  return `<div class="part">${heading}${goalTable(labels, split, goal, frontGoals, "", other)}${
     other && (other.goal ?? null) === null
       ? `<p class="outros">${escapeHtml(other.label)}: <b>${escapeHtml(number(other.value))}</b> · fora do total</p>`
       : ""
   }</div>`;
+}
+
+// Os pendentes de Outros canais, no quadro de Vendas: o total e só as partes que existem, e o aviso de que não entram na
+// conta. Sem pendente, nada.
+function otherChannelPendingLine(pending: SummaryReportData["production"]["otherChannelPending"]) {
+  if (!pending || !(pending.total > 0)) return "";
+  // Cada parte fica inteira numa linha (a quebra, quando a coluna é estreita como no PDF em paisagem, é entre as partes).
+  const part = (value: number, one: string, many: string) =>
+    value > 0 ? ` · <span>${escapeHtml(number(value))} ${escapeHtml(value === 1 ? one : many)}</span>` : "";
+  return `<p class="pendentes" data-other-pending-pdf><span>Pendentes de Outros canais <b>${escapeHtml(
+    number(pending.total),
+  )}</b></span>${part(pending.notScheduled, "não programada", "não programadas")}${part(
+    pending.scheduled,
+    "programada",
+    "programadas",
+  )}${part(pending.exoc, "Exoc", "Exoc")} <i>não entram na conta</i></p>`;
 }
 
 function salesSection(data: SummaryReportData, asTrees = false) {
@@ -361,6 +386,7 @@ function salesSection(data: SummaryReportData, asTrees = false) {
   const other: SummaryOtherChannels | undefined = otherEmpty
     ? undefined
     : { label: "Outros canais", value: production.otherChannelSales, goal: production.otherChannelGoal };
+  const pending = otherChannelPendingLine(production.otherChannelPending);
   const salesTree = data.trees?.sales;
   const tree =
     salesTree && hideEmpty
@@ -388,8 +414,10 @@ function salesSection(data: SummaryReportData, asTrees = false) {
           // As vendas de outros canais ficam numa coluna à parte: não somam no total.
           other,
           production.frontGoals?.sales,
+          pending,
         );
-  return `<section class="block s-sales"><h2>Vendas</h2>${result}</section>`;
+  // No PDF das árvores (fora de uso) não há o título "Resultado": os pendentes vão embaixo do quadro.
+  return `<section class="block s-sales"><h2>Vendas</h2>${result}${asTrees && tree ? pending : ""}</section>`;
 }
 
 function implantationSection(data: SummaryReportData, asTrees = false) {
@@ -570,6 +598,13 @@ td.v { font-weight: 700; color: #0b3b66; }
 td.goal { color: #475569; }
 .outros { margin: 3px 0 0; font-size: 9px; color: #64748b; }
 .outros b { color: #475569; }
+.part-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; column-gap: 12px; margin: 6px 0 3px; }
+.part-head h3 { margin: 0; }
+.pendentes { margin: 0; padding-left: 6px; border-left: 2px solid #d97706; font-size: 9px; line-height: 1.3; color: #64748b; }
+.pendentes b { color: #475569; }
+.pendentes span, .pendentes i { white-space: nowrap; }
+.pendentes i { font-style: normal; color: #94a3b8; margin-left: 4px; }
+.t-foot + .pendentes, .part + .pendentes { margin-top: 4px; }
 .part + .part { margin-top: 6px; }
 .by-front td { padding-top: 1px; padding-bottom: 1px; }
 .by-front td.bar { width: 38%; }

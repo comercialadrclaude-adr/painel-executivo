@@ -17,12 +17,13 @@ import { fileURLToPath } from "node:url";
 // registro de quais decisões foram tomadas, e mexer nela deve ser deliberado.
 
 const root = fileURLToPath(new URL("..", import.meta.url));
-const [dashboard, css, wrangler, page, billingTreeModel] = await Promise.all([
+const [dashboard, css, wrangler, page, billingTreeModel, summaryReport] = await Promise.all([
   readFile(`${root}/app/dashboard-client.tsx`, "utf8"),
   readFile(`${root}/app/globals.css`, "utf8"),
   readFile(`${root}/wrangler.jsonc`, "utf8"),
   readFile(`${root}/app/page.tsx`, "utf8"),
   readFile(`${root}/lib/billing-tree.ts`, "utf8"),
+  readFile(`${root}/lib/summary-report.ts`, "utf8"),
 ]);
 
 const contem = (texto, ...partes) => partes.every((parte) => texto.includes(parte));
@@ -272,6 +273,15 @@ const MELHORIAS = [
         "function tabSeparatedTextSheet(",
         "otherPending={model.otherChannelPending}",
       ),
+  },
+  {
+    area: "Faturamento",
+    nome: "Pendentes da Venda Outros Canais no PDF, numa linha discreta que não entra na conta",
+    porque:
+      "o usuário pediu (10/12/2026) 'Coloque os pendentes no pdf de uma forma limpa' e 'Eles não entram na conta'",
+    presente: () =>
+      contem(summaryReport, "function otherChannelPendingLine(", "não entram na conta") &&
+      contem(dashboard, "otherChannelPending: {"),
   },
   {
     area: "Faturamento",

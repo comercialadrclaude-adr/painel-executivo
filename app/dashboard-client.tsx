@@ -11872,6 +11872,14 @@ function RegionDashboard({
         otherChannelSales: model.otherSales,
         // A meta das vendas de outros canais (do Metas.xlsx), fora da meta total.
         otherChannelGoal: model.goalReferenceFronts.venda.other,
+        // Os pendentes de Outros canais (pedido do usuário, 10/12/2026): só as contagens, numa linha embaixo do quadro de
+        // Vendas do PDF; não entram na conta. A Exoc com o motivo (que traz dados pessoais) fica só no painel.
+        otherChannelPending: {
+          total: model.otherChannelPending.total,
+          notScheduled: model.otherChannelPending.notScheduled,
+          scheduled: model.otherChannelPending.scheduled,
+          exoc: model.otherChannelPending.exoc,
+        },
         goals: {
           sales: model.salesFieldGoal,
           implantation: model.goalReferenceTotals.implantacao,
