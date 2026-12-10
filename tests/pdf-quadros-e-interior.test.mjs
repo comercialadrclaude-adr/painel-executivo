@@ -91,7 +91,7 @@ test("with data (or without the flag) the Comercial and Outros canais lines stay
   assert.match(sempre, /Comercial 0 0/);
   assert.match(sempre, /Outros canais: 0 · fora do total/);
   // O painel só manda a marca na Leste, e a árvore do PDF 2 da Leste diz "Venda VCG", como a tela.
-  assert.match(dashboard, /\.\.\.\(region === "leste" \? \{ hideEmptySalesFronts: true \} : \{\}\),/);
+  assert.match(dashboard, /\.\.\.\(region === "leste" \? \{ hideEmptySalesFronts: true(, zeroMissingSalesGoals: true)? \} : \{\}\),/);
   assert.match(dashboard, /salesTreeForReport\(\{\s*\.\.\.\(region === "leste" \? lesteSalesTree\(model\.salesTree\) : model\.salesTree\),/);
 });
 

@@ -33,7 +33,7 @@ test("Leste: Comercial and Outros canais without sales and without goal leave th
   assert.equal(isEmptyLesteSalesFront(card("VCG", 0, 0)), false);
   assert.equal(isEmptyLesteSalesFront(card("Serviços", 0, 0, "implantacao")), false);
   // Só na Leste.
-  assert.match(dashboard, /\.filter\(\(card\) => !\(region === "leste" && isEmptyLesteSalesFront\(card\)\)\);/);
+  assert.match(dashboard, /\.filter\(\(card\) => !\(region === "leste" && isEmptyLesteSalesFront\(card\)\)\)/);
 });
 
 test("the build went up and the docs record the request", () => {

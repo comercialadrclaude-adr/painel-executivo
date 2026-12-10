@@ -1454,6 +1454,12 @@ function isEmptyLesteSalesFront(card: Pick<GoalTableCard, "indicator" | "front" 
     !((card.goal ?? 0) > 0)
   );
 }
+// Na Leste, a meta de Vendas que falta no Metas.xlsx aparece como 0 na tabela de metas da página inicial, não "Sem meta"
+// (pedido do usuário, 10/12/2026, com o print da tabela da Leste — VCG 42 · 0 e Outros canais 29 · Sem meta: "traga as metas
+// todas zeradas no pdf e na página inicial também"). Os PDFs da Leste fazem o mesmo (zeroMissingSalesGoals). A Lagos não muda.
+function zeroMissingLesteSalesGoal<T extends Pick<GoalTableCard, "indicator" | "goal">>(card: T): T {
+  return card.indicator === "venda" && card.goal === null ? { ...card, goal: 0 } : card;
+}
 // Cada indicador da tabela de metas tem uma faixa de título e uma barra lateral na própria cor, para Vendas,
 // Implantações e Termos não se confundirem (pedido do usuário, 21/10/2026, com o print da tabela: "Faça uma
 // separação pois está tudo muito igual ao outro"). As cores são as das abas: azul, verde e violeta.
@@ -11662,7 +11668,14 @@ function RegionDashboard({
   const showSales = region !== "leste" || model.hasSalesData;
   const shownGoalCards = (
     showSales ? model.goalCards : model.goalCards.filter((card) => card.indicator !== "venda")
-  ).filter((card) => !(region === "leste" && isEmptyLesteSalesFront(card)));
+  )
+    .filter((card) => !(region === "leste" && isEmptyLesteSalesFront(card)))
+    .map((card) => (region === "leste" ? zeroMissingLesteSalesGoal(card) : card));
+  // A meta total de cada indicador na tabela de metas; na Leste, a de Vendas que falta vale 0 (10/12/2026).
+  const shownGoalTotals =
+    region === "leste"
+      ? { ...model.goalReferenceTotals, venda: model.goalReferenceTotals.venda ?? 0 }
+      : model.goalReferenceTotals;
 
   const hasData = store.files.length > 0;
   // O que este painel oferece ao arquivo das duas regiões (exportBothRegions, no painel que está na tela).
@@ -11821,7 +11834,9 @@ function RegionDashboard({
       ...(showSales ? {} : { hideSales: true }),
       // Na Leste, Comercial e Outros canais sem dado não aparecem no quadro de Vendas dos PDFs (07/12/2026: "comercial não
       // precisa aparecer pois não tem nenhum dado"), como na árvore das vendas da tela.
-      ...(region === "leste" ? { hideEmptySalesFronts: true } : {}),
+      // E a meta de Vendas que falta vale 0, com Outros canais numa linha logo abaixo do Faturável (VCG), somando no Total
+      // (10/12/2026: "Coloque outros canais em baixo de Faturável e traga as metas todas zeradas no pdf e na página inicial").
+      ...(region === "leste" ? { hideEmptySalesFronts: true, zeroMissingSalesGoals: true } : {}),
       filters: [
         `Período: ${month === "all" ? "Todos os meses" : monthLabel(month)}`,
         `Cidade: ${city === "all" ? `Todas as ${INTERIOR_CITY_LABELS.length} cidades` : city}`,
@@ -14460,7 +14475,7 @@ function RegionDashboard({
                         <tbody>
                           {goalTableRows(
                             shownGoalCards,
-                            model.goalReferenceTotals,
+                            shownGoalTotals,
                             front === "all",
                           ).map((card, index, cards) => {
                             const isTotal = card.isTotal;

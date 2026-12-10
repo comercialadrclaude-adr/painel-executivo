@@ -129,5 +129,6 @@ test("pending in the PDF: CLAUDE.md records it and APP_BUILD was bumped", async 
   assert.match(claude, /Coloque os pendentes no pdf de uma forma limpa/);
   assert.match(claude, /Eles não entram na conta/);
   const page = await read("app/page.tsx");
-  assert.match(page, /const APP_BUILD = "2026-12-10-outros-canais-leste";/);
+  const build = page.match(/const APP_BUILD = "(\d{4}-\d{2}-\d{2})-[a-z0-9-]+";/);
+  assert.ok(build && build[1] >= "2026-12-10", "APP_BUILD tem de ser de 10/12/2026 ou depois");
 });

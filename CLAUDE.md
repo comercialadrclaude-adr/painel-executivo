@@ -1055,6 +1055,22 @@ real" da caixa de troca vão ao servidor, veja "Trocar a matrícula provisória 
     mesmos; a **Lagos não mudou** (segue "Base Faturável" e as três frentes sempre, mesmo em zero). **Não mudaram**: a árvore do
     PDF 2, os quadros Resultado dos PDFs, a tabela de metas, o texto do WhatsApp e o Excel (lá a Base segue "Faturável (VCG)" e o
     Comercial aparece); se o usuário quiser o mesmo neles, é outro pedido.
+  - **Metas de Vendas zeradas e Outros canais abaixo do Faturável na Leste (10/12/2026)** (pedido do usuário, com os prints do
+    quadro de Vendas do PDF da Leste — Faturável (VCG) 42 · 0, Total 42 · Sem meta e "Outros canais: 29 · fora do total" embaixo — e
+    da tabela de metas da página inicial — VCG 42 · 0 · Meta atingida, Outros canais 29 · Sem meta, Total 71 · 0:
+    **"Coloque outros canais em baixo de Faturável e traga as metas todas zeradas no pdf e na página inicial também"**). Na Leste: (1) **no quadro de
+    Vendas dos PDFs** (retrato, paisagem e o arquivo Interior + Leste), a meta que falta no `Metas_Leste.xlsx` (Comercial, VCG, Outros
+    canais e o Total) **vale 0**, e **Outros canais é uma linha comum logo abaixo do Faturável (VCG), somando no Total**: "Faturável
+    (VCG) 42 · 0 · — · — / Outros canais 29 · 0 · — · — / Total 71 · 0 · — · —" (o Total do PDF passa a ser o da página inicial, 71);
+    sem "fora do total". Com a meta zero, o PDF deixa o A Realizar em "—" (a regra de sempre da frente de meta zero).
+    (`zeroMissingSalesGoals`, que o painel manda só na Leste; `salesSection` em `lib/summary-report.ts`). A linha de Outros canais sem
+    venda e sem meta continua fora (`hideEmptySalesFronts`); com a meta de verdade na planilha, ela vale. (2) **Na tabela de metas
+    da página inicial** (Resumo), a meta de Vendas que falta aparece como **0** em vez de "Sem meta" (`zeroMissingLesteSalesGoal` em
+    `shownGoalCards` e a meta total de Vendas em `shownGoalTotals`; o A realizar segue a regra da tela, "Meta atingida"). Os gráficos
+    da evolução mês a mês dizem 0 no cabeçalho. No quadro de Vendas da Leste, a meta total zero mostra 0 (fora dele, a meta
+    total zero segue dizendo "Sem meta", como sempre). **Não mudaram**: a Lagos (o painel e os PDFs dela), Implantações e Termos,
+    o texto do WhatsApp, o Excel, o selo de meta da aba Vendas e a árvore das vendas. Se o usuário puser a linha
+    "Venda | Outros Canais" no `Metas_Leste.xlsx`, a meta dela entra no lugar do 0.
   - **Venda VCG por desdobro na Leste (07/12/2026)** (pedido do usuário, com o "Desdobro para venda - Leste.xlsx" e o arquivo
     original "Atividades-INT-LESTE_04_12_26.xlsx": **"houve venda de ligação nova na Leste após desdobro. Veja como podemos mapear
     e trazer essas vendas no painel."**). Na Leste, desde jul/26, a venda da ligação nova **não vem mais como O.S. 313001 própria**:

@@ -83,6 +83,13 @@ export type SummaryReportData = {
   // aparece com venda comercial ou meta comercial maior que zero, e "Outros canais" só com venda ou meta. É a mesma regra da
   // árvore das vendas da tela da Leste. Sem ele, o quadro é o de sempre.
   hideEmptySalesFronts?: boolean;
+  // Interior Leste (pedido do usuário, 10/12/2026, com os prints do quadro de Vendas do PDF da Leste — Faturável (VCG) 42 · 0,
+  // Total 42 · Sem meta e "Outros canais: 29 · fora do total" embaixo — e da tabela de metas da página inicial: "Coloque outros
+  // canais em baixo de Faturável e traga as metas todas zeradas no pdf e na página inicial também"): no quadro de Vendas, a meta
+  // que falta no Metas.xlsx (Comercial, VCG, Outros canais e o Total) vale 0 e Outros canais é uma linha comum logo abaixo do
+  // Faturável (VCG), somando no Total (42 + 29 = 71, o Total da página inicial). A linha de Outros canais sem venda e sem meta
+  // continua fora (hideEmptySalesFronts). Sem ele, o quadro é o de sempre.
+  zeroMissingSalesGoals?: boolean;
   // "Interior Lagos" ou "Interior Leste" (o botão do cabeçalho do painel). Sem ele, o PDF diz Interior Lagos, como
   // sempre disse.
   regionLabel?: string;
@@ -215,6 +222,7 @@ function goalRows(
   goal: number | null,
   frontGoals?: SummaryFrontGoals,
   other?: SummaryOtherChannels,
+  showZeroTotal = false,
 ) {
   const frontRow = (label: string, realized: number, frontGoal: number | null | undefined) => {
     const missing = missingToGoal(realized, frontGoal ?? null);
@@ -230,6 +238,9 @@ function goalRows(
   const totalRealized = split.total + (hasOther ? other.value : 0);
   const totalGoal = goal !== null && hasOther ? goal + otherGoal : goal;
   const total = missingToGoal(totalRealized, totalGoal);
+  // No quadro de Vendas da Leste (zeroMissingSalesGoals), a meta total zero mostra 0, como a da frente; fora dele, segue
+  // "Sem meta", como sempre.
+  const totalGoalLabel = showZeroTotal && totalGoal === 0 ? number(0) : total.goal;
   // A Recuperação de Cortados (só nos Termos) é uma linha entre Serviços e VCG; o Total não muda (ela já está nele).
   const recovery =
     split.recovery === undefined ? "" : frontRow(RECOVERY_LABEL, split.recovery, frontGoals?.recovery);
@@ -240,7 +251,7 @@ function goalRows(
     frontGoals?.vcg,
   )}${hasOther ? frontRow(other.label, other.value, otherGoal) : ""}<tr class="total"><td>Total</td><td class="n">${escapeHtml(
     number(totalRealized),
-  )}</td><td class="n goal">${escapeHtml(total.goal)}</td><td class="n v">${escapeHtml(
+  )}</td><td class="n goal">${escapeHtml(totalGoalLabel)}</td><td class="n v">${escapeHtml(
     total.missing,
   )}</td><td class="n">${escapeHtml(total.share)}</td></tr>`;
 }
@@ -251,6 +262,7 @@ function goalTable(
   frontGoals?: SummaryFrontGoals,
   className = "",
   other?: SummaryOtherChannels,
+  showZeroTotal = false,
 ) {
   return `<table${className ? ` class="${className}"` : ""}><thead><tr><th>Frente</th><th class="n">Realizado</th><th class="n">Meta</th><th class="n">A Realizar</th><th class="n">A Realizar (%)</th></tr></thead><tbody>${goalRows(
     labels,
@@ -258,6 +270,7 @@ function goalTable(
     goal,
     frontGoals,
     other,
+    showZeroTotal,
   )}</tbody></table>`;
 }
 
@@ -313,8 +326,9 @@ function goalsTable(
   goal: number | null,
   frontGoals?: SummaryFrontGoals,
   other?: SummaryOtherChannels,
+  showZeroTotal = false,
 ) {
-  return goalTable(labels, split, goal, frontGoals, "goals-only", other);
+  return goalTable(labels, split, goal, frontGoals, "goals-only", other, showZeroTotal);
 }
 
 // O quadro do serviço no PDF 2: a árvore (o nome dela já é o título) e, embaixo, a meta e o que falta
@@ -326,6 +340,7 @@ function treePart(
   goal: number | null,
   frontGoals?: SummaryFrontGoals,
   other?: SummaryOtherChannels,
+  showZeroTotal = false,
 ) {
   const drawn = treeHtml(tree);
   // Com a meta de Outros canais, ele é uma linha do quadro (e entra no Total): o cartão "fora do total" sai.
@@ -336,6 +351,7 @@ function treePart(
     goal,
     frontGoals,
     other,
+    showZeroTotal,
   )}</div></div>`;
 }
 
@@ -346,13 +362,14 @@ function resultPart(
   other?: SummaryOtherChannels,
   frontGoals?: SummaryFrontGoals,
   pending = "",
+  showZeroTotal = false,
 ) {
   // Os pendentes de Outros canais (só em Vendas) ficam na linha do título "Resultado", à direita: assim não aumentam a
   // altura do bloco e o PDF 1 continua numa folha só (embaixo do quadro, a linha passava a folha no caso mais pesado).
   const heading = pending ? `<div class="part-head"><h3>Resultado</h3>${pending}</div>` : "<h3>Resultado</h3>";
   // O número fora do total (hoje, as vendas de outros canais) fica numa linha embaixo do quadro; quando
   // o Metas.xlsx traz a meta dele, vira uma linha do próprio quadro (realizado, meta e A Realizar).
-  return `<div class="part">${heading}${goalTable(labels, split, goal, frontGoals, "", other)}${
+  return `<div class="part">${heading}${goalTable(labels, split, goal, frontGoals, "", other, showZeroTotal)}${
     other && (other.goal ?? null) === null
       ? `<p class="outros">${escapeHtml(other.label)}: <b>${escapeHtml(number(other.value))}</b> · fora do total</p>`
       : ""
@@ -383,9 +400,23 @@ function salesSection(data: SummaryReportData, asTrees = false) {
     hideEmpty && production.sales.services === 0 && !((production.frontGoals?.sales?.services ?? 0) > 0);
   const otherEmpty = hideEmpty && production.otherChannelSales === 0 && !((production.otherChannelGoal ?? 0) > 0);
   const labels: [string | null, string] = [commercialEmpty ? null : "Comercial", "Faturável (VCG)"];
+  // Na Leste, a meta de Vendas que falta vale 0, e com a meta (mesmo zero) Outros canais vira linha do quadro (10/12/2026).
+  const zeroGoals = data.zeroMissingSalesGoals === true;
+  const salesGoal = zeroGoals ? (production.goals.sales ?? 0) : production.goals.sales;
+  const salesFrontGoals: SummaryFrontGoals | undefined = zeroGoals
+    ? {
+        ...production.frontGoals?.sales,
+        services: production.frontGoals?.sales?.services ?? 0,
+        vcg: production.frontGoals?.sales?.vcg ?? 0,
+      }
+    : production.frontGoals?.sales;
   const other: SummaryOtherChannels | undefined = otherEmpty
     ? undefined
-    : { label: "Outros canais", value: production.otherChannelSales, goal: production.otherChannelGoal };
+    : {
+        label: "Outros canais",
+        value: production.otherChannelSales,
+        goal: zeroGoals ? (production.otherChannelGoal ?? 0) : production.otherChannelGoal,
+      };
   const pending = otherChannelPendingLine(production.otherChannelPending);
   const salesTree = data.trees?.sales;
   const tree =
@@ -402,19 +433,21 @@ function salesSection(data: SummaryReportData, asTrees = false) {
           tree,
           labels,
           production.sales,
-          production.goals.sales,
-          production.frontGoals?.sales,
+          salesGoal,
+          salesFrontGoals,
           // O número fora do total já está no quadro ao lado da árvore; só a meta dele entra na tabela.
           other,
+          zeroGoals,
         )
       : resultPart(
           labels,
           production.sales,
-          production.goals.sales,
+          salesGoal,
           // As vendas de outros canais ficam numa coluna à parte: não somam no total.
           other,
-          production.frontGoals?.sales,
+          salesFrontGoals,
           pending,
+          zeroGoals,
         );
   // No PDF das árvores (fora de uso) não há o título "Resultado": os pendentes vão embaixo do quadro.
   return `<section class="block s-sales"><h2>Vendas</h2>${result}${asTrees && tree ? pending : ""}</section>`;
