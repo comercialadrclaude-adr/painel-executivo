@@ -1023,7 +1023,8 @@ real" da caixa de troca vão ao servidor, veja "Trocar a matrícula provisória 
     emitido pela Beatriz, que a regra antiga tirava); Interior: 0 vendas e nenhum pendente na tela. **Pontos de atenção que o usuário
     tem de saber**: (a) dos pedidos 117002 da Leste, 15 foram emitidos por **Arthur Henrique**, que também emite os pedidos VCG 317,
     com a observação "CLIENTE REALIZOU A VENDA" (8 pendentes, 3 executados, 4 Exoc); pela regra (serviço 1xxxxx) eles contam em Outros
-    canais; (b) **no PDF, sem a linha "Venda | Outros Canais" no `Metas_Leste.xlsx`**, a venda aparece como "Outros canais: 26 · fora
+    canais. **Decisão do usuário (10/12/2026, "Pode manter o Arthur em Outros canais")**: o pedido 1xxxxx emitido pelo Arthur
+    **continua em Outros canais**; não crie exclusão por usuário na Leste sem ele pedir; (b) **no PDF, sem a linha "Venda | Outros Canais" no `Metas_Leste.xlsx`**, a venda aparece como "Outros canais: 26 · fora
     do total" e o Total do quadro fica só no VCG (a regra dos PDFs de 15/10/2026), enquanto o painel soma; com a meta na planilha, ela
     vira uma linha comum e soma no Total. PDF medido no Chromium: a folha da Leste com a venda, a linha "fora do total" e os pendentes
     fica em 999 px (de 1032) no caso pesado (13 frentes de termos), retrato em 2 folhas, paisagem em 2, interruptor em 1.

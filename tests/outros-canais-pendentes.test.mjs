@@ -199,6 +199,8 @@ test("Outros canais by region: the Lagos keeps out its own team; in the Leste ev
   try {
     assert.equal(h.isOtherChannelAttendanceRow(request({ LOCALIDADE: "SAO GONCALO" })), true);
     assert.equal(h.isOtherChannelAttendanceRow(request({ LOCALIDADE: "MARICA", ...lagosTeam })), true);
+    // Decisão do usuário (10/12/2026): o pedido 117002 emitido pelo Arthur Henrique, que também emite os do VCG, segue em Outros canais.
+    assert.equal(h.isOtherChannelAttendanceRow(request({ LOCALIDADE: "SAO GONCALO", "USUÁRIO EMITIU O.S.": "ARTHUR HENRIQUE" })), true);
     assert.equal(h.isOtherChannelRequestRow(request({ LOCALIDADE: "MARICA", OCORRENCIA_ENCERRAMENTO: "", ...lagosTeam })), true);
     assert.equal(h.isOtherChannelAttendanceRow(request({ LOCALIDADE: "RIO BONITO" })), false, "cidade da Lagos");
     // A venda do VCG (serviço 3xxxxx) não é Outros canais, nem o esgoto, a repavimentação ou o retrabalho.
@@ -386,4 +388,5 @@ test("the visible change raised the APP_BUILD and the docs record the rule", () 
   assert.match(claude, /Venda Outros Canais da Leste pela pasta Atendimento \(10\/12\/2026\)/);
   assert.match(claude, /tudo que não é venda do vcg naquele mesmo arquivo do atendimento é venda de outros canais/);
   assert.match(claude, /não precisa trazer as exoc´s/);
+  assert.match(claude, /"Pode manter o Arthur em Outros canais"/);
 });
