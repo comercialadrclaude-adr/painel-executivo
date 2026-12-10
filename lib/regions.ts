@@ -147,8 +147,18 @@ export function isSharedTermPath(path: string, rootName = "") {
   return regionOfPath(path, rootName) === "lagos" && termFolderKind(path) !== null;
 }
 
+// O Atendimento também é um lugar só (pedido do usuário, 10/12/2026: "Aqui está o caminho da pasta para que use na leste
+// filtrando as cidades de lá. …\Dashboard Executivo Interior\Atendimento"): o "Analítico - acomp. de solicitação" traz os
+// pedidos de todas as cidades, e cada painel conta só as dele (a Venda Outros Canais filtra pela LOCALIDADE). Vale a pasta,
+// fora da Leste, cujo nome tem a palavra "Atendimento".
+export function isSharedAttendancePath(path: string, rootName = "") {
+  if (regionOfPath(path, rootName) !== "lagos") return false;
+  const folders = String(path ?? "").split(/[\\/]/).slice(0, -1);
+  return folders.some((folder) => plainWords(folder).split(" ").includes("ATENDIMENTO"));
+}
+
 // Os arquivos que o painel de cada região lê: os da região e, na Leste, também os das pastas compartilhadas (faturamento
-// das implantações, Status Termos e Faturamento Termos). As pastas de termos de dentro da Leste continuam lidas (desde
+// das implantações, Status Termos, Faturamento Termos e, desde 10/12/2026, Atendimento). As pastas de termos de dentro da Leste continuam lidas (desde
 // 08/12/2026 elas trazem os termos de Paquetá, que a pasta compartilhada não tem: "Leste/Termos da Leste/Status Termos -
 // Leste" e "… /Faturamento Termos - Leste"); quando a pasta compartilhada do mesmo tipo tem arquivo, só os termos de
 // Paquetá delas entram na conta (lesteTermRows), para os termos das outras cidades virem de um lugar só, o mesmo do interior.
@@ -163,7 +173,8 @@ export function filesForRegion<T extends { path: string }>(
     (file) =>
       regionOfPath(file.path, rootName) === "leste" ||
       isSharedBillingPath(file.path, rootName) ||
-      isSharedTermPath(file.path, rootName),
+      isSharedTermPath(file.path, rootName) ||
+      isSharedAttendancePath(file.path, rootName),
   );
 }
 

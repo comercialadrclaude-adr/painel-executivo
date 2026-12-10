@@ -497,9 +497,17 @@ real" da caixa de troca vão ao servidor, veja "Trocar a matrícula provisória 
   usar os mesmos critérios mas na coluna Nº DA PROGRAMAÇÃO as pendentes são as que estiverem com a frase "não programada" As que
   tiverem com uma numeração nesta coluna, na coluna OCORRENCIA_ENCERRAMENTO terá o status e na coluna OBSERVAÇÕES TÉCNICAS terá o
   motivo da não execução "Exoc". Se quiser, pode colocar esses dois status no balão desta aba e o motivo da exoc pode colocar dentro
-  do + para que possa ser consultado quando necessário."). **Regra** (`buildOtherChannelPending`, `otherChannelPendingKind`): o
-  **pedido de Outros canais** é o de sempre menos a ocorrência (`otherChannelRequestRow`: serviços, Nº ligação, cidade e os três
-  usuários excluídos pelo USUÁRIO EMITIU O.S.); a venda continua sendo o pedido **executado** (`otherChannelAttendanceRow` =
+  do + para que possa ser consultado quando necessário."). **Desde o mesmo dia, só na Leste e sem as Exoc** (pedido do usuário:
+  **"Retire essa atualização de vendas de outros canais da árvore e do pdf. Não vamos implementar agora. E, na leste, coloque vendas
+  de outros canais com essa atualização mas não precisa trazer as exoc´s"**): na Lagos a lista dos pedidos chega vazia
+  (`otherChannelRequestRows` só com `ACTIVE_REGION === "leste"`), então **o cartão e o PDF da Lagos são os de antes dos pendentes**;
+  na Leste a **Exoc não é pendente** (não conta, não aparece) e **saíram a lista "Exoc · motivo da não execução" do "+" e as
+  observações técnicas da leitura** (traziam CPF e telefone; o código está no histórico do git, PR #217, se o usuário pedir de
+  volta). Veja também "Venda Outros Canais da Leste pela pasta Atendimento". O texto abaixo é o da primeira entrega; onde ele fala
+  da Exoc no cartão, na leitura e nos números do Interior, leia como histórico. **Regra** (`buildOtherChannelPending`,
+  `otherChannelPendingKind`): o
+  **pedido de Outros canais** é o de sempre menos a ocorrência (`otherChannelRequestRow`: serviços, Nº ligação, cidade e, só na Lagos,
+  os três usuários excluídos pelo USUÁRIO EMITIU O.S.); a venda continua sendo o pedido **executado** (`otherChannelAttendanceRow` =
   `isExecutedAttendance` + `otherChannelRequestRow`), então **a Venda Outros Canais, o Total de vendas, as metas, os PDFs, o texto e
   o Excel não mudam**. O pedido não executado cai numa classe só: **Exoc** (OCORRENCIA_ENCERRAMENTO preenchida e diferente de
   "0-Executado": o status é ela e o motivo, as OBSERVAÇÕES TÉCNICAS), **Programada, aguardando execução** (número na programação e sem
@@ -532,8 +540,11 @@ real" da caixa de troca vão ao servidor, veja "Trocar a matrícula provisória 
   novo trazê-lo (o relatório é por data do pedido).
 - **Pendentes da Venda Outros Canais no PDF (10/12/2026)** (pedido do usuário, com o print do quadro Resultado de Vendas do PDF,
   Comercial 77 · Faturável (VCG) 20 · Outros canais 0 · Total 97: **"Coloque os pendentes no pdf de uma forma limpa"** e
-  **"Eles não entram na conta"**). No quadro de Vendas dos PDFs, **na linha do título "Resultado", à direita**, uma linha pequena e
-  cinza com a barra âmbar: **"Pendentes de Outros canais 3 · 2 não programadas · 1 Exoc — não entram na conta"**
+  **"Eles não entram na conta"**). **Desde o mesmo dia só no PDF da Leste e sem a Exoc** (o usuário tirou os pendentes do Interior;
+  veja o item anterior): na folha do Interior não há linha (o painel manda zero) e na da Leste a linha diz **"Pendentes de Outros
+  canais 83 · 78 não programadas · 5 programadas — não entram na conta"** (só três contagens vão ao PDF: `total`, `notScheduled`,
+  `scheduled`). O texto abaixo é o da primeira entrega. No quadro de Vendas dos PDFs, **na linha do título "Resultado", à direita**,
+  uma linha pequena e cinza com a barra âmbar: **"Pendentes de Outros canais 3 · 2 não programadas · 1 Exoc — não entram na conta"**
   (`otherChannelPendingLine` em `lib/summary-report.ts`, `production.otherChannelPending`). Só as partes que existem (Não
   programadas, Programadas — no PDF sem o "aguardando execução", para caber — e Exoc), no singular ou no plural. **Não entram
   na conta**: o quadro, o Total, a meta e o A Realizar são os mesmos. **Só as quatro contagens vão ao PDF**: a Exoc com
@@ -922,7 +933,8 @@ real" da caixa de troca vão ao servidor, veja "Trocar a matrícula provisória 
     (`LANDSCAPE_STYLES`: `#regiao-leste:not(:target)` e `body:has(#regiao-leste:target) #regiao-lagos` escondidos) e o botão troca
     a folha. **O PDF salvo segue com as duas folhas e os links internos**; o "Baixar PDF" (retrato) não mudou.
   - **O que segue igual na Leste, sem conferir com a base dela** (o usuário ainda não mandou Metas, Atendimento, Consulta
-    Cliente nem faturamento da Leste): todas as regras de conta da Lagos; os três usuários excluídos de Outros canais (Elba,
+    Cliente nem faturamento da Leste): todas as regras de conta da Lagos; os três usuários excluídos de Outros canais (até 10/12/2026;
+    desde então a Leste não os exclui, veja "Venda Outros Canais da Leste pela pasta Atendimento") (Elba,
     Beatriz e Yandra, do time da Lagos); os 90 dias da Troca de titularidade; o Social pelo Consulta Cliente. **Sem
     `Metas.xlsx` na pasta Leste, as metas da Leste aparecem como "Sem meta"** (o usuário vai mandar depois).
   - **"Anual Field Leste.xlsx" (03/12/2026)** (pedido do usuário: "são todos os serviços que foram realizados nesse ano na Leste…
@@ -988,6 +1000,33 @@ real" da caixa de troca vão ao servidor, veja "Trocar a matrícula provisória 
     linhas: Magé/Piabetá, CEP 259xx). **Nenhuma linha é de Paquetá** (nenhum bairro "Paquetá", nenhum CEP 2039x), então
     Paquetá segue sem termos de status e de faturamento; se o sistema passar a trazer Paquetá com uma zona ou localidade
     própria, é só pôr a zona em `LESTE_CITY_ZONES`. **Não ponha a zona 1 em Paquetá** (é o Rio inteiro).
+  - **Venda Outros Canais da Leste pela pasta Atendimento (10/12/2026)** (pedido do usuário: **"na leste, coloque vendas de
+    outros canais com essa atualização mas não precisa trazer as exoc´s. Para trazer as vendas de outros canais da leste, faça
+    assim, tudo que não é venda do vcg naquele mesmo arquivo do atendimento é venda de outros canais. Ou seja, lá só que venda
+    ligação nova é o vcg ou a loja. Aqui está o caminho da pasta para que use na leste filtrando as cidades de lá.
+    …\Dashboard Executivo Interior\Atendimento. Então, traga somente as vendas realizadas e as pendentes na leste na árvore e no
+    pdf."**). (1) **A Leste lê a pasta "Atendimento" da Lagos** (`isSharedAttendancePath` em `lib/regions.ts`: pasta fora da
+    Leste cujo nome tem a palavra "Atendimento"; entra em `filesForRegion` da Leste, como o faturamento e os termos), e **cada
+    painel conta só as cidades dele** (a LOCALIDADE, `isInteriorCity`). (2) **Regra da Leste**: Outros canais é todo pedido dos
+    **mesmos dez serviços de ligação de água** (117002, 117007, 117071… — os de `OTHER_CHANNEL_SERVICES`), com Nº ligação, de uma
+    cidade da Leste, **emitido por quem for**: a venda VCG é o serviço **3xxxxx** (317007, 317002, 317071; e a 313001 "Vendas
+    factível"), que não está na lista, então "tudo que não é VCG" é a lista de sempre. **A exclusão de Elba, Beatriz e Yandra fica
+    só na Lagos** (`excludesLagosAttendanceTeam`: elas lançam no sistema as vendas das equipes de campo da Lagos); a leitura passou a
+    guardar o pedido delas (`isOtherChannelAttendanceRowAtRead` com `false`), e a conta da Lagos as tira como antes. **Ficam fora**,
+    nas duas regiões: esgoto (118056/118057), repavimentação (117039/117043), retrabalho (117030), "Implantação de matrícula" (102010)
+    e a "Vendas factível" 113001 (a do Field já conta no Comercial). (3) **Venda e pendentes na árvore e no PDF da Leste**: a venda
+    é o pedido executado (soma no Total de vendas do painel, como na Lagos) e os pendentes, as não programadas e as programadas
+    (veja "Pendentes da Venda Outros Canais"), sem Exoc; com pendente, o bloco de Vendas da Leste aparece mesmo sem venda nem meta
+    (`hasSalesData`). **Sem novo `PARSER_VERSION`**: a Leste lê os arquivos do Atendimento pela primeira vez (o cache dela não os
+    tem). **Apurado com o arquivo de 01 a 10/12/2026** (pedidos de dez/26): Leste **26 vendas** (São Gonçalo 22, Itaboraí 2, Maricá
+    1, Tanguá 1) e **83 pendentes** (78 não programadas e 5 programadas; as 5 Exoc ficaram fora; a 78ª é o pedido 3163266 de Maricá,
+    emitido pela Beatriz, que a regra antiga tirava); Interior: 0 vendas e nenhum pendente na tela. **Pontos de atenção que o usuário
+    tem de saber**: (a) dos pedidos 117002 da Leste, 15 foram emitidos por **Arthur Henrique**, que também emite os pedidos VCG 317,
+    com a observação "CLIENTE REALIZOU A VENDA" (8 pendentes, 3 executados, 4 Exoc); pela regra (serviço 1xxxxx) eles contam em Outros
+    canais; (b) **no PDF, sem a linha "Venda | Outros Canais" no `Metas_Leste.xlsx`**, a venda aparece como "Outros canais: 26 · fora
+    do total" e o Total do quadro fica só no VCG (a regra dos PDFs de 15/10/2026), enquanto o painel soma; com a meta na planilha, ela
+    vira uma linha comum e soma no Total. PDF medido no Chromium: a folha da Leste com a venda, a linha "fora do total" e os pendentes
+    fica em 999 px (de 1032) no caso pesado (13 frentes de termos), retrato em 2 folhas, paisagem em 2, interruptor em 1.
   - **Vendas na Leste só com dado (07/12/2026)** (pedido do usuário: **"E, na leste, preciso que o campo de Vendas só apareça
     quando houver algum dado para exibir. Fora isso, não apareça no painel."**): na Leste, quando o período não tem venda
     (Comercial, VCG ou Outros canais) **nem meta de venda maior que zero** (`model.hasSalesData`, `showSales`), somem do painel

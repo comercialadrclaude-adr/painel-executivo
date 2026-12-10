@@ -450,37 +450,34 @@ test("discards Atendimento rows at parse time that no calculation would ever use
   // leitura, as de qualquer região, porque as duas regiões ficam abertas ao mesmo tempo (04/12/2026).
   assert.match(
     dashboard,
-    /function isOtherChannelAttendanceRow\(row: Row\): boolean \{\s*return otherChannelAttendanceRow\(row, isInteriorCity\);/,
+    /function isOtherChannelAttendanceRow\(row: Row\): boolean \{\s*return otherChannelAttendanceRow\(row, isInteriorCity, excludesLagosAttendanceTeam\(\)\);/,
   );
   // Desde 10/12/2026 (os pendentes da Venda Outros Canais) a leitura guarda o pedido de Outros canais executado ou não
-  // (otherChannelRequestRow); a venda segue sendo o pedido executado (otherChannelAttendanceRow).
+  // (otherChannelRequestRow); a venda segue sendo o pedido executado (otherChannelAttendanceRow). A leitura não tira o
+  // pedido do time da Lagos (a Leste o conta; a conta da Lagos o tira, 10/12/2026).
   assert.match(
     dashboard,
-    /function isOtherChannelAttendanceRowAtRead\(row: Row\) \{\s*return otherChannelRequestRow\(row, isAnyRegionCity\);/,
+    /function isOtherChannelAttendanceRowAtRead\(row: Row\) \{\s*return otherChannelRequestRow\(row, isAnyRegionCity, false\);/,
   );
   const block = (signature) => {
     const start = dashboard.indexOf(signature);
     assert.ok(start > 0, `${signature} not found`);
     return dashboard.slice(start, dashboard.indexOf("\n}\n", start));
   };
-  const predicateStart = dashboard.indexOf(
-    "function otherChannelAttendanceRow(row: Row, cityTest: (value: unknown) => boolean): boolean {",
-  );
+  const predicateStart = dashboard.indexOf("function otherChannelAttendanceRow(\n");
   assert.ok(predicateStart > 0, "isOtherChannelAttendanceRow not found");
   assert.match(
-    block("function otherChannelAttendanceRow(row: Row, cityTest: (value: unknown) => boolean): boolean {"),
-    /return isExecutedAttendance\(row\) && otherChannelRequestRow\(row, cityTest\);/,
+    block("function otherChannelAttendanceRow(\n"),
+    /return isExecutedAttendance\(row\) && otherChannelRequestRow\(row, cityTest, excludeLagosTeam\);/,
   );
   assert.match(block("function isExecutedAttendance(row: Row) {"), /"0 EXECUTADO"/);
   const serviceBlock = block("function isOtherChannelService(row: Row) {");
   assert.match(serviceBlock, /OTHER_CHANNEL_SERVICES\.has\(service\)/);
   assert.match(serviceBlock, /OTHER_CHANNEL_SERVICE_CODES\.has\(serviceCode\)/);
-  const requestBlock = block(
-    "function otherChannelRequestRow(row: Row, cityTest: (value: unknown) => boolean): boolean {",
-  );
+  const requestBlock = block("function otherChannelRequestRow(\n");
   assert.match(requestBlock, /isOtherChannelService\(row\)/);
   assert.match(requestBlock, /cityTest\(location\)/);
-  assert.match(requestBlock, /!EXCLUDED_ATTENDANCE_USERS\.includes\(user\)/);
+  assert.match(requestBlock, /\(!excludeLagosTeam \|\| !EXCLUDED_ATTENDANCE_USERS\.includes\(user\)\)/);
   // Defined once, used at parse time and again at calculation time — never
   // re-inlined as a second copy that could drift from the first.
   assert.ok(

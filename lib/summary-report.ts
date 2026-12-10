@@ -102,10 +102,10 @@ export type SummaryReportData = {
     // total, como a própria venda de outros canais. null/ausente = sem meta cadastrada.
     otherChannelGoal?: number | null;
     // Os pendentes da Venda Outros Canais (pedido do usuário, 10/12/2026, com o print do quadro Resultado de Vendas:
-    // "Coloque os pendentes no pdf de uma forma limpa" e "Eles não entram na conta"): uma linha discreta embaixo do quadro
-    // de Vendas. Não somam no realizado, no Total nem no A Realizar. Só as contagens (a Exoc com o motivo fica no painel,
-    // no "+" do cartão). Sem pendente (ou sem o campo), o PDF é o de antes, byte a byte.
-    otherChannelPending?: { total: number; notScheduled: number; scheduled: number; exoc: number };
+    // "Coloque os pendentes no pdf de uma forma limpa" e "Eles não entram na conta"; no mesmo dia, só na Leste e sem as
+    // Exoc): uma linha discreta ao lado do título "Resultado" do quadro de Vendas. Não somam no realizado, no Total nem no
+    // A Realizar. Só as contagens. Sem pendente (ou sem o campo), o PDF é o de antes, byte a byte.
+    otherChannelPending?: { total: number; notScheduled: number; scheduled: number };
     // A meta total do mês de cada indicador (Metas.xlsx); null sem meta.
     goals: { sales: number | null; implantation: number | null; terms: number | null };
     // A meta do mês de cada frente, só para o texto do WhatsApp dizer "Serviços 215 · VCG 270 ·
@@ -372,7 +372,7 @@ function otherChannelPendingLine(pending: SummaryReportData["production"]["other
     pending.scheduled,
     "programada",
     "programadas",
-  )}${part(pending.exoc, "Exoc", "Exoc")} <i>não entram na conta</i></p>`;
+  )} <i>não entram na conta</i></p>`;
 }
 
 function salesSection(data: SummaryReportData, asTrees = false) {

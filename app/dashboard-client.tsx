@@ -119,7 +119,7 @@ import {
   isDataFileName,
 } from "@/lib/folder-watch";
 import { buildSalesTree, lesteSalesTree } from "@/lib/sales-tree";
-import type { OtherChannelExocItem, OtherChannelPending } from "@/lib/sales-tree";
+import type { OtherChannelPending } from "@/lib/sales-tree";
 import {
   MATRICULA_EDITS_POLL_MS,
   applyMatriculaEdits,
@@ -931,10 +931,10 @@ const NORMALIZED_ROW_KEEP_KEYS = new Set([
   // Backlog da venda faturável. "N do Medidor" é o hidrômetro que está lá hoje: com ele a
   // data prova que houve hidrômetro (a "Troca de titularidade" das faturáveis).
   "SITUACAO DA LIGACAO", "SUB CATEGORIA", "INSTALADO EM", "N DO MEDIDOR",
-  // Do Atendimento, para os pendentes da Venda Outros Canais (10/12/2026): o pedido, a data dele, a programação
-  // ("não programada" ou o número) e as observações técnicas, que normalizedRow só deixa na linha de Outros canais
-  // não executada (o motivo da Exoc; ver OTHER_CHANNEL_NOTE_KEY).
-  "N DO PEDIDO", "DATA DO PEDIDO", "N DA PROGRAMACAO", "OBSERVACOES TECNICAS",
+  // Do Atendimento, para os pendentes da Venda Outros Canais da Leste (10/12/2026): o pedido, a data dele e a
+  // programação ("não programada" ou o número). As observações técnicas (o motivo da Exoc, que traz dados pessoais)
+  // deixaram de ser guardadas no mesmo dia, quando a Exoc saiu do painel.
+  "N DO PEDIDO", "DATA DO PEDIDO", "N DA PROGRAMACAO",
   "TIPO", "TIPO DE ATIVIDADE", "TIPO DE MUDANCA", "TIPO DE SOLICITACAO",
   "TIPO SITUACAO", "TOTAL", "USUARIO EMITIU O S", "VAL TOTAL", "VALOR",
   "VALOR DA META", "VALOR DO SERVICO", "VALOR META", "VALOR PARCELA",
@@ -1074,11 +1074,6 @@ const MONTHLY_BILLS_COUNT_FLAG = "__NOTAS_MENSAIS_N";
 const MONTHLY_BILLS_VALUE_FLAG = "__NOTAS_MENSAIS_VALOR";
 const MONTHLY_BILLS_OLDEST_FLAG = "__NOTAS_MENSAIS_REF";
 const OBSERVATION_COLUMN_KEY = "OBSERVACAO";
-// As observações técnicas do Atendimento (o motivo da Exoc, 10/12/2026): o texto é longo (até ~1.100 caracteres) e vem
-// em todo pedido do arquivo, mas só o da venda de Outros canais NÃO executada é lido. normalizedRow guarda a coluna só
-// nessa linha e corta em OTHER_CHANNEL_NOTE_MAX caracteres.
-const OTHER_CHANNEL_NOTE_KEY = "OBSERVACOES TECNICAS";
-const OTHER_CHANNEL_NOTE_MAX = 1000;
 const DEBTS_COLUMN_KEY = "DADOS DOS DEBITOS";
 function isProjectVcgObservation(value: unknown) {
   return norm(value).startsWith("FAVOR EXECUTAR IMPLANTACAO CLIENTE ACEITA");
@@ -1218,7 +1213,6 @@ function normalizedRow(
   };
   const paqueta = isPaquetaRow(row);
   const paquetaTerm = isPaquetaTermRow(row, path);
-  let otherChannelNote: unknown = null;
   Object.entries(row).forEach(([key, rawValue]) => {
     const normalizedKey = norm(key);
     const value =
@@ -1241,24 +1235,11 @@ function normalizedRow(
         output[MONTHLY_BILLS_OLDEST_FLAG] = bills.oldest;
       }
     }
-    if (normalizedKey === OTHER_CHANNEL_NOTE_KEY) {
-      otherChannelNote = value;
-      return;
-    }
     if (!keepAllColumns && !NORMALIZED_ROW_KEEP_KEYS.has(normalizedKey)) return;
     output[normalizedKey] = TERM_SERVICE_COLUMN_KEYS.has(normalizedKey)
       ? preservedServiceMarkers(value)
       : value;
   });
-  if (keepAllColumns) {
-    if (otherChannelNote !== null) output[OTHER_CHANNEL_NOTE_KEY] = otherChannelNote;
-  } else if (
-    otherChannelNote !== null &&
-    String(otherChannelNote).trim() !== "" &&
-    isOtherChannelService(output) &&
-    !isExecutedAttendance(output)
-  )
-    output[OTHER_CHANNEL_NOTE_KEY] = String(otherChannelNote).trim().slice(0, OTHER_CHANNEL_NOTE_MAX);
   if (paquetaTerm) {
     output[PAQUETA_TERM_FLAG] = true;
     output.CIDADE = PAQUETA_CITY;
@@ -1515,14 +1496,15 @@ function attendanceClosingMonth(row: Row) {
 }
 // Os pendentes da Venda Outros Canais (pedido do usuário, 10/12/2026, com o "Analítico - acomp. de solicitação": "Na aba
 // Venda Outros Canais, preciso que traga as vendas que estão pendentes. Para isso, deve usar os mesmos critérios mas na
-// coluna Nº DA PROGRAMAÇÃO as pendentes são as que estiverem com a frase "não programada". As que tiverem com uma
-// numeração nesta coluna, na coluna OCORRENCIA_ENCERRAMENTO terá o status e na coluna OBSERVAÇÕES TÉCNICAS terá o motivo
-// da não execução "Exoc"."). O pedido é o de Outros canais (otherChannelRequestRow: serviço, Nº ligação, cidade e
-// usuário que emitiu, os mesmos critérios da venda) que não foi executado, e cai numa classe só:
-// - Exoc: a O.S. foi encerrada sem execução (ocorrência preenchida e diferente de "0-Executado"); o status é a ocorrência
-//   e o motivo, as observações técnicas;
-// - Programada, aguardando execução: tem o número da programação e ainda não tem ocorrência (o usuário não falou dela; no
-//   arquivo de 01 a 10/12/2026 eram 5 na Leste);
+// coluna Nº DA PROGRAMAÇÃO as pendentes são as que estiverem com a frase "não programada""). Desde o mesmo dia, só na
+// Leste e sem as Exoc ("Retire essa atualização de vendas de outros canais da árvore e do pdf. Não vamos implementar
+// agora. E, na leste, coloque vendas de outros canais com essa atualização mas não precisa trazer as exoc´s"). O pedido é
+// o de Outros canais (otherChannelRequestRow: serviço, Nº ligação e cidade, os mesmos critérios da venda) que não foi
+// executado, e cai numa classe só:
+// - Exoc: a O.S. foi encerrada sem execução (ocorrência preenchida e diferente de "0-Executado"); NÃO é pendente e não
+//   aparece;
+// - Programada, aguardando execução: tem o número da programação e ainda não tem ocorrência (no arquivo de 01 a
+//   10/12/2026 eram 5 na Leste);
 // - Não programada: "não programada" (ou nada) no Nº da programação, sem ocorrência.
 type OtherChannelPendingKind = "notScheduled" | "scheduled" | "exoc";
 function otherChannelPendingKind(row: Row): OtherChannelPendingKind | null {
@@ -1541,12 +1523,12 @@ function compareOtherChannelRequests(a: Row, b: Row) {
   if (dateA !== dateB) return dateA > dateB ? 1 : -1;
   return Number(connectionKey(val(a, "Nº DO PEDIDO")) || 0) - Number(connectionKey(val(b, "Nº DO PEDIDO")) || 0);
 }
-// `rows`: os pedidos de Outros canais da região, executados ou não (isOtherChannelRequestRow sobre store.attendance).
-// (1) O mesmo pedido em dois arquivos vale pelo arquivo modificado por último (o arquivo novo traz a situação de hoje).
-// (2) A matrícula vale pelo pedido mais recente: o pedido novo toma o lugar do antigo (a Exoc "Retornar Depois" seguida de
-// um pedido novo "não programada" conta uma vez, como não programada) e, se o mais recente foi executado, não há
-// pendência. (3) O mês é o da DATA DO PEDIDO (o pendente ainda não tem encerramento) e a cidade, a do filtro.
-// Não soma em nenhum total: a Venda Outros Canais segue sendo só o executado.
+// `rows`: os pedidos de Outros canais da região, executados ou não (isOtherChannelRequestRow sobre store.attendance; na
+// Lagos a lista chega vazia). (1) O mesmo pedido em dois arquivos vale pelo arquivo modificado por último (o arquivo novo
+// traz a situação de hoje). (2) A matrícula vale pelo pedido mais recente: o pedido novo toma o lugar do antigo (a Exoc
+// "Retornar Depois" seguida de um pedido novo "não programada" conta uma vez, como não programada) e, se o mais recente
+// foi executado ou encerrado sem execução (Exoc), não há pendência. (3) O mês é o da DATA DO PEDIDO (o pendente ainda não
+// tem encerramento) e a cidade, a do filtro. Não soma em nenhum total: a Venda Outros Canais segue sendo só o executado.
 function buildOtherChannelPending(rows: Row[], month: string, city: string): OtherChannelPending {
   const byRequest = new Map<string, Row>();
   for (const row of rows) {
@@ -1563,43 +1545,18 @@ function buildOtherChannelPending(rows: Row[], month: string, city: string): Oth
     const previous = latest.get(connection);
     if (!previous || compareOtherChannelRequests(row, previous) > 0) latest.set(connection, row);
   }
-  const counts: Record<OtherChannelPendingKind, number> = { notScheduled: 0, scheduled: 0, exoc: 0 };
-  const statuses = new Map<string, number>();
-  const exoc: { row: Row; requestedAt: Date | null }[] = [];
+  const counts = { notScheduled: 0, scheduled: 0 };
   for (const row of latest.values()) {
     const kind = otherChannelPendingKind(row);
-    if (!kind) continue;
-    const requestedAt = otherChannelRequestDate(row);
-    if (month !== "all" && monthKey(requestedAt) !== month) continue;
+    if (kind !== "notScheduled" && kind !== "scheduled") continue;
+    if (month !== "all" && monthKey(otherChannelRequestDate(row)) !== month) continue;
     if (city !== "all" && norm(val(row, "LOCALIDADE")) !== norm(city)) continue;
     counts[kind] += 1;
-    if (kind !== "exoc") continue;
-    const status = text(row, "OCORRENCIA_ENCERRAMENTO", "Ocorrência Encerramento");
-    statuses.set(status, (statuses.get(status) ?? 0) + 1);
-    exoc.push({ row, requestedAt });
   }
-  const exocItems: OtherChannelExocItem[] = exoc
-    .sort((a, b) => compareOtherChannelRequests(b.row, a.row))
-    .map(({ row, requestedAt }) => ({
-      request: text(row, "Nº DO PEDIDO"),
-      connection: text(row, "Nº LIGAÇÃO", "Numero Ligacao", "NUM_LIGACAO"),
-      city: interiorCityLabel(val(row, "LOCALIDADE")) || "Cidade não informada",
-      requestedAt: dateLabel(requestedAt),
-      closedAt: dateLabel(
-        parseDate(val(row, "DATA DE ENCERRAMENTO", "Data Encerramento", "Data Encerramento Data", "DT_ENCERRAMENTO")),
-      ),
-      status: text(row, "OCORRENCIA_ENCERRAMENTO", "Ocorrência Encerramento"),
-      reason: text(row, "OBSERVAÇÕES TÉCNICAS"),
-    }));
   return {
-    total: counts.notScheduled + counts.scheduled + counts.exoc,
+    total: counts.notScheduled + counts.scheduled,
     notScheduled: counts.notScheduled,
     scheduled: counts.scheduled,
-    exoc: counts.exoc,
-    exocStatuses: [...statuses]
-      .map(([status, value]) => ({ status, value }))
-      .sort((a, b) => b.value - a.value || a.status.localeCompare(b.status, "pt-BR")),
-    exocItems,
   };
 }
 function currentMonthKey() {
@@ -2209,6 +2166,9 @@ function resolveTermSourceKind(rows: Row[], path: string): SourceKind {
 // (isOtherChannelAttendanceRowAtRead) com o Nº do pedido, a data do pedido, o Nº da programação e, só nele, as
 // observações técnicas (o motivo da Exoc), e lê o .xls em texto do Atendimento com o leitor próprio
 // (tabSeparatedTextSheet: data dd/mm e nenhuma linha perdida). Sem reler a pasta nada disso existiria no cache.
+// No mesmo dia (Venda Outros Canais da Leste pela pasta Atendimento compartilhada) a leitura passou a guardar também o
+// pedido emitido pelo time da Lagos e deixou de guardar as observações técnicas, sem versão nova: a Leste lê os arquivos
+// do Atendimento pela primeira vez (o cache dela não os tem), e a conta da Lagos tira aquele time como antes.
 const PARSER_VERSION = 31;
 
 function appendRows<T>(target: T[], rows: T[]) {
@@ -2249,13 +2209,26 @@ function emptyCachedFile(input: SelectedFile): CachedFileData {
 // means the discarded rows are never kept in memory or written to the
 // cache in the first place.
 function isOtherChannelAttendanceRow(row: Row): boolean {
-  return otherChannelAttendanceRow(row, isInteriorCity);
+  return otherChannelAttendanceRow(row, isInteriorCity, excludesLagosAttendanceTeam());
 }
 // A regra, com o teste de cidade à parte: a conta usa as cidades da região (isOtherChannelAttendanceRow) e a leitura,
 // as de qualquer região (isOtherChannelAttendanceRowAtRead). A venda é o pedido de Outros canais (otherChannelRequestRow)
 // com a O.S. executada.
-function otherChannelAttendanceRow(row: Row, cityTest: (value: unknown) => boolean): boolean {
-  return isExecutedAttendance(row) && otherChannelRequestRow(row, cityTest);
+function otherChannelAttendanceRow(
+  row: Row,
+  cityTest: (value: unknown) => boolean,
+  excludeLagosTeam: boolean,
+): boolean {
+  return isExecutedAttendance(row) && otherChannelRequestRow(row, cityTest, excludeLagosTeam);
+}
+// Elba, Beatriz e Yandra são o time da Lagos que lança no sistema as vendas que as equipes de campo da Lagos já fizeram
+// (contadas na Venda comercial e na Base Faturável), então o pedido emitido por elas fica fora da Venda Outros Canais da
+// Lagos. Na Leste a regra é outra (pedido do usuário, 10/12/2026: "tudo que não é venda do vcg naquele mesmo arquivo do
+// atendimento é venda de outros canais. Ou seja, lá só que venda ligação nova é o vcg ou a loja"): a venda VCG é o
+// serviço 3xxxxx (317007, 317002…), que não está na lista de Outros canais, e todo pedido dos serviços da lista conta,
+// emitido por quem for.
+function excludesLagosAttendanceTeam() {
+  return ACTIVE_REGION !== "leste";
 }
 function isExecutedAttendance(row: Row) {
   return norm(val(row, "OCORRENCIA_ENCERRAMENTO", "Ocorrência Encerramento")) === "0 EXECUTADO";
@@ -2267,18 +2240,22 @@ function isOtherChannelService(row: Row) {
 }
 // O pedido de Outros canais, executado ou não: os mesmos critérios da venda menos a ocorrência (pedido do usuário,
 // 10/12/2026: "deve usar os mesmos critérios"). O que não foi executado é o pendente do cartão (otherChannelPendingKind).
-function otherChannelRequestRow(row: Row, cityTest: (value: unknown) => boolean): boolean {
+function otherChannelRequestRow(
+  row: Row,
+  cityTest: (value: unknown) => boolean,
+  excludeLagosTeam: boolean,
+): boolean {
   const location = norm(val(row, "LOCALIDADE")),
     user = norm(val(row, "USUÁRIO EMITIU O.S."));
   return (
     text(row, "Nº LIGAÇÃO", "Numero Ligacao", "NUM_LIGACAO") !== "" &&
     isOtherChannelService(row) &&
     cityTest(location) &&
-    !EXCLUDED_ATTENDANCE_USERS.includes(user)
+    (!excludeLagosTeam || !EXCLUDED_ATTENDANCE_USERS.includes(user))
   );
 }
 function isOtherChannelRequestRow(row: Row): boolean {
-  return otherChannelRequestRow(row, isInteriorCity);
+  return otherChannelRequestRow(row, isInteriorCity, excludesLagosAttendanceTeam());
 }
 // Na leitura (parseSelectedFile) a linha de Atendimento é guardada se for de uma cidade de QUALQUER região: a leitura
 // é assíncrona e as duas regiões ficam abertas ao mesmo tempo (03/12/2026), então ela não pode depender da região na
@@ -2302,10 +2279,11 @@ function isAnyRegionCity(value: unknown) {
   }
   return anyRegionCities.keys.has(norm(value)) || anyRegionCities.zones.has(zoneKey(value));
 }
-// Desde 10/12/2026 a leitura guarda também o pedido NÃO executado (os pendentes do cartão Venda Outros Canais); a
-// venda continua sendo só o executado (isOtherChannelAttendanceRow, na conta).
+// Desde 10/12/2026 a leitura guarda também o pedido NÃO executado (os pendentes do cartão Venda Outros Canais da
+// Leste) e o pedido emitido pelo time da Lagos (a Leste o conta; a conta da Lagos o tira, excludesLagosAttendanceTeam);
+// a venda continua sendo só o executado (isOtherChannelAttendanceRow, na conta).
 function isOtherChannelAttendanceRowAtRead(row: Row) {
-  return otherChannelRequestRow(row, isAnyRegionCity);
+  return otherChannelRequestRow(row, isAnyRegionCity, false);
 }
 
 // Written over each raw sheet row once it has been normalized, so the
@@ -7594,7 +7572,11 @@ function RegionDashboard({
       attendanceKey,
     );
     // Os pedidos de Outros canais da região, executados ou não: a base dos pendentes do cartão (buildOtherChannelPending).
-    const otherChannelRequestRows = store.attendance.filter(isOtherChannelRequestRow);
+    // Só na Leste (pedido do usuário, 10/12/2026: "Retire essa atualização de vendas de outros canais da árvore e do pdf.
+    // Não vamos implementar agora. E, na leste, coloque vendas de outros canais com essa atualização"): na Lagos a lista
+    // fica vazia, então o cartão e o PDF da Lagos voltam a ser os de antes dos pendentes.
+    const otherChannelRequestRows =
+      ACTIVE_REGION === "leste" ? store.attendance.filter(isOtherChannelRequestRow) : [];
     const rawBillingByConnection = new Map<string, Row[]>();
     const rawBillingByTrimmedConnection = new Map<string, Row[]>();
     store.billing.forEach((row) => {
@@ -11446,9 +11428,11 @@ function RegionDashboard({
       salesTotal,
       // Há venda (Comercial, VCG ou Outros canais) ou meta de venda no período? Na Leste, sem nenhum dos dois, o painel
       // esconde o que é de Vendas (pedido do usuário, 07/12/2026: "na leste, preciso que o campo de Vendas só apareça
-      // quando houver algum dado para exibir"). Na Lagos as Vendas aparecem sempre, como antes.
+      // quando houver algum dado para exibir"). Na Lagos as Vendas aparecem sempre, como antes. O pendente de Outros
+      // canais (só na Leste, 10/12/2026) também é dado: com ele o cartão e a linha do PDF aparecem.
       hasSalesData:
-        commercial + vcgSales + otherSales > 0 || (goalReferenceTotals.venda ?? 0) > 0,
+        commercial + vcgSales + otherSales + otherChannelPending.total > 0 ||
+        (goalReferenceTotals.venda ?? 0) > 0,
       salesByTeam,
       salesByCity,
       salesCityFromSingleVcgCity,
@@ -11872,13 +11856,13 @@ function RegionDashboard({
         otherChannelSales: model.otherSales,
         // A meta das vendas de outros canais (do Metas.xlsx), fora da meta total.
         otherChannelGoal: model.goalReferenceFronts.venda.other,
-        // Os pendentes de Outros canais (pedido do usuário, 10/12/2026): só as contagens, numa linha embaixo do quadro de
-        // Vendas do PDF; não entram na conta. A Exoc com o motivo (que traz dados pessoais) fica só no painel.
+        // Os pendentes de Outros canais (pedido do usuário, 10/12/2026), só na Leste e sem as Exoc: só as contagens, numa
+        // linha ao lado do título "Resultado" do quadro de Vendas do PDF; não entram na conta. Na Lagos são zero e o PDF
+        // não tem a linha.
         otherChannelPending: {
           total: model.otherChannelPending.total,
           notScheduled: model.otherChannelPending.notScheduled,
           scheduled: model.otherChannelPending.scheduled,
-          exoc: model.otherChannelPending.exoc,
         },
         goals: {
           sales: model.salesFieldGoal,

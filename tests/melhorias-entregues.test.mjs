@@ -17,13 +17,14 @@ import { fileURLToPath } from "node:url";
 // registro de quais decisões foram tomadas, e mexer nela deve ser deliberado.
 
 const root = fileURLToPath(new URL("..", import.meta.url));
-const [dashboard, css, wrangler, page, billingTreeModel, summaryReport] = await Promise.all([
+const [dashboard, css, wrangler, page, billingTreeModel, summaryReport, regionsSource] = await Promise.all([
   readFile(`${root}/app/dashboard-client.tsx`, "utf8"),
   readFile(`${root}/app/globals.css`, "utf8"),
   readFile(`${root}/wrangler.jsonc`, "utf8"),
   readFile(`${root}/app/page.tsx`, "utf8"),
   readFile(`${root}/lib/billing-tree.ts`, "utf8"),
   readFile(`${root}/lib/summary-report.ts`, "utf8"),
+  readFile(`${root}/lib/regions.ts`, "utf8"),
 ]);
 
 const contem = (texto, ...partes) => partes.every((parte) => texto.includes(parte));
@@ -263,9 +264,9 @@ const MELHORIAS = [
   },
   {
     area: "Faturamento",
-    nome: "Pendentes da Venda Outros Canais (não programadas e Exoc com o motivo) e o .xls em texto do Atendimento lido certo",
+    nome: "Pendentes da Venda Outros Canais (não programadas e programadas, só na Leste) e o .xls em texto do Atendimento lido certo",
     porque:
-      "o usuário pediu (10/12/2026) as vendas de Outros canais pendentes: 'não programada' no Nº da programação, e a Exoc com o status e o motivo dentro do +; o .xls do Atendimento é texto e o SheetJS trocava dia e mês e perdia linhas",
+      "o usuário pediu (10/12/2026) as vendas de Outros canais pendentes: 'não programada' no Nº da programação; no mesmo dia, só na Leste e sem as Exoc; o .xls do Atendimento é texto e o SheetJS trocava dia e mês e perdia linhas",
     presente: () =>
       contem(
         dashboard,
@@ -282,6 +283,19 @@ const MELHORIAS = [
     presente: () =>
       contem(summaryReport, "function otherChannelPendingLine(", "não entram na conta") &&
       contem(dashboard, "otherChannelPending: {"),
+  },
+  {
+    area: "Faturamento",
+    nome: "Venda Outros Canais da Leste pela pasta Atendimento compartilhada: tudo que não é venda do VCG, com os pendentes",
+    porque:
+      "o usuário pediu (10/12/2026) 'tudo que não é venda do vcg naquele mesmo arquivo do atendimento é venda de outros canais', a pasta Atendimento filtrando as cidades da Leste, e as vendas realizadas e pendentes na árvore e no PDF, sem as Exoc",
+    presente: () =>
+      contem(regionsSource, "export function isSharedAttendancePath(", "isSharedAttendancePath(file.path, rootName)") &&
+      contem(
+        dashboard,
+        "function excludesLagosAttendanceTeam()",
+        'ACTIVE_REGION === "leste" ? store.attendance.filter(isOtherChannelRequestRow) : []',
+      ),
   },
   {
     area: "Faturamento",

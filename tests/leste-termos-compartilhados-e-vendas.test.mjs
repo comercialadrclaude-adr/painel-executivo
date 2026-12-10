@@ -108,7 +108,8 @@ test("each panel counts only its zones; zone 1 (Rio, Zona Sul) and 11 (Magé) ar
 test("in the Leste, Vendas only shows up when the period has a sale or a sales goal", () => {
   assert.match(
     dashboard,
-    /hasSalesData:\s*commercial \+ vcgSales \+ otherSales > 0 \|\| \(goalReferenceTotals\.venda \?\? 0\) > 0,/,
+    // Desde 10/12/2026 o pendente de Outros canais da Leste também é dado de Vendas.
+    /hasSalesData:\s*commercial \+ vcgSales \+ otherSales \+ otherChannelPending\.total > 0 \|\|\s*\(goalReferenceTotals\.venda \?\? 0\) > 0,/,
   );
   assert.match(dashboard, /const showSales = region !== "leste" \|\| model\.hasSalesData;/);
   // O card Total de vendas, o bloco Vendas da tabela de metas, os gráficos de evolução de Vendas e a seção de Vendas.

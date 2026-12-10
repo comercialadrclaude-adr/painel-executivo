@@ -29,16 +29,16 @@ import { EMPTY_OTHER_CHANNEL_PENDING, salesTreeFrontsShown } from "@/lib/sales-t
 // dos termos. A Base Faturável fica sem "+": o usuário disse que sabemos que são todas de Rio
 // Bonito (14/10/2026).
 //
-// Os pendentes da Venda Outros Canais (pedido do usuário, 10/12/2026: "pode colocar esses dois status no balão desta aba e
-// o motivo da exoc pode colocar dentro do +"): embaixo da meta, o cartão traz os pedidos de Outros canais que ainda não
-// viraram venda, em Não programadas, Programadas aguardando execução (só quando existe) e Exoc; o "+" abre, além das
-// cidades, a lista das Exoc com o status e o motivo. Os pendentes não somam no número do cartão nem no total.
+// Os pendentes da Venda Outros Canais, só na Leste (pedido do usuário, 10/12/2026: "na leste, coloque vendas de outros
+// canais com essa atualização mas não precisa trazer as exoc´s"; na Lagos o painel manda a lista vazia): embaixo da
+// meta, o cartão traz os pedidos de Outros canais que ainda não viraram venda, em Não programadas e Programadas
+// aguardando execução (só quando existe). A Exoc (O.S. encerrada sem execução) não é pendente e não aparece. Os
+// pendentes não somam no número do cartão nem no total.
 
 // As classes dos pendentes, na ordem do cartão. A "Programadas, aguardando execução" só aparece quando existe.
 const PENDING_KINDS = [
   { key: "notScheduled", label: "Não programadas", always: true },
   { key: "scheduled", label: "Programadas, aguardando execução", always: false },
-  { key: "exoc", label: "Exoc (não executadas)", always: true },
 ] as const;
 
 function OtherPendingBox({ pending }: { pending: OtherChannelPending }) {
@@ -65,35 +65,6 @@ function OtherPendingBox({ pending }: { pending: OtherChannelPending }) {
               {kind.label}
             </span>
             <span className="shrink-0 text-slate-700 tabular-nums">{count(pending[kind.key])}</span>
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
-
-// Dentro do "+": cada Exoc com o status (a ocorrência do encerramento) e o motivo (as observações técnicas).
-function OtherExocList({ pending }: { pending: OtherChannelPending }) {
-  if (!pending.exocItems.length) return null;
-  return (
-    <div className="mt-3 border-t border-slate-200 pt-2" data-other-exoc>
-      <p className="text-[11px] font-bold text-slate-700">Exoc · motivo da não execução</p>
-      <ul className="mt-1 max-h-80 space-y-1.5 overflow-y-auto pr-1">
-        {pending.exocItems.map((item) => (
-          <li
-            key={item.request || `${item.connection}-${item.requestedAt}`}
-            className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-[11px]"
-            data-other-exoc-item
-          >
-            <p className="font-semibold text-slate-700">{item.status}</p>
-            <p className="text-slate-500">
-              Matrícula {item.connection} · {item.city}
-              {item.request ? ` · pedido ${item.request}` : ""} de {item.requestedAt}
-              {item.closedAt !== "—" ? ` · encerrado em ${item.closedAt}` : ""}
-            </p>
-            <p className="mt-0.5 break-words whitespace-pre-line text-slate-600" data-other-exoc-reason>
-              {item.reason || "Sem motivo informado"}
-            </p>
           </li>
         ))}
       </ul>
@@ -211,7 +182,7 @@ export function SalesTreeView({
   hideEmptyFronts = false,
 }: {
   tree: SalesTree;
-  // Os pedidos de Outros canais que ainda não viraram venda (10/12/2026): no cartão e, as Exoc, dentro do "+".
+  // Os pedidos de Outros canais que ainda não viraram venda (10/12/2026, só na Leste): no cartão, embaixo da meta.
   otherPending?: OtherChannelPending;
   // Interior Leste (07/12/2026): a Venda comercial e a Venda Outros Canais só aparecem com dado.
   hideEmptyFronts?: boolean;
@@ -243,7 +214,7 @@ export function SalesTreeView({
             {shown.otherChannels ? (
             <div
               className={`order-last rounded-2xl border border-slate-200 bg-white px-5 py-3 lg:order-none lg:mr-7 ${
-                otherOpen ? (otherPending.exocItems.length ? "lg:w-80" : "lg:w-64") : "w-fit"
+                otherOpen ? (otherPending.total > 0 ? "lg:w-80" : "lg:w-64") : "w-fit"
               }`}
               data-other-channels
             >
@@ -273,7 +244,6 @@ export function SalesTreeView({
               )}
               {otherPending.total > 0 ? <OtherPendingBox pending={otherPending} /> : null}
               {otherOpen ? <CityList id="otherChannels" cities={tree.otherChannels.cities} /> : null}
-              {otherOpen ? <OtherExocList pending={otherPending} /> : null}
             </div>
             ) : null}
             <div className="contents lg:my-auto lg:flex lg:items-center">

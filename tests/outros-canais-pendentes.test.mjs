@@ -14,6 +14,11 @@ import { appRow, loadDashboardHelpers } from "./support/dashboard-helpers.mjs";
 // execução "Exoc". Se quiser, pode colocar esses dois status no balão desta aba e o motivo da exoc pode colocar dentro
 // do + para que possa ser consultado quando necessário."
 //
+// No mesmo dia: "Retire essa atualização de vendas de outros canais da árvore e do pdf. Não vamos implementar agora. E,
+// na leste, coloque vendas de outros canais com essa atualização mas não precisa trazer as exoc´s. Para trazer as vendas
+// de outros canais da leste, faça assim, tudo que não é venda do vcg naquele mesmo arquivo do atendimento é venda de
+// outros canais." Os pendentes ficaram só na Leste, sem as Exoc, e a Leste lê a pasta Atendimento compartilhada.
+//
 // O arquivo é um .xls que é texto separado por tabulação, sem aspas: o SheetJS lia "04/12/2026" como 12 de abril e
 // perdia linhas no campo que começa com aspas. O painel passou a ler esse arquivo com o leitor próprio.
 
@@ -145,7 +150,7 @@ test("the Atendimento .xls written as text is read line by line, with dd/mm date
   );
 });
 
-test("the read keeps the pending Outros canais requests, with the technical note only where it is the Exoc reason", () => {
+test("the read keeps every Outros canais request of any region (executed or not, any user) and no technical note", () => {
   h.activateRegion("lagos");
   const normalized = readSystemFile().map((row) =>
     h.normalizedRow(row, "acomp.xls", "Sheet1", "Atendimento/acomp.xls", 1),
@@ -154,34 +159,92 @@ test("the read keeps the pending Outros canais requests, with the technical note
   assert.deepEqual(normalized.map((row) => h.isOtherChannelAttendanceRowAtRead(row)), [true, true, true, true]);
   // A venda continua sendo só o executado: a Venda Outros Canais não muda.
   assert.deepEqual(normalized.map((row) => h.isOtherChannelAttendanceRow(row)), [false, false, false, true]);
-  assert.deepEqual(normalized.map((row) => h.isOtherChannelRequestRow(row)), [true, true, true, true]);
-  // As colunas novas ficam guardadas.
+  // As colunas do pedido ficam guardadas.
   assert.equal(normalized[0]["N DO PEDIDO"], "3190269");
   assert.equal(normalized[0]["N DA PROGRAMACAO"], "188327");
   assert.equal(normalized[0]["DATA DO PEDIDO"], "04/12/2026");
-  // A observação técnica só fica no pedido de Outros canais não executado: é o motivo da Exoc.
-  assert.equal(normalized[0]["OBSERVACOES TECNICAS"], "LOCAL SEM REDE");
-  assert.equal("OBSERVACOES TECNICAS" in normalized[3], false, "a O.S. executada não guarda a observação");
-  const otherService = h.normalizedRow(
-    { "DESCRIÇÃO DO SERVIÇO": "146005 - INFORMAÇÃO DE FALTA DE ÁGUA", OCORRENCIA_ENCERRAMENTO: "Suspenso", "OBSERVAÇÕES TÉCNICAS": "CPF 000" },
+  // As observações técnicas (o motivo da Exoc, que traz CPF e telefone) não são mais guardadas: a Exoc saiu do painel.
+  assert.deepEqual(normalized.map((row) => "OBSERVACOES TECNICAS" in row), [false, false, false, false]);
+  assert.doesNotMatch(dashboard, /OTHER_CHANNEL_NOTE_KEY|OTHER_CHANNEL_NOTE_MAX/);
+  // O pedido emitido pelo time da Lagos (Elba, Beatriz, Yandra) também é guardado: a Leste o conta.
+  const lagosTeam = h.normalizedRow(
+    { LOCALIDADE: "MARICA", "Nº LIGAÇÃO": "103000020", "DESCRIÇÃO DO SERVIÇO": ASFALTO, "USUÁRIO EMITIU O.S.": "BEATRIZ TAVARES MAGALHAES" },
     "acomp.xls", "Sheet1", "Atendimento/acomp.xls", 1,
   );
-  assert.equal("OBSERVACOES TECNICAS" in otherService, false, "outro serviço não guarda a observação");
-  const long = h.normalizedRow(
-    { "DESCRIÇÃO DO SERVIÇO": ASFALTO, OCORRENCIA_ENCERRAMENTO: "Suspenso", "OBSERVAÇÕES TÉCNICAS": "x".repeat(1500) },
-    "acomp.xls", "Sheet1", "Atendimento/acomp.xls", 1,
-  );
-  assert.equal(long["OBSERVACOES TECNICAS"].length, 1000);
+  assert.equal(h.isOtherChannelAttendanceRowAtRead(lagosTeam), true);
   // A pasta tem de ser relida: o que era descartado na leitura nunca chegou ao cache.
   assert.ok(Number(dashboard.match(/const PARSER_VERSION = (\d+);/)[1]) >= 31, "PARSER_VERSION tem de ser 31 ou mais");
   assert.match(dashboard, /A versão 31 \(10\/12\/2026, os pendentes da Venda Outros Canais\)/);
+});
+
+test("Outros canais by region: the Lagos keeps out its own team; in the Leste every non-VCG request counts", () => {
+  const request = (record) =>
+    appRow(h, {
+      "Nº LIGAÇÃO": "103000030",
+      "DESCRIÇÃO DO SERVIÇO": ASFALTO,
+      "USUÁRIO EMITIU O.S.": "BALCONISTA",
+      OCORRENCIA_ENCERRAMENTO: "0-Executado",
+      "DATA DE ENCERRAMENTO": "05/12/2026",
+      ...record,
+    });
+  const lagosTeam = { "USUÁRIO EMITIU O.S.": "BEATRIZ TAVARES MAGALHAES" };
+  // Lagos: a regra de sempre, sem o pedido do time que lança as vendas das equipes de campo.
+  h.activateRegion("lagos");
+  assert.equal(h.isOtherChannelAttendanceRow(request({ LOCALIDADE: "RIO BONITO" })), true);
+  assert.equal(h.isOtherChannelAttendanceRow(request({ LOCALIDADE: "RIO BONITO", ...lagosTeam })), false);
+  assert.equal(h.isOtherChannelRequestRow(request({ LOCALIDADE: "RIO BONITO", ...lagosTeam })), false);
+  assert.equal(h.isOtherChannelAttendanceRow(request({ LOCALIDADE: "SAO GONCALO" })), false, "cidade da Leste");
+  // Leste: tudo que não é venda do VCG é Outros canais, emitido por quem for.
+  h.activateRegion("leste");
+  try {
+    assert.equal(h.isOtherChannelAttendanceRow(request({ LOCALIDADE: "SAO GONCALO" })), true);
+    assert.equal(h.isOtherChannelAttendanceRow(request({ LOCALIDADE: "MARICA", ...lagosTeam })), true);
+    assert.equal(h.isOtherChannelRequestRow(request({ LOCALIDADE: "MARICA", OCORRENCIA_ENCERRAMENTO: "", ...lagosTeam })), true);
+    assert.equal(h.isOtherChannelAttendanceRow(request({ LOCALIDADE: "RIO BONITO" })), false, "cidade da Lagos");
+    // A venda do VCG (serviço 3xxxxx) não é Outros canais, nem o esgoto, a repavimentação ou o retrabalho.
+    for (const service of [
+      '317007 - IMPLANTAÇÃO DE LIGAÇÃO DE ÁGUA 3/4" - TERRA',
+      '317002 - IMPLANTAÇÃO DE LIGAÇÃO DE ÁGUA 3/4" - ASFALTO',
+      "313001 - VENDAS FACTÍVEL ÁGUA",
+      "118056 - IMPLANTAÇÃO DE LIGAÇÃO DE ESGOTO SOCIAL - TERRA",
+      "117039 - REPAVIMENTAÇÃO - ASFALTO ACIMA DE 1M² - LIGAÇÃO NOVA",
+      "117030 - RETRABALHO LIGAÇÃO NOVA ÁGUA",
+    ])
+      assert.equal(h.isOtherChannelAttendanceRow(request({ LOCALIDADE: "SAO GONCALO", "DESCRIÇÃO DO SERVIÇO": service })), false, service);
+    for (const service of [TERRA, '117071 - IMPLANTAÇÃO DE LIGAÇÃO DE ÁGUA SOCIAL - ASFALTO', "117006 - IMPLANTAÇÃO DE LIGAÇÃO DE ÁGUA - MEDIÇÃO INDIVIDUALIZADA"])
+      assert.equal(h.isOtherChannelAttendanceRow(request({ LOCALIDADE: "SAO GONCALO", "DESCRIÇÃO DO SERVIÇO": service })), true, service);
+  } finally {
+    h.activateRegion("lagos");
+  }
+  assert.match(dashboard, /function excludesLagosAttendanceTeam\(\) \{\s*return ACTIVE_REGION !== "leste";\s*\}/);
+});
+
+test("the Leste reads the shared Atendimento folder, counting only its cities", () => {
+  assert.equal(regions.isSharedAttendancePath("Atendimento/acomp.xls"), true);
+  assert.equal(regions.isSharedAttendancePath("Interior/Atendimento 2026/acomp.xls"), true);
+  assert.equal(regions.isSharedAttendancePath("Leste/Atendimento/acomp.xls"), false, "a pasta da Leste já é da Leste");
+  assert.equal(regions.isSharedAttendancePath("Faturamento/Servico Avulso.xlsx"), false);
+  assert.equal(regions.isSharedAttendancePath("acomp_atendimento.xls"), false, "só a pasta conta, não o nome do arquivo");
+  const files = [
+    { path: "Atendimento/acomp.xls" },
+    { path: "Atividades/Atividades.xlsx" },
+    { path: "Leste/Atividades/Atividades-INT-LESTE.xlsx" },
+  ];
+  assert.deepEqual(regions.filesForRegion(files, "leste").map((file) => file.path), [
+    "Atendimento/acomp.xls",
+    "Leste/Atividades/Atividades-INT-LESTE.xlsx",
+  ]);
+  assert.deepEqual(regions.filesForRegion(files, "lagos").map((file) => file.path), [
+    "Atendimento/acomp.xls",
+    "Atividades/Atividades.xlsx",
+  ]);
 });
 
 const pedido = (record) =>
   appRow(h, {
     "Nº LIGAÇÃO": "103000010",
     "DESCRIÇÃO DO SERVIÇO": ASFALTO,
-    LOCALIDADE: "RIO BONITO",
+    LOCALIDADE: "SAO GONCALO",
     "USUÁRIO EMITIU O.S.": "BALCONISTA",
     "DATA DO PEDIDO": "03/12/2026",
     ...record,
@@ -202,18 +265,22 @@ test("each pending request falls in one class: não programada, programada aguar
   );
 });
 
-test("the pending count: latest request per matrícula, newest file per request, month of the request and the city", () => {
-  h.activateRegion("lagos");
+test("the pending count (Leste only, no Exoc): latest request per matrícula, newest file per request, month and city", () => {
+  h.activateRegion("leste");
   const rows = [
     pedido({ "Nº LIGAÇÃO": "103000011", "Nº DO PEDIDO": "1", "Nº DA PROGRAMAÇÃO": "não programada" }),
     pedido({ "Nº LIGAÇÃO": "103000012", "Nº DO PEDIDO": "2", "Nº DA PROGRAMAÇÃO": "188001" }),
+    // A Exoc não é pendente (o usuário: "não precisa trazer as exoc´s").
     pedido({
-      "Nº LIGAÇÃO": "103000013", "Nº DO PEDIDO": "3", "Nº DA PROGRAMAÇÃO": "188002", LOCALIDADE: "CACHOEIRAS DE MACACU",
-      OCORRENCIA_ENCERRAMENTO: "Retornar Depois", "DATA DE ENCERRAMENTO": "10/12/2026", "OBSERVAÇÕES TÉCNICAS": "LOCAL SEM REDE",
+      "Nº LIGAÇÃO": "103000013", "Nº DO PEDIDO": "3", "Nº DA PROGRAMAÇÃO": "188002", LOCALIDADE: "MARICA",
+      OCORRENCIA_ENCERRAMENTO: "Suspenso", "DATA DE ENCERRAMENTO": "10/12/2026",
     }),
     // A Exoc antiga e o pedido novo da mesma matrícula: vale o novo (não programada), uma vez só.
     pedido({ "Nº LIGAÇÃO": "103000014", "Nº DO PEDIDO": "4", "Nº DA PROGRAMAÇÃO": "188003", OCORRENCIA_ENCERRAMENTO: "Retornar Depois", "DATA DO PEDIDO": "02/12/2026" }),
     pedido({ "Nº LIGAÇÃO": "103000014", "Nº DO PEDIDO": "5", "Nº DA PROGRAMAÇÃO": "não programada", "DATA DO PEDIDO": "08/12/2026" }),
+    // O pedido não programado seguido de uma Exoc mais nova: não há pendência.
+    pedido({ "Nº LIGAÇÃO": "103000018", "Nº DO PEDIDO": "10", "Nº DA PROGRAMAÇÃO": "não programada", "DATA DO PEDIDO": "01/12/2026" }),
+    pedido({ "Nº LIGAÇÃO": "103000018", "Nº DO PEDIDO": "11", "Nº DA PROGRAMAÇÃO": "188010", OCORRENCIA_ENCERRAMENTO: "Duplicidade de Matrícula", "DATA DO PEDIDO": "06/12/2026" }),
     // A Exoc seguida de um pedido executado: não há pendência.
     pedido({ "Nº LIGAÇÃO": "103000015", "Nº DO PEDIDO": "6", "Nº DA PROGRAMAÇÃO": "188004", OCORRENCIA_ENCERRAMENTO: "Suspenso", "DATA DO PEDIDO": "02/12/2026" }),
     pedido({ "Nº LIGAÇÃO": "103000015", "Nº DO PEDIDO": "7", "Nº DA PROGRAMAÇÃO": "188005", OCORRENCIA_ENCERRAMENTO: "0-Executado", "DATA DO PEDIDO": "04/12/2026" }),
@@ -223,38 +290,32 @@ test("the pending count: latest request per matrícula, newest file per request,
     // Pedido de novembro: fora de dez/26.
     pedido({ "Nº LIGAÇÃO": "103000017", "Nº DO PEDIDO": "9", "Nº DA PROGRAMAÇÃO": "não programada", "DATA DO PEDIDO": "28/11/2026" }),
   ];
-  const december = h.buildOtherChannelPending(rows, "2026-12", "all");
-  assert.equal(december.total, 4);
-  assert.equal(december.notScheduled, 2);
-  assert.equal(december.scheduled, 1);
-  assert.equal(december.exoc, 1);
-  assert.equal(december.notScheduled + december.scheduled + december.exoc, december.total);
-  assert.deepEqual(JSON.parse(JSON.stringify(december.exocStatuses)), [{ status: "Retornar Depois", value: 1 }]);
-  assert.deepEqual(JSON.parse(JSON.stringify(december.exocItems)), [
-    {
-      request: "3",
-      connection: "103000013",
-      city: "Cachoeiras de Macacu",
-      requestedAt: "03/12/2026",
-      closedAt: "10/12/2026",
-      status: "Retornar Depois",
-      reason: "LOCAL SEM REDE",
-    },
-  ]);
-  assert.equal(h.buildOtherChannelPending(rows, "2026-11", "all").total, 1);
-  assert.equal(h.buildOtherChannelPending(rows, "all", "all").total, 5);
-  assert.equal(h.buildOtherChannelPending(rows, "2026-12", "Cachoeiras de Macacu").total, 1);
-  assert.equal(h.buildOtherChannelPending(rows, "2026-12", "Itaocara").total, 0);
-  // Com uma frente filtrada o painel passa a lista vazia (Outros canais não é de nenhuma frente).
-  assert.equal(h.buildOtherChannelPending([], "2026-12", "all").total, 0);
+  try {
+    const december = h.buildOtherChannelPending(rows, "2026-12", "all");
+    assert.deepEqual(JSON.parse(JSON.stringify(december)), { total: 3, notScheduled: 2, scheduled: 1 });
+    assert.equal(h.buildOtherChannelPending(rows, "2026-11", "all").total, 1);
+    assert.equal(h.buildOtherChannelPending(rows, "all", "all").total, 4);
+    assert.equal(h.buildOtherChannelPending(rows, "2026-12", "São Gonçalo").total, 3);
+    assert.equal(h.buildOtherChannelPending(rows, "2026-12", "Maricá").total, 0, "a de Maricá é Exoc");
+    // Com uma frente filtrada o painel passa a lista vazia (Outros canais não é de nenhuma frente).
+    assert.equal(h.buildOtherChannelPending([], "2026-12", "all").total, 0);
+  } finally {
+    h.activateRegion("lagos");
+  }
   assert.match(
     dashboard,
     /const otherChannelPending = buildOtherChannelPending\(\s*front === "all" \? otherChannelRequestRows : \[\],\s*month,\s*city,\s*\);/,
   );
-  assert.match(dashboard, /const otherChannelRequestRows = store\.attendance\.filter\(isOtherChannelRequestRow\);/);
+  // Só na Leste: na Lagos a lista dos pedidos fica vazia e o cartão e o PDF voltam a ser os de antes.
+  assert.match(
+    dashboard,
+    /const otherChannelRequestRows =\s*ACTIVE_REGION === "leste" \? store\.attendance\.filter\(isOtherChannelRequestRow\) : \[\];/,
+  );
   // A Venda Outros Canais e o total seguem só com o executado.
   assert.match(dashboard, /store\.attendance\.filter\(isOtherChannelAttendanceRow\)/);
   assert.match(dashboard, /const otherSales = otherRows\.length;/);
+  // O pendente conta como dado de Vendas na Leste (com ele o bloco de Vendas aparece).
+  assert.match(dashboard, /commercial \+ vcgSales \+ otherSales \+ otherChannelPending\.total > 0 \|\|/);
 });
 
 const TREE = {
@@ -262,40 +323,20 @@ const TREE = {
   commercial: 10,
   faturable: { total: 18, billed: 8, social: 2, backlog: 8, stages: [] },
   otherChannels: 2,
-  cities: { otherChannels: [{ name: "Rio Bonito", value: 2 }] },
+  cities: { otherChannels: [{ name: "São Gonçalo", value: 2 }] },
 };
-const PENDING = {
-  total: 3,
-  notScheduled: 2,
-  scheduled: 0,
-  exoc: 1,
-  exocStatuses: [{ status: "Retornar Depois", value: 1 }],
-  exocItems: [
-    {
-      request: "3190269",
-      connection: "103497366",
-      city: "Cachoeiras de Macacu",
-      requestedAt: "04/12/2026",
-      closedAt: "10/12/2026",
-      status: "Retornar Depois",
-      reason: "LOCAL SEM REDE",
-    },
-  ],
-};
+const PENDING = { total: 3, notScheduled: 3, scheduled: 0 };
 
-test("the Venda Outros Canais card shows the pending classes and the + opens the Exoc reasons", () => {
+test("the Venda Outros Canais card shows the pending classes, with no Exoc, and the + opens only the cities", () => {
   const tree = treeModel.buildSalesTree(TREE);
   const closed = renderToStaticMarkup(React.createElement(SalesTreeView, { tree, otherPending: PENDING }));
   const card = textOf(closed.slice(closed.indexOf("data-other-channels")));
   assert.match(closed, /data-other-pending/);
   assert.match(card, /Pendentes 3/);
-  assert.match(card, /Não programadas 2/);
-  assert.match(card, /Exoc \(não executadas\) 1/);
+  assert.match(card, /Não programadas 3/);
+  assert.doesNotMatch(closed, /Exoc/);
   // A classe "Programadas, aguardando execução" só aparece quando existe.
   assert.doesNotMatch(closed, /data-other-pending-kind="scheduled"/);
-  // O motivo fica dentro do "+".
-  assert.doesNotMatch(closed, /LOCAL SEM REDE/);
-  assert.doesNotMatch(closed, /data-other-exoc/);
   // Os pendentes não mudam o número do cartão nem o total.
   assert.equal(tree.otherChannels.value, 2);
   assert.equal(tree.total, 30);
@@ -304,19 +345,18 @@ test("the Venda Outros Canais card shows the pending classes and the + opens the
     React.createElement(SalesTreeView, { tree, otherPending: PENDING, defaultOpen: ["otherChannels"] }),
   );
   assert.match(open, /data-cities="otherChannels"/, "o + continua abrindo as cidades");
-  assert.match(open, /data-other-exoc-item/);
-  const exoc = textOf(open.slice(open.indexOf("data-other-exoc")));
-  assert.match(exoc, /Exoc · motivo da não execução/);
-  assert.match(exoc, /Retornar Depois/);
-  assert.match(exoc, /Matrícula 103497366 · Cachoeiras de Macacu · pedido 3190269 de 04\/12\/2026 · encerrado em 10\/12\/2026/);
-  assert.match(exoc, /LOCAL SEM REDE/);
+  assert.doesNotMatch(open, /Exoc|data-other-exoc/);
+  assert.doesNotMatch(treeViewSource, /OtherExocList|exocItems/);
+  // Aberto, o cartão com pendentes fica mais largo, para "Programadas, aguardando execução" caber numa linha; sem pendentes
+  // (a Lagos) a largura é a de antes.
+  assert.match(treeViewSource, /otherOpen \? \(otherPending\.total > 0 \? "lg:w-80" : "lg:w-64"\) : "w-fit"/);
 
   const withScheduled = renderToStaticMarkup(
-    React.createElement(SalesTreeView, { tree, otherPending: { ...PENDING, total: 8, scheduled: 5 } }),
+    React.createElement(SalesTreeView, { tree, otherPending: { total: 8, notScheduled: 3, scheduled: 5 } }),
   );
-  assert.match(textOf(withScheduled), /Programadas, aguardando execução 5/);
+  assert.match(textOf(withScheduled), /Pendentes 8 ↳ Não programadas 3 ↳ Programadas, aguardando execução 5/);
 
-  // Sem pendente, o cartão é o de antes.
+  // Sem pendente (a Lagos, que recebe a lista vazia), o cartão é o de antes.
   const none = renderToStaticMarkup(React.createElement(SalesTreeView, { tree }));
   assert.doesNotMatch(none, /data-other-pending/);
   assert.doesNotMatch(none, /Pendentes/);
@@ -343,4 +383,7 @@ test("the visible change raised the APP_BUILD and the docs record the rule", () 
   assert.match(claude, /Pendentes da Venda Outros Canais \(10\/12\/2026\)/);
   assert.match(claude, /as pendentes são as que estiverem com a frase "não programada"/);
   assert.match(claude, /tabSeparatedTextSheet/);
+  assert.match(claude, /Venda Outros Canais da Leste pela pasta Atendimento \(10\/12\/2026\)/);
+  assert.match(claude, /tudo que não é venda do vcg naquele mesmo arquivo do atendimento é venda de outros canais/);
+  assert.match(claude, /não precisa trazer as exoc´s/);
 });
