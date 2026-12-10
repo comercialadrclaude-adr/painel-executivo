@@ -492,6 +492,44 @@ real" da caixa de troca vão ao servidor, veja "Trocar a matrícula provisória 
   o usuário quer contar (103492196, 103492143, 103492140, 103492132) foram abertas por balconistas e **concluídas
   pela Beatriz** no sistema (`EXECUTADO POR` é sempre "ORACLE FIELD SERVICE"); excluir quem concluiu derrubaria o
   card de 4 para 0. **Não mude a regra** sem o usuário pedir.
+- **Pendentes da Venda Outros Canais (10/12/2026)** (pedido do usuário, com o `Analitico - acomp de solicitacao.xls` do
+  Atendimento, de 01 a 10/12/2026: "Na aba Venda Outros Canais, preciso que traga as vendas que estão pendentes. Para isso, deve
+  usar os mesmos critérios mas na coluna Nº DA PROGRAMAÇÃO as pendentes são as que estiverem com a frase "não programada" As que
+  tiverem com uma numeração nesta coluna, na coluna OCORRENCIA_ENCERRAMENTO terá o status e na coluna OBSERVAÇÕES TÉCNICAS terá o
+  motivo da não execução "Exoc". Se quiser, pode colocar esses dois status no balão desta aba e o motivo da exoc pode colocar dentro
+  do + para que possa ser consultado quando necessário."). **Regra** (`buildOtherChannelPending`, `otherChannelPendingKind`): o
+  **pedido de Outros canais** é o de sempre menos a ocorrência (`otherChannelRequestRow`: serviços, Nº ligação, cidade e os três
+  usuários excluídos pelo USUÁRIO EMITIU O.S.); a venda continua sendo o pedido **executado** (`otherChannelAttendanceRow` =
+  `isExecutedAttendance` + `otherChannelRequestRow`), então **a Venda Outros Canais, o Total de vendas, as metas, os PDFs, o texto e
+  o Excel não mudam**. O pedido não executado cai numa classe só: **Exoc** (OCORRENCIA_ENCERRAMENTO preenchida e diferente de
+  "0-Executado": o status é ela e o motivo, as OBSERVAÇÕES TÉCNICAS), **Programada, aguardando execução** (número na programação e sem
+  ocorrência; o usuário não falou dela, e no arquivo eram 5 na Leste; só aparece quando existe) e **Não programada** ("não programada"
+  ou nada na programação, sem ocorrência). O mesmo Nº DO PEDIDO em dois arquivos vale pelo **arquivo mais novo**; a **matrícula vale
+  pelo pedido mais recente** (DATA DO PEDIDO e, no mesmo dia, o número maior): o pedido novo toma o lugar da Exoc antiga, e o pedido
+  executado depois de uma Exoc encerra a pendência. O mês é o da **DATA DO PEDIDO**; a cidade, a do filtro; **só com todas as
+  frentes** (como a Venda Outros Canais no total). **Onde aparece** (`SalesTreeView`, `components/sales-tree.tsx`): no cartão da Venda
+  Outros Canais da árvore das vendas, embaixo da meta, a caixinha **Pendentes N** (`data-other-pending`) com "Não programadas",
+  "Programadas, aguardando execução" (só quando existe) e "Exoc (não executadas)"; o **"+"** do cartão abre as cidades (como antes) e,
+  embaixo, **"Exoc · motivo da não execução"** (`data-other-exoc`): status, matrícula, cidade, pedido, data do pedido, data do
+  encerramento e o motivo inteiro. Sem pendente o cartão é o de antes. Na Leste o cartão aparece também quando só há pendentes
+  (`salesTreeFrontsShown(..., otherPending)`). **Leitura** (`PARSER_VERSION` 31): a leitura guarda o pedido de Outros canais executado
+  ou não (`isOtherChannelAttendanceRowAtRead` = `otherChannelRequestRow` com as cidades de qualquer região) e as colunas Nº DO PEDIDO,
+  DATA DO PEDIDO, Nº DA PROGRAMAÇÃO e OBSERVAÇÕES TÉCNICAS; **a observação técnica só fica na linha de Outros canais não executada**
+  (`normalizedRow`, `OTHER_CHANNEL_NOTE_KEY`), cortada em 1.000 caracteres (ela traz dados pessoais, como CPF e telefone: fica só no
+  navegador, como o resto das planilhas). **O .xls do Atendimento é texto**: o arquivo que o usuário mandou é texto separado por
+  tabulação (windows-1252, fim de linha CR, sem aspas, com quebra de linha no meio do COMPLEMENTO), e o SheetJS o lia errado — a data
+  "04/12/2026" virava 12 de abril (só o dia acima de 12 escapava) e o campo que começa com `"` ("\"SEDE CASA\"") abria uma citação que
+  engolia as linhas seguintes (60.287 registros viravam 57.804). Agora `isTabSeparatedAttendanceText` reconhece o .xls/.xlsx em texto
+  **com as colunas do Atendimento** (as de `classifyRows`) e `tabSeparatedTextSheet` o lê: uma linha por registro, tabulação entre as
+  colunas, aspas como texto, a linha curta juntada à seguinte, valores como texto (a data passa pela `parseDate`, dd/mm). **As outras
+  planilhas seguem pelo SheetJS**; se o usuário tiver outro relatório em texto com o mesmo problema, é outro pedido. Se as pastas de
+  Atendimento já tinham arquivos assim, a Venda Outros Canais dos dias 1 a 12 de cada mês **pode mudar de mês** com a releitura (ia
+  para o mês trocado). **Apurado com o arquivo de 01 a 10/12/2026**: Interior, pedidos de dez/26: 0 vendas de Outros canais, **3
+  pendentes** (2 não programadas e 1 Exoc, "Retornar Depois", "LOCAL SEM REDE", matrícula 103497366, Cachoeiras de Macacu); Leste: 26
+  vendas, **87 pendentes** (77 não programadas, 5 programadas e 5 Exoc: Suspenso 2, Cliente Impediu Execução, Duplicidade de Matrícula
+  e Nada a Fazer no Local; nelas a observação é o texto do pedido, "FAVOR REALIZAR IMPLANTAÇÃO…", não um motivo). **Limite que o
+  usuário tem de saber**: a situação é a do arquivo; o pedido que só está num arquivo antigo fica como estava nele até um arquivo
+  novo trazê-lo (o relatório é por data do pedido).
 - **Card do faturamento das implantações** (aba Vendas e Implantação, dentro de "Situação das
   implantações finalizadas"; pedido do usuário, 14/10/2026: "o faturamento total deve estar em
   destaque"): o **destaque é o total faturado no período**, "Implantações Faturadas no Mês / R$

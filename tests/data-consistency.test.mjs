@@ -452,26 +452,35 @@ test("discards Atendimento rows at parse time that no calculation would ever use
     dashboard,
     /function isOtherChannelAttendanceRow\(row: Row\): boolean \{\s*return otherChannelAttendanceRow\(row, isInteriorCity\);/,
   );
+  // Desde 10/12/2026 (os pendentes da Venda Outros Canais) a leitura guarda o pedido de Outros canais executado ou não
+  // (otherChannelRequestRow); a venda segue sendo o pedido executado (otherChannelAttendanceRow).
   assert.match(
     dashboard,
-    /function isOtherChannelAttendanceRowAtRead\(row: Row\) \{\s*return otherChannelAttendanceRow\(row, isAnyRegionCity\);/,
+    /function isOtherChannelAttendanceRowAtRead\(row: Row\) \{\s*return otherChannelRequestRow\(row, isAnyRegionCity\);/,
   );
+  const block = (signature) => {
+    const start = dashboard.indexOf(signature);
+    assert.ok(start > 0, `${signature} not found`);
+    return dashboard.slice(start, dashboard.indexOf("\n}\n", start));
+  };
   const predicateStart = dashboard.indexOf(
     "function otherChannelAttendanceRow(row: Row, cityTest: (value: unknown) => boolean): boolean {",
   );
-  const predicateBlock = dashboard.slice(
-    predicateStart,
-    dashboard.indexOf("\n}\n", predicateStart),
-  );
   assert.ok(predicateStart > 0, "isOtherChannelAttendanceRow not found");
-  assert.match(predicateBlock, /"0 EXECUTADO"/);
-  assert.match(predicateBlock, /OTHER_CHANNEL_SERVICES\.has\(service\)/);
   assert.match(
-    predicateBlock,
-    /OTHER_CHANNEL_SERVICE_CODES\.has\(serviceCode\)/,
+    block("function otherChannelAttendanceRow(row: Row, cityTest: (value: unknown) => boolean): boolean {"),
+    /return isExecutedAttendance\(row\) && otherChannelRequestRow\(row, cityTest\);/,
   );
-  assert.match(predicateBlock, /cityTest\(location\)/);
-  assert.match(predicateBlock, /!EXCLUDED_ATTENDANCE_USERS\.includes\(user\)/);
+  assert.match(block("function isExecutedAttendance(row: Row) {"), /"0 EXECUTADO"/);
+  const serviceBlock = block("function isOtherChannelService(row: Row) {");
+  assert.match(serviceBlock, /OTHER_CHANNEL_SERVICES\.has\(service\)/);
+  assert.match(serviceBlock, /OTHER_CHANNEL_SERVICE_CODES\.has\(serviceCode\)/);
+  const requestBlock = block(
+    "function otherChannelRequestRow(row: Row, cityTest: (value: unknown) => boolean): boolean {",
+  );
+  assert.match(requestBlock, /isOtherChannelService\(row\)/);
+  assert.match(requestBlock, /cityTest\(location\)/);
+  assert.match(requestBlock, /!EXCLUDED_ATTENDANCE_USERS\.includes\(user\)/);
   // Defined once, used at parse time and again at calculation time — never
   // re-inlined as a second copy that could drift from the first.
   assert.ok(

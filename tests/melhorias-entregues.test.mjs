@@ -262,6 +262,19 @@ const MELHORIAS = [
   },
   {
     area: "Faturamento",
+    nome: "Pendentes da Venda Outros Canais (não programadas e Exoc com o motivo) e o .xls em texto do Atendimento lido certo",
+    porque:
+      "o usuário pediu (10/12/2026) as vendas de Outros canais pendentes: 'não programada' no Nº da programação, e a Exoc com o status e o motivo dentro do +; o .xls do Atendimento é texto e o SheetJS trocava dia e mês e perdia linhas",
+    presente: () =>
+      contem(
+        dashboard,
+        "function buildOtherChannelPending(",
+        "function tabSeparatedTextSheet(",
+        "otherPending={model.otherChannelPending}",
+      ),
+  },
+  {
+    area: "Faturamento",
     nome: "Faturamento dos termos em árvores: aplicados e já faturados, e faturamento ocorrido no período",
     porque:
       "os dois cards do painel Faturamento dos termos misturavam contagens e valores em eixos opostos (mês de aplicação × mês de faturamento): o usuário pediu o mesmo formato de árvore do faturamento das implantações (09/10/2026)",

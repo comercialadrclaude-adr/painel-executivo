@@ -119,6 +119,7 @@ import {
   isDataFileName,
 } from "@/lib/folder-watch";
 import { buildSalesTree, lesteSalesTree } from "@/lib/sales-tree";
+import type { OtherChannelExocItem, OtherChannelPending } from "@/lib/sales-tree";
 import {
   MATRICULA_EDITS_POLL_MS,
   applyMatriculaEdits,
@@ -930,6 +931,10 @@ const NORMALIZED_ROW_KEEP_KEYS = new Set([
   // Backlog da venda faturável. "N do Medidor" é o hidrômetro que está lá hoje: com ele a
   // data prova que houve hidrômetro (a "Troca de titularidade" das faturáveis).
   "SITUACAO DA LIGACAO", "SUB CATEGORIA", "INSTALADO EM", "N DO MEDIDOR",
+  // Do Atendimento, para os pendentes da Venda Outros Canais (10/12/2026): o pedido, a data dele, a programação
+  // ("não programada" ou o número) e as observações técnicas, que normalizedRow só deixa na linha de Outros canais
+  // não executada (o motivo da Exoc; ver OTHER_CHANNEL_NOTE_KEY).
+  "N DO PEDIDO", "DATA DO PEDIDO", "N DA PROGRAMACAO", "OBSERVACOES TECNICAS",
   "TIPO", "TIPO DE ATIVIDADE", "TIPO DE MUDANCA", "TIPO DE SOLICITACAO",
   "TIPO SITUACAO", "TOTAL", "USUARIO EMITIU O S", "VAL TOTAL", "VALOR",
   "VALOR DA META", "VALOR DO SERVICO", "VALOR META", "VALOR PARCELA",
@@ -1069,6 +1074,11 @@ const MONTHLY_BILLS_COUNT_FLAG = "__NOTAS_MENSAIS_N";
 const MONTHLY_BILLS_VALUE_FLAG = "__NOTAS_MENSAIS_VALOR";
 const MONTHLY_BILLS_OLDEST_FLAG = "__NOTAS_MENSAIS_REF";
 const OBSERVATION_COLUMN_KEY = "OBSERVACAO";
+// As observações técnicas do Atendimento (o motivo da Exoc, 10/12/2026): o texto é longo (até ~1.100 caracteres) e vem
+// em todo pedido do arquivo, mas só o da venda de Outros canais NÃO executada é lido. normalizedRow guarda a coluna só
+// nessa linha e corta em OTHER_CHANNEL_NOTE_MAX caracteres.
+const OTHER_CHANNEL_NOTE_KEY = "OBSERVACOES TECNICAS";
+const OTHER_CHANNEL_NOTE_MAX = 1000;
 const DEBTS_COLUMN_KEY = "DADOS DOS DEBITOS";
 function isProjectVcgObservation(value: unknown) {
   return norm(value).startsWith("FAVOR EXECUTAR IMPLANTACAO CLIENTE ACEITA");
@@ -1208,6 +1218,7 @@ function normalizedRow(
   };
   const paqueta = isPaquetaRow(row);
   const paquetaTerm = isPaquetaTermRow(row, path);
+  let otherChannelNote: unknown = null;
   Object.entries(row).forEach(([key, rawValue]) => {
     const normalizedKey = norm(key);
     const value =
@@ -1230,11 +1241,24 @@ function normalizedRow(
         output[MONTHLY_BILLS_OLDEST_FLAG] = bills.oldest;
       }
     }
+    if (normalizedKey === OTHER_CHANNEL_NOTE_KEY) {
+      otherChannelNote = value;
+      return;
+    }
     if (!keepAllColumns && !NORMALIZED_ROW_KEEP_KEYS.has(normalizedKey)) return;
     output[normalizedKey] = TERM_SERVICE_COLUMN_KEYS.has(normalizedKey)
       ? preservedServiceMarkers(value)
       : value;
   });
+  if (keepAllColumns) {
+    if (otherChannelNote !== null) output[OTHER_CHANNEL_NOTE_KEY] = otherChannelNote;
+  } else if (
+    otherChannelNote !== null &&
+    String(otherChannelNote).trim() !== "" &&
+    isOtherChannelService(output) &&
+    !isExecutedAttendance(output)
+  )
+    output[OTHER_CHANNEL_NOTE_KEY] = String(otherChannelNote).trim().slice(0, OTHER_CHANNEL_NOTE_MAX);
   if (paquetaTerm) {
     output[PAQUETA_TERM_FLAG] = true;
     output.CIDADE = PAQUETA_CITY;
@@ -1488,6 +1512,95 @@ function attendanceClosingMonth(row: Row) {
       ),
     ),
   );
+}
+// Os pendentes da Venda Outros Canais (pedido do usuário, 10/12/2026, com o "Analítico - acomp. de solicitação": "Na aba
+// Venda Outros Canais, preciso que traga as vendas que estão pendentes. Para isso, deve usar os mesmos critérios mas na
+// coluna Nº DA PROGRAMAÇÃO as pendentes são as que estiverem com a frase "não programada". As que tiverem com uma
+// numeração nesta coluna, na coluna OCORRENCIA_ENCERRAMENTO terá o status e na coluna OBSERVAÇÕES TÉCNICAS terá o motivo
+// da não execução "Exoc"."). O pedido é o de Outros canais (otherChannelRequestRow: serviço, Nº ligação, cidade e
+// usuário que emitiu, os mesmos critérios da venda) que não foi executado, e cai numa classe só:
+// - Exoc: a O.S. foi encerrada sem execução (ocorrência preenchida e diferente de "0-Executado"); o status é a ocorrência
+//   e o motivo, as observações técnicas;
+// - Programada, aguardando execução: tem o número da programação e ainda não tem ocorrência (o usuário não falou dela; no
+//   arquivo de 01 a 10/12/2026 eram 5 na Leste);
+// - Não programada: "não programada" (ou nada) no Nº da programação, sem ocorrência.
+type OtherChannelPendingKind = "notScheduled" | "scheduled" | "exoc";
+function otherChannelPendingKind(row: Row): OtherChannelPendingKind | null {
+  if (isExecutedAttendance(row)) return null;
+  if (text(row, "OCORRENCIA_ENCERRAMENTO", "Ocorrência Encerramento")) return "exoc";
+  const schedule = norm(val(row, "Nº DA PROGRAMAÇÃO"));
+  return /\d/.test(schedule) && !schedule.includes("NAO PROGRAMADA") ? "scheduled" : "notScheduled";
+}
+function otherChannelRequestDate(row: Row) {
+  return parseDate(val(row, "DATA DO PEDIDO"));
+}
+// O pedido mais recente da matrícula: o de data do pedido mais nova e, no mesmo dia, o de número maior.
+function compareOtherChannelRequests(a: Row, b: Row) {
+  const dateA = otherChannelRequestDate(a)?.getTime() ?? -Infinity;
+  const dateB = otherChannelRequestDate(b)?.getTime() ?? -Infinity;
+  if (dateA !== dateB) return dateA > dateB ? 1 : -1;
+  return Number(connectionKey(val(a, "Nº DO PEDIDO")) || 0) - Number(connectionKey(val(b, "Nº DO PEDIDO")) || 0);
+}
+// `rows`: os pedidos de Outros canais da região, executados ou não (isOtherChannelRequestRow sobre store.attendance).
+// (1) O mesmo pedido em dois arquivos vale pelo arquivo modificado por último (o arquivo novo traz a situação de hoje).
+// (2) A matrícula vale pelo pedido mais recente: o pedido novo toma o lugar do antigo (a Exoc "Retornar Depois" seguida de
+// um pedido novo "não programada" conta uma vez, como não programada) e, se o mais recente foi executado, não há
+// pendência. (3) O mês é o da DATA DO PEDIDO (o pendente ainda não tem encerramento) e a cidade, a do filtro.
+// Não soma em nenhum total: a Venda Outros Canais segue sendo só o executado.
+function buildOtherChannelPending(rows: Row[], month: string, city: string): OtherChannelPending {
+  const byRequest = new Map<string, Row>();
+  for (const row of rows) {
+    const connection = connectionKey(val(row, "Nº LIGAÇÃO", "Numero Ligacao", "NUM_LIGACAO"));
+    const key =
+      connectionKey(val(row, "Nº DO PEDIDO")) ||
+      `${connection}|${norm(val(row, "DESCRIÇÃO DO SERVIÇO"))}|${dateLabel(otherChannelRequestDate(row))}`;
+    const previous = byRequest.get(key);
+    if (!previous || Number(row.__FILE_MODIFIED ?? 0) >= Number(previous.__FILE_MODIFIED ?? 0)) byRequest.set(key, row);
+  }
+  const latest = new Map<string, Row>();
+  for (const row of byRequest.values()) {
+    const connection = connectionKey(val(row, "Nº LIGAÇÃO", "Numero Ligacao", "NUM_LIGACAO"));
+    const previous = latest.get(connection);
+    if (!previous || compareOtherChannelRequests(row, previous) > 0) latest.set(connection, row);
+  }
+  const counts: Record<OtherChannelPendingKind, number> = { notScheduled: 0, scheduled: 0, exoc: 0 };
+  const statuses = new Map<string, number>();
+  const exoc: { row: Row; requestedAt: Date | null }[] = [];
+  for (const row of latest.values()) {
+    const kind = otherChannelPendingKind(row);
+    if (!kind) continue;
+    const requestedAt = otherChannelRequestDate(row);
+    if (month !== "all" && monthKey(requestedAt) !== month) continue;
+    if (city !== "all" && norm(val(row, "LOCALIDADE")) !== norm(city)) continue;
+    counts[kind] += 1;
+    if (kind !== "exoc") continue;
+    const status = text(row, "OCORRENCIA_ENCERRAMENTO", "Ocorrência Encerramento");
+    statuses.set(status, (statuses.get(status) ?? 0) + 1);
+    exoc.push({ row, requestedAt });
+  }
+  const exocItems: OtherChannelExocItem[] = exoc
+    .sort((a, b) => compareOtherChannelRequests(b.row, a.row))
+    .map(({ row, requestedAt }) => ({
+      request: text(row, "Nº DO PEDIDO"),
+      connection: text(row, "Nº LIGAÇÃO", "Numero Ligacao", "NUM_LIGACAO"),
+      city: interiorCityLabel(val(row, "LOCALIDADE")) || "Cidade não informada",
+      requestedAt: dateLabel(requestedAt),
+      closedAt: dateLabel(
+        parseDate(val(row, "DATA DE ENCERRAMENTO", "Data Encerramento", "Data Encerramento Data", "DT_ENCERRAMENTO")),
+      ),
+      status: text(row, "OCORRENCIA_ENCERRAMENTO", "Ocorrência Encerramento"),
+      reason: text(row, "OBSERVAÇÕES TÉCNICAS"),
+    }));
+  return {
+    total: counts.notScheduled + counts.scheduled + counts.exoc,
+    notScheduled: counts.notScheduled,
+    scheduled: counts.scheduled,
+    exoc: counts.exoc,
+    exocStatuses: [...statuses]
+      .map(([status, value]) => ({ status, value }))
+      .sort((a, b) => b.value - a.value || a.status.localeCompare(b.status, "pt-BR")),
+    exocItems,
+  };
 }
 function currentMonthKey() {
   return monthKey(new Date());
@@ -2092,7 +2205,11 @@ function resolveTermSourceKind(rows: Row[], path: string): SourceKind {
 // "Faturamento Termos - Leste" pelo nome (termFolderKindOf).
 // A versão 29 troca, na leitura, a cidade "RIO DE JANEIRO - A" da linha do bairro PAQUETA por "PAQUETA" (Paquetá pelo
 // bairro, 08/12/2026). O bairro não sobrevive à leitura, então sem reler a pasta a troca não aconteceria.
-const PARSER_VERSION = 30;
+// A versão 31 (10/12/2026, os pendentes da Venda Outros Canais) guarda também o pedido de Outros canais NÃO executado
+// (isOtherChannelAttendanceRowAtRead) com o Nº do pedido, a data do pedido, o Nº da programação e, só nele, as
+// observações técnicas (o motivo da Exoc), e lê o .xls em texto do Atendimento com o leitor próprio
+// (tabSeparatedTextSheet: data dd/mm e nenhuma linha perdida). Sem reler a pasta nada disso existiria no cache.
+const PARSER_VERSION = 31;
 
 function appendRows<T>(target: T[], rows: T[]) {
   rows.forEach((row) => target.push(row));
@@ -2135,21 +2252,33 @@ function isOtherChannelAttendanceRow(row: Row): boolean {
   return otherChannelAttendanceRow(row, isInteriorCity);
 }
 // A regra, com o teste de cidade à parte: a conta usa as cidades da região (isOtherChannelAttendanceRow) e a leitura,
-// as de qualquer região (isOtherChannelAttendanceRowAtRead).
+// as de qualquer região (isOtherChannelAttendanceRowAtRead). A venda é o pedido de Outros canais (otherChannelRequestRow)
+// com a O.S. executada.
 function otherChannelAttendanceRow(row: Row, cityTest: (value: unknown) => boolean): boolean {
+  return isExecutedAttendance(row) && otherChannelRequestRow(row, cityTest);
+}
+function isExecutedAttendance(row: Row) {
+  return norm(val(row, "OCORRENCIA_ENCERRAMENTO", "Ocorrência Encerramento")) === "0 EXECUTADO";
+}
+function isOtherChannelService(row: Row) {
   const service = norm(val(row, "DESCRIÇÃO DO SERVIÇO")),
-    location = norm(val(row, "LOCALIDADE")),
-    user = norm(val(row, "USUÁRIO EMITIU O.S.")),
     serviceCode = service.match(/^\d{6}/)?.[0] ?? "";
+  return OTHER_CHANNEL_SERVICES.has(service) || OTHER_CHANNEL_SERVICE_CODES.has(serviceCode);
+}
+// O pedido de Outros canais, executado ou não: os mesmos critérios da venda menos a ocorrência (pedido do usuário,
+// 10/12/2026: "deve usar os mesmos critérios"). O que não foi executado é o pendente do cartão (otherChannelPendingKind).
+function otherChannelRequestRow(row: Row, cityTest: (value: unknown) => boolean): boolean {
+  const location = norm(val(row, "LOCALIDADE")),
+    user = norm(val(row, "USUÁRIO EMITIU O.S."));
   return (
-    norm(val(row, "OCORRENCIA_ENCERRAMENTO", "Ocorrência Encerramento")) ===
-      "0 EXECUTADO" &&
     text(row, "Nº LIGAÇÃO", "Numero Ligacao", "NUM_LIGACAO") !== "" &&
-    (OTHER_CHANNEL_SERVICES.has(service) ||
-      OTHER_CHANNEL_SERVICE_CODES.has(serviceCode)) &&
+    isOtherChannelService(row) &&
     cityTest(location) &&
     !EXCLUDED_ATTENDANCE_USERS.includes(user)
   );
+}
+function isOtherChannelRequestRow(row: Row): boolean {
+  return otherChannelRequestRow(row, isInteriorCity);
 }
 // Na leitura (parseSelectedFile) a linha de Atendimento é guardada se for de uma cidade de QUALQUER região: a leitura
 // é assíncrona e as duas regiões ficam abertas ao mesmo tempo (03/12/2026), então ela não pode depender da região na
@@ -2173,8 +2302,10 @@ function isAnyRegionCity(value: unknown) {
   }
   return anyRegionCities.keys.has(norm(value)) || anyRegionCities.zones.has(zoneKey(value));
 }
+// Desde 10/12/2026 a leitura guarda também o pedido NÃO executado (os pendentes do cartão Venda Outros Canais); a
+// venda continua sendo só o executado (isOtherChannelAttendanceRow, na conta).
 function isOtherChannelAttendanceRowAtRead(row: Row) {
-  return otherChannelAttendanceRow(row, isAnyRegionCity);
+  return otherChannelRequestRow(row, isAnyRegionCity);
 }
 
 // Written over each raw sheet row once it has been normalized, so the
@@ -2209,6 +2340,94 @@ function actualSheetBounds(sheet: unknown) {
     if (column > lastColumn) lastColumn = column;
   }
   return { lastRow, lastColumn };
+}
+
+// O relatório do Atendimento que o sistema comercial exporta ("Analítico - acomp. de solicitação", 10/12/2026) vem
+// num .xls que é, na verdade, TEXTO separado por tabulação, em windows-1252, e sem aspas: um `"` é parte do texto
+// ("3/4\"", "\"SEDE CASA\"") e uma observação com quebra de linha quebra o registro em duas linhas. O SheetJS lia esse
+// arquivo errado de dois jeitos: (1) a data "04/12/2026" virava 12 de abril (ele lê o texto no formato americano; só
+// o dia acima de 12 escapava) e (2) o campo que começa com `"` abria uma citação que engolia as linhas seguintes (no
+// arquivo de 01 a 10/12/2026, 60.287 registros viraram 57.804). Este leitor lê o texto como o sistema escreve: uma
+// linha por registro, tabulação entre as colunas, nenhuma aspa especial, e a linha que ficou curta por causa de uma
+// quebra no meio da observação é juntada à seguinte. Os valores ficam como texto, como num .csv (a data dd/mm/aaaa
+// passa pela parseDate). Só vale para o arquivo em texto cujo cabeçalho tem as colunas do Atendimento (as mesmas de
+// classifyRows): as outras planilhas seguem pelo SheetJS, como sempre.
+const ATTENDANCE_HEADER_KEYS = [
+  ["DESCRICAO DO SERVICO"],
+  ["LOCALIDADE"],
+  ["OCORRENCIA ENCERRAMENTO"],
+];
+function decodeSpreadsheetText(bytes: Uint8Array) {
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } catch {
+    return new TextDecoder("windows-1252").decode(bytes);
+  }
+}
+function isTabSeparatedAttendanceText(name: string, bytes: Uint8Array) {
+  if (!/\.(xls|xlsx|xlsm)$/i.test(name) || bytes.length < 4) return false;
+  if (bytes[0] === 0x50 && bytes[1] === 0x4b) return false; // .xlsx de verdade (zip)
+  if (bytes[0] === 0xd0 && bytes[1] === 0xcf) return false; // .xls binário
+  if ((bytes[0] === 0xff && bytes[1] === 0xfe) || (bytes[0] === 0xfe && bytes[1] === 0xff)) return false; // UTF-16
+  let start = bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf ? 3 : 0;
+  while (start < bytes.length && (bytes[start] === 0x20 || bytes[start] === 0x0a || bytes[start] === 0x0d)) start += 1;
+  if (bytes[start] === 0x3c) return false; // HTML ou XML
+  const limit = Math.min(bytes.length, 65536);
+  let end = start;
+  while (end < limit && bytes[end] !== 0x0a && bytes[end] !== 0x0d) end += 1;
+  const header = decodeSpreadsheetText(bytes.subarray(start, end)).split("\t");
+  if (header.length < 2) return false;
+  const keys = new Set(header.map(norm));
+  return ATTENDANCE_HEADER_KEYS.every((aliases) => aliases.some((alias) => keys.has(alias)));
+}
+function columnLetters(column: number) {
+  let letters = "";
+  for (let rest = column + 1; rest > 0; rest = Math.floor((rest - 1) / 26))
+    letters = String.fromCharCode(65 + ((rest - 1) % 26)) + letters;
+  return letters;
+}
+function tabSeparatedTextSheet(bytes: Uint8Array): Record<string, unknown> {
+  // Percorre o texto linha a linha, sem montar a lista de todas as linhas: o arquivo de Atendimento pode ter centenas
+  // de milhares delas.
+  const content = decodeSpreadsheetText(bytes);
+  const lineBreak = /\r\n|\r|\n/g;
+  const firstBreak = content.search(/\r|\n/);
+  const width = content.slice(0, firstBreak < 0 ? content.length : firstBreak).split("\t").length;
+  const sheet: Record<string, unknown> = {};
+  let row = 0;
+  let lastColumn = 0;
+  const write = (fields: string[]) => {
+    if (fields.every((value) => value === "")) return;
+    const suffix = String(row + 1);
+    fields.forEach((value, column) => {
+      if (value === "") return;
+      sheet[columnLetters(column) + suffix] = { t: "s", v: value };
+      if (column > lastColumn) lastColumn = column;
+    });
+    row += 1;
+  };
+  let current: string[] | null = null;
+  for (let start = 0; start <= content.length; ) {
+    lineBreak.lastIndex = start;
+    const found = lineBreak.exec(content);
+    const end = found ? found.index : content.length;
+    const fields = content.slice(start, end).split("\t");
+    start = found ? end + found[0].length : content.length + 1;
+    if (current && current.length < width && current.length + fields.length - 1 <= width) {
+      current[current.length - 1] += `\n${fields[0]}`;
+      for (let index = 1; index < fields.length; index += 1) current.push(fields[index]);
+    } else {
+      if (current) write(current);
+      current = fields;
+    }
+    if (current.length >= width) {
+      write(current);
+      current = null;
+    }
+  }
+  if (current) write(current);
+  sheet["!ref"] = `A1:${columnLetters(lastColumn)}${Math.max(row, 1)}`;
+  return sheet;
 }
 
 async function parseSelectedFile(
@@ -2249,7 +2468,12 @@ async function parseSelectedFile(
   }
   try {
     const preserveCsvValues = /\.(csv|txt)$/i.test(file.name);
-    const wb = XLSX.read(await file.arrayBuffer(), {
+    const buffer = await file.arrayBuffer();
+    const bytes = new Uint8Array(buffer);
+    // O "Sheet1" é o nome que o SheetJS dava à aba de um arquivo em texto: a Auditoria segue dizendo "Aba Sheet1".
+    const wb = isTabSeparatedAttendanceText(file.name, bytes)
+      ? { SheetNames: ["Sheet1"], Sheets: { Sheet1: tabSeparatedTextSheet(bytes) } }
+      : XLSX.read(buffer, {
       type: "array",
       cellDates: true,
       raw: preserveCsvValues,
@@ -7369,6 +7593,8 @@ function RegionDashboard({
       store.attendance.filter(isOtherChannelAttendanceRow),
       attendanceKey,
     );
+    // Os pedidos de Outros canais da região, executados ou não: a base dos pendentes do cartão (buildOtherChannelPending).
+    const otherChannelRequestRows = store.attendance.filter(isOtherChannelRequestRow);
     const rawBillingByConnection = new Map<string, Row[]>();
     const rawBillingByTrimmedConnection = new Map<string, Row[]>();
     store.billing.forEach((row) => {
@@ -7601,6 +7827,7 @@ function RegionDashboard({
       serviceAvulsoIgnoredRows,
       otherServiceChargesByConnection,
       otherChannelRows,
+      otherChannelRequestRows,
       eligibleBillingRows,
       billingByFrontConnection,
       serviceAvulsoByConnection,
@@ -7718,6 +7945,7 @@ function RegionDashboard({
       serviceAvulsoIgnoredRows,
       otherServiceChargesByConnection,
       otherChannelRows,
+      otherChannelRequestRows,
       eligibleBillingRows,
       billingByFrontConnection,
       serviceAvulsoByConnection,
@@ -8302,6 +8530,12 @@ function RegionDashboard({
       );
     });
     const otherSales = otherRows.length;
+    // Os pendentes da Venda Outros Canais (10/12/2026): só com todas as frentes, como a Venda Outros Canais no total.
+    const otherChannelPending = buildOtherChannelPending(
+      front === "all" ? otherChannelRequestRows : [],
+      month,
+      city,
+    );
     // O Total de vendas soma a Venda Outros Canais (pedido do usuário, 21/10/2026: "Pode juntar vendas de outros
     // canais nos totais igual ao pdf"), como o Total do PDF. Só com todas as frentes: Outros Canais é do
     // Atendimento e não pertence a nenhuma frente do filtro. `fieldSales` é o que as equipes de campo
@@ -11260,6 +11494,7 @@ function RegionDashboard({
       implantationSummaryTree,
       billingTree,
       salesTree,
+      otherChannelPending,
       implantationDuplicates,
       faturablesWithDesdobro,
       billedInPeriodServices,
@@ -14928,6 +15163,7 @@ function RegionDashboard({
                   tree={region === "leste" ? lesteSalesTree(model.salesTree) : model.salesTree}
                   otherGoal={model.goalReferenceFronts.venda.other}
                   hideEmptyFronts={region === "leste"}
+                  otherPending={model.otherChannelPending}
                 />
                 {model.salesTree.consistent ? null : (
                   <p className="mt-3 text-xs font-medium text-red-700">

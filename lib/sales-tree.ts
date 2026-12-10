@@ -22,6 +22,39 @@
 
 export type SalesTreeStage = { key: string; label: string; value: number };
 
+// Os pendentes da Venda Outros Canais (pedido do usuário, 10/12/2026): os pedidos de Outros canais que ainda não viraram
+// venda, contados no painel (buildOtherChannelPending, em app/dashboard-client.tsx). Não somam em nenhum total: aparecem
+// no cartão da Venda Outros Canais (Não programadas, Programadas aguardando execução e Exoc) e, dentro do "+", a lista
+// das Exoc com o status (a ocorrência do encerramento) e o motivo (as observações técnicas).
+export type OtherChannelExocItem = {
+  // Nº do pedido, matrícula, cidade, data do pedido e data do encerramento (dd/mm/aaaa ou "—").
+  request: string;
+  connection: string;
+  city: string;
+  requestedAt: string;
+  closedAt: string;
+  status: string;
+  reason: string;
+};
+export type OtherChannelPending = {
+  total: number;
+  notScheduled: number;
+  scheduled: number;
+  exoc: number;
+  // Quantas Exoc em cada status, do maior para o menor.
+  exocStatuses: { status: string; value: number }[];
+  // As Exoc, da mais nova para a mais antiga (pela data do pedido).
+  exocItems: OtherChannelExocItem[];
+};
+export const EMPTY_OTHER_CHANNEL_PENDING: OtherChannelPending = {
+  total: 0,
+  notScheduled: 0,
+  scheduled: 0,
+  exoc: 0,
+  exocStatuses: [],
+  exocItems: [],
+};
+
 // A contagem de um nó numa cidade; só entram as cidades com número maior que zero.
 export type SalesTreeCity = { name: string; value: number };
 
@@ -158,13 +191,16 @@ export function lesteSalesTree(tree: SalesTree): SalesTree {
 
 // Na Leste, a Venda comercial e a Venda Outros Canais só aparecem com dado: a comercial com venda; a de Outros
 // canais com venda ou com meta (o cartão dela mostra a meta). Na Lagos as duas aparecem sempre.
+// `otherPending`: quantos pedidos de Outros canais estão pendentes (10/12/2026); com algum, o cartão aparece também na Leste.
 export function salesTreeFrontsShown(
   tree: SalesTree,
   hideEmptyFronts: boolean,
   otherGoal: number | null = null,
+  otherPending = 0,
 ) {
   return {
     commercial: !hideEmptyFronts || tree.commercial.value > 0,
-    otherChannels: !hideEmptyFronts || tree.otherChannels.value > 0 || (otherGoal ?? 0) > 0,
+    otherChannels:
+      !hideEmptyFronts || tree.otherChannels.value > 0 || (otherGoal ?? 0) > 0 || otherPending > 0,
   };
 }
