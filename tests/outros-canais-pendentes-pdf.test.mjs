@@ -62,7 +62,7 @@ test("PDF: the Outros canais pending line (Leste, no Exoc) sits beside the Resul
   const without = report.buildSummaryReportHtml(leste(), "t");
   const withPending = report.buildSummaryReportHtml(leste(lestePending), "t");
   const vendas = textOf(salesBlock(withPending));
-  assert.match(vendas, /Resultado Pendentes de Outros canais 83 · 78 não programadas · 5 programadas não entram na conta Frente/);
+  assert.match(vendas, /Resultado Outros Canais - Backlog 83 Frente/);
   assert.doesNotMatch(vendas, /Exoc/);
   assert.equal(
     salesBlock(withPending).replace(/<div class="part-head"><h3>Resultado<\/h3><p class="pendentes"[\s\S]*?<\/p><\/div>/, "<h3>Resultado</h3>"),
@@ -82,12 +82,12 @@ test("PDF: without pending (missing field or zero, as in the Interior) the PDF i
   assert.match(textOf(salesBlock(before)), /Resultado Frente[\s\S]*Outros canais 0 8 8 100,0% Total 97 274 177 64,6%/);
 });
 
-test("PDF: only the kinds that exist are shown, in singular or plural", () => {
+test("PDF: the line is only \"Outros Canais - Backlog N\", with no breakdown", () => {
   const one = textOf(salesBlock(report.buildSummaryReportHtml(leste({ total: 1, notScheduled: 0, scheduled: 1 }), "t")));
-  assert.match(one, /Pendentes de Outros canais 1 · 1 programada não entram na conta/);
+  assert.match(one, /Outros Canais - Backlog 1(?! ·)/);
   assert.doesNotMatch(one, /não programada/);
   const notScheduled = textOf(salesBlock(report.buildSummaryReportHtml(leste({ total: 1, notScheduled: 1, scheduled: 0 }), "t")));
-  assert.match(notScheduled, /Pendentes de Outros canais 1 · 1 não programada não entram na conta/);
+  assert.match(notScheduled, /Outros Canais - Backlog 1(?! ·)/);
 });
 
 test("PDF: both-regions portrait, landscape and the switch page carry the pending only in the Leste sheet", () => {
@@ -98,7 +98,7 @@ test("PDF: both-regions portrait, landscape and the switch page carry the pendin
     report.buildSummaryReportSwitchHtml(interior, leste(lestePending), "t"),
   ]) {
     assert.equal(html.match(/data-other-pending-pdf/g)?.length, 1, "uma linha só, a da Leste");
-    assert.match(textOf(html), /Pendentes de Outros canais 83 · 78 não programadas · 5 programadas/);
+    assert.match(textOf(html), /Outros Canais - Backlog 83/);
   }
   const withoutSales = report.buildSummaryReportHtml({ ...leste(lestePending), hideSales: true }, "t");
   assert.doesNotMatch(withoutSales, /data-other-pending-pdf/);

@@ -554,6 +554,7 @@ real" da caixa de troca vão ao servidor, veja "Trocar a matrícula provisória 
   pesado (13 frentes de termos e 5 equipes sem frente) passava de 1021 px para 1037 px, acima dos 1032 px da folha; no título ela
   não aumenta a altura (medido no Chromium: 1021 px com e sem a linha; PDF retrato em 2 folhas, paisagem em 2, interruptor em 1).
   No PDF em paisagem, em coluna estreita, a linha quebra entre as partes. O texto do WhatsApp e o Excel não mudaram.
+- **Linha dos pendentes no PDF, mais enxuta (10/12/2026)** (pedido do usuário, com o print da linha: "Nessa parte do print deixe somente assim: Outros Canais  - Backlog 83"): a linha do quadro de Vendas da Leste diz só **"Outros Canais - Backlog 83"** (`otherChannelPendingLine`); saíram as partes (não programadas, programadas) e o "não entram na conta" (continuam fora da conta). O painel não mudou.
 - **Card do faturamento das implantações** (aba Vendas e Implantação, dentro de "Situação das
   implantações finalizadas"; pedido do usuário, 14/10/2026: "o faturamento total deve estar em
   destaque"): o **destaque é o total faturado no período**, "Implantações Faturadas no Mês / R$

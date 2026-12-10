@@ -281,7 +281,7 @@ const MELHORIAS = [
     porque:
       "o usuário pediu (10/12/2026) 'Coloque os pendentes no pdf de uma forma limpa' e 'Eles não entram na conta'",
     presente: () =>
-      contem(summaryReport, "function otherChannelPendingLine(", "não entram na conta") &&
+      contem(summaryReport, "function otherChannelPendingLine(", "Outros Canais - Backlog") &&
       contem(dashboard, "otherChannelPending: {"),
   },
   {

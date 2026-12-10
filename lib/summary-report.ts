@@ -376,20 +376,13 @@ function resultPart(
   }</div>`;
 }
 
-// Os pendentes de Outros canais, no quadro de Vendas: o total e só as partes que existem, e o aviso de que não entram na
-// conta. Sem pendente, nada.
+// Os pendentes de Outros canais, no quadro de Vendas: só "Outros Canais - Backlog N" (pedido do usuário, 10/12/2026).
+// Não entram na conta. Sem pendente, nada.
 function otherChannelPendingLine(pending: SummaryReportData["production"]["otherChannelPending"]) {
   if (!pending || !(pending.total > 0)) return "";
-  // Cada parte fica inteira numa linha (a quebra, quando a coluna é estreita como no PDF em paisagem, é entre as partes).
-  const part = (value: number, one: string, many: string) =>
-    value > 0 ? ` · <span>${escapeHtml(number(value))} ${escapeHtml(value === 1 ? one : many)}</span>` : "";
-  return `<p class="pendentes" data-other-pending-pdf><span>Pendentes de Outros canais <b>${escapeHtml(
+  return `<p class="pendentes" data-other-pending-pdf><span>Outros Canais - Backlog <b>${escapeHtml(
     number(pending.total),
-  )}</b></span>${part(pending.notScheduled, "não programada", "não programadas")}${part(
-    pending.scheduled,
-    "programada",
-    "programadas",
-  )} <i>não entram na conta</i></p>`;
+  )}</b></span></p>`;
 }
 
 function salesSection(data: SummaryReportData, asTrees = false) {
