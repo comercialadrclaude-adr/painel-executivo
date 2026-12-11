@@ -59,9 +59,9 @@ test("a file inside a folder named Leste belongs to the Leste, and everything el
   assert.equal(lagos.length + leste.length, arquivos.length);
 });
 
-test("the Leste has the seven cities; Paquetá has no zone and no alias (it is read by the bairro)", () => {
+test("the Leste has the six cities; Paquetá has no zone and no alias (it is read by the bairro)", () => {
   const cidades = regions.LESTE_CITY_ZONES.map(({ city }) => city);
-  assert.deepEqual([...cidades].sort(), ["Itaboraí", "Maricá", "Paquetá", "Rio de Janeiro", "Saquarema", "São Gonçalo", "Tanguá"].sort());
+  assert.deepEqual([...cidades].sort(), ["Itaboraí", "Maricá", "Paquetá", "Saquarema", "São Gonçalo", "Tanguá"].sort());
   const paqueta = regions.LESTE_CITY_ZONES.find(({ city }) => city === "Paquetá");
   // Desde 08/12/2026 Paquetá não é mais a localidade "RIO DE JANEIRO - A" inteira: é reconhecida pelo bairro.
   assert.equal(paqueta.aliases, undefined);
@@ -113,7 +113,7 @@ test("the switch changes the cities of the dashboard, and switching back gives t
   assert.equal(api.interiorCityLabel("14"), "Rio Bonito");
 
   api.activateRegion("leste");
-  assert.equal(api.labels.length, 7);
+  assert.equal(api.labels.length, 6);
   assert.equal(api.isInteriorCity("SAO GONCALO"), true);
   assert.equal(api.interiorCityLabel("SAO GONCALO"), "São Gonçalo");
   assert.equal(api.interiorCityLabel("MARICA"), "Maricá");
@@ -121,12 +121,8 @@ test("the switch changes the cities of the dashboard, and switching back gives t
   // Leste (08/12/2026: "Pode corrigir a regra pelo bairro").
   assert.equal(api.isInteriorCity("PAQUETA"), true);
   assert.equal(api.interiorCityLabel("PAQUETA"), "Paquetá");
-  // Zona 1 - RIO DE JANEIRO entra na Leste (11/12/2026).
-  assert.equal(api.isInteriorCity("RIO DE JANEIRO - A"), true);
-  assert.equal(api.isInteriorCity("RIO DE JANEIRO"), true);
-  assert.equal(api.isInteriorCity("1"), true);
-  assert.equal(api.interiorCityLabel("1"), "Rio de Janeiro");
-  assert.equal(api.interiorCityZone("Rio de Janeiro"), "1");
+  assert.equal(api.isInteriorCity("RIO DE JANEIRO - A"), false);
+  assert.equal(api.isInteriorCity("RIO DE JANEIRO"), false);
   // As cidades da Lagos ficam fora da Leste (as atividades da Leste trazem algumas linhas de Rio Bonito).
   assert.equal(api.isInteriorCity("RIO BONITO"), false);
   assert.equal(api.isInteriorCity("14"), false);

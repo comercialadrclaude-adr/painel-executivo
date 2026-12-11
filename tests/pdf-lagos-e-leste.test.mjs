@@ -173,8 +173,7 @@ test("the read keeps the Atendimento rows of any region; the count keeps only th
     assert.equal(h.isOtherChannelAttendanceRowAtRead(linha(cidade)), true, cidade);
   assert.equal(h.isOtherChannelAttendanceRowAtRead(linha("NITEROI")), false);
   // O resto do Rio-A não é Paquetá (Paquetá é pelo bairro desde 08/12/2026).
-  // Desde 11/12/2026 o Rio-A é a zona 1 - RIO DE JANEIRO, da Leste, e a leitura o guarda.
-  assert.equal(h.isOtherChannelAttendanceRowAtRead(linha("RIO DE JANEIRO - A")), true);
+  assert.equal(h.isOtherChannelAttendanceRowAtRead(linha("RIO DE JANEIRO - A")), false);
   // A conta é por região.
   h.activateRegion("lagos");
   assert.equal(h.isOtherChannelAttendanceRow(linha("RIO BONITO")), true);
