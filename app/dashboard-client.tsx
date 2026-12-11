@@ -6531,7 +6531,13 @@ function RegionDashboard({
     useState<ClosedImplantationSnapshots>({});
   const [closedImplantationRoot, setClosedImplantationRoot] = useState("");
   const [showBackToTop, setShowBackToTop] = useState(false);
-  const [, setLastSharedUpdate] = useState<SharedUpdate | null>(null);
+  // O valor nunca é lido na tela (a linha "Última atualização compartilhada" saiu); só a troca de revisão importa.
+  // Guardar o objeto novo a cada conferência de 20 s refazia a tela inteira à toa e travava o painel parado.
+  const [, setLastSharedUpdateState] = useState<SharedUpdate | null>(null);
+  const setLastSharedUpdate = (next: SharedUpdate) =>
+    setLastSharedUpdateState((previous) =>
+      previous?.revision === next.revision ? previous : next,
+    );
   const [pendingSharedUpdate, setPendingSharedUpdate] =
     useState<SharedUpdate | null>(null);
   // Ligada quando o navegador já autorizou a leitura da pasta: aí o painel se atualiza sozinho.

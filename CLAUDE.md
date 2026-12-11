@@ -1204,6 +1204,12 @@ real" da caixa de troca vão ao servidor, veja "Trocar a matrícula provisória 
   que viram linhas; as contas não mudaram. **A releitura é progressiva**: o cache é gravado de 5 em 5 arquivos, então, se a aba cair,
   ao recarregar o painel continua dos arquivos que faltam. Se voltar a cair, o próximo passo é ler uma região de cada vez (a Leste só depois
   de a Interior terminar e liberar a memória) ou reduzir as linhas guardadas na leitura.
+- **Painel parado sem refazer a tela (11/12/2026)** (pedido do usuário: "Está travando muito!"; trava "em todas as etapas
+  inclusive quando já está tudo carregado e aberto"). **Causa achada por leitura do código (não medida com a pasta real)**: a
+  conferência do aviso compartilhado roda a cada 20 s e fazia `setLastSharedUpdate(latest)` com um objeto novo do JSON; esse
+  estado nunca é lido (a linha "Última atualização compartilhada" saiu), mas o React refazia a tela inteira do painel a cada 20 s.
+  Agora o estado só muda quando a **revisão** muda. **Se ainda travar**, o próximo passo é medir com a pasta real (aba Performance
+  do Chrome) o que pesa no render e nas contas (`prepared`, `model`), e avaliar filtrar as linhas pelas cidades da região na leitura.
 - **SheetJS**: vendorizado em `public/vendor/xlsx.full.min.js` (versão 0.18.5, sem o modo `dense` para gravar).
 - **Exportar Excel com "Todos os meses" (08/12/2026)** (pedido do usuário, com o print do botão: **"De uma olhada pois a exportação
   excel não está funcionando"**). Reproduzido no Chromium com os dados da Leste de jan a dez/26: com um mês escolhido o Excel saía;
