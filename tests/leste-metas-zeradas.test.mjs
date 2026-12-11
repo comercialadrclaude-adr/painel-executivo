@@ -125,7 +125,7 @@ test("Leste home page: the missing Vendas goal shows as 0 in the goal table; the
 });
 
 test("the docs record the request and the visible change raised the APP_BUILD", async () => {
-  assert.match(await read("app/page.tsx"), /const APP_BUILD = "2026-12-10-leste-metas-zeradas";/);
+  assert.match(await read("app/page.tsx"), /const APP_BUILD = "\d{4}-\d{2}-\d{2}-[a-z0-9-]+";/);
   assert.match(claude, /Metas de Vendas zeradas e Outros canais abaixo do Faturável na Leste \(10\/12\/2026\)/);
   assert.match(claude, /Coloque outros canais em baixo de Faturável e traga as metas todas zeradas no pdf e na página inicial também/);
 });

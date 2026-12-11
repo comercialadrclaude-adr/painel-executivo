@@ -2175,7 +2175,7 @@ function resolveTermSourceKind(rows: Row[], path: string): SourceKind {
 // No mesmo dia (Venda Outros Canais da Leste pela pasta Atendimento compartilhada) a leitura passou a guardar também o
 // pedido emitido pelo time da Lagos e deixou de guardar as observações técnicas, sem versão nova: a Leste lê os arquivos
 // do Atendimento pela primeira vez (o cache dela não os tem), e a conta da Lagos tira aquele time como antes.
-const PARSER_VERSION = 31;
+const PARSER_VERSION = 32;
 
 function appendRows<T>(target: T[], rows: T[]) {
   rows.forEach((row) => target.push(row));

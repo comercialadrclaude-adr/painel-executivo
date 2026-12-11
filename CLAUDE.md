@@ -821,6 +821,14 @@ real" da caixa de troca vão ao servidor, veja "Trocar a matrícula provisória 
     por mês, o arquivo mais novo; **Paquetá tem a escolha dela** (`termBillingPeriodKey`, mês + "|PAQUETA"), para o arquivo de
     Paquetá não tomar o lugar do arquivo das outras cidades. **Não apurado com os arquivos** (não os tenho): se o relatório de
     Paquetá trouxer outra zona que não a 1 (ou "RIO DE JANEIRO" na localidade), a linha não é reconhecida.
+  - **Zona 1 - Rio de Janeiro na Leste (11/12/2026)** (pedido do usuário, com o print "1 - RIO DE JANEIRO": "Insira essa zona no
+    painel da leste para trazer os dados dele também!"): `LESTE_CITY_ZONES` ganhou **{ "Rio de Janeiro", zona 1, apelido "Rio de
+    Janeiro - A" }** (de 6 para **7 cidades**; a Lagos não mudou). Isso **substitui o aviso antigo "não ponha a zona 1 em Paquetá"**:
+    a zona 1 agora é uma cidade própria da Leste, e Paquetá segue pelo bairro (a leitura troca a cidade da linha do bairro PAQUETA
+    por "PAQUETA" antes, então ela não se conta duas vezes). Vale em atividades, Atendimento, termos (status e faturamento das
+    pastas compartilhadas, pela zona 1) e filtro de cidade. **`PARSER_VERSION` 32** (a leitura do Atendimento guarda as cidades
+    de qualquer região; a pasta é relida). Cuidado que o usuário tem de saber: a zona 1 é o Rio inteiro (só no Status Termos eram
+    1.817 linhas da Zona Sul), então os números da Leste sobem com ela; **não apurado com a pasta real**.
   - **VCG na Leste**: o usuário disse "Lá não tem VCG", mas as atividades da Leste têm equipes VCG — **RIOVCGEXTLT** (52
     Ligações de Água finalizadas em 01–02/12, contra 26 das outras equipes; 20.610 pendentes no arquivo "Não agendado"),
     RIOVCGVENLT e RIOVCGCALTLT — e O.S. 313001. Mostrei isso e ele decidiu: **"Pode deixar como VCG mesmo"** (03/12/2026): a

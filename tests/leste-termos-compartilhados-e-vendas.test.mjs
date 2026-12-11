@@ -94,8 +94,8 @@ test("each panel counts only its zones; zone 1 (Rio, Zona Sul) and 11 (Magé) ar
   const lagosZones = [...lagos.matchAll(/zone: "(\d+)"/g)].map((match) => match[1]);
   const lesteZones = regions.LESTE_CITY_ZONES.map((item) => item.zone).filter(Boolean);
   assert.deepEqual(lagosZones, ["2", "3", "4", "5", "6", "7", "8", "10", "13", "14", "15", "17"]);
-  assert.deepEqual(plain(lesteZones), ["9", "12", "16", "18", "19"]);
-  for (const zone of ["1", "11"]) {
+  assert.deepEqual(plain(lesteZones), ["9", "12", "1", "16", "18", "19"]);
+  for (const zone of ["11"]) {
     assert.ok(!lagosZones.includes(zone) && !lesteZones.includes(zone), zone);
   }
   const paqueta = regions.LESTE_CITY_ZONES.find((item) => item.city === "Paquetá");

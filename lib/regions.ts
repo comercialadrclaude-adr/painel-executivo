@@ -77,6 +77,10 @@ export const LESTE_CITY_ZONES: CityZone[] = [
   { city: "Itaboraí", zone: "9" },
   { city: "Maricá", zone: "12" },
   { city: "Paquetá", zone: "" },
+  // Zona 1 - RIO DE JANEIRO (pedido do usuário, 11/12/2026: "Insira essa zona no painel da leste para trazer os dados dele
+  // também!"): a localidade "RIO DE JANEIRO - A" e a zona 1 do Rio entram na Leste como "Rio de Janeiro". A linha do bairro
+  // PAQUETA continua sendo Paquetá (a leitura troca a cidade antes), então Paquetá não se conta duas vezes.
+  { city: "Rio de Janeiro", zone: "1", aliases: ["Rio de Janeiro - A"] },
   { city: "São Gonçalo", zone: "16" },
   { city: "Saquarema", zone: "18" },
   { city: "Tanguá", zone: "19" },

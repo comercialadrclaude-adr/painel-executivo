@@ -42,7 +42,9 @@ test("on the Leste, Paquetá is the PAQUETA city and the Rio-A locality no longe
   h.activateRegion("leste");
   assert.equal(h.isInteriorCity("PAQUETA"), true);
   assert.equal(h.interiorCityLabel("PAQUETA"), "Paquetá");
-  assert.equal(h.isInteriorCity("RIO DE JANEIRO - A"), false);
+  // Desde 11/12/2026 a zona 1 - RIO DE JANEIRO é da Leste (pedido do usuário): o Rio-A conta como "Rio de Janeiro".
+  assert.equal(h.isInteriorCity("RIO DE JANEIRO - A"), true);
+  assert.equal(h.interiorCityLabel("RIO DE JANEIRO - A"), "Rio de Janeiro");
   h.activateRegion("lagos");
   assert.equal(h.isInteriorCity("PAQUETA"), false);
   // A leitura mudou: a pasta tem de ser relida.
