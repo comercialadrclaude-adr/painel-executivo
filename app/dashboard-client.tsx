@@ -2452,8 +2452,8 @@ async function parseSelectedFile(
   }
   try {
     const preserveCsvValues = /\.(csv|txt)$/i.test(file.name);
-    const buffer = await file.arrayBuffer();
-    const bytes = new Uint8Array(buffer);
+    let buffer: ArrayBuffer | null = await file.arrayBuffer();
+    let bytes: Uint8Array | null = new Uint8Array(buffer);
     // O "Sheet1" é o nome que o SheetJS dava à aba de um arquivo em texto: a Auditoria segue dizendo "Aba Sheet1".
     const wb = isTabSeparatedAttendanceText(file.name, bytes)
       ? { SheetNames: ["Sheet1"], Sheets: { Sheet1: tabSeparatedTextSheet(bytes) } }
@@ -2471,6 +2471,10 @@ async function parseSelectedFile(
       cellHTML: false,
       cellFormula: false,
     });
+    // Os bytes do arquivo já viraram planilha: soltá-los antes de ler as linhas diminui o pico de memória da leitura
+    // (a pasta inteira é relida quando a versão da leitura sobe; 11/12/2026, "Out of Memory").
+    buffer = null;
+    bytes = null;
     if (!wb.SheetNames.length) throw new Error("Sem planilha legível");
     const recognized = new Map<
       SourceKind,
@@ -2665,6 +2669,8 @@ async function parseSelectedFile(
           });
         }
       }
+      // A aba já virou linhas: solta as células dela antes de abrir a próxima.
+      delete (wb.Sheets as Record<string, unknown>)[sheetName];
     }
     if (!recognized.size) {
       parsed.files.push({

@@ -1197,6 +1197,13 @@ real" da caixa de troca vão ao servidor, veja "Trocar a matrícula provisória 
   `globalThis` porque o módulo chama `norm()` ao carregar e os testes copiam só a função. **Não limpe os dados do site
   no navegador para "desafogar"**: o fechamento mensal das implantações fica no `localStorage`. Ainda pesam: a leitura do XLSX
   na mesma linha da tela (`XLSX.read`, sem Web Worker) e as duas regiões carregadas juntas.
+- **Leitura com menos memória (11/12/2026)** (pedido do usuário, com o print "Ah, não! Código de erro: Out of Memory" durante "Processando
+  arquivo 50 de 60", depois da zona 1 na Leste: "Toda hora está dando isso aqui. Pode consertar?"). **Causa provável (não medida com a
+  pasta real)**: o `PARSER_VERSION` 32 mandou reler a pasta inteira nas duas regiões, e a releitura segura todos os arquivos lidos na
+  memória até o fim. **Agora** `parseSelectedFile` solta os bytes do arquivo (`buffer`/`bytes`) e cada aba (`delete wb.Sheets[...]`) assim
+  que viram linhas; as contas não mudaram. **A releitura é progressiva**: o cache é gravado de 5 em 5 arquivos, então, se a aba cair,
+  ao recarregar o painel continua dos arquivos que faltam. Se voltar a cair, o próximo passo é ler uma região de cada vez (a Leste só depois
+  de a Interior terminar e liberar a memória) ou reduzir as linhas guardadas na leitura.
 - **SheetJS**: vendorizado em `public/vendor/xlsx.full.min.js` (versão 0.18.5, sem o modo `dense` para gravar).
 - **Exportar Excel com "Todos os meses" (08/12/2026)** (pedido do usuário, com o print do botão: **"De uma olhada pois a exportação
   excel não está funcionando"**). Reproduzido no Chromium com os dados da Leste de jan a dez/26: com um mês escolhido o Excel saía;
