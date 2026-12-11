@@ -1354,6 +1354,12 @@ const PORTUGUESE_MONTHS = [
   "NOVEMBRO",
   "DEZEMBRO",
 ];
+// Data do dia para o nome dos PDFs (pedido do usuário, 11/12/2026): dd.mm.aaaa.
+function todayFileStamp(now: Date = new Date()) {
+  const two = (value: number) => String(value).padStart(2, "0");
+  return `${two(now.getDate())}.${two(now.getMonth() + 1)}.${now.getFullYear()}`;
+}
+
 function monthKey(date: Date | null) {
   return date
     ? `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`
@@ -12020,7 +12026,7 @@ function RegionDashboard({
     try {
       const both = await bothRegionsData();
       if (!both) return;
-      const title = `Resumo_Executivo_Interior_e_Leste_${both.period}`;
+      const title = `Resumo_Executivo_Interior_e_Leste_${todayFileStamp()}`;
       const frame = await openPrintPreview(
         buildSummaryReportBothHtml(both.lagosData, both.lesteData, title),
         () => {
@@ -12052,7 +12058,7 @@ function RegionDashboard({
     try {
       const both = await bothRegionsData();
       if (!both) return;
-      const title = `Resumo_Executivo_Paisagem_Interior_e_Leste_${both.period}`;
+      const title = `Resumo_Executivo_Paisagem_Interior_e_Leste_${todayFileStamp()}`;
       const frame = await openPrintPreview(
         buildSummaryReportLandscapeHtml(both.lagosData, both.lesteData, title),
         () => {
@@ -12084,7 +12090,7 @@ function RegionDashboard({
     try {
       const both = await bothRegionsData();
       if (!both) return;
-      const title = `Resumo_Executivo_Interior_e_Leste_${both.period}`;
+      const title = `Resumo_Executivo_Interior_e_Leste_${todayFileStamp()}`;
       const blob = new Blob([buildSummaryReportSwitchHtml(both.lagosData, both.lesteData, title)], {
         type: "text/html;charset=utf-8",
       });

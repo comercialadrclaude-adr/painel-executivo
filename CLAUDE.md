@@ -1204,6 +1204,7 @@ real" da caixa de troca vão ao servidor, veja "Trocar a matrícula provisória 
   que viram linhas; as contas não mudaram. **A releitura é progressiva**: o cache é gravado de 5 em 5 arquivos, então, se a aba cair,
   ao recarregar o painel continua dos arquivos que faltam. Se voltar a cair, o próximo passo é ler uma região de cada vez (a Leste só depois
   de a Interior terminar e liberar a memória) ou reduzir as linhas guardadas na leitura.
+- **Nome do PDF com a data do dia (11/12/2026)** (pedido do usuário, com o print do nome `Resumo_Executivo_Interior_e_Leste_11.12.pdf`: "neste local do PDF, faça sair com a data do dia"): os três arquivos das duas regiões ("Baixar PDF", "Baixar PDF 2" e "Baixar Interior + Leste") terminam com a data de hoje em **dd.mm.aaaa** (`todayFileStamp`, ex.: `Resumo_Executivo_Interior_e_Leste_11.12.2026`), no lugar do mês do filtro. **Só o nome mudou**; conteúdo e layout são os mesmos.
 - **Painel parado sem refazer a tela (11/12/2026)** (pedido do usuário: "Está travando muito!"; trava "em todas as etapas
   inclusive quando já está tudo carregado e aberto"). **Causa achada por leitura do código (não medida com a pasta real)**: a
   conferência do aviso compartilhado roda a cada 20 s e fazia `setLastSharedUpdate(latest)` com um objeto novo do JSON; esse

@@ -130,7 +130,7 @@ test("the panel button downloads the file of both regions, and keeps the PDF but
   assert.match(body, /buildSummaryReportSwitchHtml\(both\.lagosData, both\.lesteData, title\)/);
   assert.match(body, /link\.download = `\$\{title\}\.html`;/);
   assert.doesNotMatch(body, /openPrintPreview/);
-  assert.match(body, /const title = `Resumo_Executivo_Interior_e_Leste_\$\{both\.period\}`;/);
+  assert.match(body, /const title = `Resumo_Executivo_Interior_e_Leste_\$\{todayFileStamp\(\)\}`;/);
   // O PDF de duas folhas voltou, no próprio "Baixar PDF" (pedido do usuário, 08/12/2026: "Faça aqui, aquele pdf com botão
   // para mudar de interior para leste que você havia feito antes mas, preserve o Baixar Interior + Leste"); não há botão à parte.
   assert.doesNotMatch(dashboard, /exportPdfBoth|data-pdf-both-button|Baixar PDF Lagos \+ Leste/);

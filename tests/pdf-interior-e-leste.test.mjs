@@ -40,7 +40,7 @@ test("the Baixar PDF button opens the two-region PDF; Baixar Interior + Leste an
   const exportPdf = dashboard.slice(dashboard.indexOf("  async function exportPdf() {"), dashboard.indexOf("  async function exportPdfLandscape() {"));
   assert.match(exportPdf, /const both = await bothRegionsData\(\);/);
   assert.match(exportPdf, /openPrintPreview\(\s*buildSummaryReportBothHtml\(both\.lagosData, both\.lesteData, title\)/);
-  assert.match(exportPdf, /const title = `Resumo_Executivo_Interior_e_Leste_\$\{both\.period\}`;/);
+  assert.match(exportPdf, /const title = `Resumo_Executivo_Interior_e_Leste_\$\{todayFileStamp\(\)\}`;/);
   // Os outros dois seguem.
   assert.match(dashboard, /exportingPdf \? "Preparando arquivo\.\.\." : "Baixar Interior \+ Leste"/);
   assert.match(dashboard, /buildSummaryReportSwitchHtml\(both\.lagosData, both\.lesteData, title\)/);

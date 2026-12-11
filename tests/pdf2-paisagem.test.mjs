@@ -34,7 +34,7 @@ test("the Baixar PDF 2 button opens the landscape PDF with both regions in the s
   assert.ok(start > 0);
   assert.match(body, /const both = await bothRegionsData\(\);/);
   assert.match(body, /openPrintPreview\(\s*buildSummaryReportLandscapeHtml\(both\.lagosData, both\.lesteData, title\)/);
-  assert.match(body, /data-pdf-landscape-button|const title = `Resumo_Executivo_Paisagem_Interior_e_Leste_\$\{both\.period\}`;/);
+  assert.match(body, /data-pdf-landscape-button|const title = `Resumo_Executivo_Paisagem_Interior_e_Leste_\$\{todayFileStamp\(\)\}`;/);
   assert.match(dashboard, /onClick=\{\(\) => void exportPdfLandscape\(\)\}\s*disabled=\{loading \|\| exportingPdf\}\s*data-no-print\s*data-pdf-landscape-button/);
 });
 
