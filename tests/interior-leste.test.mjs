@@ -226,7 +226,6 @@ test("the PDF says the region in big letters; without it, it is the Lagos PDF", 
   // O nome do arquivo também diz a região.
   // O "Baixar PDF" traz as duas regiões desde 08/12/2026, e o nome diz as duas.
   assert.match(dashboard, /const title = `Resumo_Executivo_Interior_e_Leste_\$\{todayFileStamp\(\)\}`;/);
-  assert.match(dashboard, /const title = `Resumo_Executivo_Paisagem_Interior_e_Leste_\$\{todayFileStamp\(\)\}`;/);
 });
 
 test("the big region tag raised the APP_BUILD", async () => {

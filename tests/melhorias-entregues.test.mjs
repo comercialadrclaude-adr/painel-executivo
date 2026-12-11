@@ -199,20 +199,6 @@ const MELHORIAS = [
       ),
   },
   {
-    area: "Visual e navegação",
-    nome: "Botão “Baixar PDF 2”, com o PDF das duas regiões em paisagem (no lugar do PDF das árvores, 08/12/2026)",
-    porque:
-      "o usuário pediu o PDF deitado no lugar do PDF das árvores; o PDF 1 não muda",
-    presente: () =>
-      contem(
-        dashboard,
-        "Baixar PDF 2",
-        "exportPdfLandscape",
-        "buildSummaryReportLandscapeHtml",
-        "data-pdf-landscape-button",
-      ),
-  },
-  {
     area: "Faturamento",
     nome: "Parcela destacada em vez de somar como cobrança cheia",
     porque:

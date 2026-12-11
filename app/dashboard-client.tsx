@@ -180,8 +180,6 @@ import {
 } from "@/lib/regions";
 import {
   buildSummaryReportBothHtml,
-  buildSummaryReportLandscapeHtml,
-  buildSummaryReportSwitchHtml,
   type SummaryReportData,
 } from "@/lib/summary-report";
 import { buildSummaryText } from "@/lib/summary-text";
@@ -11696,7 +11694,7 @@ function RegionDashboard({
       : model.goalReferenceTotals;
 
   const hasData = store.files.length > 0;
-  // O que este painel oferece ao arquivo das duas regiões (exportBothRegions, no painel que está na tela).
+  // O que este painel oferece ao arquivo das duas regiões (o botão que a baixava saiu em 11/12/2026; no painel que está na tela).
   regionReportSources.set(region, {
     ready: hasData && !loading && !recalculating,
     month,
@@ -11983,7 +11981,7 @@ function RegionDashboard({
     };
   }
 
-  // Os dados das duas regiões no mesmo mês, para os arquivos que juntam as duas ("Baixar PDF" e "Baixar Interior + Leste").
+  // Os dados das duas regiões no mesmo mês, para os arquivos que juntam as duas (o "Baixar PDF").
   // Se a outra região está em outro mês, ela passa para o mês desta e a função espera as contas dela (até 2 minutos).
   // Devolve null (com a mensagem na tela) se a outra região não terminar de carregar a tempo.
   async function bothRegionsData() {
@@ -12015,7 +12013,7 @@ function RegionDashboard({
 
   // O "Baixar PDF": o Interior na primeira folha e a Leste na segunda, com o botão que pula de uma para a outra (pedido do
   // usuário, 08/12/2026: "Faça aqui, aquele pdf com botão para mudar de interior para leste que você havia feito antes mas,
-  // preserve o Baixar Interior + Leste"; lib/summary-report.ts, buildSummaryReportBothHtml). As duas no mesmo mês.
+  // preserve o outro botão"; lib/summary-report.ts, buildSummaryReportBothHtml). As duas no mesmo mês.
   async function exportPdf() {
     activateRegion(region);
     if (exportingPdf) return;
@@ -12036,72 +12034,6 @@ function RegionDashboard({
       // O Chrome dá ao PDF o nome do título da página principal.
       document.title = title;
       frame.contentWindow?.focus();
-    } catch (error) {
-      document.title = previousTitle;
-      setMessage(error instanceof Error ? error.message : "Não foi possível gerar o PDF. Tente novamente.");
-    } finally {
-      activateRegion(readRegion());
-      setExportingPdf(false);
-    }
-  }
-
-  // O "Baixar PDF 2": o PDF das duas regiões em A4 paisagem, no lugar do PDF das árvores (pedido do usuário, 08/12/2026, ao
-  // ver a prévia: "Faça no lugar do pdf de árvore"; lib/summary-report.ts, buildSummaryReportLandscapeHtml). Os mesmos dados
-  // e o mesmo mês do "Baixar PDF" (bothRegionsData); muda só a folha, deitada, com os quadros em duas colunas.
-  async function exportPdfLandscape() {
-    activateRegion(region);
-    if (exportingPdf) return;
-    setExportingPdf(true);
-    setMessage(null);
-    const previousTitle = document.title;
-    document.querySelectorAll(".dashboard-print-frame").forEach((frame) => frame.remove());
-    try {
-      const both = await bothRegionsData();
-      if (!both) return;
-      const title = `Resumo_Executivo_Paisagem_Interior_e_Leste_${todayFileStamp()}`;
-      const frame = await openPrintPreview(
-        buildSummaryReportLandscapeHtml(both.lagosData, both.lesteData, title),
-        () => {
-          document.title = previousTitle;
-        },
-      );
-      document.title = title;
-      frame.contentWindow?.focus();
-    } catch (error) {
-      document.title = previousTitle;
-      setMessage(error instanceof Error ? error.message : "Não foi possível gerar o PDF. Tente novamente.");
-    } finally {
-      activateRegion(readRegion());
-      setExportingPdf(false);
-    }
-  }
-
-  // As duas regiões num arquivo só, com o interruptor LAGOS | LESTE (pedido do usuário, 04/12/2026: "Quero uma só folha e
-  // ao clicar no botão, aparece uma folha da outra superintendência. Como se fosse um interruptor."). Um PDF não troca o
-  // conteúdo da folha, então o botão baixa um arquivo de página (.html, lib/summary-report.ts,
-  // buildSummaryReportSwitchHtml) que abre no navegador, funciona sem internet e imprime a região que está na tela. As duas
-  // no mesmo mês: se a outra região está em outro mês, ela passa para o mês desta e o arquivo espera as contas dela.
-  async function exportBothRegions() {
-    activateRegion(region);
-    if (exportingPdf) return;
-    setExportingPdf(true);
-    setMessage(null);
-    const previousTitle = document.title;
-    try {
-      const both = await bothRegionsData();
-      if (!both) return;
-      const title = `Resumo_Executivo_Interior_e_Leste_${todayFileStamp()}`;
-      const blob = new Blob([buildSummaryReportSwitchHtml(both.lagosData, both.lesteData, title)], {
-        type: "text/html;charset=utf-8",
-      });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = `${title}.html`;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch (error) {
       document.title = previousTitle;
       setMessage(error instanceof Error ? error.message : "Não foi possível gerar o PDF. Tente novamente.");
@@ -14027,40 +13959,6 @@ function RegionDashboard({
                     <FileText />
                   )}
                   {exportingPdf ? "Preparando PDF..." : "Baixar PDF"}
-                </Button>
-                <Button
-                  variant="outline"
-                  className="w-full whitespace-nowrap border-white/25 bg-white/10 text-white hover:bg-white/20 hover:text-white xl:w-auto"
-                  onClick={() => void exportPdfLandscape()}
-                  disabled={loading || exportingPdf}
-                  data-no-print
-                  data-pdf-landscape-button
-                >
-                  {exportingPdf ? (
-                    <RefreshCw className="animate-spin" />
-                  ) : (
-                    <FileText />
-                  )}
-                  {exportingPdf ? "Preparando PDF..." : "Baixar PDF 2"}
-                </Button>
-                {/* Em destaque nas duas regiões (pedido do usuário, 04/12/2026: "Coloque em uma cor de destaque tanto na lagos
-                    quanto na leste" e, ao ver o âmbar, "não tem uma cor que combine com as cores dos paineis não?"): as cores
-                    das duas regiões juntas num degradê. Desde o padrão de cores da empresa (07/12/2026), do azul do Interior
-                    (#176B9C) ao ciano da Leste (#16A5B8), com a letra branca. */}
-                <Button
-                  variant="outline"
-                  className="w-full whitespace-nowrap border-white/40 bg-gradient-to-r from-[#176B9C] to-[#16A5B8] font-bold text-white shadow-md hover:brightness-110 hover:text-white xl:w-auto"
-                  onClick={() => void exportBothRegions()}
-                  disabled={loading || exportingPdf}
-                  data-no-print
-                  data-both-regions-button
-                >
-                  {exportingPdf ? (
-                    <RefreshCw className="animate-spin" />
-                  ) : (
-                    <FileText />
-                  )}
-                  {exportingPdf ? "Preparando arquivo..." : "Baixar Interior + Leste"}
                 </Button>
                 <Button
                   variant="outline"

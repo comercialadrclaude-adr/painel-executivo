@@ -103,34 +103,13 @@ test("the single-region PDFs did not change: no switch, no ids", () => {
   }
 });
 
-test("the panel button downloads the file of both regions, and keeps the PDF buttons it had", () => {
-  assert.match(dashboard, /onClick=\{\(\) => void exportBothRegions\(\)\}[\s\S]{0,120}data-both-regions-button/);
-  assert.match(dashboard, /"Baixar Interior \+ Leste"/);
-  // Em destaque nas duas regiões, nas cores delas (pedido do usuário, 04/12/2026: "não tem uma cor que combine com as
-  // cores dos paineis não?"): o verde-água da Lagos e o lilás da Leste, as cores do LAGOS | LESTE aceso.
-  assert.match(
-    dashboard,
-    /className="w-full whitespace-nowrap border-white\/40 bg-gradient-to-r from-\[#176B9C\] to-\[#16A5B8\] font-bold text-white shadow-md hover:brightness-110 hover:text-white xl:w-auto"\s*onClick=\{\(\) => void exportBothRegions\(\)\}/,
-  );
-  // Sem aviso depois de baixar ("Isso não precisa!").
-  assert.doesNotMatch(dashboard, /Arquivo baixado: abra no navegador/);
-
-  // Os botões de antes continuam ("não remova o existente até validarmos tudo").
+test("the Baixar PDF 2 and Baixar Interior + Leste buttons are gone (11/12/2026)", () => {
+  assert.doesNotMatch(dashboard, /exportBothRegions|data-both-regions-button|exportPdfLandscape|data-pdf-landscape-button/);
+  assert.doesNotMatch(dashboard, /"Baixar Interior \+ Leste"|"Baixar PDF 2"/);
   assert.match(dashboard, /\{exportingPdf \? "Preparando PDF\.\.\." : "Baixar PDF"\}/);
-  assert.match(dashboard, /\{exportingPdf \? "Preparando PDF\.\.\." : "Baixar PDF 2"\}/);
-  const start = dashboard.indexOf("async function exportBothRegions() {");
-  const body = dashboard.slice(start, dashboard.indexOf("\n  async function exportExcel()", start));
-  // As duas no mesmo mês: a outra região passa para o mês desta e o arquivo espera as contas dela (bothRegionsData, que o
-  // "Baixar PDF" também usa desde 08/12/2026).
   const both = dashboard.slice(dashboard.indexOf("async function bothRegionsData() {"), dashboard.indexOf("async function exportPdf() {"));
   assert.match(both, /source\.setMonth\(targetMonth\)/);
   assert.match(both, /source\?\.ready && source\.month === targetMonth/);
-  assert.match(body, /const both = await bothRegionsData\(\);/);
-  // Baixa o arquivo de página (não abre a prévia de PDF).
-  assert.match(body, /buildSummaryReportSwitchHtml\(both\.lagosData, both\.lesteData, title\)/);
-  assert.match(body, /link\.download = `\$\{title\}\.html`;/);
-  assert.doesNotMatch(body, /openPrintPreview/);
-  assert.match(body, /const title = `Resumo_Executivo_Interior_e_Leste_\$\{todayFileStamp\(\)\}`;/);
   // O PDF de duas folhas voltou, no próprio "Baixar PDF" (pedido do usuário, 08/12/2026: "Faça aqui, aquele pdf com botão
   // para mudar de interior para leste que você havia feito antes mas, preserve o Baixar Interior + Leste"); não há botão à parte.
   assert.doesNotMatch(dashboard, /exportPdfBoth|data-pdf-both-button|Baixar PDF Lagos \+ Leste/);

@@ -242,11 +242,7 @@ test("PDF 2 escapes the labels it receives", () => {
 // gera mais o PDF das árvores, mas a função e as árvores do modelo ficam, para ele poder voltar.
 test("the PDF of trees is no longer on a button, but its builder and the model trees stay", () => {
   assert.doesNotMatch(dashboard, /exportPdfTrees|data-pdf-trees-button|buildSummaryReportTreesHtml/);
-  assert.match(dashboard, /onClick=\{\(\) => void exportPdfLandscape\(\)\}/);
-  assert.match(dashboard, /exportingPdf \? "Preparando PDF\.\.\." : "Baixar PDF 2"/);
-  const um = dashboard.indexOf('"Baixar PDF"}');
-  const dois = dashboard.indexOf('"Baixar PDF 2"}');
-  assert.ok(um > 0 && dois > um, "PDF 2 depois do PDF");
+  assert.doesNotMatch(dashboard, /exportPdfLandscape|"Baixar PDF 2"/);
   // As árvores vêm do modelo do painel (os mesmos números das abas), sem fonte própria.
   assert.match(
     dashboard,

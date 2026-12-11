@@ -49,8 +49,6 @@ test("the top band, tabs, switch and page background follow the company colors o
   assert.equal(leste.page, "bg-[#F3F6F9]");
   // O texto principal é o #1F2D3D das duas.
   assert.match(dashboard, /\$\{theme\.page\} text-\[#1F2D3D\]/);
-  // O botão das duas regiões vai do azul do Interior ao ciano da Leste.
-  assert.match(dashboard, /from-\[#176B9C\] to-\[#16A5B8\] font-bold text-white/);
 });
 
 test("the old brand colors are gone from the screen (navy #0B3B66 family, teal, lilac and plum)", async () => {

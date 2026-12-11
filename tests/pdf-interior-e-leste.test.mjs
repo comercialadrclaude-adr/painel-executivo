@@ -36,15 +36,13 @@ test("one PDF with the Interior on sheet 1 and the Leste on sheet 2, each with a
   assert.doesNotMatch(semVendas.slice(semVendas.indexOf('<main id="regiao-leste"')), /class="block s-sales"/);
 });
 
-test("the Baixar PDF button opens the two-region PDF; Baixar Interior + Leste and Baixar PDF 2 stay", () => {
-  const exportPdf = dashboard.slice(dashboard.indexOf("  async function exportPdf() {"), dashboard.indexOf("  async function exportPdfLandscape() {"));
+test("the Baixar PDF button opens the two-region PDF; the other two buttons are gone", () => {
+  const exportPdf = dashboard.slice(dashboard.indexOf("  async function exportPdf() {"), dashboard.indexOf("  async function exportExcel() {"));
   assert.match(exportPdf, /const both = await bothRegionsData\(\);/);
   assert.match(exportPdf, /openPrintPreview\(\s*buildSummaryReportBothHtml\(both\.lagosData, both\.lesteData, title\)/);
   assert.match(exportPdf, /const title = `Resumo_Executivo_Interior_e_Leste_\$\{todayFileStamp\(\)\}`;/);
-  // Os outros dois seguem.
-  assert.match(dashboard, /exportingPdf \? "Preparando arquivo\.\.\." : "Baixar Interior \+ Leste"/);
-  assert.match(dashboard, /buildSummaryReportSwitchHtml\(both\.lagosData, both\.lesteData, title\)/);
-  assert.match(dashboard, /buildSummaryReportLandscapeHtml\(both\.lagosData, both\.lesteData, title\)/);
+  // Os botões "Baixar PDF 2" e "Baixar Interior + Leste" saíram do painel (pedido do usuário, 11/12/2026).
+  assert.doesNotMatch(dashboard, /exportBothRegions|exportPdfLandscape|Baixar Interior \+ Leste|Baixar PDF 2/);
   assert.equal(typeof buildSummaryReportSwitchHtml, "function");
 });
 

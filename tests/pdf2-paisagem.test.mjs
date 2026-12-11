@@ -28,14 +28,8 @@ test("the landscape PDF is the two-region PDF on a landscape A4, in two columns,
   assert.match(html, /data-region-jump>Ver LESTE ›<\/a>/);
 });
 
-test("the Baixar PDF 2 button opens the landscape PDF with both regions in the same month", () => {
-  const start = dashboard.indexOf("  async function exportPdfLandscape() {");
-  const body = dashboard.slice(start, dashboard.indexOf("  async function exportBothRegions() {"));
-  assert.ok(start > 0);
-  assert.match(body, /const both = await bothRegionsData\(\);/);
-  assert.match(body, /openPrintPreview\(\s*buildSummaryReportLandscapeHtml\(both\.lagosData, both\.lesteData, title\)/);
-  assert.match(body, /data-pdf-landscape-button|const title = `Resumo_Executivo_Paisagem_Interior_e_Leste_\$\{todayFileStamp\(\)\}`;/);
-  assert.match(dashboard, /onClick=\{\(\) => void exportPdfLandscape\(\)\}\s*disabled=\{loading \|\| exportingPdf\}\s*data-no-print\s*data-pdf-landscape-button/);
+test("the Baixar PDF 2 button and its export function are gone (11/12/2026)", () => {
+  assert.doesNotMatch(dashboard, /exportPdfLandscape|data-pdf-landscape-button|buildSummaryReportLandscapeHtml/);
 });
 
 test("the build went up and the docs record the request", () => {
