@@ -2436,6 +2436,12 @@ function tabSeparatedTextSheet(bytes: Uint8Array): Record<string, unknown> {
   return sheet;
 }
 
+const COMMISSION_SHEET_MAX_ROWS = 20000;
+function isCommissionWorkbookPath(path: string, name: string): boolean {
+  const key = norm(`${path} ${name}`);
+  return /DIM PREVISTO|COMISSAO/.test(key) && !/FATURAMENTO|STATUS/.test(norm(name));
+}
+
 async function parseSelectedFile(
   input: SelectedFile,
   XLSX: NonNullable<Window["XLSX"]>,
@@ -2476,6 +2482,9 @@ async function parseSelectedFile(
     const preserveCsvValues = /\.(csv|txt)$/i.test(file.name);
     let buffer: ArrayBuffer | null = await file.arrayBuffer();
     let bytes: Uint8Array | null = new Uint8Array(buffer);
+    // O arquivo da Comissão (DIM PREVISTO) tem ~1 milhão de linhas vazias na aba COBRAR (42 MB): lido inteiro estourava a
+    // memória da aba ("Out of Memory", 16/12/2026). Só as primeiras linhas têm dado (menos de 1.000), então a leitura para nelas.
+    const isCommissionFile = isCommissionWorkbookPath(input.path, file.name);
     // O "Sheet1" é o nome que o SheetJS dava à aba de um arquivo em texto: a Auditoria segue dizendo "Aba Sheet1".
     const wb = isTabSeparatedAttendanceText(file.name, bytes)
       ? { SheetNames: ["Sheet1"], Sheets: { Sheet1: tabSeparatedTextSheet(bytes) } }
@@ -2492,6 +2501,7 @@ async function parseSelectedFile(
       // the formatted text, and turning it off could change a value.
       cellHTML: false,
       cellFormula: false,
+      ...(isCommissionFile ? { sheetRows: COMMISSION_SHEET_MAX_ROWS } : {}),
     });
     // Os bytes do arquivo já viraram planilha: soltá-los antes de ler as linhas diminui o pico de memória da leitura
     // (a pasta inteira é relida quando a versão da leitura sobe; 11/12/2026, "Out of Memory").
