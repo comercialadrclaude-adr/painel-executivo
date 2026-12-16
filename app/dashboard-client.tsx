@@ -6409,16 +6409,16 @@ function notifyRegionListeners() {
 }
 // A região terminou de abrir (dados salvos na tela e a pasta conferida): a outra pode ser montada.
 function markRegionReady(region: RegionId) {
-  if (visitedRegions.size === REGION_IDS.length) return;
+  // Desde 16/12/2026 a outra região NÃO é mais montada sozinha: com as duas carregadas juntas a aba estourava a memória
+  // ("Out of Memory", pedido do usuário: "Só a região aberta"). Ela abre quando o usuário clica em LAGOS/LESTE ou
+  // quando o "Baixar PDF" precisa dela (mountRegion).
   visitedRegions.add(region);
-  let added = false;
-  for (const item of REGION_IDS) {
-    if (!visitedRegions.has(item)) {
-      visitedRegions.add(item);
-      added = true;
-    }
-  }
-  if (added) notifyRegionListeners();
+}
+// Monta (e carrega) a região pedida, se ainda não estiver montada.
+function mountRegion(region: RegionId) {
+  if (visitedRegions.has(region)) return;
+  visitedRegions.add(region);
+  notifyRegionListeners();
 }
 // O que cada painel oferece para o PDF das duas regiões (Lagos + Leste): os dados do PDF dele, já com as contas dele.
 type RegionReportSource = {
@@ -12024,6 +12024,7 @@ function RegionDashboard({
   // Devolve null (com a mensagem na tela) se a outra região não terminar de carregar a tempo.
   async function bothRegionsData() {
     const other: RegionId = region === "lagos" ? "leste" : "lagos";
+    mountRegion(other);
     const targetMonth = month;
     const deadline = Date.now() + 120_000;
     let asked = false;

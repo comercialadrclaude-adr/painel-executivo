@@ -79,7 +79,7 @@ test("released terms leave the reincident bucket and the Excel files carry the n
   assert.match(dashboard, /termDashboardBillableQueue\.filter\(\(term\) => !isCommissionReleased\(term\.os, termCommissionIndex\)\)/);
   assert.equal((dashboard.match(/"Decisão da Comissão": commissionDecisionLabel\(/g) ?? []).length, 3);
   assert.equal((dashboard.match(/Observação: commissionObservation\(/g) ?? []).length, 3);
-  assert.match(page, /const APP_BUILD = "2026-12-16-comissao-leitura-leve"/);
+  assert.match(page, /const APP_BUILD = "2026-12-16-uma-regiao-por-vez"/);
 });
 
 test("the Commission folder is documented", () => {

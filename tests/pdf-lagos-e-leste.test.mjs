@@ -118,14 +118,16 @@ test("the Baixar PDF 2 and Baixar Interior + Leste buttons are gone (11/12/2026)
   assert.match(dashboard, /regionReportSources\.set\(region, \{\s*ready: hasData && !loading && !recalculating,/);
 });
 
-test("both regions load together: the one on screen first, then the other, without a click", () => {
+test("only the open region loads; the other mounts on click or when the PDF needs it (memory, 16/12/2026)", () => {
   // A região abriu (finally da abertura): a outra é montada.
   assert.match(
     dashboard,
     /if \(active && generation === syncGenerationRef\.current\) setLoading\(false\);\s*\/\/[^\n]*\n\s*markRegionReady\(region\);/,
   );
   const ready = dashboard.slice(dashboard.indexOf("function markRegionReady("));
-  assert.match(ready.slice(0, 400), /for \(const item of REGION_IDS\)/);
+  assert.doesNotMatch(ready.slice(0, 500), /for \(const item of REGION_IDS\)/);
+  assert.match(dashboard, /function mountRegion\(region: RegionId\) \{/);
+  assert.match(dashboard, /const other: RegionId = region === "lagos" \? "leste" : "lagos";\s*mountRegion\(other\);/);
   // Cada render de um painel usa as cidades da região dele, e depois a da tela volta a valer.
   assert.match(dashboard, /function RegionDashboard\([\s\S]{0,200}\) \{\s*\/\/[^\n]*\n\s*activateRegion\(region\);/);
   assert.match(dashboard, /useLayoutEffect\(\(\) => \{\s*activateRegion\(readRegion\(\)\);\s*\}\);/);
