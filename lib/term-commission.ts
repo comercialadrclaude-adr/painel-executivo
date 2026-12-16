@@ -108,3 +108,61 @@ export function commissionDecisionLabel(entry: CommissionEntry | undefined) {
   if (entry.decision === "NAO_FATURAR") return "Não faturar";
   return "Sem decisão da Comissão";
 }
+
+// Cancelado pela Comissão (STATUS/RECALIB. STATUS ou a classificação "VALID. PREVISTO" dizem CANCELADO).
+export function isCommissionCancelled(entry: CommissionEntry | undefined) {
+  if (!entry) return false;
+  return (
+    plain(entry.status).startsWith("CANCEL") ||
+    plain(entry.classification).startsWith("CANCEL")
+  );
+}
+
+// Resumo do arquivo da Comissão para o painel "Previsão da Comissão" (pedido do usuário, 16/12/2026: "é uma previsão do
+// que eles vão fazer"). Só conta O.S.; nenhum valor do arquivo é lido.
+export type CommissionSummary = {
+  total: number;
+  faturar: number;
+  naoFaturar: number;
+  semDecisao: number;
+  cancelados: number;
+  reincidentes: number;
+  porStatus: Array<{ status: string; total: number }>;
+  porMotivo: Array<{ motive: string; total: number }>;
+};
+
+export function summarizeCommission(
+  index: Map<string, CommissionEntry>,
+): CommissionSummary {
+  const statusCount = new Map<string, number>();
+  const motiveCount = new Map<string, number>();
+  const summary: CommissionSummary = {
+    total: 0,
+    faturar: 0,
+    naoFaturar: 0,
+    semDecisao: 0,
+    cancelados: 0,
+    reincidentes: 0,
+    porStatus: [],
+    porMotivo: [],
+  };
+  index.forEach((entry) => {
+    summary.total += 1;
+    if (entry.decision === "FATURAR") summary.faturar += 1;
+    else if (entry.decision === "NAO_FATURAR") summary.naoFaturar += 1;
+    else summary.semDecisao += 1;
+    if (isCommissionCancelled(entry)) summary.cancelados += 1;
+    if (entry.reincident) summary.reincidentes += 1;
+    const status = entry.status || "Sem status";
+    statusCount.set(status, (statusCount.get(status) ?? 0) + 1);
+    if (entry.decision === "NAO_FATURAR" && entry.motive)
+      motiveCount.set(entry.motive, (motiveCount.get(entry.motive) ?? 0) + 1);
+  });
+  const sorted = <K extends string>(map: Map<string, number>, key: K) =>
+    [...map.entries()]
+      .map(([name, total]) => ({ [key]: name, total }) as never)
+      .sort((a: { total: number }, b: { total: number }) => b.total - a.total);
+  summary.porStatus = sorted(statusCount, "status");
+  summary.porMotivo = sorted(motiveCount, "motive");
+  return summary;
+}

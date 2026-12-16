@@ -77,9 +77,9 @@ test("the panel reads the Commission file before the Status Termos rule and neve
 
 test("released terms leave the reincident bucket and the Excel files carry the new columns", () => {
   assert.match(dashboard, /termDashboardBillableQueue\.filter\(\(term\) => !isCommissionReleased\(term\.os, termCommissionIndex\)\)/);
-  assert.equal((dashboard.match(/"Decisão da Comissão": commissionDecisionLabel\(/g) ?? []).length, 3);
-  assert.equal((dashboard.match(/Observação: commissionObservation\(/g) ?? []).length, 3);
-  assert.match(page, /const APP_BUILD = "2026-12-16-uma-regiao-por-vez"/);
+  assert.equal((dashboard.match(/"Decisão da Comissão": commissionDecisionLabel\(/g) ?? []).length, 4);
+  assert.equal((dashboard.match(/Observação: commissionObservation\(/g) ?? []).length, 4);
+  assert.match(page, /const APP_BUILD = "2026-12-16-comissao-status-termos"/);
 });
 
 test("the Commission folder is documented", () => {

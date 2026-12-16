@@ -170,7 +170,10 @@ import {
   commissionDecisionLabel,
   commissionObservation,
   commissionOsKey,
+  isCommissionCancelled,
   isCommissionReleased,
+  summarizeCommission,
+  type CommissionEntry,
 } from "@/lib/term-commission";
 import {
   LESTE_CITY_ZONES,
@@ -387,6 +390,8 @@ type TermCase = {
   // caso só existe porque a planilha "Total de Termos" carregada preencheu
   // a lacuna — ver buildTermCases.
   fromReference: boolean;
+  // Quando a Comissão mudou a caixinha do termo (só "Sem Status" e "Aguardando comparecimento" não faturados).
+  commissionPlacement?: string;
 };
 
 function termIrregularityCode(
@@ -3785,6 +3790,47 @@ function latestTermStatusRow(rows: Row[]) {
 }
 // O motivo de isenção do termo que a comissão já respondeu que não fatura.
 const COMMISSION_NON_BILLING_REASON = "Não fatura (análise da comissão)";
+const COMMISSION_FILE_NON_BILLING_REASON = "Não fatura (arquivo da Comissão)";
+// Arquivo da Comissão (pedido do usuário, 16/12/2026): põe numa caixinha o termo "Sem Status" ou "Aguardando comparecimento" que ela
+// já analisou. O termo já faturado/negociado ou cancelado no sistema NÃO muda. Cancelado pela Comissão vira Cancelado; "NÃO FATURAR" vira
+// isento; o resto, se estava sem status, passa a Aguardando comparecimento (a situação que o arquivo da Comissão traz).
+function applyCommissionPlacement(
+  cases: TermCase[],
+  index: ReadonlyMap<string, CommissionEntry>,
+): TermCase[] {
+  if (!index.size) return cases;
+  return cases.map((term) => {
+    const entry = index.get(commissionOsKey(term.os));
+    if (
+      !entry ||
+      term.billed ||
+      (term.status !== "Sem Status" && term.status !== "Aguardando comparecimento")
+    )
+      return term;
+    if (isCommissionCancelled(entry))
+      return { ...term, status: "Cancelado", range: "Cancelado", commissionPlacement: "Cancelado pela Comissão" };
+    const notBilling = entry.decision === "NAO_FATURAR" && !term.nonBillable;
+    const wasNoStatus = term.status === "Sem Status";
+    const range = wasNoStatus
+      ? term.days !== null && term.days <= 10
+        ? "Aguardando no prazo"
+        : "Aguardando vencido"
+      : term.range;
+    return {
+      ...term,
+      status: "Aguardando comparecimento",
+      range,
+      ...(notBilling
+        ? { nonBillable: true, nonBillableReason: COMMISSION_FILE_NON_BILLING_REASON }
+        : {}),
+      commissionPlacement: notBilling
+        ? "Não fatura (Comissão)"
+        : wasNoStatus
+          ? "Aguardando comparecimento (Comissão)"
+          : "",
+    };
+  });
+}
 function buildTermCases(
   activities: Row[],
   statusRows: Row[],
@@ -7740,12 +7786,15 @@ function RegionDashboard({
     // resto vem da pasta compartilhada, como desde 07/12/2026; lib/regions.ts, lesteTermRows).
     const termStatusRows = lesteTermRows(store.termStatus, PAQUETA_TERM_FLAG);
     const termBillingRowsRead = lesteTermRows(store.termBilling, PAQUETA_TERM_FLAG);
-    const allTermCases = buildTermCases(
-      scopedActivities,
-      termStatusRows,
-      termBillingRowsRead,
-      store.termReference,
-      NON_BILLING_TERM_OS,
+    const allTermCases = applyCommissionPlacement(
+      buildTermCases(
+        scopedActivities,
+        termStatusRows,
+        termBillingRowsRead,
+        store.termReference,
+        NON_BILLING_TERM_OS,
+      ),
+      buildCommissionIndex(store.termCommission),
     );
     const termBillingCandidates = termBillingRowsRead.filter(
       (row) => termBillingDate(row) && isInteriorCity(termBillingCity(row)),
@@ -9904,6 +9953,30 @@ function RegionDashboard({
         (row.status === "Aguardando comparecimento" ||
           row.status === "Sem Status"),
     );
+    const commissionFileIndex = buildCommissionIndex(store.termCommission);
+    const termCommissionSummary = summarizeCommission(commissionFileIndex);
+    // Listas para mandar à Comissão (pedido do usuário, 16/12/2026): o que ela disse que vai faturar e ainda não faturou, e o
+    // que está aguardando comparecimento ou sem status, para ela dar o parecer. Três grupos sem sobreposição.
+    const commissionOpenTerms = termCases.filter(
+      (t) => !t.billed && !t.nonBillable && t.status !== "Cancelado" && t.status !== "Negociado",
+    );
+    const termCommissionToBill = commissionOpenTerms.filter((t) =>
+      isCommissionReleased(t.os, commissionFileIndex),
+    );
+    const termCommissionAwaiting = commissionOpenTerms.filter(
+      (t) =>
+        t.status === "Aguardando comparecimento" &&
+        t.range === "Aguardando vencido" &&
+        !isCommissionReleased(t.os, commissionFileIndex),
+    );
+    const termCommissionNoStatus = commissionOpenTerms.filter(
+      (t) => t.status === "Sem Status" && !isCommissionReleased(t.os, commissionFileIndex),
+    );
+    const termCommissionPlaced = {
+      cancelled: termCases.filter((t) => t.commissionPlacement === "Cancelado pela Comissão").length,
+      notBilling: termCases.filter((t) => t.commissionPlacement === "Não fatura (Comissão)").length,
+      awaiting: termCases.filter((t) => t.commissionPlacement === "Aguardando comparecimento (Comissão)").length,
+    };
     // Reincidentes faturáveis (pedido do usuário, 19/10/2026; lib/term-recurrence.ts): o termo da fila
     // que tem outra O.S. mais antiga na mesma matrícula só fatura com aval da gerência. Continua
     // FATURÁVEL (fica no total da fila e na previsão), mas NÃO está liberado nem é "futuro": quem
@@ -11584,6 +11657,11 @@ function RegionDashboard({
       termDashboardNonBillable: termDashboardNonBillable.length,
       termDashboardBillableQueue: termDashboardBillableQueue.length,
       termRecurrence,
+      termCommissionSummary,
+      termCommissionPlaced,
+      termCommissionToBill,
+      termCommissionAwaiting,
+      termCommissionNoStatus,
       termBillableReleased: termBillableReleased.length,
       termBillableExpired: termBillableExpired.length,
       termBillableNoStatus: termBillableNoStatus.length,
@@ -12781,6 +12859,76 @@ function RegionDashboard({
       );
     } catch {
       setMessage("Não foi possível gerar o Excel dos termos liberados.");
+    } finally {
+      setExportingExcel(false);
+    }
+  }
+
+  // Excel para a Comissão: o que ela disse que vai faturar, o aguardando comparecimento e o sem status.
+  async function exportCommissionRequestExcel() {
+    activateRegion(region);
+    const XLSX = window.XLSX;
+    if (!XLSX) {
+      setMessage("O gerador de Excel ainda está carregando. Aguarde alguns segundos e tente novamente.");
+      return;
+    }
+    setExportingExcel(true);
+    setMessage(null);
+    await new Promise<void>((resolve) => window.setTimeout(resolve, 0));
+    try {
+      const workbook = XLSX.utils.book_new();
+      const groups: Array<[string, string, TermCase[]]> = [
+        ["Faturar_Comissao", "Comissão disse que vai faturar", model.termCommissionToBill],
+        ["Aguardando_Comparecimento", "Aguardando comparecimento há mais de 10 dias", model.termCommissionAwaiting],
+        ["Sem_Status", "Sem status", model.termCommissionNoStatus],
+      ];
+      XLSX.utils.book_append_sheet(
+        workbook,
+        XLSX.utils.json_to_sheet(
+          [
+            { Indicador: "Data da exportação", Valor: new Date() },
+            { Indicador: "Período", Valor: periodLabel },
+            ...groups.map(([, label, list]) => ({ Indicador: label, Valor: list.length })),
+            {
+              Indicador: "Pedido",
+              Valor:
+                "Faturar o que a Comissão disse que ia faturar e dar o status dos termos aguardando comparecimento e sem status. Termos já faturados, cancelados ou isentos não entram.",
+            },
+          ],
+          { cellDates: true, dateNF: "dd/mm/yyyy" },
+        ),
+        "Resumo",
+      );
+      groups.forEach(([sheet, label, list]) => {
+        XLSX.utils.book_append_sheet(
+          workbook,
+          XLSX.utils.json_to_sheet(
+            list.map((record) => ({
+              ...exportableTermCase(record),
+              "Pedido à Comissão": label,
+              "Decisão da Comissão": commissionDecisionLabel(
+                model.exportData.termCommissionIndex.get(commissionOsKey(record.os)),
+              ),
+              "Status da Comissão":
+                model.exportData.termCommissionIndex.get(commissionOsKey(record.os))?.status ?? "",
+              Observação: commissionObservation(
+                record.os,
+                model.exportData.termCommissionIndex,
+                isRecurrentTerm(record, model.exportData.termRecurrenceIndex),
+              ),
+            })),
+            { cellDates: true, dateNF: "dd/mm/yyyy" },
+          ),
+          sheet,
+        );
+      });
+      XLSX.writeFile(
+        workbook,
+        `termos_para_comissao_${new Date().toISOString().slice(0, 10)}.xlsx`,
+        { compression: true, cellDates: true },
+      );
+    } catch {
+      setMessage("Não foi possível gerar o Excel para a Comissão.");
     } finally {
       setExportingExcel(false);
     }
@@ -16558,6 +16706,87 @@ function RegionDashboard({
                   </Panel>
                 </div>
               </section>
+
+              {model.termCommissionSummary.total > 0 ? (
+                <section
+                  className="space-y-3 rounded-lg border border-[#102840]/15 bg-[#E7F0F6]/50 p-4"
+                  aria-labelledby="terms-commission-title"
+                  data-commission-forecast
+                >
+                  <div>
+                    <h2 id="terms-commission-title" className="text-base font-bold text-[#102840]">
+                      Previsão da Comissão
+                    </h2>
+                    <p className="mt-1 text-sm text-slate-500">
+                      Decisão semanal da Comissão (arquivo DIM PREVISTO) · é uma previsão do que ela vai fazer, sem valores
+                    </p>
+                  </div>
+                  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+                    {[
+                      ["Termos no arquivo", model.termCommissionSummary.total, "text-[#102840]"],
+                      ["Faturar", model.termCommissionSummary.faturar, "text-emerald-700"],
+                      ["Não faturar", model.termCommissionSummary.naoFaturar, "text-red-700"],
+                      ["Cancelados", model.termCommissionSummary.cancelados, "text-slate-700"],
+                      ["Reincidentes", model.termCommissionSummary.reincidentes, "text-amber-700"],
+                    ].map(([label, value, tone]) => (
+                      <div key={String(label)} className="rounded-md border border-slate-200 bg-white p-3" data-commission-card>
+                        <p className="text-xs font-semibold text-slate-500">{label}</p>
+                        <p className={`text-2xl font-bold tabular-nums ${tone}`}>{brNumber(Number(value))}</p>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="grid gap-3 md:grid-cols-2">
+                    <div className="rounded-md border border-slate-200 bg-white p-3 text-xs">
+                      <p className="mb-1.5 font-semibold text-slate-600">Status da Comissão</p>
+                      {model.termCommissionSummary.porStatus.map((item) => (
+                        <div key={item.status} className="flex items-baseline justify-between gap-3">
+                          <span className="text-slate-600">{item.status}</span>
+                          <span className="font-bold tabular-nums text-[#102840]">{brNumber(item.total)}</span>
+                        </div>
+                      ))}
+                    </div>
+                    <div className="rounded-md border border-slate-200 bg-white p-3 text-xs">
+                      <p className="mb-1.5 font-semibold text-slate-600">Motivos de não faturar</p>
+                      {model.termCommissionSummary.porMotivo.slice(0, 8).map((item) => (
+                        <div key={item.motive} className="flex items-baseline justify-between gap-3">
+                          <span className="text-slate-600">{item.motive}</span>
+                          <span className="font-bold tabular-nums text-[#102840]">{brNumber(item.total)}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="grid gap-3 sm:grid-cols-3" data-commission-request>
+                    {[
+                      ["Para faturar (Comissão disse que vai)", model.termCommissionToBill.length, "text-emerald-700"],
+                      ["Aguardando comparecimento (+10 dias)", model.termCommissionAwaiting.length, "text-amber-700"],
+                      ["Sem status", model.termCommissionNoStatus.length, "text-slate-700"],
+                    ].map(([label, value, tone]) => (
+                      <div key={String(label)} className="rounded-md border border-slate-200 bg-white p-3">
+                        <p className="text-xs font-semibold text-slate-500">{label}</p>
+                        <p className={`text-2xl font-bold tabular-nums ${tone}`}>{brNumber(Number(value))}</p>
+                      </div>
+                    ))}
+                  </div>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="h-8 border-[#102840]/20 bg-white text-xs text-[#102840] hover:bg-[#DBE4EC]"
+                    onClick={() => void exportCommissionRequestExcel()}
+                    disabled={exportingExcel}
+                    aria-label="Baixar Excel para enviar à Comissão"
+                    data-commission-excel
+                  >
+                    {exportingExcel ? <RefreshCw className="animate-spin" /> : <FileSpreadsheet />}
+                    {exportingExcel ? "Gerando Excel..." : "Baixar Excel para a Comissão"}
+                  </Button>
+                  <p className="text-xs text-slate-500" data-commission-placed>
+                    No painel (período e filtros atuais), a Comissão colocou em caixinha termos que estavam sem status ou
+                    aguardando: {brNumber(model.termCommissionPlaced.awaiting)} em aguardando comparecimento,{" "}
+                    {brNumber(model.termCommissionPlaced.cancelled)} cancelados e{" "}
+                    {brNumber(model.termCommissionPlaced.notBilling)} que não faturam. Termo já faturado não muda.
+                  </p>
+                </section>
+              ) : null}
 
               <section className="space-y-3" aria-labelledby="terms-billable-title">
                 <div>
