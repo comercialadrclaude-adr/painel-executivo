@@ -35,6 +35,7 @@ vm.runInContext(
 );
 const {
   buildRecurrenceIndex,
+  isRecurrentTerm,
   recurrentQueueItems,
   recurrenceSituationLabel,
   recurrenceSituationOf,
@@ -161,6 +162,10 @@ function particionar(fila, historico = fila) {
     buildRecurrenceIndex,
     recurrentQueueItems,
     summarizeRecurrence,
+    buildCommissionIndex: () => new Map(),
+    isCommissionReleased: () => false,
+    isRecurrentTerm,
+    store: { termCommission: [] },
     Map,
     Object,
     Set,
@@ -229,7 +234,7 @@ test("the reincident terms stay in the billable queue: the card is a cut of it, 
   assert.match(dashboard, /const termRecurrenceIndex = buildRecurrenceIndex\(allTermCases\);/);
   assert.match(
     dashboard,
-    /recurrentQueueItems\(\s*termDashboardBillableQueue,\s*termRecurrenceIndex,?\s*\)/,
+    /recurrentQueueItems\(\s*termDashboardBillableQueue\.filter\(\(term\) => !isCommissionReleased\(term\.os, termCommissionIndex\)\),\s*termRecurrenceIndex,?\s*\)/,
   );
   assert.match(dashboard, /value=\{brNumber\(model\.termDashboardBillableQueue\)\}/);
   // Só liberados e no prazo olham a fila SEM os reincidentes; a previsão segue olhando a fila inteira.

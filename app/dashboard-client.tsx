@@ -166,6 +166,13 @@ import {
 import { groupTermsByServiceFront, isRecoveryTeam, termFrontForTeam } from "@/lib/service-fronts";
 import { NON_BILLING_TERM_OS } from "@/lib/non-billing-terms";
 import {
+  buildCommissionIndex,
+  commissionDecisionLabel,
+  commissionObservation,
+  commissionOsKey,
+  isCommissionReleased,
+} from "@/lib/term-commission";
+import {
   LESTE_CITY_ZONES,
   REGION_IDS,
   REGION_BUTTON_LABELS,
@@ -246,6 +253,7 @@ type SourceKind =
   | "Faturamento Implantação"
   | "Faturamento Termos"
   | "Status Termos"
+  | "Comissão Termos"
   | "Acompanhamento Termos"
   | "Atendimento"
   | "Cadastro"
@@ -266,6 +274,7 @@ type DataStore = {
   billing: Row[];
   termBilling: Row[];
   termStatus: Row[];
+  termCommission: Row[];
   attendance: Row[];
   cadastro: Row[];
   consultaCliente: Row[];
@@ -290,6 +299,7 @@ type CachedFileData = {
   billing: Row[];
   termBilling: Row[];
   termStatus: Row[];
+  termCommission: Row[];
   attendance: Row[];
   cadastro: Row[];
   consultaCliente: Row[];
@@ -497,6 +507,7 @@ const EMPTY: DataStore = {
   billing: [],
   termBilling: [],
   termStatus: [],
+  termCommission: [],
   attendance: [],
   cadastro: [],
   consultaCliente: [],
@@ -933,6 +944,8 @@ const NORMALIZED_ROW_KEEP_KEYS = new Set([
   // programação ("não programada" ou o número). As observações técnicas (o motivo da Exoc, que traz dados pessoais)
   // deixaram de ser guardadas no mesmo dia, quando a Exoc saiu do painel.
   "N DO PEDIDO", "DATA DO PEDIDO", "N DA PROGRAMACAO",
+  // Da Comissão (16/12/2026): decisão (FAT/ N.FAT), status e motivo recalibrados, classificação e a situação da majoração.
+  "FAT N FAT", "RECALIB STATUS", "RECALIB MOTIVO", "VALID PREVISTO", "STTS MAJ",
   "TIPO", "TIPO DE ATIVIDADE", "TIPO DE MUDANCA", "TIPO DE SOLICITACAO",
   "TIPO SITUACAO", "TOTAL", "USUARIO EMITIU O S", "VAL TOTAL", "VALOR",
   "VALOR DA META", "VALOR DO SERVICO", "VALOR META", "VALOR PARCELA",
@@ -2034,6 +2047,10 @@ function classifyRows(rows: Row[]): SourceKind {
     has("Nº Ligação", "Numero Ligacao")
   )
     return "Faturamento Implantação";
+  // O arquivo semanal da Comissão (DIM PREVISTO, aba COBRAR; lib/term-commission.ts): tem MATRICULA e DAT_NOTIFICACAO como
+  // o Status Termos, então precisa ser reconhecido antes, pelas colunas da decisão dela.
+  if (has("FAT/ N.FAT") && has("RECALIB. STATUS") && has("NUMERO_OS"))
+    return "Comissão Termos";
   if (
     has("NUMERO_OS", "Número OS", "Numero OS", "Nº O.S") &&
     has(
@@ -2179,7 +2196,7 @@ function resolveTermSourceKind(rows: Row[], path: string): SourceKind {
 // No mesmo dia (Venda Outros Canais da Leste pela pasta Atendimento compartilhada) a leitura passou a guardar também o
 // pedido emitido pelo time da Lagos e deixou de guardar as observações técnicas, sem versão nova: a Leste lê os arquivos
 // do Atendimento pela primeira vez (o cache dela não os tem), e a conta da Lagos tira aquele time como antes.
-const PARSER_VERSION = 32;
+const PARSER_VERSION = 33;
 
 function appendRows<T>(target: T[], rows: T[]) {
   rows.forEach((row) => target.push(row));
@@ -2197,6 +2214,7 @@ function emptyCachedFile(input: SelectedFile): CachedFileData {
     billing: [],
     termBilling: [],
     termStatus: [],
+    termCommission: [],
     attendance: [],
     cadastro: [],
     consultaCliente: [],
@@ -2710,6 +2728,7 @@ async function parseSelectedFile(
       if (kind === "Faturamento Implantação") appendRows(parsed.billing, rows);
       if (kind === "Faturamento Termos") appendRows(parsed.termBilling, rows);
       if (kind === "Status Termos") appendRows(parsed.termStatus, rows);
+      if (kind === "Comissão Termos") appendRows(parsed.termCommission, rows);
       // Already narrowed to isOtherChannelAttendanceRow during the read
       // above, so nothing is filtered a second time here.
       if (kind === "Atendimento") appendRows(parsed.attendance, rows);
@@ -2742,6 +2761,7 @@ function combineCachedFiles(
     billing: [],
     termBilling: [],
     termStatus: [],
+    termCommission: [],
     attendance: [],
     cadastro: [],
     consultaCliente: [],
@@ -2757,6 +2777,7 @@ function combineCachedFiles(
     appendRows(next.billing, cached.billing);
     appendRows(next.termBilling, cached.termBilling ?? []);
     appendRows(next.termStatus, cached.termStatus);
+    appendRows(next.termCommission, cached.termCommission ?? []);
     appendRows(next.attendance, cached.attendance);
     appendRows(next.cadastro, cached.cadastro);
     appendRows(next.consultaCliente, cached.consultaCliente ?? []);
@@ -9881,8 +9902,14 @@ function RegionDashboard({
     // se parte em TRÊS, sem sobreposição: reincidentes + futuros + liberados = total faturáveis.
     // A reincidência é da matrícula, então olha allTermCases (sem filtro de mês, cidade ou frente).
     const termRecurrenceIndex = buildRecurrenceIndex(allTermCases);
+    // A Comissão já liberou o termo para faturar (arquivo semanal, lib/term-commission.ts): ele deixa de depender do aval
+    // e vai para a fila comum, com a observação "Reincidente" (decisão do usuário, 16/12/2026).
+    const termCommissionIndex = buildCommissionIndex(store.termCommission);
+    const isHeldRecurrent = (term: { os: string; matricula: string }) =>
+      isRecurrentTerm(term as never, termRecurrenceIndex) &&
+      !isCommissionReleased(term.os, termCommissionIndex);
     const termRecurrenceItems = recurrentQueueItems(
-      termDashboardBillableQueue,
+      termDashboardBillableQueue.filter((term) => !isCommissionReleased(term.os, termCommissionIndex)),
       termRecurrenceIndex,
     );
     const termRecurrence = summarizeRecurrence(termRecurrenceItems);
@@ -10102,7 +10129,7 @@ function RegionDashboard({
         // Os reincidentes têm coluna própria e ficam fora das três situações (mesma partição dos cards:
         // no prazo + vencidos + sem status + reincidentes = total).
         const ordinary = rows.filter(
-          (row) => !isRecurrentTerm(row, termRecurrenceIndex),
+          (row) => !isHeldRecurrent(row),
         );
         return {
           month: applicationMonth,
@@ -11658,6 +11685,7 @@ function RegionDashboard({
         termBillableQueue: termDashboardBillableQueue,
         termRecurrenceItems,
         termRecurrenceIndex,
+        termCommissionIndex,
         termBillableReleasedQueue: termBillableReleased,
         termBillableWithinDeadlineQueue: termBillableWithinDeadline,
         vcgProvisionalSaleRecords,
@@ -12596,12 +12624,25 @@ function RegionDashboard({
             model.termForecastAverageByIrregularity[irregularity] ?? 0;
           return {
             ...exportableTermCase(record),
-            "Reincidente (exige aval da gerência)": isRecurrentTerm(
-              record,
-              model.exportData.termRecurrenceIndex,
-            )
-              ? "Sim"
-              : "Não",
+            "Reincidente (exige aval da gerência)":
+              isRecurrentTerm(record, model.exportData.termRecurrenceIndex) &&
+              !isCommissionReleased(record.os, model.exportData.termCommissionIndex)
+                ? "Sim"
+                : "Não",
+            "Decisão da Comissão": commissionDecisionLabel(
+              model.exportData.termCommissionIndex.get(commissionOsKey(record.os)),
+            ),
+            "Situação na Comissão": [
+              model.exportData.termCommissionIndex.get(commissionOsKey(record.os))?.status,
+              model.exportData.termCommissionIndex.get(commissionOsKey(record.os))?.motive,
+            ]
+              .filter(Boolean)
+              .join(" · "),
+            Observação: commissionObservation(
+              record.os,
+              model.exportData.termCommissionIndex,
+              isRecurrentTerm(record, model.exportData.termRecurrenceIndex),
+            ),
             "Irregularidade de referência": irregularity,
             "Termos faturados na base":
               model.termForecastReferenceCountsByIrregularity[irregularity] ??
@@ -12705,6 +12746,14 @@ function RegionDashboard({
               record.status === "Sem Status"
                 ? "Sem status · sem prazo correndo"
                 : "Vencido · passou dos 10 dias",
+            "Decisão da Comissão": commissionDecisionLabel(
+              model.exportData.termCommissionIndex.get(commissionOsKey(record.os)),
+            ),
+            Observação: commissionObservation(
+              record.os,
+              model.exportData.termCommissionIndex,
+              isRecurrentTerm(record, model.exportData.termRecurrenceIndex),
+            ),
             "Irregularidade de referência": irregularity,
             "Potencial estimado do termo": average,
             "Base disponível": average > 0 ? "Sim" : "Não",
@@ -13505,12 +13554,25 @@ function RegionDashboard({
             model.termForecastAverageByIrregularity[irregularity] ?? 0;
           return {
             ...exportableTermCase(record),
-            "Reincidente (exige aval da gerência)": isRecurrentTerm(
-              record,
-              model.exportData.termRecurrenceIndex,
-            )
-              ? "Sim"
-              : "Não",
+            "Reincidente (exige aval da gerência)":
+              isRecurrentTerm(record, model.exportData.termRecurrenceIndex) &&
+              !isCommissionReleased(record.os, model.exportData.termCommissionIndex)
+                ? "Sim"
+                : "Não",
+            "Decisão da Comissão": commissionDecisionLabel(
+              model.exportData.termCommissionIndex.get(commissionOsKey(record.os)),
+            ),
+            "Situação na Comissão": [
+              model.exportData.termCommissionIndex.get(commissionOsKey(record.os))?.status,
+              model.exportData.termCommissionIndex.get(commissionOsKey(record.os))?.motive,
+            ]
+              .filter(Boolean)
+              .join(" · "),
+            Observação: commissionObservation(
+              record.os,
+              model.exportData.termCommissionIndex,
+              isRecurrentTerm(record, model.exportData.termRecurrenceIndex),
+            ),
             "Irregularidade de referência": irregularity,
             "Ticket médio da mesma irregularidade": average,
             "Potencial estimado do termo": average,
@@ -17611,6 +17673,12 @@ function RegionDashboard({
                   label="Status Termos"
                   value={brNumber(store.termStatus.length)}
                   note="Situações e notificações"
+                  icon={ClipboardCheck}
+                />
+                <KpiCard
+                  label="Comissão Termos"
+                  value={brNumber(store.termCommission.length)}
+                  note="Decisão semanal da Comissão"
                   icon={ClipboardCheck}
                 />
                 <KpiCard

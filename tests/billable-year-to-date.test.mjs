@@ -53,6 +53,7 @@ function calcular(month, casos, reincidentes = new Set()) {
     // Os reincidentes (pelo nº da O.S.) saem das três situações e ganham coluna própria.
     termRecurrenceIndex: "indice",
     isRecurrentTerm: (row) => reincidentes.has(row.os),
+    isHeldRecurrent: (row) => reincidentes.has(row.os),
     termForecastAverageByIrregularity: { HID: 100, OUTRA: 40 },
     termIrregularityCode: (row) => row.irregularity,
     monthKey: (date) =>
