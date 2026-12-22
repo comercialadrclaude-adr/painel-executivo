@@ -119,6 +119,8 @@ import {
   isDataFileName,
 } from "@/lib/folder-watch";
 import { buildSalesTree, lesteSalesTree } from "@/lib/sales-tree";
+import { buildCadastroLeste } from "@/lib/cadastro-leste";
+import { CadastroLestePanel } from "@/components/cadastro-leste-panel";
 import type { OtherChannelPending } from "@/lib/sales-tree";
 import {
   MATRICULA_EDITS_POLL_MS,
@@ -8091,6 +8093,25 @@ function RegionDashboard({
     const activities = activitiesInScope.filter(
       (row) => day === "all" || dateKey(activityDate(row)) === day,
     );
+    // Aba "Cadastro Comercial e VCG" (só na Leste, só na tela; 22/12/2026): mês e cidade do filtro, sem frente nem dia.
+    const cadastroLeste =
+      ACTIVE_REGION === "leste"
+        ? buildCadastroLeste(
+            scopedActivities
+              .filter(
+                (row) =>
+                  (month === "all" || monthKey(activityDate(row)) === month) &&
+                  (city === "all" || norm(activityCity(row)) === norm(city)),
+              )
+              .map((row) => ({
+                team: activityTeam(row),
+                code: activityCode(row),
+                status: activityStatus(row),
+                date: activityDate(row),
+                connection: connectionKey(text(row, "Matrícula", "Matricula")),
+              })),
+          )
+        : [];
     const resolvedFormCity = (row: Row) =>
       interiorCityFromRow(
         row,
@@ -11657,6 +11678,7 @@ function RegionDashboard({
       termDashboardNonBillable: termDashboardNonBillable.length,
       termDashboardBillableQueue: termDashboardBillableQueue.length,
       termRecurrence,
+      cadastroLeste,
       termCommissionSummary,
       termCommissionPlaced,
       termCommissionToBill,
@@ -11917,6 +11939,7 @@ function RegionDashboard({
       vendas: "Vendas e Implantação",
       termos: "Termos",
       vcg: "Cadastro - VCG",
+      "cadastro-leste": "Cadastro Comercial e VCG",
       auditoria: "Auditoria",
     }[activeTab] ?? "Resumo executivo";
   const activeFilters = [
@@ -14472,7 +14495,7 @@ function RegionDashboard({
                 aria-label="Seções do dashboard"
                 className={
                   region === "leste"
-                    ? "dashboard-navigation grid h-auto w-full grid-cols-2 gap-2 overflow-hidden rounded-2xl border border-slate-200/90 bg-white/90 p-2 shadow-[0_10px_30px_-20px_rgba(16,40,64,0.55)] backdrop-blur-sm group-data-[orientation=horizontal]/tabs:h-auto sm:grid-cols-3 lg:grid-cols-4"
+                    ? "dashboard-navigation grid h-auto w-full grid-cols-2 gap-2 overflow-hidden rounded-2xl border border-slate-200/90 bg-white/90 p-2 shadow-[0_10px_30px_-20px_rgba(16,40,64,0.55)] backdrop-blur-sm group-data-[orientation=horizontal]/tabs:h-auto sm:grid-cols-3 lg:grid-cols-5"
                     : "dashboard-navigation grid h-auto w-full grid-cols-2 gap-2 overflow-hidden rounded-2xl border border-slate-200/90 bg-white/90 p-2 shadow-[0_10px_30px_-20px_rgba(16,40,64,0.55)] backdrop-blur-sm group-data-[orientation=horizontal]/tabs:h-auto sm:grid-cols-3 lg:grid-cols-5"
                 }
               >
@@ -14497,6 +14520,15 @@ function RegionDashboard({
                   <ClipboardCheck />
                   Termos
                 </TabsTrigger>
+                {region === "leste" ? (
+                <TabsTrigger
+                  value="cadastro-leste"
+                  className={DASHBOARD_TAB_CLASS}
+                >
+                  <Users />
+                  Cadastro Comercial e VCG
+                </TabsTrigger>
+                ) : null}
                 {region !== "leste" ? (
                 <TabsTrigger
                   value="vcg"
@@ -17370,6 +17402,11 @@ function RegionDashboard({
                 </Panel>
               </div>
             </TabsContent>
+            {region === "leste" ? (
+              <TabsContent value="cadastro-leste" className="space-y-5" data-no-print>
+                <CadastroLestePanel groups={model.cadastroLeste} periodText={periodLabel} />
+              </TabsContent>
+            ) : null}
             {/* A Interior Leste não tem o Cadastro - VCG (Forms e equipes VCG de Rio Bonito). */}
             {region !== "leste" ? (
             <TabsContent
