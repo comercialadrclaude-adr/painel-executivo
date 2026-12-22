@@ -81,5 +81,6 @@ test("a tela chama as colunas de Exec e Exoc e não mostra paralisadas nem cance
   assert.match(panel, />Exoc</);
   assert.match(panel, /Assertividade/);
   assert.doesNotMatch(panel, /como no Pós-Corte/);
+  assert.doesNotMatch(panel, /hint="Exec \+ Exoc"/);
   assert.doesNotMatch(panel, /Paralisadas<|Canceladas<|Finalizadas<|Enc\. c\/ ocorrência/);
 });

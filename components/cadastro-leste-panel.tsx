@@ -114,7 +114,7 @@ function GroupSection({ group }: { group: CadastroLesteGroup }) {
       ) : (
         <div className="space-y-5 px-5">
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-            <Stat label="O.S. percorridas" value={number(total.total)} hint="Exec + Exoc" />
+            <Stat label="O.S. percorridas" value={number(total.total)} />
             <Stat label="Exec" value={number(total.exec)} />
             <Stat label="Exoc" value={number(total.exoc)} />
             <Stat label="Assertividade" value={percent(total.assertiveness)} />
