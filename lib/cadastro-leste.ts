@@ -42,22 +42,20 @@ export const CADASTRO_LESTE_GROUPS: {
   },
 ];
 
+// Como no painel do Pós-Corte: Exec = Finalizada, Exoc = Encerrada com Ocorrência. Paralisadas, canceladas e o
+// resto não entram na conta (pedido do usuário, 22/12/2026).
 export type CadastroLesteStatusCounts = {
-  finalized: number; // Finalizada
-  withOccurrence: number; // Encerrada com Ocorrência
-  paused: number; // Paralisada
-  cancelled: number; // Cancelada
-  open: number; // Iniciada, Pendente e o resto
+  exec: number;
+  exoc: number;
 };
 
 export type CadastroLesteTeamRow = CadastroLesteStatusCounts & {
   team: string;
-  total: number;
-  executed: number; // Finalizada + Encerrada com Ocorrência
+  total: number; // Exec + Exoc (O.S. percorridas)
   connections: number; // matrículas distintas das executadas
   days: number; // dias com alguma O.S. executada
-  perDay: number; // executadas ÷ dias com produção
-  effectiveness: number | null; // finalizadas ÷ percorridas (total sem canceladas)
+  perDay: number; // percorridas ÷ dias com produção
+  assertiveness: number | null; // Exec ÷ (Exec + Exoc), a Assertividade do Pós-Corte
 };
 
 export type CadastroLesteGroup = {
@@ -70,7 +68,7 @@ export type CadastroLesteGroup = {
     label: string;
     total: number;
   })[];
-  daily: { date: string; finalized: number; executed: number }[];
+  daily: { date: string; exec: number; exoc: number }[];
 };
 
 const normText = (value: string) =>
@@ -87,16 +85,13 @@ function dayKey(date: Date) {
 }
 
 function emptyCounts(): CadastroLesteStatusCounts {
-  return { finalized: 0, withOccurrence: 0, paused: 0, cancelled: 0, open: 0 };
+  return { exec: 0, exoc: 0 };
 }
 
 function addStatus(counts: CadastroLesteStatusCounts, status: string) {
   const s = normText(status);
-  if (s === "FINALIZADA") counts.finalized += 1;
-  else if (s === "ENCERRADA COM OCORRENCIA") counts.withOccurrence += 1;
-  else if (s.startsWith("PARALIS") || s.startsWith("PARALIZ")) counts.paused += 1;
-  else if (s.startsWith("CANCELAD")) counts.cancelled += 1;
-  else counts.open += 1;
+  if (s === "FINALIZADA") counts.exec += 1;
+  else if (s === "ENCERRADA COM OCORRENCIA") counts.exoc += 1;
 }
 
 export function cadastroLesteGroupOf(team: string): CadastroLesteGroupId | null {
@@ -111,22 +106,20 @@ function teamRow(team: string, rows: CadastroLesteRow[]): CadastroLesteTeamRow {
   const connections = new Set<string>();
   const days = new Set<string>();
   rows.forEach((row) => {
+    if (!isExecutedStatus(row.status)) return;
     addStatus(counts, row.status);
-    const executed = isExecutedStatus(row.status);
-    if (executed && row.connection) connections.add(row.connection);
-    if (executed && row.date) days.add(dayKey(row.date));
+    if (row.connection) connections.add(row.connection);
+    if (row.date) days.add(dayKey(row.date));
   });
-  const executed = counts.finalized + counts.withOccurrence;
-  const percorridas = rows.length - counts.cancelled;
+  const total = counts.exec + counts.exoc;
   return {
     team,
     ...counts,
-    total: rows.length,
-    executed,
+    total,
     connections: connections.size,
     days: days.size,
-    perDay: days.size ? executed / days.size : 0,
-    effectiveness: percorridas > 0 ? counts.finalized / percorridas : null,
+    perDay: days.size ? total / days.size : 0,
+    assertiveness: total > 0 ? counts.exec / total : null,
   };
 }
 
@@ -162,22 +155,24 @@ export function buildCadastroLeste(rows: CadastroLesteRow[]): CadastroLesteGroup
           .filter((other) => other.label === service.label)
           .map((other) => other.code);
         const counts = emptyCounts();
-        let count = 0;
         own.forEach((row) => {
-          if (!sameLabel.includes(row.code)) return;
-          count += 1;
-          addStatus(counts, row.status);
+          if (sameLabel.includes(row.code)) addStatus(counts, row.status);
         });
-        return { code: sameLabel.join(" / "), label: service.label, total: count, ...counts };
+        return {
+          code: sameLabel.join(" / "),
+          label: service.label,
+          total: counts.exec + counts.exoc,
+          ...counts,
+        };
       })
       .filter((service) => service.total > 0);
-    const dailyMap = new Map<string, { finalized: number; executed: number }>();
+    const dailyMap = new Map<string, { exec: number; exoc: number }>();
     own.forEach((row) => {
       if (!row.date || !isExecutedStatus(row.status)) return;
       const key = dayKey(row.date);
-      const entry = dailyMap.get(key) ?? { finalized: 0, executed: 0 };
-      entry.executed += 1;
-      if (normText(row.status) === "FINALIZADA") entry.finalized += 1;
+      const entry = dailyMap.get(key) ?? { exec: 0, exoc: 0 };
+      if (normText(row.status) === "FINALIZADA") entry.exec += 1;
+      else entry.exoc += 1;
       dailyMap.set(key, entry);
     });
     const daily = [...dailyMap.entries()]
