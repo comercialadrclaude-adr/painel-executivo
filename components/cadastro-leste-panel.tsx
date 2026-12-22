@@ -117,7 +117,7 @@ function GroupSection({ group }: { group: CadastroLesteGroup }) {
             <Stat label="O.S. percorridas" value={number(total.total)} hint="Exec + Exoc" />
             <Stat label="Exec" value={number(total.exec)} />
             <Stat label="Exoc" value={number(total.exoc)} />
-            <Stat label="Assertividade" value={percent(total.assertiveness)} hint="Exec ÷ (Exec + Exoc), como no Pós-Corte" />
+            <Stat label="Assertividade" value={percent(total.assertiveness)} />
             <Stat label="Média por dia" value={decimal(total.perDay)} hint={`${number(total.days)} dias com produção`} />
           </div>
           <TeamTable group={group} />
