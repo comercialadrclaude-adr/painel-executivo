@@ -419,10 +419,15 @@ test("counts as billed what the Implantações tab counts as billed: Serviço Av
 // A categoria Social da O.S. ou do Cadastro é a segunda evidência de Social da
 // venda faturável (a primeira é a sub-categoria do Consulta Cliente).
 test("finds Social in the O.S. category and in the Cadastro", () => {
-  const trecho = source.slice(
-    source.indexOf("function socialConnectionSet"),
-    source.indexOf("function isGenericTermRequester"),
-  );
+  const trecho =
+    source.slice(
+      source.indexOf("const NON_BILLING_SUB_CATEGORIES"),
+      source.indexOf("// O que o Consulta Cliente diz da matrícula"),
+    ) +
+    source.slice(
+      source.indexOf("function socialConnectionSet"),
+      source.indexOf("function isGenericTermRequester"),
+    );
   const ctx = vm.createContext({
     Set,
     norm: (value) =>

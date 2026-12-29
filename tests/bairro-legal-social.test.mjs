@@ -76,8 +76,8 @@ test("Bairro Legal, with any number, counts as Social", () => {
 });
 
 test("the screen and the Excel criteria name Bairro Legal; the build went up and the docs record it", () => {
-  assert.match(dashboard, /SOCIAL, CAD UNICO, PROJETOS, BAIXA RENDA ou BAIRRO LEGAL, ou categoria Social/);
-  assert.match(dashboard, /Categoria Social, Cad Único, Projetos, Baixa Renda ou Bairro Legal/);
+  assert.match(dashboard, /SOCIAL, CAD UNICO, PROJETOS, BAIXA RENDA, BAIRRO LEGAL ou IBGE, ou categoria Social/);
+  assert.match(dashboard, /Categoria Social, Cad Único, Projetos, Baixa Renda, Bairro Legal ou IBGE/);
   assert.match(page, /const APP_BUILD = "\d{4}-\d{2}-\d{2}-[a-z0-9-]+";/);
   assert.match(claude, /Sim,\s+Bairro\s+Legal\s+conta\s+como\s+Social/);
 });

@@ -43,6 +43,10 @@ function declaration(name) {
 const extracted = [
   "norm",
   "standardSalesCategory",
+  "NON_BILLING_SUB_CATEGORIES",
+  "SOCIAL_SUB_CATEGORY_CODES",
+  "canonicalSubCategory",
+  "isSocialCategory",
   "connectionKey",
   "val",
   "text",

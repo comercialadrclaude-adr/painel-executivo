@@ -1717,6 +1717,13 @@ real" da caixa de troca vão ao servidor, veja "Trocar a matrícula provisória 
     ("BAIRRO LEGAL 14", "BAIRROLEGAL5") em "BAIRRO LEGAL". Vale nas duas regiões e em todo lugar que já lia a lista (Social das
     Implantações, Social da Base Faturável). Sem novo `PARSER_VERSION` (a sub-categoria já era guardada inteira). Os textos do
     card Social e do critério do Excel das faturáveis passaram a citar o Bairro Legal.
+  - **IBGE também é Social (29/12/2026)** (pedido do usuário: **"IBGE também é Social! Pode gravar"**, ao pedir "o painel não está
+    lendo o que é cad unico e bairro legal como social"): "IBGE" entrou em `NON_BILLING_SUB_CATEGORIES`, com qualquer número ou
+    complemento. A categoria da O.S. e do Cadastro (vendas, implantações e termos) passou a usar a mesma lista
+    (`isSocialCategory`), não só a palavra "SOCIAL". **Pendente**: as 24 matrículas do print dele (Leste, VCG, dez/26, todas "Com
+    serviço adicional", 101267006 a 103507520) têm o Status Social/Bairro Legal anotado por fora e o painel não as via como Social.
+    O Social já vem antes do serviço adicional, então o mais provável é o registro delas não estar no Consulta Cliente lido (o da
+    Leste veio cortado em 100.000 linhas, até a 101.770.963) ou vir num formato não reconhecido. **Não apurado**: falta o arquivo.
   - **Variantes e códigos da sub-categoria Social (08/12/2026)** (pedido do usuário, com as telas do sistema "Utilização
     (Sub-Categoria)" **272 "BAIRRO LEGAL - COMERCIAL"** e **607 "CAD UNICO"**: **"Revise! O que for cad unico também é social"**):
     `canonicalSubCategory` passou a aceitar a sub-categoria que **traz** uma das sociais com outra coisa junto ("CAD UNICO -

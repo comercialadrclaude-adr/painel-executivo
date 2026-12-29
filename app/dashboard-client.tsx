@@ -731,7 +731,7 @@ function norm(value: unknown) {
 function standardSalesCategory(value: unknown): SalesCategory {
   const category = norm(value);
   if (!category) return "Categoria não definida";
-  if (category.includes("SOCIAL")) return "Social";
+  if (isSocialCategory(category)) return "Social";
   if (
     (category.includes("PEQ") && category.includes("COMERC")) ||
     category === "P COMERCIO" ||
@@ -2961,6 +2961,8 @@ const NON_BILLING_SUB_CATEGORIES = new Set([
   // Pedido do usuário (08/12/2026, ao ver o Consulta Cliente de Itaboraí, com ~10 mil ligações em "BAIRRO LEGAL 14",
   // "BAIRRO LEGAL 28", "BAIRRO LEGAL 5"…): "Sim, Bairro Legal conta como Social". Qualquer número vale (canonicalSubCategory).
   "BAIRRO LEGAL",
+  // Pedido do usuário (29/12/2026): "IBGE também é Social! Pode gravar". Com qualquer número ou complemento.
+  "IBGE",
 ]);
 // A mesma sub-categoria escrita de outro jeito ("CadUnico", "Cad. Único", "BaixaRenda")
 // vale como a da lista: a comparação ignora os espaços. Pedido do usuário, 09/10/2026: a
@@ -2986,8 +2988,18 @@ function canonicalSubCategory(value: string) {
   if (/ BAIXA ?RENDA\b/.test(words)) return "BAIXA RENDA";
   // "BAIRRO LEGAL 14", "BAIRRO LEGAL - COMERCIAL", "BAIRROLEGAL5": todas são o Bairro Legal ("BAIRRO LEGALIZADO" não).
   if (/ BAIRRO ?LEGAL(?=\d| )/.test(words)) return "BAIRRO LEGAL";
+  if (/ IBGE(?=\d| )/.test(words)) return "IBGE";
   if (/ SOCIAL /.test(words)) return "SOCIAL";
   return value;
+}
+// A categoria da O.S. ou do Cadastro segue a mesma lista da sub-categoria do Consulta Cliente (pedido do usuário,
+// 29/12/2026: CAD Único, Bairro Legal e IBGE contam como Social). Antes só a palavra "SOCIAL" valia ali.
+function isSocialCategory(value: unknown) {
+  const category = norm(value);
+  return (
+    category.includes("SOCIAL") ||
+    NON_BILLING_SUB_CATEGORIES.has(canonicalSubCategory(category))
+  );
 }
 // O que o Consulta Cliente diz da matrícula, para o cartão da revisão mostrar o motivo de
 // ela não ser Social: a sub-categoria ou "sem registro".
@@ -3216,7 +3228,7 @@ function socialConnectionSet(
 ) {
   const social = new Set<string>();
   cadastroCategoryByConnection.forEach((category, connection) => {
-    if (connection && norm(category).includes("SOCIAL")) social.add(connection);
+    if (connection && isSocialCategory(category)) social.add(connection);
   });
   activityRows.forEach((row) => {
     const connection = activityFaturableConnection(row);
@@ -3228,7 +3240,7 @@ function socialConnectionSet(
       "Categoria da Ligação",
       "Categoria Ligação",
     );
-    if (connection && norm(category).includes("SOCIAL")) social.add(connection);
+    if (connection && isSocialCategory(category)) social.add(connection);
   });
   return social;
 }
@@ -4017,7 +4029,7 @@ function buildTermCases(
       statusItems[0];
     const connectionStatus = text(connectionRow, "Situação Ligação");
     const genericRequester = isGenericTermRequester(requester);
-    const socialCategory = norm(category).includes("SOCIAL");
+    const socialCategory = isSocialCategory(category);
     const invalidConnection = isNonBillableConnection(connectionStatus);
     // Os três motivos de sempre vêm primeiro (nenhum termo que já era isento muda de motivo); a O.S. que a
     // comissão respondeu que não fatura é o último (pedido do usuário, 21/10/2026).
@@ -13308,7 +13320,7 @@ function RegionDashboard({
           {
             Indicador: "Critério da situação",
             Valor:
-              "Social (a mesma regra das Implantações: sub-categoria do Consulta Cliente SOCIAL, CAD UNICO, PROJETOS, BAIXA RENDA ou BAIRRO LEGAL, ou categoria Social da O.S. ou do Cadastro) > Já faturada (parcela no Serviço Avulso ou lançamento no Faturamento Implantação — a mesma regra da aba de Implantações) > Troca de titularidade (ver o critério dela) > Provisória de venda (matrícula que não é 9 dígitos começando em 1) > Sem base de consulta > Ligação provisória > Faturável. A matrícula Social que já tem cobrança conta só como Social. As situações são exclusivas e somam as apuradas. Faturadas + Social + Troca de titularidade + Backlog = total; o Backlog se abre em três etapas (ver o critério do Backlog).",
+              "Social (a mesma regra das Implantações: sub-categoria do Consulta Cliente SOCIAL, CAD UNICO, PROJETOS, BAIXA RENDA, BAIRRO LEGAL ou IBGE, ou categoria Social da O.S. ou do Cadastro) > Já faturada (parcela no Serviço Avulso ou lançamento no Faturamento Implantação — a mesma regra da aba de Implantações) > Troca de titularidade (ver o critério dela) > Provisória de venda (matrícula que não é 9 dígitos começando em 1) > Sem base de consulta > Ligação provisória > Faturável. A matrícula Social que já tem cobrança conta só como Social. As situações são exclusivas e somam as apuradas. Faturadas + Social + Troca de titularidade + Backlog = total; o Backlog se abre em três etapas (ver o critério do Backlog).",
           },
           {
             Indicador: "Critério da Troca de titularidade",
@@ -15521,7 +15533,7 @@ function RegionDashboard({
                 <KpiCard
                   label="Social"
                   value={brNumber(model.realizedSocial)}
-                  note="Categoria Social, Cad Único, Projetos, Baixa Renda ou Bairro Legal · só aqui, mesmo se já faturou"
+                  note="Categoria Social, Cad Único, Projetos, Baixa Renda, Bairro Legal ou IBGE · só aqui, mesmo se já faturou"
                   icon={FileCheck2}
                   tone="yellow"
                   detail={
