@@ -84,94 +84,94 @@ const forms = (matricula, extra = {}) =>
 // ---------------------------------------------------------------------------------------------------------
 
 test("matrícula real é 9 dígitos começando em 1; o resto é provisória", () => {
-  assert.equal(lib.isRealMatricula("103122699"), true);
-  assert.equal(lib.isRealMatricula("92602876316"), false);
-  assert.equal(lib.isRealMatricula("10312269"), false);
-  assert.equal(lib.isProvisionalMatricula("92602876316"), true);
-  assert.equal(lib.isProvisionalMatricula("103122699"), false);
+  assert.equal(lib.isRealMatricula("109900025"), true);
+  assert.equal(lib.isRealMatricula("92690000010"), false);
+  assert.equal(lib.isRealMatricula("10990002"), false);
+  assert.equal(lib.isProvisionalMatricula("92690000010"), true);
+  assert.equal(lib.isProvisionalMatricula("109900025"), false);
   assert.equal(lib.isProvisionalMatricula(""), false);
-  assert.equal(lib.matriculaDigits(" 926.028-76316 "), "92602876316");
+  assert.equal(lib.matriculaDigits(" 926.900-00010 "), "92690000010");
 });
 
 test("só vale troca de provisória por real: o resto que vier do navegador ou do servidor é descartado", () => {
   const limpo = lib.sanitizeMatriculaEdits({
-    "92602876316": { real: "103122699", updatedAt: "2026-10-21T12:00:00Z", updatedBy: "ana@empresa.com" },
-    "103122699": { real: "103122700" }, // original já é real
-    "92602881393": { real: "92602881394" }, // troca por outra provisória
-    "92602887455": { real: "abc" },
-    "92602880475": "103122701", // não é objeto
-    "12": { real: "103122702" }, // curta demais
+    "92690000010": { real: "109900025", updatedAt: "2026-10-21T12:00:00Z", updatedBy: "ana@empresa.com" },
+    "109900025": { real: "109900026" }, // original já é real
+    "92690000013": { real: "92690000014" }, // troca por outra provisória
+    "92690000015": { real: "abc" },
+    "92690000012": "109900027", // não é objeto
+    "12": { real: "109900028" }, // curta demais
   });
-  assert.deepEqual(plain(Object.keys(limpo)), ["92602876316"]);
-  assert.equal(limpo["92602876316"].real, "103122699");
-  assert.equal(limpo["92602876316"].updatedBy, "ana@empresa.com");
+  assert.deepEqual(plain(Object.keys(limpo)), ["92690000010"]);
+  assert.equal(limpo["92690000010"].real, "109900025");
+  assert.equal(limpo["92690000010"].updatedBy, "ana@empresa.com");
   assert.deepEqual(plain(lib.sanitizeMatriculaEdits(null)), {});
   assert.deepEqual(plain(lib.sanitizeMatriculaEdits("x")), {});
 });
 
 test("a troca copia só a linha trocada e a faz em todas as colunas de matrícula", () => {
-  const trocada = campo("92602876316");
-  const outra = campo("103122800");
+  const trocada = campo("92690000010");
+  const outra = campo("109900029");
   const rows = [trocada, outra];
-  const result = lib.applyMatriculaEdits(rows, { "92602876316": "103122699" }, h.MATRICULA_COLUMN_KEYS);
+  const result = lib.applyMatriculaEdits(rows, { "92690000010": "109900025" }, h.MATRICULA_COLUMN_KEYS);
   assert.notEqual(result[0], trocada, "a linha trocada é uma cópia");
-  assert.equal(result[0][h.norm("Matrícula")] ?? result[0].MATRICULA, "103122699");
-  assert.equal(trocada.MATRICULA, "92602876316", "a linha original não é alterada");
+  assert.equal(result[0][h.norm("Matrícula")] ?? result[0].MATRICULA, "109900025");
+  assert.equal(trocada.MATRICULA, "92690000010", "a linha original não é alterada");
   assert.equal(result[1], outra, "a linha sem troca é a mesma, sem cópia");
   assert.equal(lib.applyMatriculaEdits(rows, {}, h.MATRICULA_COLUMN_KEYS), rows, "sem trocas devolve as mesmas linhas");
   // A matrícula escrita com pontuação ou espaço também é achada.
-  const suja = appRow(h, { "Matrícula": " 926.028.763-16 " });
+  const suja = appRow(h, { "Matrícula": " 926.900.000-10 " });
   assert.equal(
-    lib.applyMatriculaEdits([suja], { "92602876316": "103122699" }, h.MATRICULA_COLUMN_KEYS)[0][h.norm("Matrícula")],
-    "103122699",
+    lib.applyMatriculaEdits([suja], { "92690000010": "109900025" }, h.MATRICULA_COLUMN_KEYS)[0][h.norm("Matrícula")],
+    "109900025",
   );
 });
 
 test("Forms e Field com a mesma 926 viram a mesma venda depois da troca (e já eram a mesma chave antes)", () => {
-  const edits = { "92602876316": "103122699" };
-  const [field] = lib.applyMatriculaEdits([campo("92602876316")], edits, h.MATRICULA_COLUMN_KEYS);
-  const [form] = lib.applyMatriculaEdits([forms("92602876316")], edits, h.MATRICULA_COLUMN_KEYS);
-  assert.equal(h.activityFaturableKey(field), "2026-10|MAT|103122699");
-  assert.equal(h.formFaturableKey(form), "2026-10|MAT|103122699");
+  const edits = { "92690000010": "109900025" };
+  const [field] = lib.applyMatriculaEdits([campo("92690000010")], edits, h.MATRICULA_COLUMN_KEYS);
+  const [form] = lib.applyMatriculaEdits([forms("92690000010")], edits, h.MATRICULA_COLUMN_KEYS);
+  assert.equal(h.activityFaturableKey(field), "2026-10|MAT|109900025");
+  assert.equal(h.formFaturableKey(form), "2026-10|MAT|109900025");
   assert.equal(h.activityFaturableKey(field), h.formFaturableKey(form), "uma venda só");
 });
 
 test("o Field já corrigido na planilha e o Forms ainda 926: a troca junta os dois numa venda só", () => {
-  const field = campo("103122699");
-  const form = forms("92602876316");
+  const field = campo("109900025");
+  const form = forms("92690000010");
   assert.notEqual(h.activityFaturableKey(field), h.formFaturableKey(form), "sem a troca contam duas vendas");
-  const [trocado] = lib.applyMatriculaEdits([form], { "92602876316": "103122699" }, h.MATRICULA_COLUMN_KEYS);
+  const [trocado] = lib.applyMatriculaEdits([form], { "92690000010": "109900025" }, h.MATRICULA_COLUMN_KEYS);
   assert.equal(h.activityFaturableKey(field), h.formFaturableKey(trocado));
 });
 
 test("o mapa de trocas lê o 'de-para' e devolve as 926 de cada matrícula real", () => {
   const edits = lib.sanitizeMatriculaEdits({
-    "92602876316": { real: "103122699" },
-    "92602881393": { real: "103122699" },
-    "92602887455": { real: "103122700" },
+    "92690000010": { real: "109900025" },
+    "92690000013": { real: "109900025" },
+    "92690000015": { real: "109900026" },
   });
   assert.deepEqual(plain(lib.matriculaEditTargets(edits)), {
-    "92602876316": "103122699",
-    "92602881393": "103122699",
-    "92602887455": "103122700",
+    "92690000010": "109900025",
+    "92690000013": "109900025",
+    "92690000015": "109900026",
   });
   const reverso = lib.originalsByReal(edits);
-  assert.deepEqual(plain(reverso.get("103122699")), ["92602876316", "92602881393"]);
-  assert.deepEqual(plain(reverso.get("103122700")), ["92602887455"]);
+  assert.deepEqual(plain(reverso.get("109900025")), ["92690000010", "92690000013"]);
+  assert.deepEqual(plain(reverso.get("109900026")), ["92690000015"]);
 });
 
 test("a troca do servidor vale; a pendente (só neste navegador) fica até chegar lá", () => {
-  const servidor = lib.sanitizeMatriculaEdits({ "92602876316": { real: "103122699", updatedBy: "ana@empresa.com" } });
+  const servidor = lib.sanitizeMatriculaEdits({ "92690000010": { real: "109900025", updatedBy: "ana@empresa.com" } });
   const local = {
-    "92602876316": { real: "103122699", updatedAt: "", updatedBy: "Neste navegador", pending: true },
-    "92602881393": { real: "103122701", updatedAt: "", updatedBy: "Neste navegador", pending: true },
-    "92602887455": { real: "103122702", updatedAt: "", updatedBy: "Neste navegador" }, // não pendente e não está no servidor: foi desfeita lá
+    "92690000010": { real: "109900025", updatedAt: "", updatedBy: "Neste navegador", pending: true },
+    "92690000013": { real: "109900027", updatedAt: "", updatedBy: "Neste navegador", pending: true },
+    "92690000015": { real: "109900028", updatedAt: "", updatedBy: "Neste navegador" }, // não pendente e não está no servidor: foi desfeita lá
   };
   const junto = lib.mergeSharedMatriculaEdits(servidor, local);
-  assert.equal(junto["92602876316"].updatedBy, "ana@empresa.com", "o que o servidor tem vale mais que a cópia pendente");
-  assert.equal(junto["92602876316"].pending, undefined);
-  assert.equal(junto["92602881393"].pending, true, "a pendente continua pendente");
-  assert.equal(junto["92602887455"], undefined, "a desfeita por outra pessoa some daqui");
+  assert.equal(junto["92690000010"].updatedBy, "ana@empresa.com", "o que o servidor tem vale mais que a cópia pendente");
+  assert.equal(junto["92690000010"].pending, undefined);
+  assert.equal(junto["92690000013"].pending, true, "a pendente continua pendente");
+  assert.equal(junto["92690000015"], undefined, "a desfeita por outra pessoa some daqui");
 });
 
 // ---------------------------------------------------------------------------------------------------------
@@ -181,38 +181,38 @@ test("a troca do servidor vale; a pendente (só neste navegador) fica até chega
 test("a caixa lista cada 926 uma vez, com a fonte (Forms, Field ou as duas) e a mais nova primeiro", () => {
   const { pending, realSources } = h.collectProvisionalVcgSales(
     [
-      campo("92602876316"), // nos dois
-      campo("92602881393", { DATA: new Date(2026, 9, 10) }), // só no Field
-      campo("103122800"), // real: não entra na lista, mas conta como "já existe"
-      campo("92609999999", { RECURSO: "RIOREC-001" }), // não é VCG: não entra
-      campo("92608888888", { "STATUS DA ATIVIDADE": "Cancelada" }), // não finalizada: não entra
+      campo("92690000010"), // nos dois
+      campo("92690000013", { DATA: new Date(2026, 9, 10) }), // só no Field
+      campo("109900029"), // real: não entra na lista, mas conta como "já existe"
+      campo("92690000018", { RECURSO: "RIOREC-001" }), // não é VCG: não entra
+      campo("92690000017", { "STATUS DA ATIVIDADE": "Cancelada" }), // não finalizada: não entra
     ],
     [
-      forms("92602876316"),
-      forms("92602887455", { "Hora de conclusão": new Date(2026, 9, 18) }), // só no Forms
-      forms("103122700"),
-      forms("92607777777", { "Atualização realizada": "Ajuste de contato" }), // não é faturável: não entra
+      forms("92690000010"),
+      forms("92690000015", { "Hora de conclusão": new Date(2026, 9, 18) }), // só no Forms
+      forms("109900026"),
+      forms("92690000016", { "Atualização realizada": "Ajuste de contato" }), // não é faturável: não entra
     ],
   );
   assert.deepEqual(
     plain(pending.map((item) => [item.matricula, item.sources.join("+")])),
     [
-      ["92602887455", "Forms"],
-      ["92602876316", "Field+Forms"],
-      ["92602881393", "Field"],
+      ["92690000015", "Forms"],
+      ["92690000010", "Field+Forms"],
+      ["92690000013", "Field"],
     ],
   );
-  const doisLados = pending.find((item) => item.matricula === "92602876316");
+  const doisLados = pending.find((item) => item.matricula === "92690000010");
   assert.equal(doisLados.team, "RIOVCGVENIN 004");
   assert.equal(doisLados.city, "Rio Bonito");
-  assert.deepEqual(plain(realSources["103122800"]), ["Field"]);
-  assert.deepEqual(plain(realSources["103122700"]), ["Forms"]);
+  assert.deepEqual(plain(realSources["109900029"]), ["Field"]);
+  assert.deepEqual(plain(realSources["109900026"]), ["Forms"]);
 });
 
 test("a mesma 926 repetida em arquivos diferentes aparece uma vez", () => {
   const { pending } = h.collectProvisionalVcgSales(
-    [campo("92602876316"), campo("92602876316", { "__FILE_MODIFIED": 2 })],
-    [forms("92602876316"), forms("92602876316")],
+    [campo("92690000010"), campo("92690000010", { "__FILE_MODIFIED": 2 })],
+    [forms("92690000010"), forms("92690000010")],
   );
   assert.equal(pending.length, 1);
 });
@@ -230,7 +230,7 @@ const entrada = (matricula, sources = ["Forms", "Field"]) => ({
 });
 const noop = async () => true;
 const props = (extra = {}) => ({
-  pending: [entrada("92602876316"), entrada("92602881393", ["Field"])],
+  pending: [entrada("92690000010"), entrada("92690000013", ["Field"])],
   edited: [],
   unused: [],
   realSources: {},
@@ -244,13 +244,13 @@ const props = (extra = {}) => ({
 test("a caixa mostra a 926, onde ela está e um campo para a matrícula real", () => {
   const html = renderToStaticMarkup(React.createElement(ProvisionalMatriculaEditor, props()));
   assert.match(html, /data-provisional-editor/);
-  assert.match(html, /data-provisional-row="92602876316"/);
-  assert.match(html, /data-provisional-row="92602881393"/);
+  assert.match(html, /data-provisional-row="92690000010"/);
+  assert.match(html, /data-provisional-row="92690000013"/);
   const texto = textOf(html);
   assert.match(texto, /2 matrículas pendentes/);
   assert.match(texto, /Forms e Field/);
-  assert.match(html, /aria-label="Matrícula real da 92602876316"/);
-  assert.match(html, /aria-label="Salvar a troca da 92602876316"/);
+  assert.match(html, /aria-label="Matrícula real da 92690000010"/);
+  assert.match(html, /aria-label="Salvar a troca da 92690000010"/);
   assert.match(texto, /vale para todo mundo que abrir o painel/);
   assert.match(texto, /não são alterados/);
 });
@@ -263,26 +263,26 @@ test("o erro de uma tentativa antiga sai da tela assim que o número é mexido",
 });
 
 test("a caixa mostra as já trocadas (com quem trocou e Desfazer) e as trocas sem uso", () => {
-  const edit = { real: "103122699", updatedAt: "2026-10-21T15:30:00Z", updatedBy: "ana@empresa.com" };
+  const edit = { real: "109900025", updatedAt: "2026-10-21T15:30:00Z", updatedBy: "ana@empresa.com" };
   const html = renderToStaticMarkup(
     React.createElement(
       ProvisionalMatriculaEditor,
       props({
         pending: [],
-        edited: [{ ...entrada("92602876316"), edit }],
-        unused: [{ original: "92602881393", edit: { ...edit, real: "103122700" } }],
+        edited: [{ ...entrada("92690000010"), edit }],
+        unused: [{ original: "92690000013", edit: { ...edit, real: "109900026" } }],
       }),
     ),
   );
   const texto = textOf(html);
   assert.match(texto, /0 matrículas pendentes/);
   assert.match(texto, /1 já trocada/);
-  assert.match(html, /data-provisional-edited-row="92602876316"/);
-  assert.match(texto, /103122699/);
+  assert.match(html, /data-provisional-edited-row="92690000010"/);
+  assert.match(texto, /109900025/);
   assert.match(texto, /ana@empresa\.com/);
-  assert.match(html, /aria-label="Desfazer a troca da 92602876316"/);
-  assert.match(html, /data-provisional-unused-row="92602881393"/);
-  assert.match(html, /aria-label="Remover a troca da 92602881393"/);
+  assert.match(html, /aria-label="Desfazer a troca da 92690000010"/);
+  assert.match(html, /data-provisional-unused-row="92690000013"/);
+  assert.match(html, /aria-label="Remover a troca da 92690000013"/);
   assert.match(texto, /Nenhuma matrícula provisória pendente/);
 });
 
@@ -292,7 +292,7 @@ test("a troca que ainda não chegou ao servidor diz que vale só neste navegador
       ProvisionalMatriculaEditor,
       props({
         pending: [],
-        edited: [{ ...entrada("92602876316"), edit: { real: "103122699", updatedAt: "", updatedBy: "Neste navegador", pending: true } }],
+        edited: [{ ...entrada("92690000010"), edit: { real: "109900025", updatedAt: "", updatedBy: "Neste navegador", pending: true } }],
         message: "O servidor não respondeu: a troca vale só neste navegador por enquanto.",
       }),
     ),
@@ -335,24 +335,24 @@ test("o servidor guarda, lista e remove as trocas, e confere os números de novo
   const { call } = loadWorker();
   assert.deepEqual(plain((await call("GET")).body), { edits: {} });
 
-  const salvo = await call("POST", { original: "926.028.763-16", real: "103122699" }, {
+  const salvo = await call("POST", { original: "926.900.000-10", real: "109900025" }, {
     "Cf-Access-Jwt-Assertion": "x",
     "Cf-Access-Authenticated-User-Email": "Ana@Empresa.com",
   });
   assert.equal(salvo.status, 201);
-  assert.equal(salvo.body.edits["92602876316"].real, "103122699");
-  assert.equal(salvo.body.edits["92602876316"].updatedBy, "ana@empresa.com");
-  assert.ok(Date.parse(salvo.body.edits["92602876316"].updatedAt));
+  assert.equal(salvo.body.edits["92690000010"].real, "109900025");
+  assert.equal(salvo.body.edits["92690000010"].updatedBy, "ana@empresa.com");
+  assert.ok(Date.parse(salvo.body.edits["92690000010"].updatedAt));
 
-  await call("POST", { original: "92602881393", real: "103122700" });
-  assert.deepEqual(Object.keys((await call("GET")).body.edits).sort(), ["92602876316", "92602881393"]);
+  await call("POST", { original: "92690000013", real: "109900026" });
+  assert.deepEqual(Object.keys((await call("GET")).body.edits).sort(), ["92690000010", "92690000013"]);
 
   // O servidor recusa o que a tela não deixaria passar.
   for (const body of [
-    { original: "103122699", real: "103122700" }, // original já é real
-    { original: "92602876316", real: "92602876317" }, // real não é real
-    { original: "92602876316", real: "abc" },
-    { original: "12", real: "103122699" },
+    { original: "109900025", real: "109900026" }, // original já é real
+    { original: "92690000010", real: "92690000011" }, // real não é real
+    { original: "92690000010", real: "abc" },
+    { original: "12", real: "109900025" },
     {},
   ]) {
     const recusado = await call("POST", body);
@@ -360,8 +360,8 @@ test("o servidor guarda, lista e remove as trocas, e confere os números de novo
   }
   assert.equal((await call("DELETE", { original: "abc" })).status, 400);
 
-  const desfeito = await call("DELETE", { original: "92602876316" });
-  assert.deepEqual(Object.keys(desfeito.body.edits), ["92602881393"]);
+  const desfeito = await call("DELETE", { original: "92690000010" });
+  assert.deepEqual(Object.keys(desfeito.body.edits), ["92690000013"]);
   assert.equal((await call("PUT", {})).status, 405);
 });
 
@@ -369,12 +369,12 @@ test("o servidor limita o número de trocas guardadas", async () => {
   const { call, memory } = loadWorker();
   const cheio = {};
   for (let i = 0; i < 5000; i += 1)
-    cheio[String(92600000000 + i)] = { real: "103122699", updatedAt: "", updatedBy: "x" };
+    cheio[String(92600000000 + i)] = { real: "109900025", updatedAt: "", updatedBy: "x" };
   memory.set("matricula-edits", cheio);
-  const recusado = await call("POST", { original: "92699999999", real: "103122699" });
+  const recusado = await call("POST", { original: "92690000019", real: "109900025" });
   assert.equal(recusado.status, 409);
   // Trocar de novo uma que já existe continua valendo.
-  assert.equal((await call("POST", { original: "92600000001", real: "103122700" })).status, 201);
+  assert.equal((await call("POST", { original: "92600000001", real: "109900026" })).status, 201);
 });
 
 test("a rota do aviso de atualização continua a mesma e o Durable Object segue declarado para RPC", () => {

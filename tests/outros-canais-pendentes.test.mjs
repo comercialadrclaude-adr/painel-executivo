@@ -100,11 +100,11 @@ function systemFile(lines) {
   return Uint8Array.from([...text].map((char) => char.charCodeAt(0) & 0xff));
 }
 const FILE_LINES = [
-  ["2026", "3190269", "188327", "LEDA", "RUA DOLORES", "CACHOEIRAS DE MACACU", "103497366", TERRA, "04/12/2026", "10/12/2026", "Retornar Depois", "CAROLINA", "LOCAL SEM REDE"],
-  ["2026", "3209642", "não programada", "JOSE", '"SEDE CASA"', "RIO BONITO", "103000001", ASFALTO, "08/12/2026", "", "", "BALCONISTA", ""],
-  ["2026", "3209650", "não programada", "ANA", "LT 187 CASAS 3 E 4"],
+  ["2026", "3100001", "188327", "NOME", "RUA TESTE", "CACHOEIRAS DE MACACU", "109900074", TERRA, "04/12/2026", "10/12/2026", "Retornar Depois", "BALCONISTA", "LOCAL SEM REDE"],
+  ["2026", "3100003", "não programada", "JOSE", '"SEDE CASA"', "RIO BONITO", "103000001", ASFALTO, "08/12/2026", "", "", "BALCONISTA", ""],
+  ["2026", "3100004", "não programada", "ANA", "LT 187 CASAS 3 E 4"],
   ["LIGA", "CANTAGALO", "103000002", ASFALTO, "09/12/2026", "", "", "BALCONISTA", ""],
-  ["2026", "3188783", "188300", "PEDRO", "", "ITAOCARA", "103000003", ASFALTO, "05/12/2026", "07/12/2026", "0-Executado", "BALCONISTA", "OK"],
+  ["2026", "3100005", "188300", "PEDRO", "", "ITAOCARA", "103000003", ASFALTO, "05/12/2026", "07/12/2026", "0-Executado", "BALCONISTA", "OK"],
 ];
 
 function readSystemFile(lines = FILE_LINES) {
@@ -127,7 +127,7 @@ test("the Atendimento .xls written as text is read line by line, with dd/mm date
 
   const rows = readSystemFile();
   assert.equal(rows.length, 4, "quatro registros, com o de COMPLEMENTO quebrado juntado de novo");
-  assert.deepEqual(JSON.parse(JSON.stringify(rows.map((row) => row["Nº DO PEDIDO"]))), ["3190269", "3209642", "3209650", "3188783"]);
+  assert.deepEqual(JSON.parse(JSON.stringify(rows.map((row) => row["Nº DO PEDIDO"]))), ["3100001", "3100003", "3100004", "3100005"]);
   // As aspas são texto, não abrem citação: a linha seguinte não some.
   assert.equal(rows[1].COMPLEMENTO, '"SEDE CASA"');
   assert.equal(rows[1]["DESCRIÇÃO DO SERVIÇO"], ASFALTO);
@@ -160,15 +160,15 @@ test("the read keeps every Outros canais request of any region (executed or not,
   // A venda continua sendo só o executado: a Venda Outros Canais não muda.
   assert.deepEqual(normalized.map((row) => h.isOtherChannelAttendanceRow(row)), [false, false, false, true]);
   // As colunas do pedido ficam guardadas.
-  assert.equal(normalized[0]["N DO PEDIDO"], "3190269");
+  assert.equal(normalized[0]["N DO PEDIDO"], "3100001");
   assert.equal(normalized[0]["N DA PROGRAMACAO"], "188327");
   assert.equal(normalized[0]["DATA DO PEDIDO"], "04/12/2026");
   // As observações técnicas (o motivo da Exoc, que traz CPF e telefone) não são mais guardadas: a Exoc saiu do painel.
   assert.deepEqual(normalized.map((row) => "OBSERVACOES TECNICAS" in row), [false, false, false, false]);
   assert.doesNotMatch(dashboard, /OTHER_CHANNEL_NOTE_KEY|OTHER_CHANNEL_NOTE_MAX/);
-  // O pedido emitido pelo time da Lagos (Elba, Beatriz, Yandra) também é guardado: a Leste o conta.
+  // O pedido emitido pelo time da Lagos (Atendentes A, B e C) também é guardado: a Leste o conta.
   const lagosTeam = h.normalizedRow(
-    { LOCALIDADE: "MARICA", "Nº LIGAÇÃO": "103000020", "DESCRIÇÃO DO SERVIÇO": ASFALTO, "USUÁRIO EMITIU O.S.": "BEATRIZ TAVARES MAGALHAES" },
+    { LOCALIDADE: "MARICA", "Nº LIGAÇÃO": "103000020", "DESCRIÇÃO DO SERVIÇO": ASFALTO, "USUÁRIO EMITIU O.S.": "ATENDENTE DE TESTE" },
     "acomp.xls", "Sheet1", "Atendimento/acomp.xls", 1,
   );
   assert.equal(h.isOtherChannelAttendanceRowAtRead(lagosTeam), true);
@@ -187,7 +187,7 @@ test("Outros canais by region: the Lagos keeps out its own team; in the Leste ev
       "DATA DE ENCERRAMENTO": "05/12/2026",
       ...record,
     });
-  const lagosTeam = { "USUÁRIO EMITIU O.S.": "BEATRIZ TAVARES MAGALHAES" };
+  const lagosTeam = { "USUÁRIO EMITIU O.S.": "ATENDENTE DE TESTE" };
   // Lagos: a regra de sempre, sem o pedido do time que lança as vendas das equipes de campo.
   h.activateRegion("lagos");
   assert.equal(h.isOtherChannelAttendanceRow(request({ LOCALIDADE: "RIO BONITO" })), true);
@@ -199,8 +199,8 @@ test("Outros canais by region: the Lagos keeps out its own team; in the Leste ev
   try {
     assert.equal(h.isOtherChannelAttendanceRow(request({ LOCALIDADE: "SAO GONCALO" })), true);
     assert.equal(h.isOtherChannelAttendanceRow(request({ LOCALIDADE: "MARICA", ...lagosTeam })), true);
-    // Decisão do usuário (10/12/2026): o pedido 117002 emitido pelo Arthur Henrique, que também emite os do VCG, segue em Outros canais.
-    assert.equal(h.isOtherChannelAttendanceRow(request({ LOCALIDADE: "SAO GONCALO", "USUÁRIO EMITIU O.S.": "ARTHUR HENRIQUE" })), true);
+    // Decisão do usuário (10/12/2026): o pedido 117002 emitido pelo Atendente D, que também emite os do VCG, segue em Outros canais.
+    assert.equal(h.isOtherChannelAttendanceRow(request({ LOCALIDADE: "SAO GONCALO", "USUÁRIO EMITIU O.S.": "BALCONISTA QUATRO" })), true);
     assert.equal(h.isOtherChannelRequestRow(request({ LOCALIDADE: "MARICA", OCORRENCIA_ENCERRAMENTO: "", ...lagosTeam })), true);
     assert.equal(h.isOtherChannelAttendanceRow(request({ LOCALIDADE: "RIO BONITO" })), false, "cidade da Lagos");
     // A venda do VCG (serviço 3xxxxx) não é Outros canais, nem o esgoto, a repavimentação ou o retrabalho.
@@ -388,5 +388,5 @@ test("the visible change raised the APP_BUILD and the docs record the rule", () 
   assert.match(claude, /Venda Outros Canais da Leste pela pasta Atendimento \(10\/12\/2026\)/);
   assert.match(claude, /tudo que não é venda do vcg naquele mesmo arquivo do atendimento é venda de outros canais/);
   assert.match(claude, /não precisa trazer as exoc´s/);
-  assert.match(claude, /"Pode manter o Arthur em Outros canais"/);
+  assert.match(claude, /"Pode manter o Atendente D em Outros canais"/);
 });

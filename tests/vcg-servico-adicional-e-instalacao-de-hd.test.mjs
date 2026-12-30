@@ -5,12 +5,12 @@ import { appRow, loadDashboardHelpers } from "./support/dashboard-helpers.mjs";
 
 // Pedido do usuário (20/10/2026), com duas matrículas do Excel das faturáveis de out/26:
 //
-// 1) 102931617 (VCG): Backlog em "Pendente de Tratativa" só porque a O.S. de implantação
+// 1) 109900015 (VCG): Backlog em "Pendente de Tratativa" só porque a O.S. de implantação
 //    trazia serviço adicional. O Consulta Cliente a mostra Ativa e com titular de verdade:
 //    "Porque esse cliente está como tratativa pendente se já está tudo certo com ele?" e
 //    "Essa não teve nenhum serviço que fosse impeditivo". Decisão: Ativa + titular válido
 //    libera, na Base Faturável e nas Implantações da VCG.
-// 2) 103122699: venda de 14/10, Instalação de HD executada em 15/10, ligação ainda Inativa. Ela
+// 2) 109900025: venda de 14/10, Instalação de HD executada em 15/10, ligação ainda Inativa. Ela
 //    ficava em "Pendente de Implantação" (nenhuma Ligação de Água finalizada): "teve Instalação
 //    de HD mas está inativa e deveria contar como Pendente de Tratativa. Isso deve contar como
 //    implantação também". Decisão: só nas matrículas faturáveis; a aba Implantações não muda.
@@ -32,7 +32,7 @@ const consulta = (extra = {}) => ({
   subCategory: "RESIDENCIAL NORMAL",
   connectionStatus: "ATIVA",
   city: "RIO BONITO",
-  customerName: "DEBORA GONCALVES ALVARENGA",
+  customerName: "PESSOA FICTICIA DOIS",
   installedAt: new Date(2026, 9, 5),
   ...extra,
 });
@@ -49,8 +49,8 @@ const implantacao = (matricula, extra = {}) =>
   });
 const comServicoAdicional = (linha) => ({ ...linha, __SERVICO_ADICIONAL: true });
 // O nome que as O.S. trazem: o genérico, como no cadastro ainda sem titular.
-const NOME_GENERICO = new Map([["102931617", [{ name: "REALIZE SEU CADASTRO COM A AGUAS DO RIO", source: "Atividades" }]]]);
-const NOME_VALIDO = new Map([["102931617", [{ name: "DEBORA GONCALVES ALVARENGA", source: "Atividades" }]]]);
+const NOME_GENERICO = new Map([["109900015", [{ name: "REALIZE SEU CADASTRO COM A AGUAS DO RIO", source: "Atividades" }]]]);
+const NOME_VALIDO = new Map([["109900015", [{ name: "PESSOA FICTICIA DOIS", source: "Atividades" }]]]);
 
 function registro(linhas, { consultaCliente, nomes = NOME_GENERICO } = {}) {
   const [primeiro] = h.buildRealizedImplantationRecords(
@@ -60,13 +60,13 @@ function registro(linhas, { consultaCliente, nomes = NOME_GENERICO } = {}) {
     nomes,
     new Map(),
     new Map(),
-    new Map(consultaCliente ? [["102931617", consultaCliente]] : []),
+    new Map(consultaCliente ? [["109900015", consultaCliente]] : []),
   );
   return primeiro;
 }
 
 test("VCG: serviço adicional does not hold an implantation the Consulta Cliente shows Ativa with a valid holder", () => {
-  const linha = comServicoAdicional(implantacao("102931617"));
+  const linha = comServicoAdicional(implantacao("109900015"));
   const liberada = registro([linha], { consultaCliente: consulta() });
   assert.equal(liberada.front, "VCG");
   assert.equal(liberada.status, "Backlog");
@@ -78,7 +78,7 @@ test("VCG: serviço adicional does not hold an implantation the Consulta Cliente
 });
 
 test("VCG: serviço adicional still holds it when the Consulta Cliente does not prove the ligação is ready", () => {
-  const linha = comServicoAdicional(implantacao("102931617"));
+  const linha = comServicoAdicional(implantacao("109900015"));
   const seguraPelaOS = { nomes: NOME_VALIDO };
   // Sem registro no Consulta Cliente nada prova que esteja pronta: segue como era.
   assert.equal(registro([linha], seguraPelaOS).status, "Com serviço adicional");
@@ -101,7 +101,7 @@ test("VCG: serviço adicional still holds it when the Consulta Cliente does not 
 });
 
 test("Serviços keeps its serviço adicional status: the release is only for the VCG", () => {
-  const servicos = comServicoAdicional(implantacao("102931617", { RECURSO: "RIOIMPIN01" }));
+  const servicos = comServicoAdicional(implantacao("109900015", { RECURSO: "RIOIMPIN01" }));
   const r = registro([servicos], { consultaCliente: consulta() });
   assert.equal(r.front, "Serviços");
   assert.equal(r.status, "Com serviço adicional");
@@ -110,22 +110,22 @@ test("Serviços keeps its serviço adicional status: the release is only for the
 });
 
 test("an implantation without serviço adicional is untouched: Backlog with a valid holder, sem cadastro without", () => {
-  assert.equal(registro([implantacao("102931617")], { consultaCliente: consulta() }).status, "Backlog");
-  assert.equal(registro([implantacao("102931617")], { nomes: NOME_VALIDO }).status, "Backlog");
-  assert.equal(registro([implantacao("102931617")]).status, "Clientes sem cadastro");
+  assert.equal(registro([implantacao("109900015")], { consultaCliente: consulta() }).status, "Backlog");
+  assert.equal(registro([implantacao("109900015")], { nomes: NOME_VALIDO }).status, "Backlog");
+  assert.equal(registro([implantacao("109900015")]).status, "Clientes sem cadastro");
 });
 
 test("the released VCG implantation is Aguardando faturamento in the Backlog of the Base Faturável", () => {
-  const liberada = registro([comServicoAdicional(implantacao("102931617"))], { consultaCliente: consulta() });
-  const trilha = h.implantationTrailByConnection([comServicoAdicional(implantacao("102931617"))], new Set(["102931617"]));
+  const liberada = registro([comServicoAdicional(implantacao("109900015"))], { consultaCliente: consulta() });
+  const trilha = h.implantationTrailByConnection([comServicoAdicional(implantacao("109900015"))], new Set(["109900015"]));
   const motivo = plain(
     h.backlogReason({
       saleMonth: "2026-10",
-      trail: trilha.get("102931617"),
+      trail: trilha.get("109900015"),
       situation: liberada.status,
       front: liberada.front,
       consulta: consulta(),
-      connection: "102931617",
+      connection: "109900015",
     }),
   );
   assert.equal(motivo.stage, "awaitingBilling");
@@ -134,11 +134,11 @@ test("the released VCG implantation is Aguardando faturamento in the Backlog of 
   const presa = plain(
     h.backlogReason({
       saleMonth: "2026-10",
-      trail: trilha.get("102931617"),
+      trail: trilha.get("109900015"),
       situation: "Com serviço adicional",
       front: "VCG",
       consulta: consulta({ connectionStatus: "CORTADA" }),
-      connection: "102931617",
+      connection: "109900015",
     }),
   );
   assert.equal(presa.stage, "pendingTreatment");
@@ -168,17 +168,17 @@ const venda = (matricula) =>
     DATA: "15/10/2026",
     "CODIGO DESCRICAO": "313001-VENDAS FACTÍVEL ÁGUA",
   });
-const trilha = (linhas, matriculas = ["103122699"]) =>
+const trilha = (linhas, matriculas = ["109900025"]) =>
   h.implantationTrailByConnection(linhas, new Set(matriculas));
 const dia = (data) => (data ? `${data.getDate()}/${data.getMonth() + 1}/${data.getFullYear()}` : null);
 
 test("an executed Instalação de HD is the finalized implantation of a faturável matrícula without any Ligação de Água", () => {
-  const t = trilha([venda("103122699"), hd("103122699")]).get("103122699");
+  const t = trilha([venda("109900025"), hd("109900025")]).get("109900025");
   assert.equal(dia(t.finalizedAt), "15/10/2026");
   assert.equal(t.finalizedByHd, true);
   assert.equal(t.attempt, null);
   // O código antigo da mesma O.S. (104001) também é a instalação.
-  const antigo = trilha([hd("103122699", { "CODIGO DESCRICAO": "104001-INSTALAÇÃO DE HD" })]).get("103122699");
+  const antigo = trilha([hd("109900025", { "CODIGO DESCRICAO": "104001-INSTALAÇÃO DE HD" })]).get("109900025");
   assert.equal(antigo.finalizedByHd, true);
 });
 
@@ -190,32 +190,32 @@ test("the HD installation that counts is executed and is an installation, not a 
     { "STATUS DA ATIVIDADE": "Cancelada" },
     { "STATUS DA ATIVIDADE": "Paralisada" },
   ])
-    assert.equal(trilha([hd("103122699", extra)]).get("103122699"), undefined, JSON.stringify(extra));
+    assert.equal(trilha([hd("109900025", extra)]).get("109900025"), undefined, JSON.stringify(extra));
   // Outra matrícula (que não é a de uma venda faturável) nem entra na trilha.
   assert.equal(trilha([hd("103000001")]).get("103000001"), undefined);
 });
 
 test("a finalized Ligação de Água wins over the HD installation, and its attempts keep their meaning", () => {
   const comAgua = trilha([
-    hd("103122699", { DATA: "20/10/2026" }),
-    implantacao("103122699", { DATA: "10/10/2026" }),
-  ]).get("103122699");
+    hd("109900025", { DATA: "20/10/2026" }),
+    implantacao("109900025", { DATA: "10/10/2026" }),
+  ]).get("109900025");
   assert.equal(dia(comAgua.finalizedAt), "10/10/2026");
   assert.ok(!comAgua.finalizedByHd);
   // Sem Ligação de Água finalizada, a HD vale mesmo havendo tentativa que não terminou.
   const tentativa = trilha([
-    implantacao("103122699", { "STATUS DA ATIVIDADE": "Paralisada", DATA: "12/10/2026" }),
-    hd("103122699"),
-  ]).get("103122699");
+    implantacao("109900025", { "STATUS DA ATIVIDADE": "Paralisada", DATA: "12/10/2026" }),
+    hd("109900025"),
+  ]).get("109900025");
   assert.equal(dia(tentativa.finalizedAt), "15/10/2026");
   assert.equal(tentativa.finalizedByHd, true);
   assert.equal(tentativa.attempt.status, "PARALISADA");
 });
 
 test("the Implantações tab does not count the HD installation: only the faturável matrículas do", () => {
-  assert.equal(h.isImplantation(hd("103122699")), false);
-  assert.equal(h.isHdInstallation(hd("103122699")), true);
-  assert.equal(h.isHdInstallation(venda("103122699")), false);
+  assert.equal(h.isImplantation(hd("109900025")), false);
+  assert.equal(h.isHdInstallation(hd("109900025")), true);
+  assert.equal(h.isHdInstallation(venda("109900025")), false);
   // A conta da aba (isImplantation) continua sendo só a Ligação de Água finalizada.
   const inicio = source.indexOf("function isImplantation(");
   const predicado = source.slice(inicio, source.indexOf("\n}\n", inicio));
@@ -226,30 +226,30 @@ const instalada = (extra = {}) => ({
   subCategory: "RESIDENCIAL NORMAL",
   connectionStatus: "INATIVA",
   city: "RIO BONITO",
-  customerName: "LUCIANA BENVINDO MARTINS PINTO",
+  customerName: "PESSOA FICTICIA UM",
   installedAt: new Date(2026, 9, 15, 12, 3),
   ...extra,
 });
-const motivo = (consultaCliente, linhas = [venda("103122699"), hd("103122699")]) =>
+const motivo = (consultaCliente, linhas = [venda("109900025"), hd("109900025")]) =>
   plain(
     h.backlogReason({
       saleMonth: "2026-10",
-      trail: trilha(linhas).get("103122699"),
+      trail: trilha(linhas).get("109900025"),
       situation: null,
       consulta: consultaCliente,
-      connection: "103122699",
+      connection: "109900025",
     }),
   );
 
 test("HD installed on an Inativa ligação is Pendente de Tratativa, not Pendente de Implantação", () => {
-  // O caso do usuário: a 103122699, com o titular válido e a ligação Inativa.
+  // O caso do usuário: a 109900025, com o titular válido e a ligação Inativa.
   const inativa = motivo(instalada());
   assert.equal(inativa.stage, "pendingTreatment");
   assert.equal(inativa.key, "implantedInactive");
   assert.match(inativa.detail, /Instalação de HD executada em 15\/10\/2026 \(vale como implantação\)/);
   // Sem a HD e sem data de instalação no Consulta Cliente, a mesma matrícula é Pendente de Implantação
   // (com a data, o Consulta Cliente prova a instalação: veja instalada-no-consulta-cliente.test.mjs).
-  assert.equal(motivo(instalada({ installedAt: null }), [venda("103122699")]).stage, "pendingImplantation");
+  assert.equal(motivo(instalada({ installedAt: null }), [venda("109900025")]).stage, "pendingImplantation");
   // Sem titular válido: pendente de tratativa pelo cadastro.
   assert.equal(motivo(instalada({ customerName: "LOTE NAO CADASTRADO" })).key, "implantedNoRegistration");
   // Ligação provisória.

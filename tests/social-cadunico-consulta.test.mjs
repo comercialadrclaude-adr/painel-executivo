@@ -3,8 +3,8 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { appRow, loadDashboardHelpers } from "./support/dashboard-helpers.mjs";
 
-// Pedido do usuário (09/10/2026), com o cartão da matrícula 103122641 (Rio Bonito, O.S.
-// 2776500/2026-1) na "Revisão dos casos VCG sem faturamento": "Essa matricula é na categoria
+// Pedido do usuário (09/10/2026), com o cartão da matrícula 109900024 (Rio Bonito, O.S.
+// 1000000/2026-1) na "Revisão dos casos VCG sem faturamento": "Essa matricula é na categoria
 // CadUnico ou seja (Social) e não deveria estar como backlog".
 //
 // A matrícula tem a categoria Residencial na O.S. e a sub-categoria CAD UNICO no Consulta
@@ -29,14 +29,14 @@ const h = loadDashboardHelpers([
 const implantacao = () =>
   h.normalizedRow(
     appRow(h, {
-      Matrícula: "103122641",
+      Matrícula: "109900024",
       "Tipo de Atividade": "Ligação de Água",
       "Status da Atividade": "Finalizada",
       Data: "2026-10-02",
       Cidade: "Rio Bonito",
       Recurso: "RIOVCGEXTIN 011",
       Categoria: "Residencial",
-      Solicitante: "MADALENA DA CONCEICAO DA SILVA",
+      Solicitante: "PESSOA FICTICIA QUATRO",
     }),
     "a.xlsx",
     "s",
@@ -48,12 +48,12 @@ const implantacao = () =>
 const consultaCom = (subCategoria) =>
   new Map([
     [
-      "103122641",
+      "109900024",
       {
         subCategory: h.canonicalSubCategory(h.norm(subCategoria)),
         connectionStatus: "ATIVA",
         city: "Rio Bonito",
-        customerName: "MADALENA DA CONCEICAO DA SILVA",
+        customerName: "PESSOA FICTICIA QUATRO",
         installedAt: new Date("2026-10-02"),
       },
     ],

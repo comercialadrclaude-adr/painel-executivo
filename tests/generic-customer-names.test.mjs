@@ -68,12 +68,12 @@ test("rejects every spelling of the generic name found in the real base", () => 
 });
 
 test("accepts the real names, accents and all", () => {
-  // Os nomes de verdade das matrículas que o VCG tocou em set/26.
+  // Nomes fictícios no formato dos nomes de verdade.
   for (const nome of [
-    "TEREZINHA MIRANDA DE AZEVEDO",
-    "HÉLIA PECRE RIBEIRO",
-    "SANDRA LUCIA FIGUEIREDO DE OLIVEIRA AUGUSTO",
-    "NILZETE PASSOS DOS SANTOS SIMÕES",
+    "PESSOA FICTICIA DE EXEMPLO",
+    "PESSÔA FICTÍCIA CINCO",
+    "PESSOA FICTICIA DE NOME MUITO COMPRIDO",
+    "PESSOA FICTICIA DOS EXEMPLOS CORAÇÕES",
     "JOSÉ DA SILVA",
   ])
     assert.equal(ehValido(nome), true, `deveria aceitar "${nome}"`);

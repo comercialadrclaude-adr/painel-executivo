@@ -29,11 +29,11 @@ const resposta = (matricula, texto, hora = "2026-09-03T10:00:00") =>
   appRow(h, { MATRICULA: matricula, "ATUALIZACAO REALIZADA": texto, "HORA DE CONCLUSAO": new Date(hora) });
 
 test("tells a venda factível from a lote não cadastrado in the Forms", () => {
-  assert.equal(h.formFaturableKind(resposta("103123174", "Venda factível")), "Venda");
-  assert.equal(h.formFaturableKind(resposta("103123174", "Faturável")), "Venda");
-  assert.equal(h.formFaturableKind(resposta("103123174", "Lote não cadastrado - novo cliente")), "Tratativa cadastral");
+  assert.equal(h.formFaturableKind(resposta("109900036", "Venda factível")), "Venda");
+  assert.equal(h.formFaturableKind(resposta("109900036", "Faturável")), "Venda");
+  assert.equal(h.formFaturableKind(resposta("109900036", "Lote não cadastrado - novo cliente")), "Tratativa cadastral");
   // Se a resposta diz venda e também lote, é venda.
-  assert.equal(h.formFaturableKind(resposta("103123174", "Venda factível em lote novo cliente")), "Venda");
+  assert.equal(h.formFaturableKind(resposta("109900036", "Venda factível em lote novo cliente")), "Venda");
 });
 
 test("a matrícula is a venda when any source says venda, and a tratativa cadastral only when none does", () => {

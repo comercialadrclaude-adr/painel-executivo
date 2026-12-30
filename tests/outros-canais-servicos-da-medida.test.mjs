@@ -15,10 +15,10 @@ const h = loadDashboardHelpers(["isOtherChannelAttendanceRow", "uniqueRows", "at
 
 const linha = (extra = {}) =>
   appRow(h, {
-    "Nº LIGAÇÃO": "103492132",
+    "Nº LIGAÇÃO": "109900070",
     LOCALIDADE: "RIO BONITO",
     "DESCRIÇÃO DO SERVIÇO": '117002 - IMPLANTAÇÃO DE LIGAÇÃO DE ÁGUA 3/4" - ASFALTO',
-    "USUÁRIO EMITIU O.S.": "TIAGO RODRIGUES DA SILVA",
+    "USUÁRIO EMITIU O.S.": "BALCONISTA UM",
     OCORRENCIA_ENCERRAMENTO: "0-Executado",
     "DATA DE ENCERRAMENTO": "09/10/2026",
     ...extra,
@@ -54,12 +54,12 @@ test("the six rows the user pasted: two 117002 and two 117007 count, the two 117
   const retrabalho = '117030 - RETRABALHO LIGAÇÃO NOVA ÁGUA';
   const terra = '117007 - IMPLANTAÇÃO DE LIGAÇÃO DE ÁGUA 3/4" - TERRA';
   const coladas = [
-    linha({ "Nº LIGAÇÃO": "103491754", LOCALIDADE: "CANTAGALO", "DESCRIÇÃO DO SERVIÇO": retrabalho, "USUÁRIO EMITIU O.S.": "AERTON KILMER OLIVEIRA SANTOS" }),
-    linha({ "Nº LIGAÇÃO": "103492196", LOCALIDADE: "S.FCO.DO ITABAPOANA", "DESCRIÇÃO DO SERVIÇO": terra, "USUÁRIO EMITIU O.S.": "ALESSANDRA SIMAO VIANA" }),
-    linha({ "Nº LIGAÇÃO": "103492143", LOCALIDADE: "CANTAGALO", "USUÁRIO EMITIU O.S.": "MAYTE C. SILVA DE SANTANA" }),
-    linha({ "Nº LIGAÇÃO": "103492140", "DESCRIÇÃO DO SERVIÇO": terra, "USUÁRIO EMITIU O.S.": "AMANDA GUIMARAES CORREA" }),
-    linha({ "Nº LIGAÇÃO": "103492132" }),
-    linha({ "Nº LIGAÇÃO": "102747106", LOCALIDADE: "S.FCO.DO ITABAPOANA", "DESCRIÇÃO DO SERVIÇO": retrabalho, "USUÁRIO EMITIU O.S.": "RIO01WEB", "DATA DE ENCERRAMENTO": "07/10/2026" }),
+    linha({ "Nº LIGAÇÃO": "109900059", LOCALIDADE: "CANTAGALO", "DESCRIÇÃO DO SERVIÇO": retrabalho, "USUÁRIO EMITIU O.S.": "BALCONISTA SEIS" }),
+    linha({ "Nº LIGAÇÃO": "109900073", LOCALIDADE: "S.FCO.DO ITABAPOANA", "DESCRIÇÃO DO SERVIÇO": terra, "USUÁRIO EMITIU O.S.": "BALCONISTA DOIS" }),
+    linha({ "Nº LIGAÇÃO": "109900072", LOCALIDADE: "CANTAGALO", "USUÁRIO EMITIU O.S.": "BALCONISTA TRES" }),
+    linha({ "Nº LIGAÇÃO": "109900071", "DESCRIÇÃO DO SERVIÇO": terra, "USUÁRIO EMITIU O.S.": "BALCONISTA CINCO" }),
+    linha({ "Nº LIGAÇÃO": "109900070" }),
+    linha({ "Nº LIGAÇÃO": "109900010", LOCALIDADE: "S.FCO.DO ITABAPOANA", "DESCRIÇÃO DO SERVIÇO": retrabalho, "USUÁRIO EMITIU O.S.": "RIO01WEB", "DATA DE ENCERRAMENTO": "07/10/2026" }),
   ];
   assert.deepEqual(coladas.map((row) => h.isOtherChannelAttendanceRow(row)), [false, true, true, true, true, false]);
   assert.equal(h.uniqueRows(coladas.filter((row) => h.isOtherChannelAttendanceRow(row)), h.attendanceKey).length, 4);
@@ -70,7 +70,7 @@ test("the rest of the measure is already the same as the panel's rule: executed,
   assert.equal(h.isOtherChannelAttendanceRow(linha({ "DESCRIÇÃO DO SERVIÇO": social, OCORRENCIA_ENCERRAMENTO: "1-Cancelado" })), false);
   assert.equal(h.isOtherChannelAttendanceRow(linha({ "DESCRIÇÃO DO SERVIÇO": social, "Nº LIGAÇÃO": "" })), false);
   assert.equal(h.isOtherChannelAttendanceRow(linha({ "DESCRIÇÃO DO SERVIÇO": social, LOCALIDADE: "NITEROI" })), false);
-  for (const usuario of ["ELBA SILVA GREGORIO", "BEATRIZ TAVARES MAGALHAES", "YANDRA DA SILVA FLOR"])
+  for (const usuario of ["ATENDENTE DE TESTE", "ATENDENTE DE TESTE", "ATENDENTE DE TESTE"])
     assert.equal(h.isOtherChannelAttendanceRow(linha({ "DESCRIÇÃO DO SERVIÇO": social, "USUÁRIO EMITIU O.S.": usuario })), false, usuario);
   for (const cidade of ["APERIBE", "CACHOEIRAS DE MACACU", "CAMBUCI", "CANTAGALO", "CASIMIRO DE ABREU", "CORDEIRO", "DUAS BARRAS", "ITAOCARA", "MIRACEMA", "RIO BONITO", "S.FCO.DO ITABAPOANA", "S.SEBASTIAO DO ALTO"])
     assert.equal(h.isOtherChannelAttendanceRow(linha({ "DESCRIÇÃO DO SERVIÇO": social, LOCALIDADE: cidade })), true, cidade);

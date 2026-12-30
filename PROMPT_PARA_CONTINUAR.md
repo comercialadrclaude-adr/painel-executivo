@@ -35,7 +35,7 @@ Antes de alterar qualquer cálculo:
   e demais resultados válidos existentes na base.
 - Ajuste de Endereço reúne Nome do Bairro, Endereço e Número da Porta.
 - Ajuste de Contato reúne Telefone e E-mail.
-- IDs 14 e 18, matrículas 103283264 e 103283261, são Ajuste de Endereço.
+- IDs 14 e 18, matrículas 109900044 e 109900043, são Ajuste de Endereço.
 - Faturável no Forms pode ter mais respostas do que matrículas únicas.
 - Base Interior faturável: código 313001 finalizado, por matrícula única.
 - Total faturável: matrículas únicas do Forms + Base Interior − matrículas que
@@ -130,7 +130,7 @@ Antes de alterar qualquer cálculo:
   executada vale como implantação finalizada só para a matrícula faturável sem Ligação de Água
   finalizada (20/10/2026); a aba Implantações não a conta. A data "Instalado em" do Consulta
   Cliente (ligação que não é provisória) também vale como implantação no Backlog da venda
-  faturável (23/10/2026, matrículas 103122847 e 103122699). Cada matrícula traz o motivo, cruzando com as O.S. de Ligação de Água de todos
+  faturável (23/10/2026, matrículas 109900030 e 109900025). Cada matrícula traz o motivo, cruzando com as O.S. de Ligação de Água de todos
   os meses lidos e com o Consulta Cliente. Lista recolhida nos dois cards e colunas
   `Situação do Backlog` e `Motivo de ainda não ter faturado` no Excel; o PDF e o texto não
   levam as etapas. Os cards não têm frases explicativas (o usuário mandou tirar).
