@@ -40,7 +40,7 @@ export function TermBilledTotalCard({
       </p>
       {/* Cada parte é um bloco só: o rótulo em cima e, logo embaixo, a quantidade e o valor dela, com
           uma barra à esquerda. Antes o valor ia para a ponta direita da linha e ficava colado no
-          rótulo da parte vizinha ("9 · R$ 18.241,32" ao lado de "Aplicados em meses anteriores"), o
+          rótulo da parte vizinha ("9 · R$ 54.723,96" ao lado de "Aplicados em meses anteriores"), o
           que fazia parecer que os 9 eram de meses anteriores (pedido do usuário, 15/10/2026). */}
       <ul className="mt-3 flex flex-wrap gap-x-10 gap-y-3 border-t border-sky-200 pt-3">
         {tree.branches.map((branch) => (

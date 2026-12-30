@@ -40,11 +40,11 @@ test("the two Leste folders are recognized by name as Status Termos and Faturame
 });
 
 test("a zone 1 term in the Leste folders is Paquetá and counts on the Leste", () => {
-  const status = lida({ "Nº O.S": "2984222", LOCALIDADE: 1, Situação: "NEGOCIAÇÃO" }, STATUS_LESTE);
+  const status = lida({ "Nº O.S": "9100002", LOCALIDADE: 1, Situação: "NEGOCIAÇÃO" }, STATUS_LESTE);
   assert.equal(paqueta(status), true);
   assert.equal(status.CIDADE, "PAQUETA");
   assert.equal(status.LOCALIDADE, "PAQUETA");
-  const faturamento = lida({ "Nº O.S": "2984222", LOCALIDADE: "001", Total: 250 }, FATURAMENTO_LESTE);
+  const faturamento = lida({ "Nº O.S": "9100002", LOCALIDADE: "001", Total: 250 }, FATURAMENTO_LESTE);
   assert.equal(paqueta(faturamento), true);
   h.activateRegion("leste");
   assert.equal(h.interiorCityLabel(h.termBillingCity(faturamento)), "Paquetá");

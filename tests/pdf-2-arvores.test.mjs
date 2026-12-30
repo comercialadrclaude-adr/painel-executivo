@@ -170,8 +170,8 @@ test("PDF 2 keeps the same blocks as PDF 1: no daily matrices and no VCG block (
   // Sem o acompanhamento por dia nem o Cadastro e Venda VCG (pedido do usuário, 15/10/2026).
   assert.doesNotMatch(html, /por dia|Cadastro e Venda VCG|class="mx"/);
   // O faturamento de Implantações e Termos segue em destaque, com o valor TOTAL faturado.
-  assert.match(html, /R\$\s204\.061,90/);
-  assert.match(html, /R\$\s533\.997,84/);
+  assert.match(html, /R\$\s612\.185,70/);
+  assert.match(html, /R\$\s1\.601\.993,52/);
   // Os mesmos blocos do PDF 1.
   const pdf1 = report.buildSummaryReportHtml(withTrees(), "t");
   assert.deepEqual(

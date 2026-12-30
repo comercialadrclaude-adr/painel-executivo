@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 import ts from "typescript";
 import vm from "node:vm";
-import { appRow, loadDashboardHelpers } from "./support/dashboard-helpers.mjs";
+import { appRow, codedKey, loadDashboardHelpers } from "./support/dashboard-helpers.mjs";
 
 // Pedido do usuário (21/10/2026), depois de mudanças feitas por outra conta no painel:
 //
@@ -148,18 +148,18 @@ test("the three production cards of the Resumo have no legend", () => {
 
 // As 8 O.S. do Excel que o usuário mandou ("Nº O.S." e "Matrícula", na ordem da planilha).
 const DO_EXCEL = [
-  ["776573"],
-  ["2620777"],
-  ["359754"],
-  ["359755"],
-  ["2414189"],
-  ["2633173"],
-  ["2742535"],
-  ["2660361"],
+  ["9000001"],
+  ["9000002"],
+  ["9000003"],
+  ["9000004"],
+  ["9000005"],
+  ["9000006"],
+  ["9000007"],
+  ["9000008"],
 ];
 
 const lib = (() => {
-  const contexto = vm.createContext({ exports: {} });
+  const contexto = vm.createContext({ exports: {}, require: () => ({ codedKey }) });
   vm.runInContext(
     ts.transpileModule(nonBilling, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText,
     contexto,
@@ -197,8 +197,8 @@ const casos = (linhas, naoFaturam = lib.NON_BILLING_TERM_OS) => plain(h.buildTer
 const doOs = (lista, os) => lista.find((caso) => caso.os === os);
 
 test("a listed O.S. becomes an exempt term with its own reason; the same term not listed stays billable", () => {
-  const lista = casos([termo("2742535"), termo("2999999")]);
-  const naoFatura = doOs(lista, "2742535");
+  const lista = casos([termo("9000007"), termo("2999999")]);
+  const naoFatura = doOs(lista, "9000007");
   assert.equal(naoFatura.nonBillable, true);
   assert.equal(naoFatura.nonBillableReason, h.COMMISSION_NON_BILLING_REASON);
   assert.equal(h.COMMISSION_NON_BILLING_REASON, "Não fatura (análise da comissão)");
@@ -212,24 +212,24 @@ test("a listed O.S. becomes an exempt term with its own reason; the same term no
 });
 
 test("without the list the term is the same as before (the parameter is optional)", () => {
-  const sem = plain(h.buildTermCases([termo("2742535")], [], [], []));
+  const sem = plain(h.buildTermCases([termo("9000007")], [], [], []));
   assert.equal(sem[0].nonBillable, false);
-  assert.equal(casos([termo("2742535")], new Set())[0].nonBillable, false);
+  assert.equal(casos([termo("9000007")], new Set())[0].nonBillable, false);
 });
 
 test("the three old exemption reasons keep their precedence over the new one", () => {
-  const generico = doOs(casos([termo("2742535", { "NOME DO SOLICITANTE": "LOTE NAO CADASTRADO" })]), "2742535");
+  const generico = doOs(casos([termo("9000007", { "NOME DO SOLICITANTE": "LOTE NAO CADASTRADO" })]), "9000007");
   assert.equal(generico.nonBillableReason, "Nome Genérico");
-  const social = doOs(casos([termo("2742535", { CATEGORIA: "RS-SOCIAL ESPECIAL" })]), "2742535");
+  const social = doOs(casos([termo("9000007", { CATEGORIA: "RS-SOCIAL ESPECIAL" })]), "9000007");
   assert.equal(social.nonBillableReason, "Categoria Social");
 });
 
 test("a billed term stays billed even if it is on the list (Faturado comes first)", () => {
   const faturado = plain(
     h.buildTermCases(
-      [termo("2742535")],
+      [termo("9000007")],
       [],
-      [appRow(h, { "Nº O.S": "2742535", "Data Negociação": new Date(2026, 8, 25), Total: 1500 })],
+      [appRow(h, { "Nº O.S": "9000007", "Data Negociação": new Date(2026, 8, 25), Total: 1500 })],
       [],
       lib.NON_BILLING_TERM_OS,
     ),

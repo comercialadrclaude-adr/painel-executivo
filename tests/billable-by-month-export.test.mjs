@@ -21,8 +21,8 @@ const funcao = source.slice(
 assert.ok(funcao.includes("Faturaveis_Por_Mes"), "trecho não encontrado");
 
 const POR_MES = [
-  { month: "2026-07", onTime: 0, expired: 24, noStatus: 2, recurrent: 2, count: 28, value: 92981.33 },
-  { month: "2026-09", onTime: 8, expired: 20, noStatus: 30, recurrent: 2, count: 60, value: 198875.11 },
+  { month: "2026-07", onTime: 0, expired: 24, noStatus: 2, recurrent: 2, count: 28, value: 278943.99 },
+  { month: "2026-09", onTime: 8, expired: 20, noStatus: 30, recurrent: 2, count: 60, value: 596625.33 },
 ];
 
 async function rodar({ porMes = POR_MES, fila = [] } = {}) {
@@ -39,8 +39,8 @@ async function rodar({ porMes = POR_MES, fila = [] } = {}) {
     Promise,
     model: {
       termBillableByMonth: porMes,
-      termBillableYearTotal: { count: 88, value: 291856.44 },
-      termForecastAverageByIrregularity: { HID: 3321.47 },
+      termBillableYearTotal: { count: 88, value: 875569.32 },
+      termForecastAverageByIrregularity: { HID: 9964.41 },
       exportData: { termBillableYearQueue: fila, termRecurrenceIndex: "indice", termCommissionIndex: new Map() },
     },
     month: "2026-09",
@@ -109,7 +109,7 @@ test("writes the table as it is read on screen, total row included", async () =>
 
   // O total da planilha é o do card de acumulado, não uma soma refeita aqui.
   assert.equal(linhas.at(-1).Total, 88);
-  assert.equal(linhas.at(-1)["Valor projetado"], 291856.44);
+  assert.equal(linhas.at(-1)["Valor projetado"], 875569.32);
   // E o mês do filtro fica marcado, porque a planilha sai da tela.
   assert.equal(
     linhas.find((linha) => linha["Chave do mês"] === "2026-09")[
@@ -130,7 +130,7 @@ test("carries the terms behind the table, not only the totals", async () => {
 
   const termos = resultado.linhas(resultado.book, "Termos");
   assert.equal(termos.length, 2);
-  assert.equal(termos[0]["Ticket médio da mesma irregularidade"], 3321.47);
+  assert.equal(termos[0]["Ticket médio da mesma irregularidade"], 9964.41);
   assert.equal(termos[0]["Base disponível"], "Sim");
   // Quem recebe o arquivo vê qual termo da fila é reincidente (só fatura com aval da gerência).
   assert.deepEqual(

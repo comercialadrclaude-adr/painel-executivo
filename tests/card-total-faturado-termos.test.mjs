@@ -44,15 +44,15 @@ const { TermBilledTotalCard } = run(cardSource, (name) =>
 const textOf = (html) => html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
 const nbsp = (texto) => texto.replace(/ /g, " ");
 
-// Os números do print de out/26: 74 termos faturados, R$ 208.670,28 = 6 aplicados no próprio mês
-// (R$ 11.625,74) + 68 aplicados em meses anteriores (R$ 197.044,54).
+// Os números do print de out/26: 74 termos faturados, R$ 626.010,84 = 6 aplicados no próprio mês
+// (R$ 34.877,22) + 68 aplicados em meses anteriores (R$ 591.133,62).
 const OUT26 = {
   appliedAndBilled: { count: 7, value: 12112.1, sameMonth: 6, otherMonth: 1, withoutDate: 0 },
   billedInPeriod: {
     count: 74,
-    value: 208670.28,
-    sameMonth: { count: 6, value: 11625.74 },
-    earlierMonths: { count: 68, value: 197044.54 },
+    value: 626010.84,
+    sameMonth: { count: 6, value: 34877.22 },
+    earlierMonths: { count: 68, value: 591133.62 },
     withoutApplication: { count: 0, value: 0 },
   },
 };
@@ -71,38 +71,38 @@ test("shows the total billed in highlight, the number of terms and the two parts
   const ordem = [
     "Total faturado de termos",
     "Faturado em out/26 · aplicados no próprio mês + aplicados em meses anteriores",
-    "R$ 208.670,28",
+    "R$ 626.010,84",
     "74 termos faturados",
-    "Aplicados no próprio mês 6 · R$ 11.625,74",
-    "Aplicados em meses anteriores 68 · R$ 197.044,54",
+    "Aplicados no próprio mês 6 · R$ 34.877,22",
+    "Aplicados em meses anteriores 68 · R$ 591.133,62",
   ].map((parte) => texto.indexOf(parte));
   assert.ok(ordem.every((posicao) => posicao >= 0), `partes do card: ${JSON.stringify(ordem)}`);
   assert.deepEqual([...ordem].sort((a, b) => a - b), ordem, "a ordem de leitura");
   // O valor total é o número grande (3xl/4xl) e as partes ficam menores (sm), com a quantidade antes do valor.
-  assert.match(html, /text-3xl[^"]*sm:text-4xl[^>]*>R\$\s208\.670,28</);
+  assert.match(html, /text-3xl[^"]*sm:text-4xl[^>]*>R\$\s626\.010,84</);
   assert.match(html, /data-term-billed-highlight/);
   assert.match(html, /data-term-billed-part="sameMonth"/);
   assert.match(html, /data-term-billed-part="earlierMonths"/);
   // As partes somam o total, em quantidade e em valor (ao centavo).
   assert.equal(6 + 68, 74);
-  assert.equal(Math.round((11625.74 + 197044.54) * 100), Math.round(208670.28 * 100));
+  assert.equal(Math.round((34877.22 + 591133.62) * 100), Math.round(626010.84 * 100));
 });
 
 test("each part is one block, with its label over its own quantity and value, never value beside the neighbour's label", () => {
   // Pedido do usuário (15/10/2026), com o print do card em out/26: "Essa informação está conflitante!
   // Afinal, foram 9 de meses anteriores ou 68?". Os números estavam certos (9 + 68 = 77 e
-  // R$ 18.241,32 + R$ 197.044,54 = R$ 215.285,86), mas cada parte era uma linha com o rótulo na ponta
-  // esquerda e o valor na direita (justify-between): o "9 · R$ 18.241,32" da primeira ficava colado
+  // R$ 54.723,96 + R$ 591.133,62 = R$ 645.857,58), mas cada parte era uma linha com o rótulo na ponta
+  // esquerda e o valor na direita (justify-between): o "9 · R$ 54.723,96" da primeira ficava colado
   // no rótulo "Aplicados em meses anteriores" da segunda e parecia ser dele.
   const html = render(OUT26);
   // Rótulo em cima, quantidade e valor dela logo embaixo, no mesmo bloco.
   assert.match(
     html,
-    /data-term-billed-part="sameMonth"[^>]*><p[^>]*>Aplicados no próprio mês<\/p><p[^>]*>6 · R\$\s11\.625,74<\/p><\/li>/,
+    /data-term-billed-part="sameMonth"[^>]*><p[^>]*>Aplicados no próprio mês<\/p><p[^>]*>6 · R\$\s34\.877,22<\/p><\/li>/,
   );
   assert.match(
     html,
-    /data-term-billed-part="earlierMonths"[^>]*><p[^>]*>Aplicados em meses anteriores<\/p><p[^>]*>68 · R\$\s197\.044,54<\/p><\/li>/,
+    /data-term-billed-part="earlierMonths"[^>]*><p[^>]*>Aplicados em meses anteriores<\/p><p[^>]*>68 · R\$\s591\.133,62<\/p><\/li>/,
   );
   // Nenhuma parte volta a espalhar rótulo e valor pelas pontas da linha, e cada bloco tem a sua barra.
   assert.doesNotMatch(cardSource, /justify-between gap-3 text-sm/);
@@ -114,9 +114,9 @@ test("each part is one block, with its label over its own quantity and value, ne
     ...OUT26,
     billedInPeriod: {
       count: 77,
-      value: 215285.86,
-      sameMonth: { count: 9, value: 18241.32 },
-      earlierMonths: { count: 68, value: 197044.54 },
+      value: 645857.58,
+      sameMonth: { count: 9, value: 54723.96 },
+      earlierMonths: { count: 68, value: 591133.62 },
       withoutApplication: { count: 0, value: 0 },
     },
   }).billedInPeriod));
@@ -125,20 +125,20 @@ test("each part is one block, with its label over its own quantity and value, ne
     ...OUT26,
     billedInPeriod: {
       count: 77,
-      value: 215285.86,
-      sameMonth: { count: 9, value: 18241.32 },
-      earlierMonths: { count: 68, value: 197044.54 },
+      value: 645857.58,
+      sameMonth: { count: 9, value: 54723.96 },
+      earlierMonths: { count: 68, value: 591133.62 },
       withoutApplication: { count: 0, value: 0 },
     },
   })));
-  assert.match(texto, /Aplicados no próprio mês 9 · R\$ 18\.241,32/);
-  assert.match(texto, /Aplicados em meses anteriores 68 · R\$ 197\.044,54/);
-  assert.match(texto, /R\$ 215\.285,86 77 termos faturados/);
+  assert.match(texto, /Aplicados no próprio mês 9 · R\$ 54\.723,96/);
+  assert.match(texto, /Aplicados em meses anteriores 68 · R\$ 591\.133,62/);
+  assert.match(texto, /R\$ 645\.857,58 77 termos faturados/);
 });
 
 test("the card reads the same tree as the panel, so its total is the one of the Termos faturados no mês card and the PDF", () => {
   const { billedInPeriod } = JSON.parse(JSON.stringify(buildTermBillingTrees(OUT26)));
-  assert.deepEqual(billedInPeriod.total, { count: 74, value: 208670.28 });
+  assert.deepEqual(billedInPeriod.total, { count: 74, value: 626010.84 });
   assert.equal(billedInPeriod.consistent, true);
   // No modelo, essa árvore é montada com os números dos cards (nenhum com fonte própria).
   assert.match(
@@ -155,9 +155,9 @@ test("the part without application date only shows up when it exists, and it sti
     ...OUT26,
     billedInPeriod: {
       count: 76,
-      value: 209000.28,
-      sameMonth: { count: 6, value: 11625.74 },
-      earlierMonths: { count: 68, value: 197044.54 },
+      value: 627000.84,
+      sameMonth: { count: 6, value: 34877.22 },
+      earlierMonths: { count: 68, value: 591133.62 },
       withoutApplication: { count: 2, value: 330 },
     },
   });

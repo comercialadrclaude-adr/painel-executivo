@@ -1,3 +1,5 @@
+import { codedKey } from "@/lib/coded-key";
+
 // Termos que nunca vão faturar (pedido do usuário, 21/10/2026, com o Excel "Termos que não faturam": "Temos
 // que tirar eles da lista de termos faturáveis para que não fiquemos enviando eles para a comissão e eles
 // sempre dando a mesma resposta.").
@@ -16,17 +18,37 @@
 export type NonBillingTerm = { os: string };
 
 export const NON_BILLING_TERMS: NonBillingTerm[] = [
-  { os: "776573" },
-  { os: "2620777" },
-  { os: "359754" },
-  { os: "359755" },
-  { os: "2414189" },
-  { os: "2633173" },
-  { os: "2742535" },
-  { os: "2660361" },
+  { os: "9000001" },
+  { os: "9000002" },
+  { os: "9000003" },
+  { os: "9000004" },
+  { os: "9000005" },
+  { os: "9000006" },
+  { os: "9000007" },
+  { os: "9000008" },
 ];
 
 // As O.S. da lista, para o painel marcar o termo (buildTermCases).
-export const NON_BILLING_TERM_OS: ReadonlySet<string> = new Set(
+// O número real de cada O.S. não fica no código: a lista acima traz códigos (9000001 a 9000008) e estas são as chaves
+// embaralhadas dos números reais, na mesma ordem (lib/coded-key.ts). O.S. nova entra com um código novo na lista e a
+// chave dela aqui.
+const NON_BILLING_TERM_KEYS: ReadonlySet<string> = new Set([
+  "8132f771500c7",
+  "150ad7ebe08a54",
+  "1ca50812ace097",
+  "8c244289c3ecc",
+  "3d65c0cd8f340",
+  "f40462fbe4f46",
+  "fec636f8f0cc4",
+  "784920a6fc098",
+]);
+
+class CodedTermSet extends Set<string> {
+  has(os: string) {
+    return super.has(os) || NON_BILLING_TERM_KEYS.has(codedKey(os));
+  }
+}
+
+export const NON_BILLING_TERM_OS: ReadonlySet<string> = new CodedTermSet(
   NON_BILLING_TERMS.map((term) => term.os),
 );

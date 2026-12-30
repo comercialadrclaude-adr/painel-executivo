@@ -4840,6 +4840,9 @@ function groupFaturableFormRows(rows: Row[]) {
   });
   return grouped;
 }
+// Duas matrículas que o Forms trouxe com o tipo errado. Ficam só os códigos delas (attendanceUserCode), que precisam ser os
+// das matrículas de verdade para a regra valer (30/12/2026).
+const FORM_ADDRESS_FIX_CODES = ["mnh2inx6ek", "1fdwh6zxah4"];
 function formType(row: Row) {
   const raw = text(
     row,
@@ -4855,7 +4858,7 @@ function formType(row: Row) {
   const value = norm(raw);
   const id = text(row, "ID", "Número", "Numero");
   const matricula = formMatricula(row);
-  if (["14", "18"].includes(id) || ["109900044", "109900043"].includes(matricula))
+  if (["14", "18"].includes(id) || FORM_ADDRESS_FIX_CODES.includes(attendanceUserCode(matricula)))
     return "Ajuste de Endereço";
   if (!value) return "";
   if (

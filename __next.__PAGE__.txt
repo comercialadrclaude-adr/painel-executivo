@@ -1,0 +1,58 @@
+1:"$Sreact.fragment"
+2:I[79520,["/painel-executivo/_next/static/chunks/0o~269zocnb95.js","/painel-executivo/_next/static/chunks/0js3tj.ltg8dc.js"],""]
+4:I[52195,["/painel-executivo/_next/static/chunks/0o~269zocnb95.js","/painel-executivo/_next/static/chunks/0js3tj.ltg8dc.js"],"default"]
+5:I[97367,["/painel-executivo/_next/static/chunks/0o~269zocnb95.js"],"OutletBoundary"]
+6:"$Sreact.suspense"
+3:T8c6,
+          (() => {
+            const version = "2026-12-30-github-pages";
+            try {
+              const offlineWorker = "/painel-executivo/sw.js";
+              // No GitHub Pages o endereço é dividido com os outros painéis: ali só mexe no que é deste.
+              const ownOrigin = false;
+              const ownScope = window.location.origin + "/painel-executivo/";
+              if (ownOrigin && "caches" in window) {
+                caches.keys().then((keys) =>
+                  Promise.all(
+                    keys
+                      .filter((key) => !key.startsWith("painel-offline-"))
+                      .map((key) => caches.delete(key))
+                  )
+                );
+              }
+              if ("serviceWorker" in navigator) {
+                navigator.serviceWorker
+                  .getRegistrations()
+                  .then((items) =>
+                    Promise.all(
+                      items
+                        .filter((item) => {
+                          if (!ownOrigin && !item.scope.startsWith(ownScope)) return false;
+                          const worker = item.active || item.waiting || item.installing;
+                          return !worker || new URL(worker.scriptURL).pathname !== offlineWorker;
+                        })
+                        .map((item) => item.unregister())
+                    )
+                  )
+                  .then(() =>
+                    navigator.serviceWorker.register(offlineWorker, { scope: "/painel-executivo/" })
+                  )
+                  .catch(() => {});
+              }
+              const key = "painel-executivo:app-build";
+              const url = new URL(window.location.href);
+              if (
+                sessionStorage.getItem(key) !== version &&
+                url.searchParams.get("_appv") !== version
+              ) {
+                sessionStorage.setItem(key, version);
+                url.searchParams.set("_appv", version);
+                window.location.replace(url.toString());
+              }
+            } catch {
+              // A aplicação continua abrindo mesmo em navegadores que
+              // restrinjam alguma das APIs de armazenamento.
+            }
+          })();
+        0:{"rsc":["$","$1","c",{"children":[[["$","$L2",null,{"id":"dashboard-cache-reset","strategy":"beforeInteractive","children":"$3"}],["$","$L2",null,{"src":"/painel-executivo/vendor/xlsx.full.min.js","strategy":"afterInteractive"}],["$","$L4",null,{}]],[["$","script","script-0",{"src":"/painel-executivo/_next/static/chunks/0js3tj.ltg8dc.js","async":true}]],["$","$L5",null,{"children":["$","$6",null,{"name":"Next.MetadataOutlet","children":"$@7"}]}]]}],"isPartial":false,"staleTime":300,"varyParams":null,"buildId":"sFaYOex6ECYyx4kmdnAeG"}
+7:null

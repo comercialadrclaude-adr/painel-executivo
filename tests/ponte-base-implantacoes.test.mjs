@@ -425,8 +425,8 @@ test("the billing tree of each front goes from the biggest to the smallest: tota
   assert.match(dashboard, /otherMonths: billingFromOtherMonthsVcg,/);
 });
 
-// Pedido do usuário (08/10/2026), vendo out/26: "Essa conta não fecha!" — total 20 · R$ 7.208,67,
-// neste mês 6 · R$ 9.722,18 e de outros meses 15 · R$ 429,85. A linha do meio vinha de outra base
+// Pedido do usuário (08/10/2026), vendo out/26: "Essa conta não fecha!" — total 20 · R$ 21.626,01,
+// neste mês 6 · R$ 29.166,54 e de outros meses 15 · R$ 1.289,55. A linha do meio vinha de outra base
 // (as implantações do mês já faturadas até o mês), enquanto o total e o "de outros meses" são as
 // cobranças lançadas no período. Em set/26 as duas bases coincidiam; em out/26 não.
 const entrada = (connection, value, front, fromOtherMonth) => ({ connection, value, front, fromOtherMonth });
@@ -447,7 +447,7 @@ test("total = this month + other months, in count and in value, as in out/26", (
   // out/26 de uma frente: 5 matrículas implantadas em out/26 e cobradas em out/26, mais 15
   // parcelas de implantações de meses anteriores. O total é a base inteira.
   const base = [
-    ...[1, 2, 3, 4, 5].map((n) => entrada(`10300000${n}`, 1355.76, "VCG", false)), // 6.778,80
+    ...[1, 2, 3, 4, 5].map((n) => entrada(`10300000${n}`, 1355.76, "VCG", false)), // 20.336,40
     ...Array.from({ length: 15 }, (_, i) => entrada(`1029000${String(i).padStart(2, "0")}`, 28.66, "VCG", true)),
     entrada("100000001", 1471.68, "Serviços", false), // de outra frente: não entra
     entrada("100000002", 500, null, false), // sem frente: não entra

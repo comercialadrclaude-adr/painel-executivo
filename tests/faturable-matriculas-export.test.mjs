@@ -196,7 +196,7 @@ const REGISTROS = [
   { key: "2026-09|MAT|103", connection: "103", source: "Nas duas fontes", month: "2026-09",
     status: "Provisória", box: "backlog", kind: "Venda", consultaSubCategory: "", consultaConnectionStatus: "",
     billingReference: "", billingValue: 0, billingSource: "",
-    otherCharges: "RELIGACAO NO REGISTRO DE DERIVACAO · 09/2026 · R$ 422,78",
+    otherCharges: "RELIGACAO NO REGISTRO DE DERIVACAO · 09/2026 · R$ 1.268,34",
     implantationFinalizedAt: new Date(2026, 8, 21), implantationSituation: "Clientes sem cadastro",
     consultaInstalledAt: new Date(2026, 8, 21),
     reason: {

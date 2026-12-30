@@ -34,20 +34,20 @@ const row = (os, over = {}) => ({
 
 test("the commission index reads the decision, reincidence and keeps the newest file", () => {
   const index = lib.buildCommissionIndex([
-    row("3144695", { "VALID PREVISTO": "REINCIDENTE - CORTADA - SEM DÉBITO", "STTS MAJ": "REINCIDENTE - CORTADA - SEM DÉBITO" }),
-    row("776573", { "FAT N FAT": "NÃO FATURAR", "VALID PREVISTO": "LOTE - ATIVA" }),
+    row("9100003", { "VALID PREVISTO": "REINCIDENTE - CORTADA - SEM DÉBITO", "STTS MAJ": "REINCIDENTE - CORTADA - SEM DÉBITO" }),
+    row("9000001", { "FAT N FAT": "NÃO FATURAR", "VALID PREVISTO": "LOTE - ATIVA" }),
     row("100", { "FAT N FAT": "NÃO FATURAR", __FILE_MODIFIED: 1 }),
     row("100", { "FAT N FAT": "FATURAR", __FILE_MODIFIED: 2 }),
     row("100", { "FAT N FAT": "NÃO FATURAR", __FILE_MODIFIED: 1 }),
     row("", {}),
   ]);
   assert.equal(index.size, 3);
-  assert.equal(index.get("3144695").decision, "FATURAR");
-  assert.equal(index.get("3144695").reincident, true);
-  assert.equal(index.get("776573").decision, "NAO_FATURAR");
+  assert.equal(index.get("9100003").decision, "FATURAR");
+  assert.equal(index.get("9100003").reincident, true);
+  assert.equal(index.get("9000001").decision, "NAO_FATURAR");
   assert.equal(index.get("100").decision, "FATURAR");
-  assert.equal(lib.isCommissionReleased("3144695", index), true);
-  assert.equal(lib.isCommissionReleased("776573", index), false);
+  assert.equal(lib.isCommissionReleased("9100003", index), true);
+  assert.equal(lib.isCommissionReleased("9000001", index), false);
 });
 
 test("a released term shows the observation Reincidente and the not-faturar decision is only informed", () => {
@@ -61,7 +61,7 @@ test("a released term shows the observation Reincidente and the not-faturar deci
   assert.equal(lib.commissionObservation("2", index, true), "Reincidente");
   assert.equal(lib.commissionDecisionLabel(index.get("3")), "Não faturar");
   assert.equal(lib.commissionDecisionLabel(undefined), "Sem decisão da Comissão");
-  assert.equal(lib.commissionOsKey("0003144695/2026-1"), "3144695");
+  assert.equal(lib.commissionOsKey("0009100003/2026-1"), "9100003");
 });
 
 test("the panel reads the Commission file before the Status Termos rule and never uses its value", () => {

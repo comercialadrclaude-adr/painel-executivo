@@ -1,0 +1,73 @@
+1:"$Sreact.fragment"
+2:I[39756,["/painel-executivo/_next/static/chunks/0o~269zocnb95.js"],"default"]
+3:I[37457,["/painel-executivo/_next/static/chunks/0o~269zocnb95.js"],"default"]
+4:I[79520,["/painel-executivo/_next/static/chunks/0o~269zocnb95.js","/painel-executivo/_next/static/chunks/0js3tj.ltg8dc.js"],""]
+b:I[68027,["/painel-executivo/_next/static/chunks/0o~269zocnb95.js"],"default",1]
+:HL["/painel-executivo/_next/static/chunks/0h4xn32f_58a..css","style"]
+5:T8c6,
+          (() => {
+            const version = "2026-12-30-github-pages";
+            try {
+              const offlineWorker = "/painel-executivo/sw.js";
+              // No GitHub Pages o endereço é dividido com os outros painéis: ali só mexe no que é deste.
+              const ownOrigin = false;
+              const ownScope = window.location.origin + "/painel-executivo/";
+              if (ownOrigin && "caches" in window) {
+                caches.keys().then((keys) =>
+                  Promise.all(
+                    keys
+                      .filter((key) => !key.startsWith("painel-offline-"))
+                      .map((key) => caches.delete(key))
+                  )
+                );
+              }
+              if ("serviceWorker" in navigator) {
+                navigator.serviceWorker
+                  .getRegistrations()
+                  .then((items) =>
+                    Promise.all(
+                      items
+                        .filter((item) => {
+                          if (!ownOrigin && !item.scope.startsWith(ownScope)) return false;
+                          const worker = item.active || item.waiting || item.installing;
+                          return !worker || new URL(worker.scriptURL).pathname !== offlineWorker;
+                        })
+                        .map((item) => item.unregister())
+                    )
+                  )
+                  .then(() =>
+                    navigator.serviceWorker.register(offlineWorker, { scope: "/painel-executivo/" })
+                  )
+                  .catch(() => {});
+              }
+              const key = "painel-executivo:app-build";
+              const url = new URL(window.location.href);
+              if (
+                sessionStorage.getItem(key) !== version &&
+                url.searchParams.get("_appv") !== version
+              ) {
+                sessionStorage.setItem(key, version);
+                url.searchParams.set("_appv", version);
+                window.location.replace(url.toString());
+              }
+            } catch {
+              // A aplicação continua abrindo mesmo em navegadores que
+              // restrinjam alguma das APIs de armazenamento.
+            }
+          })();
+        0:{"P":null,"c":["",""],"q":"","i":false,"f":[[["",{"children":["__PAGE__",{}]},"$undefined","$undefined",16],[["$","$1","c",{"children":[[["$","link","0",{"rel":"stylesheet","href":"/painel-executivo/_next/static/chunks/0h4xn32f_58a..css","precedence":"next","crossOrigin":"$undefined","nonce":"$undefined"}],["$","script","script-0",{"src":"/painel-executivo/_next/static/chunks/0o~269zocnb95.js","async":true,"nonce":"$undefined"}]],["$","html",null,{"lang":"pt-BR","children":["$","body",null,{"className":"antialiased","children":["$","$L2",null,{"parallelRouterKey":"children","error":"$undefined","errorStyles":"$undefined","errorScripts":"$undefined","template":["$","$L3",null,{}],"templateStyles":"$undefined","templateScripts":"$undefined","notFound":[[["$","title",null,{"children":"404: This page could not be found."}],["$","div",null,{"style":{"fontFamily":"system-ui,\"Segoe UI\",Roboto,Helvetica,Arial,sans-serif,\"Apple Color Emoji\",\"Segoe UI Emoji\"","height":"100vh","textAlign":"center","display":"flex","flexDirection":"column","alignItems":"center","justifyContent":"center"},"children":["$","div",null,{"children":[["$","style",null,{"dangerouslySetInnerHTML":{"__html":"body{color:#000;background:#fff;margin:0}.next-error-h1{border-right:1px solid rgba(0,0,0,.3)}@media (prefers-color-scheme:dark){body{color:#fff;background:#000}.next-error-h1{border-right:1px solid rgba(255,255,255,.3)}}"}}],["$","h1",null,{"className":"next-error-h1","style":{"display":"inline-block","margin":"0 20px 0 0","padding":"0 23px 0 0","fontSize":24,"fontWeight":500,"verticalAlign":"top","lineHeight":"49px"},"children":404}],["$","div",null,{"style":{"display":"inline-block"},"children":["$","h2",null,{"style":{"fontSize":14,"fontWeight":400,"lineHeight":"49px","margin":0},"children":"This page could not be found."}]}]]}]}]],[]],"forbidden":"$undefined","unauthorized":"$undefined"}]}]}]]}],{"children":[["$","$1","c",{"children":[[["$","$L4",null,{"id":"dashboard-cache-reset","strategy":"beforeInteractive","children":"$5"}],"$L6","$L7"],["$L8"],"$L9"]}],{},null,false,null]},null,false,null],"$La",false]],"m":"$undefined","G":["$b",["$Lc"]],"S":true,"h":null,"s":"$undefined","l":"$undefined","p":"$undefined","d":"$undefined","b":"sFaYOex6ECYyx4kmdnAeG"}
+d:I[52195,["/painel-executivo/_next/static/chunks/0o~269zocnb95.js","/painel-executivo/_next/static/chunks/0js3tj.ltg8dc.js"],"default"]
+e:I[97367,["/painel-executivo/_next/static/chunks/0o~269zocnb95.js"],"OutletBoundary"]
+f:"$Sreact.suspense"
+11:I[97367,["/painel-executivo/_next/static/chunks/0o~269zocnb95.js"],"ViewportBoundary"]
+13:I[97367,["/painel-executivo/_next/static/chunks/0o~269zocnb95.js"],"MetadataBoundary"]
+6:["$","$L4",null,{"src":"/painel-executivo/vendor/xlsx.full.min.js","strategy":"afterInteractive"}]
+7:["$","$Ld",null,{}]
+8:["$","script","script-0",{"src":"/painel-executivo/_next/static/chunks/0js3tj.ltg8dc.js","async":true,"nonce":"$undefined"}]
+9:["$","$Le",null,{"children":["$","$f",null,{"name":"Next.MetadataOutlet","children":"$@10"}]}]
+a:["$","$1","h",{"children":[null,["$","$L11",null,{"children":"$L12"}],["$","div",null,{"hidden":true,"children":["$","$L13",null,{"children":["$","$f",null,{"name":"Next.Metadata","children":"$L14"}]}]}],null]}]
+c:["$","link","0",{"rel":"stylesheet","href":"/painel-executivo/_next/static/chunks/0h4xn32f_58a..css","precedence":"next","crossOrigin":"$undefined","nonce":"$undefined"}]
+12:[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1, viewport-fit=cover"}]]
+15:I[27201,["/painel-executivo/_next/static/chunks/0o~269zocnb95.js"],"IconMark"]
+10:null
+14:[["$","title","0",{"children":"Painel Executivo Interior"}],["$","meta","1",{"name":"description","content":"Venda, implantação, termos, faturamento e produtividade VCG em uma única visão executiva."}],["$","link","2",{"rel":"manifest","href":"/painel-executivo/manifest.webmanifest","crossOrigin":"$undefined"}],["$","link","3",{"rel":"shortcut icon","href":"/painel-executivo/favicon.svg"}],["$","link","4",{"rel":"icon","href":"/painel-executivo/favicon.svg"}],["$","$L15","5",{}]]

@@ -11,6 +11,21 @@ Os outros documentos, por ordem de importância:
 - `HANDOFF.md` e `COMO_ATUALIZAR.md`: **históricos e desatualizados** no que
   diz respeito a branch e publicação (veja "Publicação" abaixo).
 
+## Publicação no GitHub Pages (30/12/2026)
+
+Pedido do usuário: "Quero que abre pelo link do repositorio no main root quero que deixe as informações sensivel
+oculta mude para numeros e codigos".
+
+- **Endereço**: https://comercialadrclaude-adr.github.io/painel-executivo/ (Pages em `main` / raiz). O Pages não compila nada: a
+  raiz guarda a cópia compilada (`index.html`, `_next/`, `sw.js`, ícones, `vendor/xlsx.full.min.js`). **Toda mudança do painel
+  precisa de `npm run build:pages` antes do commit** (um teste confere a versão). Não edite esses arquivos à mão.
+- **No GitHub Pages não há servidor**: a troca da matrícula provisória vale só no navegador de quem a fez e o aviso de
+  atualização entre colegas não funciona. No Cloudflare, os dois continuam.
+- **Também são fictícios aqui**: os números de O.S. (9000001 e 9100001 em diante) e os valores em R$ acima de R$ 2 mil. **Não os use
+  para conferir com a base**, e não escreva os reais.
+- As regras que dependem de um valor real usam o código dele: `EXCLUDED_ATTENDANCE_USERS` e `FORM_ADDRESS_FIX_CODES`
+  (`attendanceUserCode`) e as O.S. de `lib/non-billing-terms.ts` (`codedKey`).
+
 ## O que é
 
 É um dashboard em Next.js (export estático) que lê as planilhas `.xlsx` e
@@ -114,15 +129,15 @@ real" da caixa de troca vão ao servidor, veja "Trocar a matrícula provisória 
     desenha com `TreeView`), então os números são os dos cards. Os cards Faturadas, Social, Backlog e
     Clientes sem cadastro (com Excel) continuam logo abaixo.
   - **Árvore do faturamento**, uma por frente, no lugar dos dois cards Serviços e VCG de "Situação das
-    implantações finalizadas": **Total faturada Serviços 17 (R$ 21.855,66) → Neste mês 12 → Valor
-    R$ 17.262,72 / Meses anteriores 5 → Valor R$ 4.592,94** (`lib/billing-tree.ts` monta,
+    implantações finalizadas": **Total faturada Serviços 17 (R$ 65.566,98) → Neste mês 12 → Valor
+    R$ 51.788,16 / Meses anteriores 5 → Valor R$ 13.778,82** (`lib/billing-tree.ts` monta,
     `components/billing-tree.tsx` desenha). **Só faturamento**: Social, Backlog e Sem cadastro foram
     para a mini árvore, e as notas "em parcelas de 48x" e "N parcela(s)" saíram da tela (seguem no
     Excel; a classificação Implantação × Parcela, abaixo, é o que ficou no lugar). Num mês, neste mês + meses anteriores = total, em quantidade e em valor, e a árvore
     diz quando não fecha; em "todos os meses" a soma não vale (os rótulos viram "No mês da própria
     cobrança" e "Em mês anterior ao da cobrança").
   - **Classificação Parcela × Implantação** (pedido do usuário, 14/10/2026, com os prints da árvore da
-    VCG "Meses anteriores 17 · R$ 517,69" e da tabela por mês de implantação: "Vamos fazer uma
+    VCG "Meses anteriores 17 · R$ 1.553,07" e da tabela por mês de implantação: "Vamos fazer uma
     classificação! Se o valor da implantação for menor que R$ 600, entra como Parcela, acima desse valor
     entra como implantação mesmo"). **Um limite só, `INSTALLMENT_CEILING = 600`, em `lib/billing-kind.ts`**
     (menor que R$ 600 é **Parcela**; **R$ 600 ou mais é Implantação**), no lugar da regra antiga (menos
@@ -173,10 +188,10 @@ real" da caixa de troca vão ao servidor, veja "Trocar a matrícula provisória 
   árvore também"): os **dois cards** viraram duas árvores, no mesmo desenho da árvore do faturamento
   das implantações (`BillingTreeCard`, em `components/billing-tree.tsx`; `lib/term-billing-tree.ts`
   monta e `components/term-billing-tree.tsx` desenha). (1) **Aplicados no período e já faturados**
-  (verde; fixa o mês de APLICAÇÃO): 2 · R$ 7.143,64 → **Mesmo mês** 2 e **Outro mês** 0 (e "Sem data de
+  (verde; fixa o mês de APLICAÇÃO): 2 · R$ 21.430,92 → **Mesmo mês** 2 e **Outro mês** 0 (e "Sem data de
   negociação registrada" só quando existe); só o total tem valor. (2) **Faturamento ocorrido no
-  período** (azul; fixa o mês de FATURAMENTO): 48 · R$ 56.597,39 → **Aplicados no próprio mês** 2 →
-  Valor R$ 7.143,64 e **Aplicados em meses anteriores** 46 → Valor R$ 49.453,75 (e "Sem data de
+  período** (azul; fixa o mês de FATURAMENTO): 48 · R$ 169.792,17 → **Aplicados no próprio mês** 2 →
+  Valor R$ 21.430,92 e **Aplicados em meses anteriores** 46 → Valor R$ 148.361,25 (e "Sem data de
   aplicação localizada" só quando existe). As partes somam o total, em quantidade e, no segundo, em
   valor ao centavo; a árvore diz quando não fecha e a aba Conferências tem as linhas "Termos aplicados e
   já faturados: mesmo mês + outro mês + sem data" e "Valor do faturamento de termos no período". **Os
@@ -194,19 +209,19 @@ real" da caixa de troca vão ao servidor, veja "Trocar a matrícula provisória 
   **Card "Total faturado de termos"** (`components/term-billed-total-card.tsx`; pedido do usuário,
   14/10/2026, com o print do painel: "Coloque um card total faturado juntando tudo. Os do mês e os
   de outros meses."): no **topo do painel, antes das duas árvores**, o **valor total faturado no
-  período em destaque** (R$ 208.670,28), a quantidade ("74 termos faturados") e, embaixo e menores,
+  período em destaque** (R$ 626.010,84), a quantidade ("74 termos faturados") e, embaixo e menores,
   as partes que o somam, **cada uma com a quantidade antes do valor**: "Aplicados no próprio mês 6 ·
-  R$ 11.625,74" e "Aplicados em meses anteriores 68 · R$ 197.044,54" (e "Sem data de aplicação
+  R$ 34.877,22" e "Aplicados em meses anteriores 68 · R$ 591.133,62" (e "Sem data de aplicação
   localizada", só quando existe). **Desenho (corrigido em 15/10/2026, "Essa informação está
   conflitante! Afinal, foram 9 de meses anteriores ou 68?")**: **cada parte é um bloco só, com o
   rótulo em cima e a quantidade e o valor dela logo embaixo, com uma barra à esquerda**. Não volte a
   pôr rótulo na ponta esquerda e valor na direita da linha: o valor de uma parte ficava colado no
-  rótulo da vizinha ("9 · R$ 18.241,32" ao lado de "Aplicados em meses anteriores") e parecia ser dele.
-  Os números nunca estiveram errados (9 + 68 = 77; R$ 18.241,32 + R$ 197.044,54 = R$ 215.285,86). **Não tem número próprio**: lê a árvore "Faturamento ocorrido no
+  rótulo da vizinha ("9 · R$ 54.723,96" ao lado de "Aplicados em meses anteriores") e parecia ser dele.
+  Os números nunca estiveram errados (9 + 68 = 77; R$ 54.723,96 + R$ 591.133,62 = R$ 645.857,58). **Não tem número próprio**: lê a árvore "Faturamento ocorrido no
   período" (`model.termBillingTrees.billedInPeriod`), cujo total é o do card "Termos faturados no mês"
   do Resumo e o do PDF (`termDashboardNegotiatedValue`), e que se confere sozinha. O total do card é
   o mesmo número da raiz da segunda árvore (a raiz "Faturamento ocorrido no período"); foi pedido
-  assim. **Não somou** a coorte "Aplicados no período e já faturados" (R$ 12.112,10): ela olha o mês
+  assim. **Não somou** a coorte "Aplicados no período e já faturados" (R$ 36.336,30): ela olha o mês
   de aplicação e se sobrepõe ao faturado do mês (os 6 aplicados e faturados no mesmo mês estão nos
   dois), então somar contaria duas vezes.
 - **Pasta da Comissão (16/12/2026)** (pedido do usuário, com os arquivos `DIM_PREVISTO_LAGOS_ATUALIZADO.xlsx` e `DIM_PREVISTO_LESTE_ATUALIZADO_.xlsx`, que a Comissão manda toda quinta-feira: "Estou pensando em montar uma pasta para inserir esses dados no painel também. Assim, muitos termos que já têm status definidos não precisam ser analisados novamente"; e, ao ver o cruzamento: **"Deve aparecer Faturar mas, com observação 'Reincidente'. E, deve vir com o valor faturado pois, o da comissão pode mudar. O deles é tipo uma previsão"**). O painel lê o arquivo (aba `COBRAR`, e `PUBLICO` se tiver as mesmas colunas) de **qualquer pasta**: ele é reconhecido pelas colunas `FAT/ N.FAT`, `RECALIB. STATUS` e `NUMERO_OS` (fonte "Comissão Termos", `termCommission`, antes da regra do Status Termos, porque tem `MATRICULA` e `DAT_NOTIFICACAO`). **`PARSER_VERSION` 33.** Chave = número da O.S. (`lib/term-commission.ts`; o arquivo modificado por último vale). **Efeitos**: (1) o termo que a Comissão manda **FATURAR** deixa de depender do aval da gerência: sai do card "Reincidentes faturáveis" e vai para a fila comum (Liberados ou No prazo, pela regra de sempre), e (2) os Excel do Total faturáveis, do mês e dos Liberados ganham **"Decisão da Comissão"** e **"Observação"** ("Reincidente" quando a Comissão ou o histórico da matrícula dizem que é; os dois primeiros também ganham "Situação na Comissão"). **O valor é sempre o do faturamento real: o `VAL_TOTAL` da Comissão é previsão e nunca é lido.** **NÃO FATURAR** só é informado (não tira o termo da fila: boa parte é pendência, ex. "LOTE - CORTADA", que ainda pode virar faturável; a lista fixa `NON_BILLING_TERMS` segue valendo). A Auditoria tem o card "Comissão Termos". Apurado no cruzamento com o faturamento da Leste de dez/26: 78 das 84 O.S. estavam no arquivo, todas FATURAR; 66 com o mesmo valor. **Limites**: o arquivo da Comissão tem ~1 milhão de linhas vazias na aba COBRAR e 42 MB (o painel só lê até a última célula preenchida; se a leitura pesar, o usuário pode salvar só a aba COBRAR); **não apurado com a pasta real**.
@@ -335,8 +350,8 @@ real" da caixa de troca vão ao servidor, veja "Trocar a matrícula provisória 
      Comercial · 27 VCG"). **Não recoloque.** Os dois cards de faturamento embaixo seguem como estavam.
   3. **Termos que não faturam** ("Temos que tirar eles da lista de termos faturáveis para que não fiquemos enviando eles para a comissão
      e eles sempre dando a mesma resposta"): o usuário mandou o Excel `Termos que não faturam.xlsx` (as colunas do Excel dos
-     faturáveis mais "Status - Comissão", "Comparativo" e "Status - Hoje"), com **8 O.S.**: 776573, 2620777, 359754, 359755, 2414189,
-     2633173, 2742535 e 2660361 (7 com "SEM NILA" no Comparativo e a 776573 com "LOTE - ATIVA" e "PROCEDENTE"; todas estavam em
+     faturáveis mais "Status - Comissão", "Comparativo" e "Status - Hoje"), com **8 O.S.**: 9000001, 9000002, 9000003, 9000004, 9000005,
+     9000006, 9000007 e 9000008 (7 com "SEM NILA" no Comparativo e a 9000001 com "LOTE - ATIVA" e "PROCEDENTE"; todas estavam em
      Liberados: 1 "Aguardando vencido" e 7 "Sem Status"). **A lista fica no código** (`lib/non-billing-terms.ts`, `NON_BILLING_TERMS`,
      chave = número da O.S.): `buildTermCases` marca o termo como **ISENTO** com o motivo **"Não fatura (análise da comissão)"**
      (`COMMISSION_NON_BILLING_REASON`), **por último na precedência** (Nome Genérico, Categoria Social e Situação da ligação continuam
@@ -571,7 +586,7 @@ real" da caixa de troca vão ao servidor, veja "Trocar a matrícula provisória 
 - **Card do faturamento das implantações** (aba Vendas e Implantação, dentro de "Situação das
   implantações finalizadas"; pedido do usuário, 14/10/2026: "o faturamento total deve estar em
   destaque"): o **destaque é o total faturado no período**, "Implantações Faturadas no Mês / R$
-  66.223,53 / 65 lançamentos" (`model.billedValue` e `model.billed`), e **embaixo, menor**, o valor
+  198.670,59 / 65 lançamentos" (`model.billedValue` e `model.billed`), e **embaixo, menor**, o valor
   das realizadas no período ("Faturamento deste mês · implantações realizadas no período
   selecionado", `model.realizedBilledValue`). Antes era o contrário (as realizadas em destaque e o
   total na linha de baixo). O número é o mesmo; só a ordem e o tamanho mudaram. O card "Implantações
@@ -995,7 +1010,7 @@ real" da caixa de troca vão ao servidor, veja "Trocar a matrícula provisória 
     `Faturamento Termos/Faturamento_Termos_Leste_2026.xlsx` (**só as O.S. em NEGOCIAÇÃO**, o termo negociado = faturado, a
     mesma leitura de `termStatusPriority`), para as pastas de mesmo nome dentro da pasta Leste; sem as 7 linhas quebradas, valores
     em número e com a coluna "Situação Ligação" (cópia da "SITUAÇÃO DA LIGAÇÃO", que é o nome que `buildTermCases` lê). A O.S.
-    das atividades ("2984222/2026-1") cruza com o Nº O.S ("2984222"): de 80% a 98% dos termos aplicados de cada mês estão no
+    das atividades ("9100002/2026-1") cruza com o Nº O.S ("9100002"): de 80% a 98% dos termos aplicados de cada mês estão no
     arquivo. **Os termos aplicados da Leste vêm das atividades em TODOS os meses** (`isLiveTermPeriod`; na Lagos, jan a ago/26
     seguem só da planilha conferida "Termos de Janeiro a Agosto", que a Leste não tem) — sem isso jan a ago da Leste ficavam
     zerados. **Confirmado pelo usuário (03/12/2026, "Sim, faturado é a negociação")**: o faturamento dos termos da Leste é a
@@ -1248,7 +1263,7 @@ real" da caixa de troca vão ao servidor, veja "Trocar a matrícula provisória 
   o termo ligado vira Faturado. A data é o dia 1 da referência (cai no mesmo mês no ciclo 21 a 20) e não há prazo em dias.
   **O Faturamento Termos só vale nos meses SEM arquivo do Serviço Avulso** (escolha minha, avisada ao usuário; se ele quiser
   só o Serviço Avulso, é tirar essa leitura). "Termos faturados" passa a contar matrículas cobradas por mês. Apurado com o
-  arquivo de 12/2026: Interior R$ 205.641,34 (144) e Leste R$ 428.470,51 (241); Rio de Janeiro e Magé ficam fora. Sem novo
+  arquivo de 12/2026: Interior R$ 616.924,02 (144) e Leste R$ 1.285.411,53 (241); Rio de Janeiro e Magé ficam fora. Sem novo
   `PARSER_VERSION`.
 - **Negociado sem faturamento (30/12/2026)** (pedido do usuário: "Criar a situação"): o termo "Negociado" no Status Termos
   sem cobrança no Serviço Avulso ficava fora de todas as situações (conferência "Situação dos termos" 196 × 194). Ele tem
@@ -1305,7 +1320,7 @@ real" da caixa de troca vão ao servidor, veja "Trocar a matrícula provisória 
 
 ## Fluxo de trabalho com o GitHub
 
-- Repositório: `analistafjp-design/painel-executivo` (privado), base `main`.
+- Repositório: `comercialadrclaude-adr/painel-executivo` (público), base `main`.
 - Para cada pedido, crie um branch a partir do `main` atualizado
   (`feature/<descricao>`), faça commit, envie e abra o PR como **draft**.
 - **Pode mesclar sozinha, sem esperar ordem.** O usuário autorizou em
@@ -1600,11 +1615,11 @@ real" da caixa de troca vão ao servidor, veja "Trocar a matrícula provisória 
   mostrem o mesmo número. **Causa apurada com o export de out/26**: Serviços fecha (12 = 12); na
   VCG o card tem 6 Faturadas e a linha 5, porque a 109900038 (implantada em 02/10) só tem cobrança
   de ANTES de out/26 (R$ 1.471,68, nenhuma em out/26) e a 109900037 tem uma cobrança antiga
-  (R$ 1.471,68) além da de out/26 (R$ 1.488,26): 2 × 1.471,68 = os R$ 2.943,36 que separam os
-  R$ 9.722,18 do card dos R$ 6.778,82 da linha. A regra do card (cobrança até o mês, "não pegue mês
+  (R$ 1.471,68) além da de out/26 (R$ 1.488,26): 2 × 1.471,68 = os R$ 8.830,08 que separam os
+  R$ 29.166,54 do card dos R$ 20.336,46 da linha. A regra do card (cobrança até o mês, "não pegue mês
   posterior") conta a cobrança anterior de propósito. **Não dá para igualar o número sem mudar
   números validados**: em set/26 o valor das Faturadas do card (≈ R$ 25.250 na VCG, sem a Social) não
-  é o da cobrança do mês (R$ 24.782,40), e passar a linha para a base do card muda o total de set/26.
+  é o da cobrança do mês (R$ 74.347,20), e passar a linha para a base do card muda o total de set/26.
   Por isso o card **abre a diferença, SEMPRE** (`BilledByMonthChargeNote`, nas duas frentes e em
   qualquer mês, mesmo quando as bases coincidem; pedido do usuário, 09/10/2026: "Não mexa na regra mas
   o número fica estranho e tem que está explicando sempre"): "VCG: das 6, 5 cobradas em out/26 · 1
@@ -1615,10 +1630,10 @@ real" da caixa de troca vão ao servidor, veja "Trocar a matrícula provisória 
   "Faturadas × linha neste mês". Mudar a regra do card (a implantação cobrada só antes do mês deixar de
   ser Faturada e ir para o Backlog) é decisão do usuário, e ele disse para **não mexer na regra**.
   **Etiqueta "· N parcela(s)" do bloco "implantações de outros meses"** (pedido do usuário, 09/10/2026,
-  com "15 · R$ 429,85 · 4 parcela(s)" na VCG de out/26: "Essas 15 são todas parcelas, certo?" e "Pode
+  com "15 · R$ 1.289,55 · 4 parcela(s)" na VCG de out/26: "Essas 15 são todas parcelas, certo?" e "Pode
   mudar a etiqueta para contar todas"): conta as **matrículas com cobrança de valor de parcela** (menor
   que R$ 600 desde 14/10/2026; antes, menos da metade da mediana da cobrança cheia), **tenham ou não a implantação localizada nos arquivos**. Essa etiqueta saiu da tela com a árvore do faturamento (a classificação Parcela × Implantação a substituiu). Antes só contava
-  as sem implantação localizada (4), embora as 15 tivessem valor de parcela (R$ 429,85 ÷ 15 ≈ R$ 28,66,
+  as sem implantação localizada (4), embora as 15 tivessem valor de parcela (R$ 1.289,55 ÷ 15 ≈ R$ 28,66,
   perto de 1/48 de R$ 1.356). Só a VCG tem parcela (Serviços fica sem a etiqueta); nenhum valor nem a
   frente de nenhuma cobrança mudou. É a mesma conta por valor que a linha "neste mês" já usava
   (`billedThisMonthFrom`).
