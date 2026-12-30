@@ -9991,6 +9991,11 @@ function RegionDashboard({
       termDashboardCancelled = termCases.filter(
         (row) => !row.billed && row.status === "Cancelado",
       ),
+      // Negociado no Status Termos e sem cobrança (pedido do usuário, 30/12/2026): com o faturamento vindo do Serviço Avulso,
+      // o termo negociado pode não ter cobrança, e precisa de uma situação própria para não sumir da conta.
+      termDashboardNegotiatedNotBilled = termCases.filter(
+        (row) => !row.billed && !row.nonBillable && row.status === "Negociado",
+      ),
       termDashboardWaiting = termCases.filter(
         (row) =>
           !row.billed &&
@@ -10470,6 +10475,7 @@ function RegionDashboard({
       : 0;
     const termStatusDistribution = [
       { name: "Faturados", value: termDashboardNegotiated.length },
+      { name: "Negociado sem faturamento", value: termDashboardNegotiatedNotBilled.length },
       { name: "Cancelados", value: termDashboardCancelled.length },
       { name: "Aguardando no prazo", value: termDashboardWaitingOnTime.length },
       {
@@ -10501,6 +10507,7 @@ function RegionDashboard({
       return {
         total: count(termCases),
         billed: count(termDashboardNegotiated),
+        negotiatedNotBilled: count(termDashboardNegotiatedNotBilled),
         waitingOnTime: count(termDashboardWaitingOnTime),
         waitingExpired: count(termDashboardWaitingExpired),
         noStatus: count(termDashboardNoStatus),
@@ -11749,6 +11756,7 @@ function RegionDashboard({
       termDashboardVcg: termDashboardVcg.length,
       termDashboardNegotiated: termDashboardNegotiated.length,
       termDashboardCancelled: termDashboardCancelled.length,
+      termDashboardNegotiatedNotBilled: termDashboardNegotiatedNotBilled.length,
       termDashboardWaiting: termDashboardWaiting.length,
       termDashboardWaitingOnTime: termDashboardWaitingOnTime.length,
       termDashboardWaitingExpired: termDashboardWaitingExpired.length,
@@ -12501,6 +12509,7 @@ function RegionDashboard({
         { Indicador: "Aguardando no prazo", Valor: model.termDashboardWaitingOnTime },
         { Indicador: "Aguardando vencidos", Valor: model.termDashboardWaitingExpired },
         { Indicador: "Sem Status", Valor: model.termDashboardNoStatus },
+        { Indicador: "Negociado sem faturamento", Valor: model.termDashboardNegotiatedNotBilled },
         { Indicador: "Cancelados", Valor: model.termDashboardCancelled },
         { Indicador: "Isentos", Valor: model.termDashboardNonBillable },
         { Indicador: "Faturáveis", Valor: model.termDashboardBillableQueue },
@@ -16668,7 +16677,19 @@ function RegionDashboard({
                     Cada termo aparece em uma única situação · Faturado, depois Cancelado, depois Isento, depois o prazo
                   </p>
                 </div>
-                <div className="dashboard-kpi-grid grid gap-3" data-cards="5">
+                <div
+                  className="dashboard-kpi-grid grid gap-3"
+                  data-cards={model.termDashboardNegotiatedNotBilled ? "6" : "5"}
+                >
+                  {model.termDashboardNegotiatedNotBilled > 0 && (
+                    <KpiCard
+                      label="Negociado sem faturamento"
+                      value={brNumber(model.termDashboardNegotiatedNotBilled)}
+                      note="Negociado no Status Termos, sem cobrança no Serviço Avulso"
+                      icon={FileQuestion}
+                      tone="yellow"
+                    />
+                  )}
                   <KpiCard
                     label="Aguardando no prazo"
                     value={brNumber(model.termDashboardWaitingOnTime)}
@@ -16740,6 +16761,7 @@ function RegionDashboard({
                                 fill={
                                   [
                                     COLORS.green,
+                                    "#7C3AED",
                                     COLORS.yellow,
                                     COLORS.gray,
                                     COLORS.red,

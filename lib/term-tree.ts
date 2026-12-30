@@ -6,11 +6,12 @@ import type { TreeCityCount, TreeTone } from "@/lib/implantation-tree";
 // mostram (as mesmas listas), então a árvore tem de bater com eles.
 //
 // Cada termo cai numa situação só, nesta ordem de precedência (a mesma da aba
-// Termos): Faturado, depois Cancelado, depois Isento, depois o prazo (Aguardando no
-// prazo, Aguardando vencido ou Sem Status).
+// Termos): Faturado, depois Cancelado, depois Isento, depois o status (Negociado sem
+// faturamento, Aguardando no prazo, Aguardando vencido ou Sem Status).
 
 export type TermLeafKey =
   | "billed"
+  | "negotiatedNotBilled"
   | "waitingOnTime"
   | "waitingExpired"
   | "noStatus"
@@ -71,6 +72,7 @@ export type TermTree = {
 // rótulos são os dos cards, no singular como na árvore das implantações.
 const LEAVES: { key: TermLeafKey; label: string; tone: TreeTone }[] = [
   { key: "billed", label: "Faturado", tone: "green" },
+  { key: "negotiatedNotBilled", label: "Negociado sem faturamento", tone: "amber" },
   { key: "waitingOnTime", label: "Aguardando no prazo", tone: "amber" },
   { key: "waitingExpired", label: "Aguardando vencido", tone: "rose" },
   { key: "noStatus", label: "Sem Status", tone: "amber" },
@@ -87,6 +89,7 @@ const BRANCHES = [
 const EMPTY_FRONT: TermFrontInput = {
   total: 0,
   billed: 0,
+  negotiatedNotBilled: 0,
   waitingOnTime: 0,
   waitingExpired: 0,
   noStatus: 0,
@@ -117,8 +120,8 @@ export function buildTermTree(input: TermTreeInput): TermTree {
     const front = frontOf(input, key);
     const leaves = LEAVES.map((leaf) => ({
       ...leaf,
-      value: front[leaf.key],
-      cities: cityCounts(byCity, (city) => frontOf(city, key)[leaf.key]),
+      value: front[leaf.key] ?? 0,
+      cities: cityCounts(byCity, (city) => frontOf(city, key)[leaf.key] ?? 0),
     }));
     const sum = leaves.reduce((total, item) => total + item.value, 0);
     return {

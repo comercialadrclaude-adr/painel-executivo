@@ -59,7 +59,7 @@ test("the screen tree keeps only the fronts and the situations with some term", 
   const semVcg = treeModule.visibleTermTree(treeModule.buildTermTree({ ...DEZ, vcg: front() }));
   assert.deepEqual(plain(semVcg.branches.map((branch) => branch.key)), ["services", "recovery"]);
   // A conta não mudou: o modelo segue com as seis situações de cada frente, zeros inclusive (a árvore do PDF 2 lê ele).
-  assert.equal(tree.branches[0].leaves.length, 6);
+  assert.equal(tree.branches[0].leaves.length, 7);
   assert.deepEqual(plain(tree.branches.map((branch) => branch.key)), ["services", "recovery", "vcg"]);
 });
 

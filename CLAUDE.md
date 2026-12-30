@@ -1250,6 +1250,10 @@ real" da caixa de troca vão ao servidor, veja "Trocar a matrícula provisória 
   só o Serviço Avulso, é tirar essa leitura). "Termos faturados" passa a contar matrículas cobradas por mês. Apurado com o
   arquivo de 12/2026: Interior R$ 205.641,34 (144) e Leste R$ 428.470,51 (241); Rio de Janeiro e Magé ficam fora. Sem novo
   `PARSER_VERSION`.
+- **Negociado sem faturamento (30/12/2026)** (pedido do usuário: "Criar a situação"): o termo "Negociado" no Status Termos
+  sem cobrança no Serviço Avulso ficava fora de todas as situações (conferência "Situação dos termos" 196 × 194). Ele tem
+  situação própria, depois de Cancelado e Isento na precedência: barra no gráfico, folha na árvore dos termos, card (só
+  quando há) e linha no Resumo do Excel. Não soma no valor faturado. A matriz 21 a 20 segue contando em "Sem status".
 ## Siglas e nomes
 
 - **VCG = "Vem Com A Gente"**: um **projeto de varredura da Águas do Rio que visa levar saneamento

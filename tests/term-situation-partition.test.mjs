@@ -34,7 +34,7 @@ function situacoes(casos) {
     }).outputText +
       "\nglobalThis.__out = { termDashboardCancelled, termDashboardWaitingOnTime," +
       " termDashboardWaitingExpired, termDashboardNoStatus," +
-      " termDashboardNonBillable };",
+      " termDashboardNonBillable, termDashboardNegotiatedNotBilled };",
     context,
   );
   return context.__out;
@@ -62,7 +62,9 @@ const BASE = [
   caso("6", "Aguardando comparecimento", { nonBillable: true, range: "Aguardando no prazo" }),
   // Um isento em Sem Status, que já era contado antes.
   caso("7", "Sem Status", { nonBillable: true }),
-  // Faturado não entra em nenhuma das cinco.
+  // Negociado sem cobrança tem a situação dele; o negociado isento conta como isento.
+  caso("10", "Negociado"),
+  // Faturado não entra em nenhuma das outras.
   caso("8", "Aguardando comparecimento", { billed: true }),
 ];
 
@@ -74,6 +76,7 @@ test("puts every term in exactly one situation", () => {
     r.termDashboardWaitingExpired,
     r.termDashboardNoStatus,
     r.termDashboardNonBillable,
+    r.termDashboardNegotiatedNotBilled,
   ];
   const vistos = grupos.flatMap((g) => Array.from(g, (row) => row.os));
 

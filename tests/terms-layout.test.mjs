@@ -222,7 +222,7 @@ test("counts the full billable queue and estimates its forecast", async () => {
   assert.match(billableSection, /Baixar Excel/);
   assert.match(billableSection, /exportBillableTermsExcel/);
 
-  // E a seção de situações ficou só com as cinco situações.
+  // E a seção de situações ficou só com as situações (a sexta, Negociado sem faturamento, só aparece quando há).
   const situationStart = dashboard.indexOf("Situação e prazos");
   const situationPanel = dashboard.slice(
     situationStart,
@@ -230,7 +230,7 @@ test("counts the full billable queue and estimates its forecast", async () => {
   );
   assert.doesNotMatch(situationPanel, /label="Faturáveis"/);
   assert.doesNotMatch(situationPanel, /label="Previsão de faturamento"/);
-  assert.equal(situationPanel.match(/<KpiCard/g)?.length, 5);
+  assert.equal(situationPanel.match(/<KpiCard/g)?.length, 6);
   assert.match(dashboard, /model\.exportData\.termBillableQueue\.map/);
   assert.match(dashboard, /"Arquivo da aplicação"/);
   assert.match(dashboard, /"Arquivo de status"/);

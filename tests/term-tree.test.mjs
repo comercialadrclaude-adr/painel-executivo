@@ -76,7 +76,7 @@ const CIDADES = [
 ];
 const exemplo = () => ({ services: SERVICES, vcg: VCG, byCity: CIDADES });
 
-test("TERMOS opens into Serviços and VCG, and each into the six situations of the Termos tab", () => {
+test("TERMOS opens into Serviços and VCG, and each into the seven situations of the Termos tab", () => {
   const tree = buildTermTree(exemplo());
   assert.equal(tree.label, "TERMOS");
   assert.equal(tree.total, 58);
@@ -88,6 +88,7 @@ test("TERMOS opens into Serviços and VCG, and each into the six situations of t
   const folhas = plain(tree.branches[1].leaves.map((leaf) => [leaf.key, leaf.label, leaf.value]));
   assert.deepEqual(folhas, [
     ["billed", "Faturado", 20],
+    ["negotiatedNotBilled", "Negociado sem faturamento", 0],
     ["waitingOnTime", "Aguardando no prazo", 4],
     ["waitingExpired", "Aguardando vencido", 6],
     ["noStatus", "Sem Status", 3],
@@ -96,7 +97,7 @@ test("TERMOS opens into Serviços and VCG, and each into the six situations of t
   ]);
   assert.deepEqual(
     plain(tree.branches[0].leaves.map((leaf) => leaf.value)),
-    [9, 2, 3, 1, 1, 2],
+    [9, 0, 2, 3, 1, 1, 2],
   );
 });
 
@@ -142,11 +143,11 @@ test("a term that fell in no situation is not hidden: the tree says it does not 
   assert.equal(faltando.consistent, false);
 });
 
-test("a front with nothing keeps its six situations at zero instead of vanishing", () => {
+test("a front with nothing keeps its seven situations at zero instead of vanishing", () => {
   const vazio = buildTermTree({ services: front(), vcg: VCG, byCity: [{ city: "Rio Bonito", services: front(), vcg: VCG }] });
   assert.equal(vazio.total, 40);
-  assert.equal(vazio.branches[0].leaves.length, 6);
-  assert.deepEqual(plain(vazio.branches[0].leaves.map((leaf) => leaf.value)), [0, 0, 0, 0, 0, 0]);
+  assert.equal(vazio.branches[0].leaves.length, 7);
+  assert.deepEqual(plain(vazio.branches[0].leaves.map((leaf) => leaf.value)), [0, 0, 0, 0, 0, 0, 0]);
   assert.equal(vazio.consistent, true);
   // Sem cidades informadas, os nós só não abrem por cidade.
   assert.equal(buildTermTree({ services: SERVICES, vcg: VCG }).consistent, true);
@@ -197,6 +198,7 @@ test("the dashboard builds the tree from the SAME lists as the Termos cards, fro
   // As listas dos cards, uma a uma.
   for (const lista of [
     "termDashboardNegotiated",
+    "termDashboardNegotiatedNotBilled",
     "termDashboardWaitingOnTime",
     "termDashboardWaitingExpired",
     "termDashboardNoStatus",
@@ -217,6 +219,7 @@ test("the dashboard builds the tree from the SAME lists as the Termos cards, fro
   ];
   const lists = {
     termDashboardNegotiated: [termCases[0], termCases[3]],
+    termDashboardNegotiatedNotBilled: [],
     termDashboardWaitingOnTime: [termCases[1]],
     termDashboardWaitingExpired: [],
     termDashboardNoStatus: [termCases[4]],
