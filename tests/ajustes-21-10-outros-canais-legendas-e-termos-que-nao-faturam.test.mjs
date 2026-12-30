@@ -148,14 +148,14 @@ test("the three production cards of the Resumo have no legend", () => {
 
 // As 8 O.S. do Excel que o usuário mandou ("Nº O.S." e "Matrícula", na ordem da planilha).
 const DO_EXCEL = [
-  ["776573", "103475816"],
-  ["2620777", "101859714"],
-  ["359754", "102736425"],
-  ["359755", "102736432"],
-  ["2414189", "100898036"],
-  ["2633173", "100831949"],
-  ["2742535", "101429659"],
-  ["2660361", "103006940"],
+  ["776573"],
+  ["2620777"],
+  ["359754"],
+  ["359755"],
+  ["2414189"],
+  ["2633173"],
+  ["2742535"],
+  ["2660361"],
 ];
 
 const lib = (() => {
@@ -167,9 +167,9 @@ const lib = (() => {
   return contexto.exports;
 })();
 
-test("the list has exactly the 8 O.S. of the user's Excel, each once, with its matrícula", () => {
+test("the list has exactly the 8 O.S. of the user's Excel, each once, and nothing else about the client", () => {
   assert.deepEqual(
-    plain(lib.NON_BILLING_TERMS).map((termo) => [termo.os, termo.matricula]),
+    plain(lib.NON_BILLING_TERMS).map((termo) => [termo.os]),
     DO_EXCEL,
   );
   assert.equal(lib.NON_BILLING_TERM_OS.size, 8);
@@ -181,7 +181,7 @@ test("the list has exactly the 8 O.S. of the user's Excel, each once, with its m
 const termo = (os, extra = {}) =>
   appRow(h, {
     "Cód. Protocolo Origem": `${os}/2026-1`,
-    MATRICULA: "101429659",
+    MATRICULA: "109900004",
     RECURSO: "RIOFSCIN-013",
     "TIPO DE ATIVIDADE": "Fiscalização",
     "STATUS DA ATIVIDADE": "Finalizada",

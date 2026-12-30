@@ -9,28 +9,21 @@
 // Os totais de termos aplicados não mudam: o termo foi aplicado, só não é cobrável.
 //
 // A chave é o número da O.S. (a coluna "Nº O.S." do Excel dos faturáveis), na mesma forma de termOsKey (só
-// dígitos). `comparison` e `commission` guardam o que o usuário anotou na planilha, para quem conferir a
-// lista; não mudam nenhum número. Termo novo que a comissão responder que não fatura entra aqui, com o
-// arquivo que o usuário mandar.
+// dígitos). A matrícula e a resposta da comissão NÃO ficam aqui (LGPD, 30/12/2026: o repositório é público);
+// para conferir, use a planilha original. Termo novo que a comissão responder que não fatura entra aqui, com
+// o arquivo que o usuário mandar.
 
-export type NonBillingTerm = {
-  os: string;
-  matricula: string;
-  // "Comparativo" da planilha (o que a comissão encontrou).
-  comparison: string;
-  // "Status - Comissão" da planilha, quando a comissão já respondeu.
-  commission: string;
-};
+export type NonBillingTerm = { os: string };
 
 export const NON_BILLING_TERMS: NonBillingTerm[] = [
-  { os: "776573", matricula: "103475816", comparison: "LOTE - ATIVA", commission: "PROCEDENTE" },
-  { os: "2620777", matricula: "101859714", comparison: "SEM NILA", commission: "" },
-  { os: "359754", matricula: "102736425", comparison: "SEM NILA", commission: "" },
-  { os: "359755", matricula: "102736432", comparison: "SEM NILA", commission: "" },
-  { os: "2414189", matricula: "100898036", comparison: "SEM NILA", commission: "" },
-  { os: "2633173", matricula: "100831949", comparison: "SEM NILA", commission: "" },
-  { os: "2742535", matricula: "101429659", comparison: "SEM NILA", commission: "" },
-  { os: "2660361", matricula: "103006940", comparison: "SEM NILA", commission: "" },
+  { os: "776573" },
+  { os: "2620777" },
+  { os: "359754" },
+  { os: "359755" },
+  { os: "2414189" },
+  { os: "2633173" },
+  { os: "2742535" },
+  { os: "2660361" },
 ];
 
 // As O.S. da lista, para o painel marcar o termo (buildTermCases).

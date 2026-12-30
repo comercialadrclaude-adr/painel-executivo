@@ -18,7 +18,7 @@ Nada muda aqui. O painel continua lendo os arquivos Excel/CSV diretamente do
 navegador, pela mesma pasta de sempre:
 
 ```text
-C:\Users\fabio.passos\OneDrive - AEGEA Saneamento e Participações S.A\Dashboard Executivo Interior
+C:\Users\SEU-USUARIO\OneDrive - AEGEA Saneamento e Participações S.A\Dashboard Executivo Interior
 ```
 
 Consulte a seção **"Como atualizar"** do [README.md](README.md) para o passo

@@ -477,7 +477,7 @@ test("discards Atendimento rows at parse time that no calculation would ever use
   const requestBlock = block("function otherChannelRequestRow(\n");
   assert.match(requestBlock, /isOtherChannelService\(row\)/);
   assert.match(requestBlock, /cityTest\(location\)/);
-  assert.match(requestBlock, /\(!excludeLagosTeam \|\| !EXCLUDED_ATTENDANCE_USERS\.includes\(user\)\)/);
+  assert.match(requestBlock, /\(!excludeLagosTeam \|\| !EXCLUDED_ATTENDANCE_USERS\.includes\(attendanceUserCode\(user\)\)\)/);
   // Defined once, used at parse time and again at calculation time — never
   // re-inlined as a second copy that could drift from the first.
   assert.ok(

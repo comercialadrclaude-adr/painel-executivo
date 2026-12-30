@@ -181,10 +181,10 @@ test("the dashboard has no Social faturado anymore: Faturadas and Social come fr
 });
 
 test("the same matrícula executed twice counts once, and only RIOVCGEXTIN implants for the VCG", () => {
-  // O caso de 103491697 em set/26: executada em 21/09 e de novo em 23/09, mesmo protocolo.
+  // O caso de 109900058 em set/26: executada em 21/09 e de novo em 23/09, mesmo protocolo.
   const repetida = [
-    atividade("103491697", { Data: new Date(2026, 8, 21), Recurso: "RIOMLTIN-003" }),
-    atividade("103491697", { Data: new Date(2026, 8, 23), Recurso: "RIOMLTIN-019" }),
+    atividade("109900058", { Data: new Date(2026, 8, 21), Recurso: "RIOMLTIN-003" }),
+    atividade("109900058", { Data: new Date(2026, 8, 23), Recurso: "RIOMLTIN-019" }),
     atividade("100000020", { Recurso: "RIOMLTTIN-001" }),
   ].filter(h.isImplantation);
   assert.equal(repetida.length, 3);

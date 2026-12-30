@@ -80,7 +80,7 @@ test("marks the O.S. of Projeto VCG by the beginning of the Observação", () =>
   for (const observacao of [
     "VENDA FACTÍVELNUMERO DA O.S: 123",
     "Solicitação registrada em campo a partir da: 1",
-    "MAT PROVISÓRIA: 92602676648COLETOR: RIOVCGVENIN",
+    "MAT PROVISÓRIA: 92690000005COLETOR: RIOVCGVENIN",
     "",
   ])
     assert.equal(h.isProjectVcgRow(ler({ Matrícula: "2", Observação: observacao })), false, observacao);
@@ -492,17 +492,17 @@ test("the Conferências tab compares the Faturadas card with the billed-in-the-m
 
 test("opens the Faturadas of each front into charged in the month and charged before it, as in out/26", () => {
   // Out/26 (dados do usuário): Serviços 12 Faturadas, todas com cobrança em out/26; VCG 6 Faturadas,
-  // 5 com cobrança em out/26 e 1 (a 103125035) só com cobrança de ANTES do mês (R$ 1.471,68). As partes
+  // 5 com cobrança em out/26 e 1 (a 109900038) só com cobrança de ANTES do mês (R$ 1.471,68). As partes
   // somam o card, e a linha "faturado neste mês" (cobranças lançadas no mês) é a parte "cobradas em out/26".
   const servicos = lib.splitBilledByMonthCharge(
-    ["103108490", "102934031", "102747106", "102799443", "103491977", "103492010", "103492002", "103492004", "103491979", "103492017", "103491981", "103121655"],
-    new Set(["103108490", "102934031", "102747106", "102799443", "103491977", "103492010", "103492002", "103492004", "103491979", "103492017", "103491981", "103121655", "100000099"]),
+    ["109900020", "109900017", "109900010", "109900011", "109900062", "109900068", "109900066", "109900067", "109900063", "109900069", "109900064", "109900022"],
+    new Set(["109900020", "109900017", "109900010", "109900011", "109900062", "109900068", "109900066", "109900067", "109900063", "109900069", "109900064", "109900022", "100000099"]),
   );
   assert.deepEqual(plain(servicos), { inMonth: 12, earlier: 0, other: 0, outside: 0, total: 12 });
   const vcg = lib.splitBilledByMonthCharge(
-    ["102933370", "102931555", "103125062", "103125035", "103124865", "103491969"],
-    new Set(["102933370", "102931555", "103125062", "103124865", "103491969"]),
-    new Set(["102933370", "102931555", "103125062", "103125035", "103124865", "103491969"]),
+    ["109900016", "109900014", "109900039", "109900038", "109900037", "109900061"],
+    new Set(["109900016", "109900014", "109900039", "109900037", "109900061"]),
+    new Set(["109900016", "109900014", "109900039", "109900038", "109900037", "109900061"]),
   );
   assert.deepEqual(plain(vcg), { inMonth: 5, earlier: 1, other: 0, outside: 1, total: 6 });
   // Sem cobrança no Serviço Avulso até o mês (só o arquivo antigo de Faturamento Implantação):
