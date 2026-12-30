@@ -404,7 +404,7 @@ test("reuses the mount effect's cache read instead of loading it twice on startu
     effectStart,
     dashboard.indexOf("}, []);", effectStart),
   );
-  assert.match(effectBlock, /const \[cached, handle\] = await Promise\.all/);
+  assert.match(effectBlock, /const \[cached, root\] = await Promise\.all/);
   assert.match(effectBlock, /existingCache: cached,/);
 });
 

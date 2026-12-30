@@ -61,15 +61,16 @@ errado**, que é bem pior.
 **No computador de quem abre o painel.** Em dois lugares, os dois dentro do
 navegador:
 
-1. **A autorização da pasta** — quando você clica em "Conectar pasta" e
-   escolhe `Dashboard Executivo Interior`, o navegador guarda essa
+1. **A autorização da pasta** — a pasta é conectada uma vez, na Central de
+   links, e vale para todos os painéis (este lê nela a pasta
+   `Dashboard Executivo Interior`); o navegador guarda essa
    permissão. É por isso que nas vezes seguintes basta clicar em
    "Atualizar dashboard".
 2. **As planilhas já lidas** — ficam num armazenamento do próprio navegador
    para o painel não precisar reler tudo toda vez que você abre.
 
 Os dois somem se você limpar os dados do navegador. Nesse caso é só
-reconectar a pasta: nada se perde de verdade, porque a fonte continua sendo
+reconectar a pasta na Central de links: nada se perde de verdade, porque a fonte continua sendo
 o OneDrive.
 
 ### Funciona sem internet?
@@ -195,7 +196,7 @@ O código está no GitHub. Toda mudança passa por um **Pull Request**, e todo
 Pull Request roda uma bateria automática de verificações: o código precisa
 compilar e os testes precisam passar.
 
-Hoje são **860 testes**. Eles não testam a aparência — testam as contas.
+Hoje são **864 testes**. Eles não testam a aparência — testam as contas.
 Cada regra de negócio que já causou confusão virou um teste, justamente para
 não voltar a causar.
 
@@ -223,4 +224,4 @@ levados a sério aqui.
    provisória → matrícula real" da caixa de troca vai ao servidor).
 4. Funciona no **Chrome e no Edge**, porque só eles têm o recurso necessário.
 5. Está hospedada na **Cloudflare** e o código vive no **GitHub**, com
-   860 testes automáticos protegendo as contas.
+   864 testes automáticos protegendo as contas.

@@ -200,6 +200,7 @@ import {
   type SummaryReportData,
 } from "@/lib/summary-report";
 import { buildSummaryText } from "@/lib/summary-text";
+import { PastaDoPainel, type DataArquivo } from "@/lib/pasta-central";
 
 declare global {
   interface Window {
@@ -234,7 +235,6 @@ declare global {
         options?: Record<string, unknown>,
       ) => void;
     };
-    showDirectoryPicker?: () => Promise<LocalDirectoryHandle>;
   }
 }
 
@@ -249,6 +249,7 @@ type LocalDirectoryHandle = {
   values: () => AsyncIterableIterator<LocalFileHandle | LocalDirectoryHandle>;
   queryPermission?: (options: { mode: "read" }) => Promise<PermissionState>;
   requestPermission?: (options: { mode: "read" }) => Promise<PermissionState>;
+  isSameEntry?: (other: LocalDirectoryHandle) => Promise<boolean>;
 };
 
 type Row = Record<string, unknown> & {
@@ -293,6 +294,8 @@ type DataStore = {
   files: FileAudit[];
   loadedAt: Date | null;
   rootName: string;
+  // O arquivo reconhecido que foi modificado por último (a data embaixo do nome do painel).
+  newestFile?: DataArquivo | null;
 };
 type SelectedFile = {
   file: File;
@@ -1915,6 +1918,20 @@ function loadClosedImplantationSnapshots(rootName: string, region: RegionId) {
     return {} as ClosedImplantationSnapshots;
   }
 }
+// A pasta do painel pode mudar de nome (ex.: de "Dashboard Executivo Interior" para "Painel Executivo Interior"): o
+// fechamento mensal, guardado pelo nome da pasta, é copiado para o nome novo, sem apagar o antigo.
+function carryClosedImplantationSnapshots(fromRoot: string, toRoot: string, region: RegionId) {
+  if (typeof window === "undefined" || !fromRoot || !toRoot) return;
+  const from = closedImplantationStorageKey(fromRoot, region);
+  const to = closedImplantationStorageKey(toRoot, region);
+  if (from === to) return;
+  try {
+    const saved = window.localStorage.getItem(from);
+    if (saved && !window.localStorage.getItem(to)) window.localStorage.setItem(to, saved);
+  } catch {
+    // Sem armazenamento local não há fechamento para levar.
+  }
+}
 function saveClosedImplantationSnapshots(
   rootName: string,
   snapshots: ClosedImplantationSnapshots,
@@ -2822,6 +2839,11 @@ function combineCachedFiles(
     appendRows(next.goals, cached.goals ?? []);
     appendRows(next.files, cached.files);
   });
+  next.newestFile = PastaDoPainel.maisRecente(
+    cachedFiles
+      .filter((cached) => cached.files.some((file) => file.status !== "error" && file.kind !== "Não reconhecido"))
+      .map((cached) => ({ nome: cached.name, modificado: cached.lastModified })),
+  );
   return next;
 }
 
@@ -5280,7 +5302,8 @@ type AutoSyncOutcome =
   | "unavailable"
   | "deferred"
   | "failed";
-// A pasta conectada fica sempre no banco da Lagos (é uma só para as duas regiões); a cópia dos dados lidos fica no
+// A pasta é a conectada na Central de links (lib/pasta-do-painel.js), uma só para as duas regiões; a que este painel
+// guardava antes, no banco da Lagos, só vale quando a Central não tem nenhuma. A cópia dos dados lidos fica no
 // banco da região na tela: o da Lagos é o de sempre e o da Leste tem o sufixo "-leste".
 function regionCacheDb(region: RegionId) {
   return region === "leste" ? `${FOLDER_DB}-leste` : FOLDER_DB;
@@ -5300,16 +5323,6 @@ function openFolderDb(name = FOLDER_DB) {
     request.onerror = () => reject(request.error);
   });
 }
-async function saveDirectoryHandle(handle: LocalDirectoryHandle) {
-  const db = await openFolderDb();
-  await new Promise<void>((resolve, reject) => {
-    const transaction = db.transaction(FOLDER_STORE, "readwrite");
-    transaction.objectStore(FOLDER_STORE).put(handle, "dashboard-root");
-    transaction.oncomplete = () => resolve();
-    transaction.onerror = () => reject(transaction.error);
-  });
-  db.close();
-}
 async function getSavedDirectoryHandle() {
   const db = await openFolderDb();
   const handle = await new Promise<LocalDirectoryHandle | null>(
@@ -5325,6 +5338,25 @@ async function getSavedDirectoryHandle() {
   );
   db.close();
   return handle;
+}
+// A pasta-raiz: a da Central de links ou, sem ela, a guardada antes por este painel (reserva).
+async function getRootDirectoryHandle() {
+  const central = (await PastaDoPainel.raizDaCentral()) as LocalDirectoryHandle | null;
+  if (central) return central;
+  return getSavedDirectoryHandle().catch(() => null);
+}
+// A subpasta deste painel dentro da pasta-raiz, achada só pelo nome. Fica guardada durante a sessão, para a conferência
+// de minuto em minuto não procurar de novo. Exige a permissão de leitura já dada.
+let panelFolder: { root: LocalDirectoryHandle; handle: LocalDirectoryHandle; notice: string } | null = null;
+async function findPanelFolder(root: LocalDirectoryHandle, again = false) {
+  if (!again && panelFolder && (await panelFolder.root.isSameEntry?.(root).catch(() => false))) return panelFolder;
+  const found = await PastaDoPainel.acha(root, "executivo");
+  panelFolder = {
+    root,
+    handle: found?.pasta ?? root,
+    notice: !found ? PastaDoPainel.TEXTOS.naoAchou(root.name) : found.caminho ? PastaDoPainel.TEXTOS.achou(found.caminho) : "",
+  };
+  return panelFolder;
 }
 async function getCachedDashboard(region: RegionId) {
   const db = await openFolderDb(regionCacheDb(region));
@@ -6609,8 +6641,6 @@ function RegionDashboard({
   const visibleRef = useRef(visible);
   const pendingMatriculaEditsRef = useRef(false);
   const shownBeforeRef = useRef(false);
-  const inputRef = useRef<HTMLInputElement>(null);
-  const resetCacheOnInputRef = useRef(false);
   const filtersTouchedRef = useRef(false);
   const latestKnownMonthRef = useRef("");
   const lastSharedRevisionRef = useRef("");
@@ -6622,6 +6652,7 @@ function RegionDashboard({
   const autoSyncBusyRef = useRef(false);
   const syncPausedRef = useRef(false);
   const syncGenerationRef = useRef(0);
+  const updateDashboardRef = useRef<() => Promise<void>>(async () => {});
   const autoSyncRef = useRef<(trigger: AutoSyncTrigger) => Promise<AutoSyncOutcome>>(
     async () => "deferred",
   );
@@ -6643,7 +6674,12 @@ function RegionDashboard({
   const [exportingPdf, setExportingPdf] = useState(false);
   const [exportingExcel, setExportingExcel] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
-  const [savedFolder, setSavedFolder] = useState(false);
+  // A situação da pasta da Central de links: sem pasta, à espera de um clique, encontrada ou com erro.
+  const [folderNotice, setFolderNotice] = useState<{
+    kind: "none" | "browser" | "click" | "found" | "error";
+    text: string;
+    name: string;
+  } | null>(null);
   const [vcgReviewExpanded, setVcgReviewExpanded] = useState(false);
   const [cacheStatus, setCacheStatus] = useState("Abrindo dados salvos...");
   const [closedImplantationSnapshots, setClosedImplantationSnapshots] =
@@ -6759,11 +6795,9 @@ function RegionDashboard({
     const generation = syncGenerationRef.current;
     void (async () => {
       try {
-        const [cached, handle] = await Promise.all([
+        const [cached, root] = await Promise.all([
           getCachedDashboard(region),
-          window.showDirectoryPicker
-            ? getSavedDirectoryHandle()
-            : Promise.resolve(null),
+          PastaDoPainel.suporta() ? getRootDirectoryHandle() : Promise.resolve(null),
         ]);
         if (!active || generation !== syncGenerationRef.current) return;
         if (cached.files.length) {
@@ -6790,12 +6824,13 @@ function RegionDashboard({
           );
           setCacheStatus("Dados salvos abertos neste computador");
         } else {
-          setCacheStatus("Pronto para conectar a pasta");
+          setCacheStatus("Pronto para ler a pasta");
         }
-        setSavedFolder(Boolean(handle));
-        if (handle) {
-          const permission = await handle.queryPermission?.({ mode: "read" });
+        if (!root) showMissingFolder();
+        if (root) {
+          const permission = await root.queryPermission?.({ mode: "read" });
           if (generation !== syncGenerationRef.current) return;
+          if (permission !== "granted") setFolderNotice({ kind: "click", text: "", name: root.name });
           if (permission === "granted" && window.XLSX) {
             setAutoSyncActive(true);
             // Só lê se a pasta mudou (pedido do usuário, 03/12/2026: "Ele só deve ler se houver alguma mudança nas
@@ -6805,6 +6840,8 @@ function RegionDashboard({
             setLoading(false);
             autoSyncBusyRef.current = true;
             try {
+              const { handle, notice } = await findPanelFolder(root, true);
+              if (notice) setFolderNotice({ kind: "found", text: notice, name: root.name });
               const change = await detectStableFolderChange({
                 loadedSignature: cachedFolderSignature(cached.files),
                 scan: async () => {
@@ -6847,8 +6884,11 @@ function RegionDashboard({
           if (cached.files.length)
             setCacheStatus("Dados salvos · clique em Atualizar para sincronizar");
         }
-      } catch {
-        if (active && generation === syncGenerationRef.current) setCacheStatus("Pronto para conectar a pasta");
+      } catch (error) {
+        if (active && generation === syncGenerationRef.current) {
+          setCacheStatus("Não foi possível ler a pasta");
+          showFolderError(error);
+        }
       } finally {
         if (active && generation === syncGenerationRef.current) setLoading(false);
         // Esta região abriu: a outra pode ser carregada (as duas carregam juntas, uma depois da outra).
@@ -6871,7 +6911,7 @@ function RegionDashboard({
     setLoading(false);
     setAutoSyncActive(false);
     setCacheStatus("Atualização interrompida · dados anteriores mantidos");
-    setMessage("Atualização interrompida. Clique em Atualizar dashboard ou Trocar pasta para retomar.");
+    setMessage("Atualização interrompida. Clique em Atualizar dashboard para retomar.");
   }
 
   async function loadFiles(
@@ -6941,6 +6981,7 @@ function RegionDashboard({
       );
       const rootName =
         options.rootName || existing.meta?.rootName || "Pasta selecionada";
+      carryClosedImplantationSnapshots(existing.meta?.rootName ?? "", rootName, region);
       const loadedAt = new Date();
       let cacheWriteFailed = false;
       async function flushCacheBatch(
@@ -7055,7 +7096,27 @@ function RegionDashboard({
     }
   }
 
-  async function updateDashboard(changeFolder = false, publish = true) {
+  function showMissingFolder() {
+    setFolderNotice(
+      PastaDoPainel.suporta()
+        ? { kind: "none", text: PastaDoPainel.TEXTOS.semPasta, name: "" }
+        : { kind: "browser", text: PastaDoPainel.TEXTOS.semNavegador, name: "" },
+    );
+  }
+  // Pasta renomeada ou movida: a procura guardada não vale mais, e a pasta precisa ser conectada de novo na Central.
+  function showFolderError(error: unknown) {
+    const name = panelFolder?.root.name ?? "da Central de links";
+    panelFolder = null;
+    setFolderNotice({
+      kind: "error",
+      text: PastaDoPainel.sumiu(error)
+        ? PastaDoPainel.TEXTOS.sumiu(name)
+        : "Não foi possível ler a pasta. Clique em Atualizar dashboard para tentar de novo.",
+      name: "",
+    });
+  }
+
+  async function updateDashboard(publish = true) {
     // A atualização automática já está lendo a pasta: duas leituras ao mesmo tempo gravariam o cache duas vezes.
     if (autoSyncBusyRef.current) {
       setMessage(
@@ -7065,36 +7126,26 @@ function RegionDashboard({
     }
     syncPausedRef.current = false;
     const generation = ++syncGenerationRef.current;
-    if (changeFolder) filtersTouchedRef.current = false;
-    if (!window.showDirectoryPicker) {
-      resetCacheOnInputRef.current = changeFolder;
-      inputRef.current?.click();
-      return;
-    }
     try {
-      let handle = changeFolder ? null : await getSavedDirectoryHandle();
-      let selectedNewFolder = changeFolder;
-      if (handle) {
-        let permission = await handle.queryPermission?.({ mode: "read" });
-        if (permission !== "granted")
-          permission = await handle.requestPermission?.({ mode: "read" });
-        if (permission !== "granted") {
-          handle = null;
-          selectedNewFolder = true;
-        }
+      const root = PastaDoPainel.suporta() ? await getRootDirectoryHandle() : null;
+      if (!root) {
+        showMissingFolder();
+        return;
       }
-      if (!handle) {
-        handle = await window.showDirectoryPicker();
-        await saveDirectoryHandle(handle);
-        setSavedFolder(true);
-        selectedNewFolder = true;
+      let permission = await root.queryPermission?.({ mode: "read" });
+      if (permission !== "granted")
+        permission = await root.requestPermission?.({ mode: "read" });
+      if (permission !== "granted") {
+        setFolderNotice({ kind: "click", text: "", name: root.name });
+        return;
       }
       setAutoSyncActive(true);
       setLoading(true);
+      const { handle, notice } = await findPanelFolder(root, true);
+      setFolderNotice(notice ? { kind: "found", text: notice, name: root.name } : null);
       const files = await collectDirectoryFiles(handle, region);
       if (generation !== syncGenerationRef.current) return;
       const result = await loadFiles(files, {
-        resetCache: selectedNewFolder,
         rootName: handle.name,
       });
       if (generation !== syncGenerationRef.current) return;
@@ -7109,10 +7160,7 @@ function RegionDashboard({
     } catch (error) {
       if (generation !== syncGenerationRef.current) return;
       setLoading(false);
-      if (error instanceof DOMException && error.name === "AbortError") return;
-      setMessage(
-        "Não foi possível acessar a pasta gravada. Clique em Trocar pasta e autorize novamente.",
-      );
+      showFolderError(error);
     }
   }
 
@@ -7198,25 +7246,26 @@ function RegionDashboard({
     if (!visibleRef.current) return "deferred";
     if (autoSyncBusyRef.current || busyRef.current) return "deferred";
     const generation = syncGenerationRef.current;
-    if (!window.showDirectoryPicker || !window.XLSX) return "unavailable";
+    if (!PastaDoPainel.suporta() || !window.XLSX) return "unavailable";
     // Aba escondida não confere a pasta; ao voltar para ela a conferência roda na hora.
     if (document.visibilityState !== "visible") return "deferred";
     // A conferência é silenciosa (sem "carregando" e sem travar os botões): só a leitura, quando a pasta mudou,
     // mostra o carregando (loadFiles).
     autoSyncBusyRef.current = true;
     try {
-      const handle = await getSavedDirectoryHandle();
-      const permission = handle
-        ? await handle.queryPermission?.({ mode: "read" })
+      const root = await getRootDirectoryHandle();
+      const permission = root
+        ? await root.queryPermission?.({ mode: "read" })
         : null;
       // Sem pasta guardada ou sem autorização (o navegador pede de novo ao ser reaberto, e isso
       // exige um clique): não dá para ler sozinho.
       if (generation !== syncGenerationRef.current) return "failed";
-      if (!handle || permission !== "granted") {
+      if (!root || permission !== "granted") {
         setAutoSyncActive(false);
         return "unavailable";
       }
       setAutoSyncActive(true);
+      const { handle } = await findPanelFolder(root);
       // Sem leitura anterior nesta aba (o leitor de Excel ainda não tinha carregado na abertura,
       // por exemplo) a referência é "nada carregado", e a primeira conferência faz a leitura.
       const loadedSignature = folderSignatureRef.current ?? "";
@@ -7241,7 +7290,8 @@ function RegionDashboard({
       if (generation !== syncGenerationRef.current || !result.ok) return "failed";
       if (trigger === "poll" && result.changed) await publishSharedUpdate();
       return "synced";
-    } catch {
+    } catch (error) {
+      if (PastaDoPainel.sumiu(error)) panelFolder = null; // a próxima conferência procura a pasta de novo
       return "failed";
     } finally {
       if (generation === syncGenerationRef.current) {
@@ -7278,6 +7328,30 @@ function RegionDashboard({
     // A verificação usa refs para manter um único intervalo durante a sessão.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Sem a permissão salva, o navegador só a pede num clique: vale o botão "Carregar a pasta" ou o primeiro clique em
+  // qualquer lugar da página (menos em links e campos). Só o painel da região na tela escuta.
+  useEffect(() => {
+    updateDashboardRef.current = updateDashboard;
+  });
+  const waitingClick = visible && folderNotice?.kind === "click";
+  useEffect(() => {
+    if (!waitingClick) return;
+    const load = (event: MouseEvent) => {
+      const target = event.target as Element | null;
+      if (target?.closest("a, input, select, textarea, label, [data-pasta-carregar], [data-pasta-atualizar]")) return;
+      document.removeEventListener("click", load, true);
+      void updateDashboardRef.current();
+    };
+    document.addEventListener("click", load, true);
+    return () => document.removeEventListener("click", load, true);
+  }, [waitingClick]);
+  // O aviso "Pasta do painel encontrada" some sozinho; o de pasta não encontrada fica.
+  useEffect(() => {
+    if (folderNotice?.kind !== "found" || !folderNotice.text.startsWith("Pasta do painel encontrada")) return;
+    const timer = window.setTimeout(() => setFolderNotice(null), 8_000);
+    return () => window.clearTimeout(timer);
+  }, [folderNotice]);
 
   // Conferência periódica da pasta (a cada minuto, e ao voltar para a aba ou para a janela).
   useEffect(() => {
@@ -14147,37 +14221,6 @@ function RegionDashboard({
           </div>
         </div>
       ) : null}
-      <input
-        ref={inputRef}
-        type="file"
-        multiple
-        accept=".xlsx,.xls,.xlsm,.csv,.txt"
-        className="hidden"
-        onChange={(event) => {
-          if (event.target.files) {
-            if (resetCacheOnInputRef.current)
-              filtersTouchedRef.current = false;
-            // O caminho do navegador já começa pela pasta escolhida; a região vem das pastas do caminho.
-            const picked = filesForRegion(
-              Array.from(event.target.files).map((file) => ({
-                file,
-                path: file.webkitRelativePath || file.name,
-              })),
-              region,
-            );
-            void loadFiles(picked, {
-              resetCache: resetCacheOnInputRef.current,
-              rootName: "Pasta selecionada",
-            });
-          }
-          resetCacheOnInputRef.current = false;
-          event.target.value = "";
-        }}
-        {...({
-          webkitdirectory: "",
-          directory: "",
-        } as React.InputHTMLAttributes<HTMLInputElement>)}
-      />
       <header
         className={`border-b border-white/10 ${theme.header} text-white`}
         data-region-header={region}
@@ -14231,6 +14274,15 @@ function RegionDashboard({
                   ? `${regionLabel} · Venda, Implantação e Termos`
                   : "Venda, Implantação, Termos e VCG"}
               </h1>
+              {store.newestFile ? (
+                <p
+                  id="dadosAtualizados"
+                  className="mt-1 text-xs font-semibold text-white/85 tabular-nums"
+                  title={`Arquivo mais recente carregado: ${store.newestFile.nome}`}
+                >
+                  {PastaDoPainel.textoData(store.newestFile.quando)}
+                </p>
+              ) : null}
               <p className="mt-1 break-words text-xs leading-relaxed text-white/60">
                 Visão integrada para decisão operacional · dados processados no
                 navegador
@@ -14269,24 +14321,21 @@ function RegionDashboard({
             </div>
             <Button
               className="w-full whitespace-nowrap bg-white font-semibold text-[#102840] hover:bg-[#E7F0F6] xl:w-auto"
-              onClick={() => updateDashboard(false)}
+              onClick={() => updateDashboard()}
               disabled={loading}
               data-no-print
+              data-pasta-atualizar
             >
               {loading ? (
                 <RefreshCw className="animate-spin" />
-              ) : savedFolder || hasData ? (
-                <RefreshCw />
               ) : (
-                <FolderOpen />
+                <RefreshCw />
               )}
               {loading
                 ? hasData
                   ? "Verificando atualização..."
                   : "Abrindo dados salvos..."
-                : savedFolder || hasData
-                  ? "Atualizar dashboard"
-                  : "Conectar pasta"}
+                : "Atualizar dashboard"}
             </Button>
             {loading ? (
               <Button variant="outline" className="w-full whitespace-nowrap border-red-300 bg-red-950/40 text-white hover:bg-red-800 xl:w-auto" onClick={interruptUpdate} data-no-print>
@@ -14345,20 +14394,38 @@ function RegionDashboard({
                 </Button>
               </>
             ) : null}
-            {savedFolder || hasData ? (
-              <Button
-                variant="outline"
-                className="w-full whitespace-nowrap border-white/25 bg-white/10 text-white hover:bg-white/20 hover:text-white xl:w-auto"
-                onClick={() => updateDashboard(true)}
-                disabled={loading}
-                data-no-print
-              >
-                Trocar pasta
-              </Button>
-            ) : null}
           </div>
         </div>
       </header>
+      {folderNotice ? (
+        <div className="mx-auto max-w-[1500px] px-3 pt-4 sm:px-5 lg:px-8" data-no-print data-folder-notice={folderNotice.kind}>
+          <Alert className={folderNotice.kind === "error" || folderNotice.kind === "browser" ? "border-amber-200 bg-amber-50 text-amber-950" : "border-[#DBE4EC] bg-white text-[#1F2D3D]"}>
+            <FolderOpen />
+            <AlertDescription className="flex flex-col gap-3 text-current sm:flex-row sm:items-center sm:justify-between">
+              <span>
+                {folderNotice.kind === "click"
+                  ? "A pasta já está conectada na Central de links. O navegador pede um clique para liberar a leitura: escolha “Permitir em todas as visitas” e ela abre sozinha nas próximas vezes."
+                  : folderNotice.text}
+              </span>
+              {folderNotice.kind === "click" ? (
+                <Button
+                  size="sm"
+                  className="shrink-0 bg-[#102840] hover:bg-[#0B1E30]"
+                  onClick={() => void updateDashboard()}
+                  disabled={loading}
+                  data-pasta-carregar
+                >
+                  {`▶ Carregar a pasta “${folderNotice.name}”`}
+                </Button>
+              ) : folderNotice.kind === "none" || folderNotice.kind === "error" ? (
+                <a className="shrink-0 font-semibold text-[#176B9C] underline" href={PastaDoPainel.CENTRAL}>
+                  Abrir a Central de links
+                </a>
+              ) : null}
+            </AlertDescription>
+          </Alert>
+        </div>
+      ) : null}
       {pendingSharedUpdate ? (
         <div className="mx-auto max-w-[1500px] px-3 pt-4 sm:px-5 lg:px-8" data-no-print>
           <Alert className="border-cyan-200 bg-cyan-50 text-cyan-950">
@@ -14377,7 +14444,8 @@ function RegionDashboard({
               <Button
                 size="sm"
                 className="shrink-0 bg-[#102840] hover:bg-[#0B1E30]"
-                onClick={() => void updateDashboard(false, false)}
+                onClick={() => void updateDashboard(false)}
+                data-pasta-atualizar
                 disabled={loading}
               >
                 <RefreshCw className={loading ? "animate-spin" : ""} />
@@ -14511,7 +14579,8 @@ function RegionDashboard({
                   Um painel único para decidir o que precisa de ação agora.
                 </h2>
                 <p className="mt-4 max-w-xl text-sm leading-6 text-slate-600">
-                  Conecte uma vez a pasta <strong>Dashboard Executivo Interior</strong>.
+                  A pasta é conectada uma vez, na <strong>Central de links</strong>. Este painel acha nela a pasta{" "}
+                  <strong>Dashboard Executivo Interior</strong> (ou <strong>Painel Executivo Interior</strong>) e lê só ela.
                   {region === "leste" ? (
                     <>
                       {" "}Os arquivos da Interior Leste ficam numa pasta chamada{" "}
@@ -14526,12 +14595,11 @@ function RegionDashboard({
                   <Button
                     size="lg"
                     className="bg-[#102840] hover:bg-[#0B1E30]"
-                    onClick={() => updateDashboard(false)}
+                    onClick={() => updateDashboard()}
+                    data-pasta-atualizar
                   >
                     <UploadCloud />
-                    {savedFolder
-                      ? "Atualizar dashboard"
-                      : "Conectar pasta de atualização"}
+                    Atualizar dashboard
                   </Button>
                   <span className="flex items-center gap-2 text-xs text-slate-500">
                     <SearchCheck className="size-4 text-emerald-600" />

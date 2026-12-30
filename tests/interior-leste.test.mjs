@@ -170,8 +170,8 @@ test("each region keeps its own copy of the data, and the connected folder is on
   assert.match(sync.slice(0, 500), /const db = await openFolderDb\(regionCacheDb\(region\)\);/);
   assert.match(dashboard, /getCachedDashboard\(region\),/);
   assert.match(dashboard, /meta: \{ loadedAt, rootName \},\s*region,/);
-  // A pasta conectada fica no banco de sempre (o da Lagos).
-  for (const name of ["async function saveDirectoryHandle(", "async function getSavedDirectoryHandle("]) {
+  // A pasta que o painel guardava antes (reserva da Central de links) fica no banco de sempre (o da Lagos).
+  for (const name of ["async function getSavedDirectoryHandle("]) {
     const block = dashboard.slice(dashboard.indexOf(name));
     assert.match(block.slice(0, 200), /const db = await openFolderDb\(\);/, name);
   }

@@ -1269,6 +1269,17 @@ real" da caixa de troca vão ao servidor, veja "Trocar a matrícula provisória 
   sem cobrança no Serviço Avulso ficava fora de todas as situações (conferência "Situação dos termos" 196 × 194). Ele tem
   situação própria, depois de Cancelado e Isento na precedência: barra no gráfico, folha na árvore dos termos, card (só
   quando há) e linha no Resumo do Excel. Não soma no valor faturado. A matriz 21 a 20 segue contando em "Sem status".
+- **Pasta da Central de links e data dos dados (30/12/2026)** (pedido do usuário: "Quero que este painel deixe de ter o botão 'Conectar pasta' e
+  passe a usar a pasta conectada na Central de links" e "adicione em baixo do nome do painel a data de modificação mais recente indicando a
+  ultima atualização que foi carregada"). **Saíram "Conectar pasta", "Trocar pasta" e a escolha manual de pasta**: não recoloque. A
+  pasta-raiz vem do IndexedDB `aguas_central_pasta` (loja `pasta`, chave `raiz`; nomes iguais em todos os painéis), por
+  `lib/pasta-do-painel.js` (o mesmo arquivo em todos os repositórios); a que o painel guardava antes é só reserva. `findPanelFolder` acha
+  a subpasta pelo nome ("Painel Executivo" ou "Dashboard Executivo", até 3 níveis; "Book Executivo DRE" é de outro painel) e
+  `collectDirectoryFiles` lê só ela; sem achar, lê a raiz. Sem a permissão salva aparece "Carregar a pasta" e vale o primeiro clique
+  na página. O fechamento mensal (guardado pelo nome da pasta) é copiado quando a pasta muda de nome
+  (`carryClosedImplantationSnapshots`). A data embaixo do nome (`#dadosAtualizados`, `store.newestFile`) é a do arquivo reconhecido
+  modificado por último; "Atualizado em…" continua sendo a hora da leitura. Onde este arquivo fala em "Conectar pasta" ou "Trocar
+  pasta", leia como histórico.
 ## Siglas e nomes
 
 - **VCG = "Vem Com A Gente"**: um **projeto de varredura da Águas do Rio que visa levar saneamento

@@ -21,7 +21,7 @@ test("the filter changes at once and the numbers follow in the background, with 
   for (const key of ["month", "city", "front", "day", "vcgDay"])
     assert.match(dashboard, new RegExp(`value=\\{filters\\.${key}\\}`), key);
   // O aviso grande, fora da impressão, enquanto as contas rodam.
-  const aviso = dashboard.slice(dashboard.indexOf("{recalculating ? ("), dashboard.indexOf("<input\n        ref={inputRef}"));
+  const aviso = dashboard.slice(dashboard.indexOf("{recalculating ? ("), dashboard.indexOf("data-region-header={region}"));
   assert.match(aviso, /data-recalculating/);
   assert.match(aviso, /data-no-print/);
   assert.match(aviso, /role="status"/);

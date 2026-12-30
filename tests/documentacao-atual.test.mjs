@@ -71,9 +71,9 @@ test("points at the folder the dashboard itself names", () => {
   // reconhece tudo por colunas —, mas aparece na tela e em três documentos.
   // Os quatro têm de dizer a mesma coisa, ou alguém conecta a pasta errada.
   const naTela = dashboard.match(
-    /Conecte uma vez a pasta <strong>([^<]+)<\/strong>/,
+    /Este painel acha nela a pasta\{" "\}\s*<strong>([^<]+)<\/strong>/,
   );
-  assert.ok(naTela, "texto de conectar pasta não encontrado");
+  assert.ok(naTela, "texto com o nome da pasta não encontrado");
   const pasta = naTela[1];
   assert.ok(arquitetura.includes(pasta), `ARQUITETURA.md não cita "${pasta}"`);
   assert.ok(readme.includes(pasta), `README.md não cita "${pasta}"`);
