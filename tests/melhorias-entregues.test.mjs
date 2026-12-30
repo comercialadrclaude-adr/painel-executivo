@@ -768,11 +768,11 @@ const MELHORIAS = [
     nome: "Snapshot do Serviço Avulso escolhido numa função só",
     porque:
       "somar dois snapshots da mesma referência dobraria o faturamento sem nenhum aviso na tela; com a regra extraída, uma rubrica nova do mesmo arquivo passa por ela em vez de reescrevê-la",
-    // Uma chamada hoje, a da água — a aba de esgoto foi retirada para
+    // Duas chamadas hoje, a da água e a dos termos (30/12/2026) — a aba de esgoto foi retirada para
     // reconfiguração. A definição usa "= (" e não entra nesta contagem.
     presente: () =>
       contem(dashboard, "const latestServiceAvulsoSnapshot = (") &&
-      (dashboard.match(/latestServiceAvulsoSnapshot\(/g) ?? []).length === 1,
+      (dashboard.match(/latestServiceAvulsoSnapshot\(/g) ?? []).length === 2,
   },
 
   // --- Layout dos cards --------------------------------------------------

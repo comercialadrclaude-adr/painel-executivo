@@ -1238,6 +1238,18 @@ real" da caixa de troca vão ao servidor, veja "Trocar a matrícula provisória 
   ("Exportar Excel falhou:", …)`). Os outros botões de Excel (faturáveis, reincidentes, Backlog…) exportam listas pequenas e não
   mudaram.
 
+- **Faturamento de termos pelo Serviço Avulso (30/12/2026)** (pedido do usuário: "ao invés de puxar o faturamento de termos
+  pelo arquivo histórico, puxe do arquivo serviços avulsos", com a lista de 32 rubricas; e **"você só vai somar o que
+  aparecer ali. Apareceu a rúbrica… tá faturado, você soma"**). Vale nas duas regiões. **Regra**
+  (`lib/term-billing-rubrics.ts`): toda linha do Serviço Avulso (pasta `Faturamento`) com uma das 32 rubricas, de cidade da
+  região, é faturamento de termo, **tenha ou não termo aplicado no painel**; soma por matrícula e Referência de Leitura (o
+  mês); vale o arquivo mais novo de cada referência. Como o Serviço Avulso **não tem número de O.S.**, a cobrança é ligada ao
+  termo pela **matrícula** (termo aplicado até o mês da cobrança, primeiro o não faturado e não cancelado, o mais recente), e
+  o termo ligado vira Faturado. A data é o dia 1 da referência (cai no mesmo mês no ciclo 21 a 20) e não há prazo em dias.
+  **O Faturamento Termos só vale nos meses SEM arquivo do Serviço Avulso** (escolha minha, avisada ao usuário; se ele quiser
+  só o Serviço Avulso, é tirar essa leitura). "Termos faturados" passa a contar matrículas cobradas por mês. Apurado com o
+  arquivo de 12/2026: Interior R$ 205.641,34 (144) e Leste R$ 428.470,51 (241); Rio de Janeiro e Magé ficam fora. Sem novo
+  `PARSER_VERSION`.
 ## Siglas e nomes
 
 - **VCG = "Vem Com A Gente"**: um **projeto de varredura da Águas do Rio que visa levar saneamento

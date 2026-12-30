@@ -735,9 +735,9 @@ faz o faturável passar a ter duas cidades — e a dedução automática de cida
   Serviços.
 - Cada aplicação é preservada na contagem, inclusive quando a mesma O.S. aparece
   novamente; as duas fontes são cruzadas pelo número da O.S.
-- Datas e valores de faturamento vêm somente de **Faturamento Termos**.
+- Desde 30/12/2026, o faturamento dos termos vem do **Serviço Avulso** (pasta Faturamento): toda linha com uma das 32 rubricas de `lib/term-billing-rubrics.ts`, das cidades da região, somada por matrícula e Referência de Leitura e ligada ao termo pela matrícula. O **Faturamento Termos** só vale nos meses sem arquivo do Serviço Avulso.
 - Situações e notificações vêm somente de **Status Termos**.
-- **Valor faturado no mês** soma diretamente as O.S. da pasta **Faturamento Termos** pela Data Negociação e pelas 12 zonas, mesmo quando a aplicação ocorreu em outro mês.
+- **Valor faturado no mês** soma as cobranças do Serviço Avulso da referência (ou, em mês sem ele, as O.S. da pasta **Faturamento Termos** pela Data Negociação), mesmo quando a aplicação ocorreu em outro mês.
 - **Valor destes termos** permanece restrito aos termos aplicados no período e localizados no faturamento.
 - Valores faturados continuam consolidados uma única vez por NUMERO_OS.
 - Precedência: Negociação, Cancelada, Aguardando comparecimento e Outro.

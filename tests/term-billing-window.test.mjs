@@ -93,7 +93,7 @@ test("shows both windows in the card, and names each one", () => {
   // no período" também aparece no comentário do cálculo, e ancorar nela pegava
   // um trecho enorme do arquivo — o teste passaria por acidente.
   const inicio = source.indexOf(
-    "O.S. com negociação registrada na pasta Faturamento Termos",
+    "Cobranças do Serviço Avulso nas rubricas de termo",
   );
   assert.ok(inicio > 0, "legenda do card não encontrada");
   const card = source.slice(
@@ -107,7 +107,7 @@ test("shows both windows in the card, and names each one", () => {
   assert.match(source, /"Termos faturados no ciclo 21 a 20"/);
   assert.match(
     source,
-    /"Termos faturados na pasta Faturamento Termos \(mês de calendário\)"/,
+    /"Termos faturados \(Serviço Avulso; Faturamento Termos só nos meses sem ele\)"/,
   );
 });
 
@@ -131,7 +131,7 @@ test("says which axis each of the two term cards fixes", () => {
   // A origem dos dados do card azul não se perde ao ganhar a linha de direção.
   assert.match(
     source,
-    /O\.S\. com negociação registrada na pasta Faturamento Termos/,
+    /Cobranças do Serviço Avulso nas rubricas de termo/,
   );
 
   // E as duas células que sustentam a leitura continuam na tela.

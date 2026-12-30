@@ -168,6 +168,11 @@ import {
 import { groupTermsByServiceFront, isRecoveryTeam, termFrontForTeam } from "@/lib/service-fronts";
 import { NON_BILLING_TERM_OS } from "@/lib/non-billing-terms";
 import {
+  assignTermCharges,
+  groupTermCharges,
+  isTermBillingRubric,
+} from "@/lib/term-billing-rubrics";
+import {
   buildCommissionIndex,
   commissionDecisionLabel,
   commissionObservation,
@@ -5187,8 +5192,9 @@ function excelSheetParts<T extends Record<string, unknown>>(name: string, rows: 
   return parts;
 }
 function exportableRow(row: Row): Record<string, unknown> {
-  const { __FILE, __SHEET, __PATH, __FILE_MODIFIED, ...data } = row;
+  const { __FILE, __SHEET, __PATH, __FILE_MODIFIED, __SERVICO_AVULSO, ...data } = row;
   void __FILE_MODIFIED;
+  void __SERVICO_AVULSO;
   return {
     "Arquivo de origem": __FILE ?? "",
     "Aba de origem": __SHEET ?? "",
@@ -7799,15 +7805,72 @@ function RegionDashboard({
     // Das pastas de termos da Leste, quando a pasta compartilhada do mesmo tipo existe, só entram os termos de Paquetá (o
     // resto vem da pasta compartilhada, como desde 07/12/2026; lib/regions.ts, lesteTermRows).
     const termStatusRows = lesteTermRows(store.termStatus, PAQUETA_TERM_FLAG);
-    const termBillingRowsRead = lesteTermRows(store.termBilling, PAQUETA_TERM_FLAG);
-    const allTermCases = applyCommissionPlacement(
-      buildTermCases(
-        scopedActivities,
-        termStatusRows,
-        termBillingRowsRead,
-        store.termReference,
-        NON_BILLING_TERM_OS,
+    // Faturamento dos termos (30/12/2026): nos meses que têm Serviço Avulso, vale o Serviço Avulso (rubricas de termo,
+    // lib/term-billing-rubrics.ts); o Faturamento Termos segue só nos meses sem arquivo do Serviço Avulso.
+    const serviceAvulsoMonths = new Set(
+      store.billing
+        .filter(isServiceAvulsoBillingRow)
+        .map((row) => referenceMonthKey(val(row, "Referencia de Leitura")))
+        .filter(Boolean),
+    );
+    const termBillingRowsRead = lesteTermRows(store.termBilling, PAQUETA_TERM_FLAG).filter(
+      (row) => !serviceAvulsoMonths.has(monthKey(termBillingDate(row))),
+    );
+    const termChargeSnapshot = latestServiceAvulsoSnapshot(
+      store.billing.filter(
+        (row) =>
+          isServiceAvulsoBillingRow(row) &&
+          isTermBillingRubric(val(row, "Rubrica")) &&
+          isInteriorCity(val(row, "Nome da Localidade")),
       ),
+    );
+    const casesFromActivities = buildTermCases(
+      scopedActivities,
+      termStatusRows,
+      termBillingRowsRead,
+      store.termReference,
+      NON_BILLING_TERM_OS,
+    );
+    const termCharges = assignTermCharges(
+      groupTermCharges(
+        termChargeSnapshot.rows.map((row) => ({
+          connection: serviceAvulsoConnection(row),
+          month: referenceMonthKey(val(row, "Referencia de Leitura")),
+          value: numeric(val(row, "Valor Parcela")),
+          city: interiorCityFromRow(row, "Nome da Localidade"),
+          rubric: String(val(row, "Rubrica") ?? "").trim(),
+          file: String(row.__FILE ?? ""),
+        })),
+      ),
+      casesFromActivities,
+    );
+    // O Serviço Avulso não traz o dia da cobrança: a data é o dia 1 da referência (cai no mesmo mês também no ciclo
+    // 21 a 20), e o prazo em dias fica sem valor.
+    const chargeDate = (key: string) => new Date(Number(key.slice(0, 4)), Number(key.slice(5, 7)) - 1, 1);
+    const serviceAvulsoTermRows: Row[] = termCharges.rows.map(({ charge, term }) => ({
+      "N O S": term?.os ?? "",
+      MATRICULA: charge.connection,
+      "DATA NEGOCIACAO": chargeDate(charge.month),
+      TOTAL: charge.value,
+      CIDADE: charge.city,
+      RUBRICA: charge.rubrics.join(" · "),
+      __SERVICO_AVULSO: charge.month,
+      __FILE: charge.files.join(" · "),
+    }));
+    const allTermCases = applyCommissionPlacement(
+      casesFromActivities.map((term) => {
+        const charge = termCharges.billedTerms.get(term);
+        if (!charge) return term;
+        return {
+          ...term,
+          negotiation: chargeDate(charge.month),
+          billed: true,
+          days: null,
+          range: "Faturado",
+          value: charge.value,
+          billingSourceFiles: charge.files.join(" · "),
+        };
+      }),
       buildCommissionIndex(store.termCommission),
     );
     const termBillingCandidates = termBillingRowsRead.filter(
@@ -7833,18 +7896,19 @@ function RegionDashboard({
       )
         latestTermBillingSourceByPeriod.set(period, { source, modified });
     });
-    const scopedTermBillingRows = termBillingCandidates.filter((row) => {
+    const historicalTermBillingRows = termBillingCandidates.filter((row) => {
       const period = termBillingPeriodKey(row),
         selected = latestTermBillingSourceByPeriod.get(period),
         source = String(row.__PATH ?? row.__FILE ?? "SEM ARQUIVO");
       return selected?.source === source;
     });
+    const scopedTermBillingRows = [...historicalTermBillingRows, ...serviceAvulsoTermRows];
     const termBillingSourceFiles = [
       ...new Set(scopedTermBillingRows.map((row) => String(row.__FILE ?? ""))),
     ].filter(Boolean);
     const termBillingIgnoredRows = Math.max(
       0,
-      termBillingCandidates.length - scopedTermBillingRows.length,
+      termBillingCandidates.length - historicalTermBillingRows.length,
     );
     const scopedTermsAll = termRecords(termStatusRows)
       .map((row) => ({
@@ -10278,9 +10342,11 @@ function RegionDashboard({
     );
     const termBillingByOs = new Map<string, { value: number; row: Row }>();
     termBillingRowsForPeriod.forEach((row, index) => {
-      const os =
-          termBillingOs(row) ||
-          `${String(row.__PATH ?? row.__FILE ?? "SEM ARQUIVO")}|${index}`,
+      // A cobrança do Serviço Avulso conta por matrícula e mês: o mesmo termo cobrado em dois meses soma os dois.
+      const os = row.__SERVICO_AVULSO
+          ? `SA|${String(row.MATRICULA ?? "") || index}|${String(row.__SERVICO_AVULSO)}`
+          : termBillingOs(row) ||
+            `${String(row.__PATH ?? row.__FILE ?? "SEM ARQUIVO")}|${index}`,
         value = termBillingValue(row),
         current = termBillingByOs.get(os);
       if (!current || value > current.value)
@@ -10312,7 +10378,7 @@ function RegionDashboard({
       termBilledWithoutApplicationValue = 0;
     termBillingByOs.forEach((item, os) => {
       const billingMonth = monthKey(termBillingDate(item.row)),
-        applicationMonth = termApplicationMonthByOs.get(os);
+        applicationMonth = termApplicationMonthByOs.get(termBillingOs(item.row) || os);
       if (!applicationMonth || !billingMonth) {
         termBilledWithoutApplication += 1;
         termBilledWithoutApplicationValue += item.value;
@@ -12312,7 +12378,7 @@ function RegionDashboard({
         { Indicador: "Valor dos termos aplicados e faturados — total", Valor: model.termDashboardAppliedBilledValue },
         {
           Indicador:
-            "Termos faturados na pasta Faturamento Termos (mês de calendário)",
+            "Termos faturados (Serviço Avulso; Faturamento Termos só nos meses sem ele)",
           Valor: model.termDashboardBilledInPeriod,
         },
         {
@@ -14614,7 +14680,7 @@ function RegionDashboard({
                         : "Termos faturados no mês"
                     }
                     value={brCurrency(model.termDashboardNegotiatedValue)}
-                    note={`${brNumber(model.termDashboardBilledInPeriod)} O.S. da pasta Faturamento Termos`}
+                    note={`${brNumber(model.termDashboardBilledInPeriod)} cobranças de termo no período`}
                     icon={FileCheck2}
                     tone="green"
                   />
@@ -16517,7 +16583,7 @@ function RegionDashboard({
 
               <Panel
                 title="Faturamento dos termos"
-                subtitle={`Termos aplicados em ${periodLabel} · valores da pasta Faturamento Termos`}
+                subtitle={`Termos aplicados em ${periodLabel} · valores do Serviço Avulso`}
               >
                 {/* O total faturado juntando tudo (pedido do usuário, 14/10/2026): os aplicados no
                     próprio mês e os de meses anteriores, no topo, antes das duas árvores. */}
@@ -16542,7 +16608,7 @@ function RegionDashboard({
                         : `Faturado em ${periodLabel} · de que mês veio a aplicação`}
                     </p>
                     <p className="mb-3 mt-1 text-xs leading-relaxed text-slate-500">
-                      O.S. com negociação registrada na pasta Faturamento Termos
+                      Cobranças do Serviço Avulso nas rubricas de termo
                       {month === "all"
                         ? null
                         : " · mês de calendário, do dia 1 ao último"}
@@ -16642,7 +16708,7 @@ function RegionDashboard({
                 <div className="grid gap-5 xl:grid-cols-[1.15fr_.85fr]">
                   <Panel
                     title="Situação dos termos aplicados"
-                    subtitle="Status pela pasta Status Termos; faturados pela pasta Faturamento Termos"
+                    subtitle="Status pela pasta Status Termos; faturados pelo Serviço Avulso"
                   >
                     <div className="h-[280px]">
                       <ResponsiveContainer width="100%" height="100%">
@@ -16696,7 +16762,7 @@ function RegionDashboard({
                   </Panel>
                   <Panel
                     title="Tempo até o faturamento"
-                    subtitle="Notificação do Status Termos até a data do Faturamento Termos"
+                    subtitle="Notificação do Status Termos até a data do faturamento (só meses sem Serviço Avulso)"
                   >
                     <div className="grid gap-3 sm:grid-cols-3 xl:grid-cols-1 2xl:grid-cols-3">
                       <div className="rounded-xl bg-[#E7F0F6] p-4">
@@ -17954,7 +18020,7 @@ function RegionDashboard({
                 <KpiCard
                   label="Faturamento Termos"
                   value={brNumber(store.termBilling.length)}
-                  note="Datas de negociação e valores"
+                  note="Usado só nos meses sem Serviço Avulso"
                   icon={CircleDollarSign}
                   tone="green"
                 />

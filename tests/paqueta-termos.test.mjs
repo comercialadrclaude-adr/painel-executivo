@@ -76,7 +76,7 @@ test("with the shared folder, only Paquetá comes from the Leste folders; billin
   ];
   assert.equal(regions.lesteTermRows(rows, "__PAQUETA_TERMO").length, 2);
   assert.match(dashboard, /const termStatusRows = lesteTermRows\(store\.termStatus, PAQUETA_TERM_FLAG\);/);
-  assert.match(dashboard, /const termBillingRowsRead = lesteTermRows\(store\.termBilling, PAQUETA_TERM_FLAG\);/);
+  assert.match(dashboard, /const termBillingRowsRead = lesteTermRows\(store\.termBilling, PAQUETA_TERM_FLAG\)\.filter\(/);
   assert.match(dashboard, /\(row\[PAQUETA_TERM_FLAG\] === true \? "\|PAQUETA" : ""\)/);
   assert.match(dashboard, /const PARSER_VERSION = (30|3[1-9]|[4-9]\d);/);
 });

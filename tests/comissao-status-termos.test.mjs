@@ -9,7 +9,7 @@ test("Comissão só coloca em caixinha o termo sem status ou aguardando e não f
   assert.match(src, /function applyCommissionPlacement/);
   assert.match(src, /term\.billed \|\|\s*\n?\s*\(term\.status !== "Sem Status" && term\.status !== "Aguardando comparecimento"\)/);
   assert.match(src, /isCommissionCancelled\(entry\)/);
-  assert.match(src, /applyCommissionPlacement\(\s*buildTermCases\(/);
+  assert.match(src, /applyCommissionPlacement\(\s*casesFromActivities\.map\(/);
 });
 
 test("painel Previsão da Comissão e resumo sem valores", () => {

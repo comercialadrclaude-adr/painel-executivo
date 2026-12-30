@@ -117,7 +117,7 @@ test("maps the twelve official zones to the executive city filter", async () => 
   assert.match(dashboard, /· Zona \$\{interiorCityZone\(name\)\}/);
 });
 
-test("calculates the monthly term value directly from Faturamento Termos", async () => {
+test("calculates the monthly term value from the billing rows of the period", async () => {
   const dashboard = await dashboardSource();
   const start = dashboard.indexOf("const termBillingRowsForPeriod");
   const block = dashboard.slice(
@@ -133,7 +133,7 @@ test("calculates the monthly term value directly from Faturamento Termos", async
   assert.doesNotMatch(block, /sumTermValuesByOs\(termCasesAllPeriods/);
   assert.match(
     dashboard,
-    /model\.termDashboardBilledInPeriod\)} O\.S\. da pasta Faturamento Termos/,
+    /model\.termDashboardBilledInPeriod\)} cobranças de termo no período/,
   );
 });
 
