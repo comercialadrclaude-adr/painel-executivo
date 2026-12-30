@@ -14580,7 +14580,7 @@ function RegionDashboard({
                 </h2>
                 <p className="mt-4 max-w-xl text-sm leading-6 text-slate-600">
                   A pasta é conectada uma vez, na <strong>Central de links</strong>. Este painel acha nela a pasta{" "}
-                  <strong>Dashboard Executivo Interior</strong> (ou <strong>Painel Executivo Interior</strong>) e lê só ela.
+                  <strong>Dashboard Executivo Interior</strong> (ou <strong>Painel Executivo Interior</strong>) e lê só ela.{" "}
                   {region === "leste" ? (
                     <>
                       {" "}Os arquivos da Interior Leste ficam numa pasta chamada{" "}
