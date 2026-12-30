@@ -21,7 +21,7 @@ const antes = (value) =>
     .toUpperCase();
 
 test("norm gives exactly the same result as before, the first time and the next ones", () => {
-  const casos = ["São Gonçalo", "  RIO DE JANEIRO - A ", "Nº Ligação", null, undefined, 0, 103122699, "", "Paquetá", "a".repeat(500), true];
+  const casos = ["São Gonçalo", "  RIO DE JANEIRO - A ", "Nº Ligação", null, undefined, 0, 109000025, "", "Paquetá", "a".repeat(500), true];
   for (let vez = 0; vez < 3; vez++) for (const caso of casos) assert.equal(norm(caso), antes(caso), String(caso));
 });
 

@@ -196,7 +196,7 @@ const REGISTROS = [
   { key: "2026-09|MAT|103", connection: "103", source: "Nas duas fontes", month: "2026-09",
     status: "Provisória", box: "backlog", kind: "Venda", consultaSubCategory: "", consultaConnectionStatus: "",
     billingReference: "", billingValue: 0, billingSource: "",
-    otherCharges: "RELIGACAO NO REGISTRO DE DERIVACAO · 09/2026 · R$ 422,78",
+    otherCharges: "RELIGACAO NO REGISTRO DE DERIVACAO · 09/2026 · R$ 1.268,34",
     implantationFinalizedAt: new Date(2026, 8, 21), implantationSituation: "Clientes sem cadastro",
     consultaInstalledAt: new Date(2026, 8, 21),
     reason: {
@@ -237,14 +237,14 @@ test("writes every matrícula with the source it came from", async () => {
 // matrícula foi trocada na caixa de troca sai com a matrícula real e, ao lado, a 926 que ela tinha.
 test("writes the real matrícula and, beside it, the provisional one it was swapped from", async () => {
   const resultado = await rodar(REGISTROS, {
-    edits: { "92602876316": { real: "103", updatedAt: "", updatedBy: "ana@empresa.com" } },
+    edits: { "92601000010": { real: "103", updatedAt: "", updatedBy: "ana@empresa.com" } },
   });
   assert.deepEqual(resultado.mensagens, []);
   const linhas = resultado.linhas(resultado.book, "Matriculas_Faturaveis");
   assert.deepEqual(Array.from(linhas, (l) => l.Matrícula), ["101", "102", "103"]);
   assert.deepEqual(
     Array.from(linhas, (l) => l["Matrícula original (provisória)"] ?? ""),
-    ["", "", "92602876316"],
+    ["", "", "92601000010"],
   );
   const semTroca = await rodar(REGISTROS);
   assert.deepEqual(

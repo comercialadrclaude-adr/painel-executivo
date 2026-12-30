@@ -24,7 +24,7 @@ const registro = (matricula, { categoria = "Residencial", subCategoria } = {}) =
           Cidade: "São Gonçalo",
           Recurso: "RIOVCGEXTLT 078",
           Categoria: categoria,
-          Solicitante: "EDMO MOURA DOS SANTOS",
+          Solicitante: "PESSOA CODIGO UM",
           "Serviço adicionais resposta": "Substituição de HD",
         }),
         "a.xlsx",
@@ -35,7 +35,7 @@ const registro = (matricula, { categoria = "Residencial", subCategoria } = {}) =
     ],
     new Map(),
     new Map(),
-    new Map([[matricula, [{ name: "EDMO MOURA DOS SANTOS", source: "Atividades · solicitante" }]]]),
+    new Map([[matricula, [{ name: "PESSOA CODIGO UM", source: "Atividades · solicitante" }]]]),
     new Map(),
     new Map(),
     subCategoria === undefined
@@ -46,7 +46,7 @@ const registro = (matricula, { categoria = "Residencial", subCategoria } = {}) =
             {
               subCategory: h.canonicalSubCategory(h.norm(subCategoria)),
               connectionStatus: "ATIVA",
-              customerName: "EDMO MOURA DOS SANTOS",
+              customerName: "PESSOA CODIGO UM",
             },
           ],
         ]),
@@ -55,12 +55,12 @@ const registro = (matricula, { categoria = "Residencial", subCategoria } = {}) =
 test("IBGE, CAD Único and Bairro Legal count as Social, from the Consulta Cliente or the O.S. category, before the additional service", () => {
   for (const escrita of ["IBGE", "Ibge 14", "IBGE - COMERCIAL", "IBGE5", "Bairro Legal 14", "CAD UNICO - COMERCIAL"]) {
     for (const origem of [{ subCategoria: escrita }, { categoria: escrita }]) {
-      const r = registro("102815920", origem);
+      const r = registro("109000012", origem);
       assert.equal(r.social, true, JSON.stringify(origem));
       assert.equal(r.status, "Não faturada — Social", JSON.stringify(origem));
     }
   }
   // Sem registro no Consulta Cliente nem categoria social, nada muda.
-  assert.equal(registro("103490070").status, "Com serviço adicional");
-  assert.equal(registro("103490070", { subCategoria: "RESIDENCIAL NORMAL" }).social, false);
+  assert.equal(registro("109000054").status, "Com serviço adicional");
+  assert.equal(registro("109000054", { subCategoria: "RESIDENCIAL NORMAL" }).social, false);
 });

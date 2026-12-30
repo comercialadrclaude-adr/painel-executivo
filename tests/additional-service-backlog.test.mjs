@@ -46,7 +46,7 @@ const { normalizedRow, hasAdditionalService } = context.__out;
 
 test("marks the row whose additional-services column came filled", () => {
   const vistoria = normalizedRow(
-    { Matrícula: "101733606", "Serviço adicionais resposta": "VISTORIA DE IRREGULARIDADE - PÓS VARREDURA" },
+    { Matrícula: "109000005", "Serviço adicionais resposta": "VISTORIA DE IRREGULARIDADE - PÓS VARREDURA" },
     "a.xlsx", "s", "p", 0,
   );
   const hd = normalizedRow(

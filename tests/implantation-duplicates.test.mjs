@@ -5,7 +5,7 @@ import { loadDashboardHelpers } from "./support/dashboard-helpers.mjs";
 
 // A árvore diz que a matrícula duplicada com o mesmo serviço é desconsiderada:
 // a mesma matrícula executada mais de uma vez conta uma vez por frente. Em
-// set/26 a 103491697 foi executada em 21/09 e em 23/09 (mesmo protocolo): são 211
+// set/26 a 109000058 foi executada em 21/09 e em 23/09 (mesmo protocolo): são 211
 // execuções em Serviços e 210 matrículas, e a árvore mostra 210.
 
 const dashboard = await readFile(new URL("../app/dashboard-client.tsx", import.meta.url), "utf8");

@@ -389,7 +389,7 @@ test("the conferences check that the three stages add up to the Backlog of each 
 // o painel deixava de fora do desdobro: "Pode contar".
 test("an implantation O.S. with only a termo code in the answer counts as desdobro", () => {
   const resposta = "310031 - VISTORIA DE IRREGULARIDADE - PÓS VARREDURA;310013 - IRREGULARIDADE IDENTIFICADA;";
-  const implantacao = ler({ Matrícula: "103283491", "Tipo de Atividade": "Ligação de Água", "Serviço adicionais resposta": resposta });
+  const implantacao = ler({ Matrícula: "109000048", "Tipo de Atividade": "Ligação de Água", "Serviço adicionais resposta": resposta });
   // A resposta, sozinha, continua sendo "de termo" (a exceção vale para o texto)...
   assert.equal(isDesdobroResponse(resposta), false);
   // ...mas na O.S. de Ligação de Água ela conta como desdobro.
@@ -407,11 +407,11 @@ test("an implantation O.S. with only a termo code in the answer counts as desdob
 });
 
 test("the matrícula of such an implantation O.S. is counted with desdobro, and nothing else changes", () => {
-  const comCodigo = { ...os("103123137"), __SERVICO_ADICIONAL: true }; // só o código de termo, sem __DESDOBRO
+  const comCodigo = { ...os("109000032"), __SERVICO_ADICIONAL: true }; // só o código de termo, sem __DESDOBRO
   const semResposta = os("103000009");
   const termo = { ...venda("103000008"), __SERVICO_ADICIONAL: true }; // O.S. que não é Ligação de Água
   const conjunto = h.connectionsWithDesdobro([comCodigo, semResposta, termo]);
-  assert.deepEqual([...conjunto], ["103123137"]);
+  assert.deepEqual([...conjunto], ["109000032"]);
   assert.equal(h.hasDesdobro(comCodigo), true);
   assert.equal(h.hasDesdobro(semResposta), false);
   assert.equal(h.hasDesdobro(termo), false);

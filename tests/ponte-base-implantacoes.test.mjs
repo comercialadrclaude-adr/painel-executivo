@@ -80,7 +80,7 @@ test("marks the O.S. of Projeto VCG by the beginning of the Observação", () =>
   for (const observacao of [
     "VENDA FACTÍVELNUMERO DA O.S: 123",
     "Solicitação registrada em campo a partir da: 1",
-    "MAT PROVISÓRIA: 92602676648COLETOR: RIOVCGVENIN",
+    "MAT PROVISÓRIA: 92601000005COLETOR: RIOVCGVENIN",
     "",
   ])
     assert.equal(h.isProjectVcgRow(ler({ Matrícula: "2", Observação: observacao })), false, observacao);
@@ -425,8 +425,8 @@ test("the billing tree of each front goes from the biggest to the smallest: tota
   assert.match(dashboard, /otherMonths: billingFromOtherMonthsVcg,/);
 });
 
-// Pedido do usuário (08/10/2026), vendo out/26: "Essa conta não fecha!" — total 20 · R$ 7.208,67,
-// neste mês 6 · R$ 9.722,18 e de outros meses 15 · R$ 429,85. A linha do meio vinha de outra base
+// Pedido do usuário (08/10/2026), vendo out/26: "Essa conta não fecha!" — total 20 · R$ 21.626,01,
+// neste mês 6 · R$ 29.166,54 e de outros meses 15 · R$ 1.289,55. A linha do meio vinha de outra base
 // (as implantações do mês já faturadas até o mês), enquanto o total e o "de outros meses" são as
 // cobranças lançadas no período. Em set/26 as duas bases coincidiam; em out/26 não.
 const entrada = (connection, value, front, fromOtherMonth) => ({ connection, value, front, fromOtherMonth });
@@ -447,7 +447,7 @@ test("total = this month + other months, in count and in value, as in out/26", (
   // out/26 de uma frente: 5 matrículas implantadas em out/26 e cobradas em out/26, mais 15
   // parcelas de implantações de meses anteriores. O total é a base inteira.
   const base = [
-    ...[1, 2, 3, 4, 5].map((n) => entrada(`10300000${n}`, 1355.76, "VCG", false)), // 6.778,80
+    ...[1, 2, 3, 4, 5].map((n) => entrada(`10300000${n}`, 1355.76, "VCG", false)), // 20.336,40
     ...Array.from({ length: 15 }, (_, i) => entrada(`1029000${String(i).padStart(2, "0")}`, 28.66, "VCG", true)),
     entrada("100000001", 1471.68, "Serviços", false), // de outra frente: não entra
     entrada("100000002", 500, null, false), // sem frente: não entra
@@ -492,17 +492,17 @@ test("the Conferências tab compares the Faturadas card with the billed-in-the-m
 
 test("opens the Faturadas of each front into charged in the month and charged before it, as in out/26", () => {
   // Out/26 (dados do usuário): Serviços 12 Faturadas, todas com cobrança em out/26; VCG 6 Faturadas,
-  // 5 com cobrança em out/26 e 1 (a 103125035) só com cobrança de ANTES do mês (R$ 1.471,68). As partes
+  // 5 com cobrança em out/26 e 1 (a 109000038) só com cobrança de ANTES do mês (R$ 1.471,68). As partes
   // somam o card, e a linha "faturado neste mês" (cobranças lançadas no mês) é a parte "cobradas em out/26".
   const servicos = lib.splitBilledByMonthCharge(
-    ["103108490", "102934031", "102747106", "102799443", "103491977", "103492010", "103492002", "103492004", "103491979", "103492017", "103491981", "103121655"],
-    new Set(["103108490", "102934031", "102747106", "102799443", "103491977", "103492010", "103492002", "103492004", "103491979", "103492017", "103491981", "103121655", "100000099"]),
+    ["109000020", "109000017", "109000010", "109000011", "109000062", "109000068", "109000066", "109000067", "109000063", "109000069", "109000064", "109000022"],
+    new Set(["109000020", "109000017", "109000010", "109000011", "109000062", "109000068", "109000066", "109000067", "109000063", "109000069", "109000064", "109000022", "100000099"]),
   );
   assert.deepEqual(plain(servicos), { inMonth: 12, earlier: 0, other: 0, outside: 0, total: 12 });
   const vcg = lib.splitBilledByMonthCharge(
-    ["102933370", "102931555", "103125062", "103125035", "103124865", "103491969"],
-    new Set(["102933370", "102931555", "103125062", "103124865", "103491969"]),
-    new Set(["102933370", "102931555", "103125062", "103125035", "103124865", "103491969"]),
+    ["109000016", "109000014", "109000039", "109000038", "109000037", "109000061"],
+    new Set(["109000016", "109000014", "109000039", "109000037", "109000061"]),
+    new Set(["109000016", "109000014", "109000039", "109000038", "109000037", "109000061"]),
   );
   assert.deepEqual(plain(vcg), { inMonth: 5, earlier: 1, other: 0, outside: 1, total: 6 });
   // Sem cobrança no Serviço Avulso até o mês (só o arquivo antigo de Faturamento Implantação):

@@ -87,7 +87,7 @@ const row = (values) =>
   );
 
 const BASE = {
-  "Nº Ligação": "103122618",
+  "Nº Ligação": "109000023",
   "Nome Departamento": "VEM COM A GENTE",
   "Tipo de Solicitação": "IMPLANTACAO DE LIGACAO DE AGUA",
   "Ocorrência Encerramento": "0-EXECUTADO",
@@ -126,7 +126,7 @@ test("names the eligibility filter that dropped the billing row", () => {
 });
 
 const AVULSO = {
-  "N. da Ligacao": "103122618",
+  "N. da Ligacao": "109000023",
   Rubrica: "LIG AGUA",
   "Valor Parcela": "1.437,00",
   "Referencia de Leitura": "08/2026",
@@ -155,13 +155,13 @@ test("names the Serviço Avulso filter that dropped the row", () => {
 
 test("matches the matrícula exactly, and also across a stray check digit", () => {
   const billingRow = row(BASE);
-  context.rawBillingByConnection.set("103122618", [billingRow]);
+  context.rawBillingByConnection.set("109000023", [billingRow]);
   context.rawBillingByTrimmedConnection.set("10312261", [billingRow]);
 
-  assert.equal(api.billingMatchFor("103122618").match, "Exata");
+  assert.equal(api.billingMatchFor("109000023").match, "Exata");
   // Atividade com um dígito a mais do que o faturamento.
   assert.equal(
-    api.billingMatchFor("1031226189").match,
+    api.billingMatchFor("1090000239").match,
     "Sem o último dígito",
   );
   // Atividade com um dígito a menos do que o faturamento.

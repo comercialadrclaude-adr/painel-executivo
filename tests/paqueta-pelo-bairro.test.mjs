@@ -26,12 +26,12 @@ const lida = (row) => h.normalizedRow(row, "a.xlsx", "Sheet1", "Interior/Leste/a
 
 test("the row of the PAQUETA bairro gets the city PAQUETA when read; the rest of Rio-A stays Rio", () => {
   // Atividade (Cidade + Bairro), como no "Atividades-ÁGUAS_DO_RIO_07_12_26.xlsx" (RIOSTDLT-002, corte por débito).
-  const atividade = lida({ Recurso: "RIOSTDLT-002", Cidade: "RIO DE JANEIRO - A", Bairro: "PAQUETA", Matrícula: 400201778 });
+  const atividade = lida({ Recurso: "RIOSTDLT-002", Cidade: "RIO DE JANEIRO - A", Bairro: "PAQUETA", Matrícula: 900000001 });
   assert.equal(atividade.CIDADE, "PAQUETA");
   const penha = lida({ Recurso: "RIOMNTLT-001", Cidade: "RIO DE JANEIRO - A", Bairro: "PENHA" });
   assert.equal(penha.CIDADE, "RIO DE JANEIRO - A");
   // Serviço Avulso (Nome da Localidade + Nome do Bairro).
-  const avulso = lida({ "N. da Ligacao": "400201778", "Nome da Localidade": "RIO DE JANEIRO - A", "Nome do Bairro": "PAQUETA" });
+  const avulso = lida({ "N. da Ligacao": "900000001", "Nome da Localidade": "RIO DE JANEIRO - A", "Nome do Bairro": "PAQUETA" });
   assert.equal(avulso["NOME DA LOCALIDADE"], "PAQUETA");
   // Outras cidades não mudam, mesmo com um bairro chamado Paquetá em outro lugar que não o Rio.
   assert.equal(lida({ Cidade: "SAO GONCALO", Bairro: "PAQUETA" }).CIDADE, "SAO GONCALO");

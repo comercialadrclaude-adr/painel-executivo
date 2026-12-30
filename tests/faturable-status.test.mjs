@@ -54,28 +54,28 @@ test("sends the sales provisional number to Provisória, whatever else it is", (
   // As 9 de set/26: 11 dígitos, começam com 926, não existem na base
   // comercial sob campo nenhum.
   for (const m of [
-    "92602642990",
-    "92602643649",
-    "92602644476",
-    "92602645073",
-    "92602676648",
-    "92602676879",
-    "92602723852",
-    "92602737828",
-    "92602745870",
+    "92601000001",
+    "92601000002",
+    "92601000003",
+    "92601000004",
+    "92601000005",
+    "92601000006",
+    "92601000007",
+    "92601000008",
+    "92601000009",
   ]) {
     assert.equal(isProvisionalConnectionNumber(m), true, m);
     assert.equal(faturableStatus(m, undefined), "Provisória");
   }
   // Uma matrícula real tem 9 dígitos e começa com 1.
-  assert.equal(isProvisionalConnectionNumber("103123149"), false);
+  assert.equal(isProvisionalConnectionNumber("109000034"), false);
 });
 
 test("treats the four non-billing sub-categories of the Consulta Cliente as Social", () => {
   // Os quatro nomes que o negócio trata como Social. Procurar pela palavra
   // "SOCIAL" acharia só o primeiro.
   for (const sub of ["SOCIAL", "CAD UNICO", "PROJETOS", "BAIXA RENDA"])
-    assert.equal(faturableStatus("103123149", consulta(sub)), "Social", sub);
+    assert.equal(faturableStatus("109000034", consulta(sub)), "Social", sub);
   // E as que faturam continuam faturando.
   for (const sub of [
     "RESIDENCIAL NORMAL",
@@ -85,25 +85,25 @@ test("treats the four non-billing sub-categories of the Consulta Cliente as Soci
     "PUBLICO MUNICIPAL",
     "INDUSTRIAL NORMAL",
   ])
-    assert.equal(faturableStatus("103123149", consulta(sub)), "Faturável", sub);
+    assert.equal(faturableStatus("109000034", consulta(sub)), "Faturável", sub);
   // Uma ligação Social não passa a faturar por ser tratada, então Social vem
   // antes de "provisória".
-  assert.equal(faturableStatus("103491625", consulta("SOCIAL", "PROVISORIA")), "Social");
-  assert.equal(faturableStatus("103491692", consulta("CAD UNICO", "PROVISORIA")), "Social");
+  assert.equal(faturableStatus("109000055", consulta("SOCIAL", "PROVISORIA")), "Social");
+  assert.equal(faturableStatus("109000056", consulta("CAD UNICO", "PROVISORIA")), "Social");
   // Já uma residencial com ligação provisória fica a tratar.
-  assert.equal(faturableStatus("103491694", consulta("RESIDENCIAL NORMAL", "PROVISORIA")), "Provisória");
+  assert.equal(faturableStatus("109000057", consulta("RESIDENCIAL NORMAL", "PROVISORIA")), "Provisória");
 });
 
 test("is Social too when only the O.S. or the Cadastro says Social, and Social comes before Faturada", () => {
   // O quarto argumento é a categoria Social da O.S. ou do Cadastro.
-  assert.equal(faturableStatus("103123149", consulta("RESIDENCIAL NORMAL"), false, true), "Social");
+  assert.equal(faturableStatus("109000034", consulta("RESIDENCIAL NORMAL"), false, true), "Social");
   assert.equal(faturableStatus("103999999", undefined, false, true), "Social");
-  assert.equal(faturableStatus("92602642990", undefined, false, true), "Social");
+  assert.equal(faturableStatus("92601000001", undefined, false, true), "Social");
   // A matrícula Social que já tem cobrança conta só como Social, como nas Implantações.
-  assert.equal(faturableStatus("103123145", consulta("SOCIAL"), true), "Social");
-  assert.equal(faturableStatus("103123145", consulta("RESIDENCIAL NORMAL"), true, true), "Social");
+  assert.equal(faturableStatus("109000033", consulta("SOCIAL"), true), "Social");
+  assert.equal(faturableStatus("109000033", consulta("RESIDENCIAL NORMAL"), true, true), "Social");
   // Sem Social, a cobrança faz a Faturada.
-  assert.equal(faturableStatus("103123145", consulta("RESIDENCIAL NORMAL"), true, false), "Faturada");
+  assert.equal(faturableStatus("109000033", consulta("RESIDENCIAL NORMAL"), true, false), "Faturada");
 });
 
 test("never guesses where the lookup does not reach", () => {
@@ -117,16 +117,16 @@ test("never guesses where the lookup does not reach", () => {
 test("reproduces the sort of the 60 of set/26: Social first, then Faturadas, then the Backlog", () => {
   const casos = [
     // [matrícula, sub-categoria no Consulta Cliente, situação da ligação, cobrada, Social na O.S./Cadastro]
-    ["103123145", "SOCIAL", "ATIVA", true, false], // Social que já faturou: só Social
-    ["103123072", "RESIDENCIAL NORMAL", "ATIVA", true, false],
-    ["103121399", "RESIDENCIAL NORMAL", "CORTE PEDIDO", true, false],
-    ["103123149", "SOCIAL", "ATIVA", false, false],
-    ["103283420", "CAD UNICO", "ATIVA", false, false],
-    ["103471981", "PROJETOS", "ATIVA", false, false],
-    ["103123150", "RESIDENCIAL NORMAL", "ATIVA", false, true], // Social só pela O.S.
-    ["103283357", "RESIDENCIAL NORMAL", "ATIVA", false, false],
-    ["103491815", "RESIDENCIAL NORMAL", "PROVISORIA", false, false],
-    ["92602745870", null, null, false, false],
+    ["109000033", "SOCIAL", "ATIVA", true, false], // Social que já faturou: só Social
+    ["109000031", "RESIDENCIAL NORMAL", "ATIVA", true, false],
+    ["109000021", "RESIDENCIAL NORMAL", "CORTE PEDIDO", true, false],
+    ["109000034", "SOCIAL", "ATIVA", false, false],
+    ["109000046", "CAD UNICO", "ATIVA", false, false],
+    ["109000051", "PROJETOS", "ATIVA", false, false],
+    ["109000035", "RESIDENCIAL NORMAL", "ATIVA", false, true], // Social só pela O.S.
+    ["109000045", "RESIDENCIAL NORMAL", "ATIVA", false, false],
+    ["109000060", "RESIDENCIAL NORMAL", "PROVISORIA", false, false],
+    ["92601000009", null, null, false, false],
   ];
   const contagem = { Faturada: 0, Social: 0, Faturável: 0, Provisória: 0, "Sem base de consulta": 0 };
   for (const [matricula, sub, situacao, cobrada, social] of casos)
@@ -330,24 +330,24 @@ test("the sales card shows the same figure the total adds up", () => {
 test("puts \"Faturada\" ahead of every other situação but Social, since real billing is ground truth", () => {
   // Já faturada tira a matrícula de onde quer que ela estivesse: provisória
   // de venda, sem base ou ligação provisória.
-  assert.equal(faturableStatus("92602642990", undefined, true), "Faturada");
+  assert.equal(faturableStatus("92601000001", undefined, true), "Faturada");
   assert.equal(faturableStatus("103999999", undefined, true), "Faturada");
   assert.equal(
     faturableStatus(
-      "103123149",
+      "109000034",
       consulta("RESIDENCIAL NORMAL", "PROVISORIA"),
       true,
     ),
     "Faturada",
   );
   assert.equal(
-    faturableStatus("103123149", consulta("RESIDENCIAL NORMAL"), true),
+    faturableStatus("109000034", consulta("RESIDENCIAL NORMAL"), true),
     "Faturada",
   );
   // Com o Consulta Cliente dizendo Social, a matrícula é só Social, mesmo cobrada.
-  assert.equal(faturableStatus("103123149", consulta("SOCIAL"), true), "Social");
+  assert.equal(faturableStatus("109000034", consulta("SOCIAL"), true), "Social");
   // Sem cobrança lançada, o Social segue Social.
-  assert.equal(faturableStatus("103123149", consulta("SOCIAL"), false), "Social");
+  assert.equal(faturableStatus("109000034", consulta("SOCIAL"), false), "Social");
 });
 
 test("both faturável views show the already-billed line, without leaking to the neighbour", () => {
@@ -385,29 +385,29 @@ test("counts as billed what the Implantações tab counts as billed: Serviço Av
   // que a aba de Implantações já mostrava como implantação faturada VCG.
   const faturadas = billedConnectionSet(
     new Map([
-      ["103121399", 1272.96],
-      ["103123072", 0],
+      ["109000021", 1272.96],
+      ["109000031", 0],
     ]),
     new Map([
-      ["VCG|103489581", { status: "Faturada", value: 1272.96 }],
-      ["Serviços|103140818", { status: "Faturada", value: 900 }],
-      ["VCG|103283678", { status: "Não faturada", value: 0 }],
+      ["VCG|109000053", { status: "Faturada", value: 1272.96 }],
+      ["Serviços|109000041", { status: "Faturada", value: 900 }],
+      ["VCG|109000049", { status: "Não faturada", value: 0 }],
     ]),
   );
   assert.deepEqual(
     [...faturadas].sort(),
-    ["103121399", "103140818", "103489581"],
+    ["109000021", "109000041", "109000053"],
   );
 
   const contagem = faturableStatusCounts(
     [
-      "2026-09|MAT|103121399",
-      "2026-08|MAT|103489581",
-      "2026-07|MAT|103140818",
-      "2026-07|MAT|103283678",
+      "2026-09|MAT|109000021",
+      "2026-08|MAT|109000053",
+      "2026-07|MAT|109000041",
+      "2026-07|MAT|109000049",
     ],
     new Map([
-      ["103283678", { subCategory: "RESIDENCIAL NORMAL", connectionStatus: "ATIVA" }],
+      ["109000049", { subCategory: "RESIDENCIAL NORMAL", connectionStatus: "ATIVA" }],
     ]),
     faturadas,
     new Set(),
@@ -443,16 +443,16 @@ test("finds Social in the O.S. category and in the Cadastro", () => {
   );
   const social = ctx.__social(
     [
-      { "Matrícula": "103140818", Categoria: "Social" },
-      { "Matrícula": "103140819", Categoria: "Residencial" },
+      { "Matrícula": "109000041", Categoria: "Social" },
+      { "Matrícula": "109000042", Categoria: "Residencial" },
       { "Matrícula": "", Categoria: "Social" },
     ],
     new Map([
-      ["103283678", "SOCIAL"],
-      ["103283679", "RESIDENCIAL"],
+      ["109000049", "SOCIAL"],
+      ["109000050", "RESIDENCIAL"],
     ]),
   );
-  assert.deepEqual([...social].sort(), ["103140818", "103283678"]);
+  assert.deepEqual([...social].sort(), ["109000041", "109000049"]);
 
   // Os dois cards e o Excel partem do MESMO conjunto, montado de todas as O.S.
   // do interior e do Cadastro.

@@ -220,15 +220,15 @@ test("carries the reconciliation reason for each matrícula", async () => {
 });
 
 test("the Backlog file has the same implantations the card counts, with the com serviço adicional of Serviços", async () => {
-  // Out/26 (dados do usuário, 09/10/2026): o card dizia 3 no Backlog de Serviços (103492001 e 103492143
-  // em Backlog + a 103492132 com serviço adicional) e o arquivo trazia 2. Em Serviços a com serviço
+  // Out/26 (dados do usuário, 09/10/2026): o card dizia 3 no Backlog de Serviços (109000065 e 109000072
+  // em Backlog + a 109000070 com serviço adicional) e o arquivo trazia 2. Em Serviços a com serviço
   // adicional é Backlog; na VCG é Cliente sem cadastro (a árvore e os cards batem).
   const records = [
-    registro("103492143", "Backlog", "Cantagalo"),
-    registro("103492001", "Backlog", "Cantagalo"),
-    registro("103492132", "Com serviço adicional", "Cantagalo"),
-    registro("103122641", "Backlog", "Rio Bonito", "VCG"),
-    registro("103125454", "Com serviço adicional", "Rio Bonito", "VCG"),
+    registro("109000072", "Backlog", "Cantagalo"),
+    registro("109000065", "Backlog", "Cantagalo"),
+    registro("109000070", "Com serviço adicional", "Cantagalo"),
+    registro("109000024", "Backlog", "Rio Bonito", "VCG"),
+    registro("109000040", "Com serviço adicional", "Rio Bonito", "VCG"),
     registro("103000001", "Clientes sem cadastro", "Rio Bonito", "VCG"),
     registro("103000002", "Faturada", "Cantagalo"),
     registro("103000003", "Não faturada — Social", "Cantagalo"),
@@ -237,14 +237,14 @@ test("the Backlog file has the same implantations the card counts, with the com 
   const linhas = resultado.linhas(resultado.book, "Implantacoes");
   assert.deepEqual(
     Array.from(linhas, (linha) => linha.Matrícula),
-    ["103492001", "103492132", "103492143", "103122641"].sort((a, b) => {
+    ["109000065", "109000070", "109000072", "109000024"].sort((a, b) => {
       // Ordenado por cidade e depois matrícula: Cantagalo (3 de Serviços), depois Rio Bonito (a VCG em Backlog).
-      const cidade = (m) => (m === "103122641" ? "Rio Bonito" : "Cantagalo");
+      const cidade = (m) => (m === "109000024" ? "Rio Bonito" : "Cantagalo");
       return cidade(a).localeCompare(cidade(b)) || a.localeCompare(b);
     }),
   );
   // A situação guardada segue visível: quem recebe o arquivo vê qual delas tem serviço adicional.
-  assert.equal(linhas.find((linha) => linha.Matrícula === "103492132").Situação, "Com serviço adicional");
+  assert.equal(linhas.find((linha) => linha.Matrícula === "109000070").Situação, "Com serviço adicional");
   // O arquivo tem tantas linhas quantas o card conta: Serviços 3 + VCG 1.
   const contagem = countImplantationSituations(records);
   assert.equal(linhas.length, contagem.backlog);
@@ -255,16 +255,16 @@ test("the Backlog file has the same implantations the card counts, with the com 
 test("the Clientes sem cadastro file has the same implantations the card counts, with the com serviço adicional of the VCG", async () => {
   const records = [
     registro("103000001", "Clientes sem cadastro", "Rio Bonito", "VCG"),
-    registro("103125454", "Com serviço adicional", "Rio Bonito", "VCG"),
-    registro("103492132", "Com serviço adicional", "Cantagalo"),
-    registro("103492001", "Backlog", "Cantagalo"),
+    registro("109000040", "Com serviço adicional", "Rio Bonito", "VCG"),
+    registro("109000070", "Com serviço adicional", "Cantagalo"),
+    registro("109000065", "Backlog", "Cantagalo"),
     registro("103000003", "Não faturada — Social", "Cantagalo"),
   ];
   const resultado = await rodar("Clientes sem cadastro", { records });
   const linhas = resultado.linhas(resultado.book, "Implantacoes");
   assert.deepEqual(
     Array.from(linhas, (linha) => linha.Matrícula),
-    ["103000001", "103125454"],
+    ["103000001", "109000040"],
   );
   assert.equal(linhas.length, countImplantationSituations(records).withoutRegistration);
   assert.match(

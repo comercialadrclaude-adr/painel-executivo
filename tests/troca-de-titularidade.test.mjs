@@ -27,7 +27,7 @@ const plain = (value) => JSON.parse(JSON.stringify(value));
 
 // Um registro do Consulta Cliente do jeito que o painel o guarda (só o que a regra lê).
 const consulta = (extra = {}) => ({
-  customerName: "MARIA EUNICE RODRIGUES",
+  customerName: "MARIA BETA DELTA",
   connectionStatus: "ATIVA",
   subCategory: "RESIDENCIAL NORMAL",
   installedAt: new Date(2023, 4, 10),
@@ -49,7 +49,7 @@ test("hidrômetro de 2023 e a rua trouxe nome genérico: o nome foi INCLUÍDO, �
   const evidencia = prova();
   assert.equal(evidencia.nameChange, "incluído");
   assert.equal(evidencia.fieldName, "LOTE NAO CADASTRADO");
-  assert.equal(evidencia.consultaName, "MARIA EUNICE RODRIGUES");
+  assert.equal(evidencia.consultaName, "MARIA BETA DELTA");
 });
 
 test("a resposta do Forms 'Lote não cadastrado' também vale como nome incluído", () => {
@@ -65,12 +65,12 @@ test("a rua trouxe o nome de uma pessoa e o Consulta tem o de outra: nome MODIFI
 });
 
 test("o mesmo nome escrito de outro jeito não é outra pessoa", () => {
-  assert.equal(h.sameCustomerName("MARIA EUNICE RIBEIRO RODRIGUES", "MARIA EUNICE RODRIGUES"), true);
-  assert.equal(h.sameCustomerName("Maria Eunice da Silva", "MARIA EUNICE SILVA"), true);
-  assert.equal(h.sameCustomerName("JOSE CARLOS PEREIRA", "MARIA EUNICE RODRIGUES"), false);
+  assert.equal(h.sameCustomerName("MARIA BETA GAMA DELTA", "MARIA BETA DELTA"), true);
+  assert.equal(h.sameCustomerName("Maria Beta da Silva", "MARIA BETA SILVA"), true);
+  assert.equal(h.sameCustomerName("JOSE CARLOS PEREIRA", "MARIA BETA DELTA"), false);
   // Só um nome em comum (o sobrenome) não basta.
   assert.equal(h.sameCustomerName("ANA RODRIGUES", "MARIA RODRIGUES"), false);
-  assert.equal(prova({ fieldNames: ["MARIA EUNICE RIBEIRO RODRIGUES"] }), null);
+  assert.equal(prova({ fieldNames: ["MARIA BETA GAMA DELTA"] }), null);
 });
 
 test("sem hidrômetro no Consulta Cliente não há prova: a data 'Instalado em' sozinha não basta", () => {
@@ -79,7 +79,7 @@ test("sem hidrômetro no Consulta Cliente não há prova: a data 'Instalado em' 
   assert.equal(prova({ consulta: undefined }), null);
 });
 
-test("a instalação precisa ser anterior à venda com folga de 90 dias (a 103121399, instalada em 31/08, fatura)", () => {
+test("a instalação precisa ser anterior à venda com folga de 90 dias (a 109000021, instalada em 31/08, fatura)", () => {
   assert.equal(h.OWNER_CHANGE_MIN_AGE_DAYS, 90);
   // Instalada no fim do mês anterior e vendida em set/26: ligação nova, não é troca de titularidade.
   assert.equal(prova({ consulta: consulta({ installedAt: new Date(2026, 7, 31) }) }), null);
@@ -99,7 +99,7 @@ test("ligação provisória e Consulta sem nome de verdade não provam nada", ()
 });
 
 test("sem mudança de nome não é troca: a rua já trouxe o mesmo titular, ou nada trouxe", () => {
-  assert.equal(prova({ fieldNames: ["MARIA EUNICE RODRIGUES"] }), null);
+  assert.equal(prova({ fieldNames: ["MARIA BETA DELTA"] }), null);
   assert.equal(prova({ fieldNames: [] }), null);
 });
 

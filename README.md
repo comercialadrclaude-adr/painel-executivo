@@ -9,7 +9,7 @@ Dashboard HTML integrado para Venda, Implantação, Faturamento, Termos e Produt
 3. Escolha:
 
 ```text
-C:\Users\fabio.passos\OneDrive - AEGEA Saneamento e Participações S.A\Dashboard Executivo Interior
+C:\Users\USUARIO\OneDrive - AEGEA Saneamento e Participações S.A\Dashboard Executivo Interior
 ```
 
 4. Autorize a leitura dos arquivos. A autorização fica gravada no navegador.
@@ -102,7 +102,7 @@ implantação de uma venda de setembro pode ser de outubro) e com o Consulta Cli
   para a matrícula da venda faturável, **Instalação de HD executada**: pedido do usuário,
   20/10/2026, a substituição de HD não vale e a aba Implantações não conta a Instalação de
   HD; ou **a coluna "Instalado em" do Consulta Cliente preenchida**: pedido do usuário,
-  23/10/2026, com a 103122847, "teve implantação em 2023", e a 103122699, "teve Instalação
+  23/10/2026, com a 109000030, "teve implantação em 2023", e a 109000025, "teve Instalação
   de HD"). Ligação instalada é implantada, mesmo sem a O.S. nos arquivos lidos e mesmo que a
   instalação seja de antes do mês da venda; ela segue para Pendente de Tratativa ou
   Aguardando faturamento. O motivo diz a última O.S. de implantação que não terminou
@@ -210,14 +210,14 @@ mudou**: cada lado ganhou a abertura do que o outro conta, e as partes somam o n
 - A coluna **Nome válido** dos Excel de implantações passou a dizer o que a coluna `Cliente` mostra:
   "Sim" também quando o nome de verdade vem do Consulta Cliente. A situação não mudou.
 - O painel **"Faturamento dos termos"** (aba Termos) também é uma árvore, no mesmo desenho da do
-  faturamento das implantações: "Aplicados no período e já faturados" (2 · R$ 7.143,64 → mesmo mês 2,
-  outro mês 0) e "Faturamento ocorrido no período" (48 · R$ 56.597,39 → aplicados no próprio mês 2 · R$
-  7.143,64 e em meses anteriores 46 · R$ 49.453,75). Os números são os dos cards que as árvores
+  faturamento das implantações: "Aplicados no período e já faturados" (2 · R$ 21.430,92 → mesmo mês 2,
+  outro mês 0) e "Faturamento ocorrido no período" (48 · R$ 169.792,17 → aplicados no próprio mês 2 · R$
+  21.430,92 e em meses anteriores 46 · R$ 148.361,25). Os números são os dos cards que as árvores
   substituíram; a aba Conferências confere que as partes somam o total (em quantidade e em valor).
   No topo do painel há o card **"Total faturado de termos"** (pedido do usuário, 14/10/2026: "Coloque
   um card total faturado juntando tudo. Os do mês e os de outros meses."): o valor total faturado no
-  período em destaque (R$ 208.670,28), os termos faturados (74) e, embaixo, os aplicados no próprio mês
-  (6 · R$ 11.625,74) e os aplicados em meses anteriores (68 · R$ 197.044,54), que somam o total. É o
+  período em destaque (R$ 626.010,84), os termos faturados (74) e, embaixo, os aplicados no próprio mês
+  (6 · R$ 34.877,22) e os aplicados em meses anteriores (68 · R$ 591.133,62), que somam o total. É o
   mesmo total do card "Termos faturados no mês" do Resumo e do PDF; não soma a coorte "Aplicados no
   período e já faturados", que se sobrepõe a ele.
   A árvore **"Aplicados no período e já faturados" saiu da tela em 14/10/2026** (pedido do usuário:
@@ -660,13 +660,13 @@ faz o faturável passar a ter duas cidades — e a dedução automática de cida
   quantidade numa coluna à parte, separada por um traço ("Outros canais · fora do
   total"); o Total e a Meta continuam sendo só Comercial + Faturável.
 - Conta linhas da base Atendimento com ocorrência `0-Executado` e número de ligação preenchido.
-- Considera somente os dez serviços informados (os cinco de antes; o 117007, "3/4\" - TERRA", acrescentado em 15/10/2026 a pedido do usuário; e o 117071, 117099, 117090 e 117053, que a medida "Vendas Outros Canais" do Power BI do usuário já contava e o painel não, acrescentados em 17/10/2026), as 12 cidades e exclui Elba Silva Gregorio, Beatriz Tavares Magalhaes e Yandra da Silva Flor.
+- Considera somente os dez serviços informados (os cinco de antes; o 117007, "3/4\" - TERRA", acrescentado em 15/10/2026 a pedido do usuário; e o 117071, 117099, 117090 e 117053, que a medida "Vendas Outros Canais" do Power BI do usuário já contava e o painel não, acrescentados em 17/10/2026), as 12 cidades e exclui Colaborador Lagos Um, Colaborador Lagos Dois e Colaborador Lagos Tres.
 - A base Atendimento tem prioridade na identificação dos arquivos para não ser confundida com a base de Faturamento.
 - O leitor procura a base Atendimento em todas as abas do arquivo e aceita os códigos 117002, 117007, 117081, 117076, 117045, 117006, 117071, 117099, 117090 e 117053 mesmo quando a descrição tiver diferenças de pontuação (inclusive o hífen sem espaços, "117071-IMPLANTAÇÃO…").
 - Arquivos de Atendimento com centenas de milhares de linhas são adicionados sem expansão de argumentos, evitando o erro `Maximum call stack size exceeded`.
 - **Pendentes (10/12/2026), só na Leste**: o pedido de Outros canais (mesmos serviços, cidades e Nº de ligação) que **não foi executado** aparece no cartão da Venda Outros Canais **da Leste**, sem somar em nenhum total: **Não programadas** ("não programada" no Nº da programação) e **Programadas, aguardando execução** (com o número da programação e sem ocorrência; só aparece quando existe). A **Exoc** (encerrada sem execução, com `OCORRENCIA_ENCERRAMENTO` preenchida) não é pendente e não aparece, e as `OBSERVAÇÕES TÉCNICAS` não são guardadas. O mês é o da `DATA DO PEDIDO`; o mesmo pedido em dois arquivos vale pelo mais novo e a matrícula vale pelo pedido mais recente (se ele foi executado ou é Exoc, não há pendência). A situação é a do arquivo: o pedido que só aparece num arquivo antigo fica como estava nele até um arquivo novo o trazer. No Interior os pendentes não aparecem (decisão do usuário, 10/12/2026: "Não vamos implementar agora").
 - **Pendentes no PDF (10/12/2026), só na Leste**: no quadro de Vendas da folha da Leste, na linha do título "Resultado", uma linha discreta com os pendentes de Outros canais ("Pendentes de Outros canais 83 · 78 não programadas · 5 programadas — não entram na conta"). Só as contagens; o quadro e o Total não mudam, e sem pendente (o Interior) o PDF é o de antes.
-- **Outros canais na Leste (10/12/2026)**: a Leste lê a pasta `Atendimento` da raiz (a mesma do Interior) e conta só as cidades dela. Lá, "tudo que não é venda do VCG" é Outros canais: o pedido VCG é o serviço 3xxxxx (317007, 317002…), fora da lista, e os dez serviços de ligação de água contam **emitidos por quem for** (a exclusão de Elba, Beatriz e Yandra, que lançam as vendas das equipes de campo do Interior, vale só no Interior). Os pedidos 117002 emitidos pelo Arthur Henrique (que também emite os pedidos do VCG) contam em Outros canais, por decisão do usuário (10/12/2026).
+- **Outros canais na Leste (10/12/2026)**: a Leste lê a pasta `Atendimento` da raiz (a mesma do Interior) e conta só as cidades dela. Lá, "tudo que não é venda do VCG" é Outros canais: o pedido VCG é o serviço 3xxxxx (317007, 317002…), fora da lista, e os dez serviços de ligação de água contam **emitidos por quem for** (a exclusão de Colaborador 1, Colaborador 2 e Colaborador 3, que lançam as vendas das equipes de campo do Interior, vale só no Interior). Os pedidos 117002 emitidos pelo Colaborador Leste Um (que também emite os pedidos do VCG) contam em Outros canais, por decisão do usuário (10/12/2026).
 - **Metas de Vendas zeradas na Leste (10/12/2026)**: no quadro de Vendas dos PDFs da Leste, Outros canais é uma linha logo abaixo do Faturável (VCG) e soma no Total (o mesmo Total da página inicial), e a meta que falta no `Metas_Leste.xlsx` aparece como 0, no PDF e na tabela de metas da página inicial. Implantações, Termos, a Lagos e o texto do WhatsApp não mudam.
 - **O .xls do Atendimento que é texto** (o "Analítico - acomp. de solicitação" sai do sistema como texto separado por tabulação, em windows-1252, sem aspas) é lido por um leitor próprio (`tabSeparatedTextSheet`): o SheetJS lia a data "04/12/2026" como 12 de abril e o campo que começa com `"` engolia as linhas seguintes (no arquivo de 01 a 10/12/2026, 60.287 registros viravam 57.804). Só vale para o arquivo em texto com as colunas do Atendimento; as outras planilhas seguem pelo SheetJS.
 
@@ -691,7 +691,7 @@ faz o faturável passar a ter duas cidades — e a dedução automática de cida
 - No arquivo de Serviços Avulsos, cada linha física de `LIG. AGUA` é um lançamento faturado independente. Matrículas repetidas são contadas e seus valores são somados, inclusive quando matrícula e valor são idênticos.
 - O card de faturamento mensal conta lançamentos com `Valor Parcela` maior que zero; não conta matrículas distintas.
 - No cruzamento operacional das implantações finalizadas, a matrícula continua representando uma única implantação. Quando houver vários lançamentos para ela, todos os valores são somados sem multiplicar a implantação.
-- Referência de agosto/2026: Serviços 97 faturadas, 73 não faturadas e R$ 139.573,44; VCG 11 faturadas, 11 não faturadas e R$ 14.002,56.
+- Referência de agosto/2026: Serviços 97 faturadas, 73 não faturadas e R$ 418.720,32; VCG 11 faturadas, 11 não faturadas e R$ 42.007,68.
 - O painel **Faturamento do período por mês de implantação** (aba Vendas e Implantação) abre o faturamento do período pela data da implantação de cada matrícula, com Serviços, VCG, matrículas, lançamentos e valor por mês. A cobrança sai pela referência de leitura, então um mês de faturamento mistura implantações do próprio mês com implantações anteriores faturadas só agora — sem essa separação, "faturadas" parece não bater com "implantadas". A mesma quebra vai para a aba `Faturamento_Por_Mes_Implantacao` do Excel.
 - **A cobrança só conta até o mês selecionado.** A situação das implantações de um mês (Faturadas, Backlog…) olha a cobrança das referências **até** ele, sem as posteriores (`billingReferenceCounts`, `billingThrough`). Uma implantação de 30/09 cobrada só na referência de out/26 não é Faturada em set/26: ela volta ao Backlog em setembro, e aparece em outubro como "implantação de outros meses". Assim, em set/26 as Faturadas, o faturamento do período e as "implantações de outros meses" fecham (Serviços 117 Faturadas + 2 de outros meses = 119 faturados no período). Em "todos os meses" não há corte. A coorte guardada de um mês fechado também respeita o corte (`closedImplantationStatus` com `billedLater`): uma Faturada guardada por cobrança posterior volta à situação do mês. **O card de Venda faturável ainda olha a cobrança de qualquer referência.**
 - **Como a tabela fecha com as Faturadas.** Abaixo da tabela, o painel mostra a conta de cada frente (`reconcileBilledWithPeriod`): "117 nesta tabela = 117 Faturadas", com "− N Social cobrada no mês (conta em Social)" quando a tabela conta uma Social que as Faturadas não contam, e "+ N com cobrança em referência posterior" quando há cobrança de outra base fora da tabela. Cada bloco de frente também traz o **total faturado no período** (o total da coluna da tabela) e de que ele é feito ("= 117 Faturadas + 2 de outros meses"; no VCG, "= 18 Faturadas + 1 Social (cobrada no mês) + 9 de outros meses").

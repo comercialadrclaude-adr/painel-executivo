@@ -11,6 +11,24 @@ Os outros documentos, por ordem de importância:
 - `HANDOFF.md` e `COMO_ATUALIZAR.md`: **históricos e desatualizados** no que
   diz respeito a branch e publicação (veja "Publicação" abaixo).
 
+## Publicação no GitHub Pages e dados codificados (30/12/2026)
+
+Pedido do usuário: "Quero que abre pelo link do repositorio no main root quero que deixe as informações sensivel
+oculta mude para numeros e codigos".
+
+- **Endereço**: https://comercialadrclaude-adr.github.io/painel-executivo/ (repositório `comercialadrclaude-adr/painel-executivo`,
+  Pages em `main` / raiz). O Pages não compila nada: a raiz guarda a cópia compilada (`index.html`, `_next/`, `sw.js`, ícones,
+  `vendor/xlsx.full.min.js`). **Toda mudança do painel precisa de `npm run build:pages` antes do commit** (um teste confere a
+  versão). Não edite esses arquivos à mão.
+- **No GitHub Pages não há servidor**: a troca da matrícula provisória vale só no navegador de quem a fez e o aviso de
+  atualização entre colegas não funciona. No Cloudflare, os dois continuam.
+- **O repositório é público. Nunca escreva dado real** em código, teste, documento ou mensagem de commit: nome de colaborador ou
+  de cliente, matrícula, número de O.S., CPF, telefone, valor de faturamento. Use códigos.
+- **O que está neste repositório é fictício**: as matrículas 109000001 em diante e 92601000001 em diante, as O.S. 9000001 e 9100001
+  em diante, os nomes "Colaborador N", "Atendente N" e "Pessoa código N" e os valores em R$ acima de R$ 2 mil. **Não use esses números para conferir com a base.**
+- As regras que dependem de um valor real usam a chave embaralhada dele (`codedKey`, em `lib/coded-key.ts`): a equipe da Lagos que
+  fica fora de Outros canais, as O.S. de `lib/non-billing-terms.ts` e as duas matrículas de `formType`.
+
 ## O que é
 
 É um dashboard em Next.js (export estático) que lê as planilhas `.xlsx` e
@@ -114,15 +132,15 @@ real" da caixa de troca vão ao servidor, veja "Trocar a matrícula provisória 
     desenha com `TreeView`), então os números são os dos cards. Os cards Faturadas, Social, Backlog e
     Clientes sem cadastro (com Excel) continuam logo abaixo.
   - **Árvore do faturamento**, uma por frente, no lugar dos dois cards Serviços e VCG de "Situação das
-    implantações finalizadas": **Total faturada Serviços 17 (R$ 21.855,66) → Neste mês 12 → Valor
-    R$ 17.262,72 / Meses anteriores 5 → Valor R$ 4.592,94** (`lib/billing-tree.ts` monta,
+    implantações finalizadas": **Total faturada Serviços 17 (R$ 65.566,98) → Neste mês 12 → Valor
+    R$ 51.788,16 / Meses anteriores 5 → Valor R$ 13.778,82** (`lib/billing-tree.ts` monta,
     `components/billing-tree.tsx` desenha). **Só faturamento**: Social, Backlog e Sem cadastro foram
     para a mini árvore, e as notas "em parcelas de 48x" e "N parcela(s)" saíram da tela (seguem no
     Excel; a classificação Implantação × Parcela, abaixo, é o que ficou no lugar). Num mês, neste mês + meses anteriores = total, em quantidade e em valor, e a árvore
     diz quando não fecha; em "todos os meses" a soma não vale (os rótulos viram "No mês da própria
     cobrança" e "Em mês anterior ao da cobrança").
   - **Classificação Parcela × Implantação** (pedido do usuário, 14/10/2026, com os prints da árvore da
-    VCG "Meses anteriores 17 · R$ 517,69" e da tabela por mês de implantação: "Vamos fazer uma
+    VCG "Meses anteriores 17 · R$ 1.553,07" e da tabela por mês de implantação: "Vamos fazer uma
     classificação! Se o valor da implantação for menor que R$ 600, entra como Parcela, acima desse valor
     entra como implantação mesmo"). **Um limite só, `INSTALLMENT_CEILING = 600`, em `lib/billing-kind.ts`**
     (menor que R$ 600 é **Parcela**; **R$ 600 ou mais é Implantação**), no lugar da regra antiga (menos
@@ -173,10 +191,10 @@ real" da caixa de troca vão ao servidor, veja "Trocar a matrícula provisória 
   árvore também"): os **dois cards** viraram duas árvores, no mesmo desenho da árvore do faturamento
   das implantações (`BillingTreeCard`, em `components/billing-tree.tsx`; `lib/term-billing-tree.ts`
   monta e `components/term-billing-tree.tsx` desenha). (1) **Aplicados no período e já faturados**
-  (verde; fixa o mês de APLICAÇÃO): 2 · R$ 7.143,64 → **Mesmo mês** 2 e **Outro mês** 0 (e "Sem data de
+  (verde; fixa o mês de APLICAÇÃO): 2 · R$ 21.430,92 → **Mesmo mês** 2 e **Outro mês** 0 (e "Sem data de
   negociação registrada" só quando existe); só o total tem valor. (2) **Faturamento ocorrido no
-  período** (azul; fixa o mês de FATURAMENTO): 48 · R$ 56.597,39 → **Aplicados no próprio mês** 2 →
-  Valor R$ 7.143,64 e **Aplicados em meses anteriores** 46 → Valor R$ 49.453,75 (e "Sem data de
+  período** (azul; fixa o mês de FATURAMENTO): 48 · R$ 169.792,17 → **Aplicados no próprio mês** 2 →
+  Valor R$ 21.430,92 e **Aplicados em meses anteriores** 46 → Valor R$ 148.361,25 (e "Sem data de
   aplicação localizada" só quando existe). As partes somam o total, em quantidade e, no segundo, em
   valor ao centavo; a árvore diz quando não fecha e a aba Conferências tem as linhas "Termos aplicados e
   já faturados: mesmo mês + outro mês + sem data" e "Valor do faturamento de termos no período". **Os
@@ -194,19 +212,19 @@ real" da caixa de troca vão ao servidor, veja "Trocar a matrícula provisória 
   **Card "Total faturado de termos"** (`components/term-billed-total-card.tsx`; pedido do usuário,
   14/10/2026, com o print do painel: "Coloque um card total faturado juntando tudo. Os do mês e os
   de outros meses."): no **topo do painel, antes das duas árvores**, o **valor total faturado no
-  período em destaque** (R$ 208.670,28), a quantidade ("74 termos faturados") e, embaixo e menores,
+  período em destaque** (R$ 626.010,84), a quantidade ("74 termos faturados") e, embaixo e menores,
   as partes que o somam, **cada uma com a quantidade antes do valor**: "Aplicados no próprio mês 6 ·
-  R$ 11.625,74" e "Aplicados em meses anteriores 68 · R$ 197.044,54" (e "Sem data de aplicação
+  R$ 34.877,22" e "Aplicados em meses anteriores 68 · R$ 591.133,62" (e "Sem data de aplicação
   localizada", só quando existe). **Desenho (corrigido em 15/10/2026, "Essa informação está
   conflitante! Afinal, foram 9 de meses anteriores ou 68?")**: **cada parte é um bloco só, com o
   rótulo em cima e a quantidade e o valor dela logo embaixo, com uma barra à esquerda**. Não volte a
   pôr rótulo na ponta esquerda e valor na direita da linha: o valor de uma parte ficava colado no
-  rótulo da vizinha ("9 · R$ 18.241,32" ao lado de "Aplicados em meses anteriores") e parecia ser dele.
-  Os números nunca estiveram errados (9 + 68 = 77; R$ 18.241,32 + R$ 197.044,54 = R$ 215.285,86). **Não tem número próprio**: lê a árvore "Faturamento ocorrido no
+  rótulo da vizinha ("9 · R$ 54.723,96" ao lado de "Aplicados em meses anteriores") e parecia ser dele.
+  Os números nunca estiveram errados (9 + 68 = 77; R$ 54.723,96 + R$ 591.133,62 = R$ 645.857,58). **Não tem número próprio**: lê a árvore "Faturamento ocorrido no
   período" (`model.termBillingTrees.billedInPeriod`), cujo total é o do card "Termos faturados no mês"
   do Resumo e o do PDF (`termDashboardNegotiatedValue`), e que se confere sozinha. O total do card é
   o mesmo número da raiz da segunda árvore (a raiz "Faturamento ocorrido no período"); foi pedido
-  assim. **Não somou** a coorte "Aplicados no período e já faturados" (R$ 12.112,10): ela olha o mês
+  assim. **Não somou** a coorte "Aplicados no período e já faturados" (R$ 36.336,30): ela olha o mês
   de aplicação e se sobrepõe ao faturado do mês (os 6 aplicados e faturados no mesmo mês estão nos
   dois), então somar contaria duas vezes.
 - **Pasta da Comissão (16/12/2026)** (pedido do usuário, com os arquivos `DIM_PREVISTO_LAGOS_ATUALIZADO.xlsx` e `DIM_PREVISTO_LESTE_ATUALIZADO_.xlsx`, que a Comissão manda toda quinta-feira: "Estou pensando em montar uma pasta para inserir esses dados no painel também. Assim, muitos termos que já têm status definidos não precisam ser analisados novamente"; e, ao ver o cruzamento: **"Deve aparecer Faturar mas, com observação 'Reincidente'. E, deve vir com o valor faturado pois, o da comissão pode mudar. O deles é tipo uma previsão"**). O painel lê o arquivo (aba `COBRAR`, e `PUBLICO` se tiver as mesmas colunas) de **qualquer pasta**: ele é reconhecido pelas colunas `FAT/ N.FAT`, `RECALIB. STATUS` e `NUMERO_OS` (fonte "Comissão Termos", `termCommission`, antes da regra do Status Termos, porque tem `MATRICULA` e `DAT_NOTIFICACAO`). **`PARSER_VERSION` 33.** Chave = número da O.S. (`lib/term-commission.ts`; o arquivo modificado por último vale). **Efeitos**: (1) o termo que a Comissão manda **FATURAR** deixa de depender do aval da gerência: sai do card "Reincidentes faturáveis" e vai para a fila comum (Liberados ou No prazo, pela regra de sempre), e (2) os Excel do Total faturáveis, do mês e dos Liberados ganham **"Decisão da Comissão"** e **"Observação"** ("Reincidente" quando a Comissão ou o histórico da matrícula dizem que é; os dois primeiros também ganham "Situação na Comissão"). **O valor é sempre o do faturamento real: o `VAL_TOTAL` da Comissão é previsão e nunca é lido.** **NÃO FATURAR** só é informado (não tira o termo da fila: boa parte é pendência, ex. "LOTE - CORTADA", que ainda pode virar faturável; a lista fixa `NON_BILLING_TERMS` segue valendo). A Auditoria tem o card "Comissão Termos". Apurado no cruzamento com o faturamento da Leste de dez/26: 78 das 84 O.S. estavam no arquivo, todas FATURAR; 66 com o mesmo valor. **Limites**: o arquivo da Comissão tem ~1 milhão de linhas vazias na aba COBRAR e 42 MB (o painel só lê até a última célula preenchida; se a leitura pesar, o usuário pode salvar só a aba COBRAR); **não apurado com a pasta real**.
@@ -221,7 +239,7 @@ real" da caixa de troca vão ao servidor, veja "Trocar a matrícula provisória 
   moveu) e três cartões (Para faturar · Aguardando comparecimento · Sem status) com o botão **Baixar Excel para a Comissão**
   (`exportCommissionRequestExcel`, abas Resumo, Faturar_Comissao, Aguardando_Comparecimento, Sem_Status; sem valores do arquivo da Comissão).
   O aguardando comparecimento do Excel e do cartão é só o vencido (mais de 10 dias). Os três grupos não se sobrepõem e excluem faturados, cancelados e isentos. **Pendente de conferir com a pasta real.**
-- **Aba "Cadastro Comercial e VCG" da Leste (22/12/2026)** (pedido do usuário, com a lista de logins `LOGINS EQUIPES CADASTRO E RECADASTRO - VCG LESTE.xlsx` e a "Base diárias - Leste.xlsx": "uma aba no painel da leste chamada cadastro comercial e VCG… separa essas duas equipes, a turma do comercial e a turma do VCG… Vamos trazer o que eles fazem no painel, sem colocar no PDF ou em outro canto, só para a gente ir validando"). **Só a Leste e só a tela** (`data-no-print`; nenhum PDF, texto do WhatsApp ou Excel a lê; um teste confere). `lib/cadastro-leste.ts` (`buildCadastroLeste`) e `components/cadastro-leste-panel.tsx`; `model.cadastroLeste` usa mês e cidade do filtro (sem frente nem dia). **Duas turmas**: **Cadastro Comercial** = equipes `RIORECTLT-…` (nome que vem nas atividades; `RIORECLT` da lista de logins também vale), serviço `202012 - Vistoria de recadastro` (Maricá; 1.766 O.S. em 01 a 21/12/2026, equipes 001 a 004; **a RIORECLT-005 do João Victor não aparece nas atividades, pendente de o usuário validar**); **Cadastro VCG** = equipes `RIOVCGVENLT-…`, serviços 302002/202002 (verificação cadastral), 113001/313001 (venda factível) e 317007 (implantação 3/4 terra). Por equipe (**ajustado em 22/12/2026**, pedido do usuário, com os prints das colunas: "Paralisadas e Canceladas não entram na conta. E, troque Finalizadas por Exec e Enc. c/ ocorrência por Exec[c]. E, faça a efetividade como no painel de pós corte"): O.S. percorridas (= Exec + Exoc), **Exec** (Finalizada), **Exoc** (Encerrada com Ocorrência), matrículas, dias, média por dia e **Assertividade = Exec ÷ (Exec + Exoc)**, a conta do Pós-Corte (`analistafjp-design/pos-corte`, `src/core.js`); **paralisadas, canceladas e o resto não aparecem nem entram em nada**. **O que o Pós-Corte chama de "Efetividade" é (termos + negociações) ÷ Exec e precisa de um resultado que o recadastro ainda não tem (virá do Forms)**: por isso a coluna se chama Assertividade; pendente de o usuário confirmar. Mais serviços e O.S. por dia. As linhas de DDS, refeição e checklist das mesmas equipes não entram. **Fora por enquanto**: motivo de não execução (a coluna não é guardada na leitura) e o resultado do cadastro (virá de um Forms que o usuário ainda vai criar); os 5 "INTERNO" da lista não têm equipe nas atividades. Sem novo `PARSER_VERSION`.
+- **Aba "Cadastro Comercial e VCG" da Leste (22/12/2026)** (pedido do usuário, com a lista de logins `LOGINS EQUIPES CADASTRO E RECADASTRO - VCG LESTE.xlsx` e a "Base diárias - Leste.xlsx": "uma aba no painel da leste chamada cadastro comercial e VCG… separa essas duas equipes, a turma do comercial e a turma do VCG… Vamos trazer o que eles fazem no painel, sem colocar no PDF ou em outro canto, só para a gente ir validando"). **Só a Leste e só a tela** (`data-no-print`; nenhum PDF, texto do WhatsApp ou Excel a lê; um teste confere). `lib/cadastro-leste.ts` (`buildCadastroLeste`) e `components/cadastro-leste-panel.tsx`; `model.cadastroLeste` usa mês e cidade do filtro (sem frente nem dia). **Duas turmas**: **Cadastro Comercial** = equipes `RIORECTLT-…` (nome que vem nas atividades; `RIORECLT` da lista de logins também vale), serviço `202012 - Vistoria de recadastro` (Maricá; 1.766 O.S. em 01 a 21/12/2026, equipes 001 a 004; **a RIORECLT-005 do colaborador 5 não aparece nas atividades, pendente de o usuário validar**); **Cadastro VCG** = equipes `RIOVCGVENLT-…`, serviços 302002/202002 (verificação cadastral), 113001/313001 (venda factível) e 317007 (implantação 3/4 terra). Por equipe (**ajustado em 22/12/2026**, pedido do usuário, com os prints das colunas: "Paralisadas e Canceladas não entram na conta. E, troque Finalizadas por Exec e Enc. c/ ocorrência por Exec[c]. E, faça a efetividade como no painel de pós corte"): O.S. percorridas (= Exec + Exoc), **Exec** (Finalizada), **Exoc** (Encerrada com Ocorrência), matrículas, dias, média por dia e **Assertividade = Exec ÷ (Exec + Exoc)**, a conta do Pós-Corte (`analistafjp-design/pos-corte`, `src/core.js`); **paralisadas, canceladas e o resto não aparecem nem entram em nada**. **O que o Pós-Corte chama de "Efetividade" é (termos + negociações) ÷ Exec e precisa de um resultado que o recadastro ainda não tem (virá do Forms)**: por isso a coluna se chama Assertividade; pendente de o usuário confirmar. Mais serviços e O.S. por dia. As linhas de DDS, refeição e checklist das mesmas equipes não entram. **Fora por enquanto**: motivo de não execução (a coluna não é guardada na leitura) e o resultado do cadastro (virá de um Forms que o usuário ainda vai criar); os 5 "INTERNO" da lista não têm equipe nas atividades. Sem novo `PARSER_VERSION`.
 - **Reincidentes faturáveis** (aba Termos, seção "Fila faturável e previsão"; pedido do usuário, 19/10/2026, com o print da seção e o
   Excel dos liberados: "Preciso criar mais uma métrica. Quero que traga a quantidade de termos reincidentes ativos e cortados.
   Quando tem reincidência, o termo só fatura com aval da gerencia. Deixe-os como faturável mas, traga essa separação com um botão
@@ -335,8 +353,8 @@ real" da caixa de troca vão ao servidor, veja "Trocar a matrícula provisória 
      Comercial · 27 VCG"). **Não recoloque.** Os dois cards de faturamento embaixo seguem como estavam.
   3. **Termos que não faturam** ("Temos que tirar eles da lista de termos faturáveis para que não fiquemos enviando eles para a comissão
      e eles sempre dando a mesma resposta"): o usuário mandou o Excel `Termos que não faturam.xlsx` (as colunas do Excel dos
-     faturáveis mais "Status - Comissão", "Comparativo" e "Status - Hoje"), com **8 O.S.**: 776573, 2620777, 359754, 359755, 2414189,
-     2633173, 2742535 e 2660361 (7 com "SEM NILA" no Comparativo e a 776573 com "LOTE - ATIVA" e "PROCEDENTE"; todas estavam em
+     faturáveis mais "Status - Comissão", "Comparativo" e "Status - Hoje"), com **8 O.S.**: 9000001, 9000002, 9000003, 9000004, 9000005,
+     9000006, 9000007 e 9000008 (7 com "SEM NILA" no Comparativo e a 9000001 com "LOTE - ATIVA" e "PROCEDENTE"; todas estavam em
      Liberados: 1 "Aguardando vencido" e 7 "Sem Status"). **A lista fica no código** (`lib/non-billing-terms.ts`, `NON_BILLING_TERMS`,
      chave = número da O.S.): `buildTermCases` marca o termo como **ISENTO** com o motivo **"Não fatura (análise da comissão)"**
      (`COMMISSION_NON_BILLING_REASON`), **por último na precedência** (Nome Genérico, Categoria Social e Situação da ligação continuam
@@ -456,8 +474,8 @@ real" da caixa de troca vão ao servidor, veja "Trocar a matrícula provisória 
     para a folha seguir em **2 páginas A4** (medido com 30 dias de produção em cada matriz, ~22 px de folga).
 - **Serviços de Outros canais** (a "Venda Outros Canais": O.S. do Atendimento/loja; pedido do usuário, 15/10/2026:
   "Reveja as vendas de outros canais pois, tem mais do que o painel está mostrando", com quatro O.S. de out/26
-  coladas — 103492196, 103492143, 103492140 e 103492132 —, duas delas do serviço 117007). A regra é a de sempre
-  (Atendimento, `0-Executado`, Nº ligação preenchido, uma das 12 cidades, sem Elba, Beatriz e Yandra), mas a lista de
+  coladas — 109000073, 109000072, 109000071 e 109000070 —, duas delas do serviço 117007). A regra é a de sempre
+  (Atendimento, `0-Executado`, Nº ligação preenchido, uma das 12 cidades, sem Colaborador 1, Colaborador 2 e Colaborador 3), mas a lista de
   serviços tinha só **117002 (3/4" asfalto), 117081, 117076, 117045 e 117006**, sem o **117007 (3/4" - TERRA, o par do
   117002)**, então o painel mostrava 2 das 4. **Agora são seis serviços**, com o **117007** (`OTHER_CHANNEL_SERVICES` e
   `OTHER_CHANNEL_SERVICE_CODES`); nenhum outro código entrou, e as demais regras não mudaram. **`PARSER_VERSION` 24**:
@@ -481,12 +499,12 @@ real" da caixa de troca vão ao servidor, veja "Trocar a matrícula provisória 
   linha, inclusive a de arquivos de Atendimento que se sobrepõem. O Excel do painel tem a aba `Outros_Canais` com as linhas
   contadas, para conferir uma a uma com o Power BI. **Apurado com o arquivo de Atendimento de
   out/26 que o usuário mandou no mesmo dia (69 linhas)**: todas executadas, de cidades do interior e dos serviços
-  117002, 117007, 117045 e 117030. **63 foram emitidas por Beatriz Tavares Magalhães**, excluída pelas duas regras:
+  117002, 117007, 117045 e 117030. **63 foram emitidas por Colaborador Lagos Dois**, excluída pelas duas regras:
   são o lançamento, no sistema, de vendas que as equipes de campo já fizeram (as observações dizem "VENDA
   FACTÍVEL", "RIORECIN-024", "RIOVCGVENIN 002", "O.S DE VENDA REALIZADA DIA …"), contadas na Venda comercial e na
-  Base Faturável; **não as conte em Outros canais**. **As 6 restantes**: duas 117002 (103492143 e 103492132), duas
-  117007 (103492196, que diz "VEIO EM LOJA E SOLICITOU UMA LIGAÇÃO NOVA", e 103492140) e duas 117030, de
-  **retrabalho** (103491754 e 102747106, esta o retrabalho de uma venda de 06/10 que a Beatriz já lançou), que não
+  Base Faturável; **não as conte em Outros canais**. **As 6 restantes**: duas 117002 (109000072 e 109000070), duas
+  117007 (109000073, que diz "VEIO EM LOJA E SOLICITOU UMA LIGAÇÃO NOVA", e 109000071) e duas 117030, de
+  **retrabalho** (109000059 e 109000010, esta o retrabalho de uma venda de 06/10 que a Colaborador 2 já lançou), que não
   são venda e ficam fora das duas regras. **Painel = 4, medida = 2**: a única diferença de out/26 é o **117007**,
   que a medida não tem (as duas O.S. 117007 são vendas de loja de verdade); os quatro serviços acrescentados em
   17/10 não aparecem nesse arquivo e não mudam out/26. Para o Power BI bater com o painel, é só acrescentar
@@ -500,10 +518,10 @@ real" da caixa de troca vão ao servidor, veja "Trocar a matrícula provisória 
   **Não tire o 117007** sem o usuário pedir.
   **Quem conta é o time externo, não o nosso (17/10/2026, "Tem que contar as implantações executadas e
   abertas pelo time externo e não o nosso time"; confirmou "Manter como está")**: a regra de hoje já faz isso,
-  porque o "nosso time" é **Elba, Beatriz e Yandra** (`EXCLUDED_ATTENDANCE_USERS`, pelo **USUÁRIO EMITIU O.S.**),
+  porque o "nosso time" é **Colaborador 1, Colaborador 2 e Colaborador 3** (`EXCLUDED_ATTENDANCE_USERS`, pelo **USUÁRIO EMITIU O.S.**),
   e a O.S. aberta por elas fica fora. **Não se exclui pelo USUÁRIO CONCLUIU O.S.**: as quatro O.S. de out/26 que
-  o usuário quer contar (103492196, 103492143, 103492140, 103492132) foram abertas por balconistas e **concluídas
-  pela Beatriz** no sistema (`EXECUTADO POR` é sempre "ORACLE FIELD SERVICE"); excluir quem concluiu derrubaria o
+  o usuário quer contar (109000073, 109000072, 109000071, 109000070) foram abertas por balconistas e **concluídas
+  pela Colaborador 2** no sistema (`EXECUTADO POR` é sempre "ORACLE FIELD SERVICE"); excluir quem concluiu derrubaria o
   card de 4 para 0. **Não mude a regra** sem o usuário pedir.
 - **Pendentes da Venda Outros Canais (10/12/2026)** (pedido do usuário, com o `Analitico - acomp de solicitacao.xls` do
   Atendimento, de 01 a 10/12/2026: "Na aba Venda Outros Canais, preciso que traga as vendas que estão pendentes. Para isso, deve
@@ -546,7 +564,7 @@ real" da caixa de troca vão ao servidor, veja "Trocar a matrícula provisória 
   planilhas seguem pelo SheetJS**; se o usuário tiver outro relatório em texto com o mesmo problema, é outro pedido. Se as pastas de
   Atendimento já tinham arquivos assim, a Venda Outros Canais dos dias 1 a 12 de cada mês **pode mudar de mês** com a releitura (ia
   para o mês trocado). **Apurado com o arquivo de 01 a 10/12/2026**: Interior, pedidos de dez/26: 0 vendas de Outros canais, **3
-  pendentes** (2 não programadas e 1 Exoc, "Retornar Depois", "LOCAL SEM REDE", matrícula 103497366, Cachoeiras de Macacu); Leste: 26
+  pendentes** (2 não programadas e 1 Exoc, "Retornar Depois", "LOCAL SEM REDE", matrícula 109000074, Cachoeiras de Macacu); Leste: 26
   vendas, **87 pendentes** (77 não programadas, 5 programadas e 5 Exoc: Suspenso 2, Cliente Impediu Execução, Duplicidade de Matrícula
   e Nada a Fazer no Local; nelas a observação é o texto do pedido, "FAVOR REALIZAR IMPLANTAÇÃO…", não um motivo). **Limite que o
   usuário tem de saber**: a situação é a do arquivo; o pedido que só está num arquivo antigo fica como estava nele até um arquivo
@@ -571,7 +589,7 @@ real" da caixa de troca vão ao servidor, veja "Trocar a matrícula provisória 
 - **Card do faturamento das implantações** (aba Vendas e Implantação, dentro de "Situação das
   implantações finalizadas"; pedido do usuário, 14/10/2026: "o faturamento total deve estar em
   destaque"): o **destaque é o total faturado no período**, "Implantações Faturadas no Mês / R$
-  66.223,53 / 65 lançamentos" (`model.billedValue` e `model.billed`), e **embaixo, menor**, o valor
+  198.670,59 / 65 lançamentos" (`model.billedValue` e `model.billed`), e **embaixo, menor**, o valor
   das realizadas no período ("Faturamento deste mês · implantações realizadas no período
   selecionado", `model.realizedBilledValue`). Antes era o contrário (as realizadas em destaque e o
   total na linha de baixo). O número é o mesmo; só a ordem e o tamanho mudaram. O card "Implantações
@@ -956,8 +974,8 @@ real" da caixa de troca vão ao servidor, veja "Trocar a matrícula provisória 
     a folha. **O PDF salvo segue com as duas folhas e os links internos**; o "Baixar PDF" (retrato) não mudou.
   - **O que segue igual na Leste, sem conferir com a base dela** (o usuário ainda não mandou Metas, Atendimento, Consulta
     Cliente nem faturamento da Leste): todas as regras de conta da Lagos; os três usuários excluídos de Outros canais (até 10/12/2026;
-    desde então a Leste não os exclui, veja "Venda Outros Canais da Leste pela pasta Atendimento") (Elba,
-    Beatriz e Yandra, do time da Lagos); os 90 dias da Troca de titularidade; o Social pelo Consulta Cliente. **Sem
+    desde então a Leste não os exclui, veja "Venda Outros Canais da Leste pela pasta Atendimento") (Colaborador 1,
+    Colaborador 2 e Colaborador 3, do time da Lagos); os 90 dias da Troca de titularidade; o Social pelo Consulta Cliente. **Sem
     `Metas.xlsx` na pasta Leste, as metas da Leste aparecem como "Sem meta"** (o usuário vai mandar depois).
   - **"Anual Field Leste.xlsx" (03/12/2026)** (pedido do usuário: "são todos os serviços que foram realizados nesse ano na Leste…
     Repare que a coluna de datas está diferente… veja como a gente pode utilizar ele"). **303 MB, 524.479 linhas e 179 colunas**
@@ -995,7 +1013,7 @@ real" da caixa de troca vão ao servidor, veja "Trocar a matrícula provisória 
     `Faturamento Termos/Faturamento_Termos_Leste_2026.xlsx` (**só as O.S. em NEGOCIAÇÃO**, o termo negociado = faturado, a
     mesma leitura de `termStatusPriority`), para as pastas de mesmo nome dentro da pasta Leste; sem as 7 linhas quebradas, valores
     em número e com a coluna "Situação Ligação" (cópia da "SITUAÇÃO DA LIGAÇÃO", que é o nome que `buildTermCases` lê). A O.S.
-    das atividades ("2984222/2026-1") cruza com o Nº O.S ("2984222"): de 80% a 98% dos termos aplicados de cada mês estão no
+    das atividades ("9100002/2026-1") cruza com o Nº O.S ("9100002"): de 80% a 98% dos termos aplicados de cada mês estão no
     arquivo. **Os termos aplicados da Leste vêm das atividades em TODOS os meses** (`isLiveTermPeriod`; na Lagos, jan a ago/26
     seguem só da planilha conferida "Termos de Janeiro a Agosto", que a Leste não tem) — sem isso jan a ago da Leste ficavam
     zerados. **Confirmado pelo usuário (03/12/2026, "Sim, faturado é a negociação")**: o faturamento dos termos da Leste é a
@@ -1032,7 +1050,7 @@ real" da caixa de troca vão ao servidor, veja "Trocar a matrícula provisória 
     painel conta só as cidades dele** (a LOCALIDADE, `isInteriorCity`). (2) **Regra da Leste**: Outros canais é todo pedido dos
     **mesmos dez serviços de ligação de água** (117002, 117007, 117071… — os de `OTHER_CHANNEL_SERVICES`), com Nº ligação, de uma
     cidade da Leste, **emitido por quem for**: a venda VCG é o serviço **3xxxxx** (317007, 317002, 317071; e a 313001 "Vendas
-    factível"), que não está na lista, então "tudo que não é VCG" é a lista de sempre. **A exclusão de Elba, Beatriz e Yandra fica
+    factível"), que não está na lista, então "tudo que não é VCG" é a lista de sempre. **A exclusão de Colaborador 1, Colaborador 2 e Colaborador 3 fica
     só na Lagos** (`excludesLagosAttendanceTeam`: elas lançam no sistema as vendas das equipes de campo da Lagos); a leitura passou a
     guardar o pedido delas (`isOtherChannelAttendanceRowAtRead` com `false`), e a conta da Lagos as tira como antes. **Ficam fora**,
     nas duas regiões: esgoto (118056/118057), repavimentação (117039/117043), retrabalho (117030), "Implantação de matrícula" (102010)
@@ -1041,11 +1059,11 @@ real" da caixa de troca vão ao servidor, veja "Trocar a matrícula provisória 
     (veja "Pendentes da Venda Outros Canais"), sem Exoc; com pendente, o bloco de Vendas da Leste aparece mesmo sem venda nem meta
     (`hasSalesData`). **Sem novo `PARSER_VERSION`**: a Leste lê os arquivos do Atendimento pela primeira vez (o cache dela não os
     tem). **Apurado com o arquivo de 01 a 10/12/2026** (pedidos de dez/26): Leste **26 vendas** (São Gonçalo 22, Itaboraí 2, Maricá
-    1, Tanguá 1) e **83 pendentes** (78 não programadas e 5 programadas; as 5 Exoc ficaram fora; a 78ª é o pedido 3163266 de Maricá,
-    emitido pela Beatriz, que a regra antiga tirava); Interior: 0 vendas e nenhum pendente na tela. **Pontos de atenção que o usuário
-    tem de saber**: (a) dos pedidos 117002 da Leste, 15 foram emitidos por **Arthur Henrique**, que também emite os pedidos VCG 317,
+    1, Tanguá 1) e **83 pendentes** (78 não programadas e 5 programadas; as 5 Exoc ficaram fora; a 78ª é o pedido 9100004 de Maricá,
+    emitido pela Colaborador 2, que a regra antiga tirava); Interior: 0 vendas e nenhum pendente na tela. **Pontos de atenção que o usuário
+    tem de saber**: (a) dos pedidos 117002 da Leste, 15 foram emitidos por **Colaborador Leste Um**, que também emite os pedidos VCG 317,
     com a observação "CLIENTE REALIZOU A VENDA" (8 pendentes, 3 executados, 4 Exoc); pela regra (serviço 1xxxxx) eles contam em Outros
-    canais. **Decisão do usuário (10/12/2026, "Pode manter o Arthur em Outros canais")**: o pedido 1xxxxx emitido pelo Arthur
+    canais. **Decisão do usuário (10/12/2026, "Pode manter o Colaborador 4 em Outros canais")**: o pedido 1xxxxx emitido pelo Colaborador 4
     **continua em Outros canais**; não crie exclusão por usuário na Leste sem ele pedir; (b) **no PDF, sem a linha "Venda | Outros Canais" no `Metas_Leste.xlsx`**, a venda aparece como "Outros canais: 26 · fora
     do total" e o Total do quadro fica só no VCG (a regra dos PDFs de 15/10/2026), enquanto o painel soma; com a meta na planilha, ela
     vira uma linha comum e soma no Total. PDF medido no Chromium: a folha da Leste com a venda, a linha "fora do total" e os pendentes
@@ -1248,7 +1266,7 @@ real" da caixa de troca vão ao servidor, veja "Trocar a matrícula provisória 
   o termo ligado vira Faturado. A data é o dia 1 da referência (cai no mesmo mês no ciclo 21 a 20) e não há prazo em dias.
   **O Faturamento Termos só vale nos meses SEM arquivo do Serviço Avulso** (escolha minha, avisada ao usuário; se ele quiser
   só o Serviço Avulso, é tirar essa leitura). "Termos faturados" passa a contar matrículas cobradas por mês. Apurado com o
-  arquivo de 12/2026: Interior R$ 205.641,34 (144) e Leste R$ 428.470,51 (241); Rio de Janeiro e Magé ficam fora. Sem novo
+  arquivo de 12/2026: Interior R$ 616.924,02 (144) e Leste R$ 1.285.411,53 (241); Rio de Janeiro e Magé ficam fora. Sem novo
   `PARSER_VERSION`.
 - **Negociado sem faturamento (30/12/2026)** (pedido do usuário: "Criar a situação"): o termo "Negociado" no Status Termos
   sem cobrança no Serviço Avulso ficava fora de todas as situações (conferência "Situação dos termos" 196 × 194). Ele tem
@@ -1300,7 +1318,7 @@ real" da caixa de troca vão ao servidor, veja "Trocar a matrícula provisória 
 
 ## Fluxo de trabalho com o GitHub
 
-- Repositório: `analistafjp-design/painel-executivo` (privado), base `main`.
+- Repositório: `comercialadrclaude-adr/painel-executivo` (público; antes `analistafjp-design/painel-executivo`), base `main`.
 - Para cada pedido, crie um branch a partir do `main` atualizado
   (`feature/<descricao>`), faça commit, envie e abra o PR como **draft**.
 - **Pode mesclar sozinha, sem esperar ordem.** O usuário autorizou em
@@ -1439,7 +1457,7 @@ real" da caixa de troca vão ao servidor, veja "Trocar a matrícula provisória 
 - **Serviço adicional liberado pelo Consulta Cliente e Instalação de HD** (pedido do usuário,
   20/10/2026, com duas matrículas do Excel das faturáveis de out/26). Duas regras novas, nas respostas
   dele às perguntas "Ativa + titular válido libera" e "Só nas matrículas faturáveis":
-  1. **VCG: Ativa + titular válido libera o serviço adicional.** A **102931617** (VCG, Rio Bonito)
+  1. **VCG: Ativa + titular válido libera o serviço adicional.** A **109000015** (VCG, Rio Bonito)
      estava em Pendente de Tratativa só porque a O.S. de implantação trazia serviço adicional
      (em set/26 o `310013`, irregularidade), embora o Consulta Cliente a mostrasse `Ativa`, com titular de
      verdade (set/26 era `Cortada` com o nome genérico "REALIZE SEU CADASTRO…") e instalada em
@@ -1456,7 +1474,7 @@ real" da caixa de troca vão ao servidor, veja "Trocar a matrícula provisória 
      **Mês encerrado não muda**: a coorte guardada fica como estava (`closedImplantationStatus` só deixa
      o Backlog diminuir). O tipo do serviço adicional não é olhado: o que libera é o Consulta Cliente
      provar que a ligação está pronta. O número informativo "Com serviço adicional" cai pelas liberadas.
-  2. **Instalação de HD executada vale como implantação nas matrículas faturáveis.** A **103122699**
+  2. **Instalação de HD executada vale como implantação nas matrículas faturáveis.** A **109000025**
      (venda "Lote não cadastrado" de 14/10, Triagem e Instalação de HD executadas em 15/10, ligação
      ainda `Inativa` com titular válido, medidor instalado em 15/10) estava em **Pendente de
      Implantação** porque nenhuma O.S. de Ligação de Água foi finalizada. Usuário: "teve Instalação de HD
@@ -1475,10 +1493,10 @@ real" da caixa de troca vão ao servidor, veja "Trocar a matrícula provisória 
      das 60 faturáveis sem Ligação de Água finalizada tinha Instalação de HD, então nenhum número de
      setembro muda. Sem novo `PARSER_VERSION` (as O.S. de Hidrometria já vêm no cache). **Não apurado
      com a pasta do usuário**: só tenho o Consulta Cliente de out/26 e o print do histórico da
-     103122699, não as atividades de out/26.
+     109000025, não as atividades de out/26.
 - **"Instalado em" do Consulta Cliente vale como implantação no Backlog** (pedido do usuário, 23/10/2026, com duas
-  matrículas de out/26 em Pendente de Implantação: **103122847**, "Esse teve implantação em 2023" — Consulta Cliente
-  `Ativa`, nome "LOTE NAO CADASTRADO", instalada em 27/09/2023 —, e **103122699**, de novo "teve Instalação de HD e ainda
+  matrículas de out/26 em Pendente de Implantação: **109000030**, "Esse teve implantação em 2023" — Consulta Cliente
+  `Ativa`, nome "LOTE NAO CADASTRADO", instalada em 27/09/2023 —, e **109000025**, de novo "teve Instalação de HD e ainda
   está como pendente de implantação" — Consulta Cliente `Inativa`, titular válido, instalada em 15/10/2026 com medidor novo).
   **Causa**: a regra da Instalação de HD de 20/10 só funciona se a O.S. de HD estiver nos arquivos lidos, e a de Ligação de
   Água de 2023 nunca estaria (a pasta não tem 2023); sem O.S., `backlogReason` mandava a matrícula para
@@ -1494,7 +1512,7 @@ real" da caixa de troca vão ao servidor, veja "Trocar a matrícula provisória 
   (o Backlog total é o mesmo). O Excel das faturáveis ganhou a coluna **"Prova da implantação (Backlog)"** (O.S. de Ligação
   de Água finalizada · Instalação de HD executada · Instalado em (Consulta Cliente)) e "Implantação finalizada"/"Data" mostram a
   do Consulta Cliente quando é ela a prova. **Não apurado com a pasta do usuário** (não tenho as O.S. de out/26): não sei
-  por que a O.S. de HD da 103122699 não foi reconhecida; com esta regra ela cai em Pendente de Tratativa de qualquer jeito.
+  por que a O.S. de HD da 109000025 não foi reconhecida; com esta regra ela cai em Pendente de Tratativa de qualquer jeito.
   Se o usuário mandar a linha da O.S. de HD, vale conferir `isHdInstallation` (status `FINALIZADA`, descrição com "INSTALACAO DE HD").
 - **Troca de titularidade (Base Faturável; pedido do usuário, 27/10/2026)**. O usuário mandou o `Consulta_Cliente_-_27.10.xlsx`
   (resumido, 12 cidades) e a ideia de usar a data de instalação e o hidrômetro do Consulta Cliente para classificar melhor
@@ -1509,8 +1527,8 @@ real" da caixa de troca vão ao servidor, veja "Trocar a matrícula provisória 
      ligação inativa sem medidor, 46 mil linhas no arquivo, e essa ainda vai precisar de implantação de verdade);
   2. **instalado antes da venda, com folga**: "Instalado em" mais de **`OWNER_CHANGE_MIN_AGE_DAYS = 90`** dias antes do dia
      1º do mês da venda. A folga existe para a ligação nova, instalada no fim do mês anterior e vendida logo depois (a
-     103121399, instalada em 31/08 e faturada em set/26), não virar troca e sair da fila de cobrança. Por isso as duas
-     instalações de ago/26 (103099328 e 103283461) **seguem no Backlog**;
+     109000021, instalada em 31/08 e faturada em set/26), não virar troca e sair da fila de cobrança. Por isso as duas
+     instalações de ago/26 (109000019 e 109000047) **seguem no Backlog**;
   3. **o nome mudou entre a rua e o Consulta**: **incluído** (a O.S. de Atividades trouxe nome genérico — "LOTE NAO CADASTRADO",
      "REALIZE SEU CADASTRO"… — ou a resposta do Forms foi "Lote não cadastrado", e hoje o Consulta tem nome de verdade) ou
      **modificado** (a rua trouxe o nome de uma pessoa e o Consulta tem o de outra, `sameCustomerName`: o mesmo nome escrito de
@@ -1593,13 +1611,13 @@ real" da caixa de troca vão ao servidor, veja "Trocar a matrícula provisória 
   quantidade/valor das implantações faturadas nem a nota "19 Faturadas + 1 Social" nessa linha.**
   O usuário pediu (09/10/2026, "Pode deixar os dois iguais") que o card "Faturadas" e essa linha
   mostrem o mesmo número. **Causa apurada com o export de out/26**: Serviços fecha (12 = 12); na
-  VCG o card tem 6 Faturadas e a linha 5, porque a 103125035 (implantada em 02/10) só tem cobrança
-  de ANTES de out/26 (R$ 1.471,68, nenhuma em out/26) e a 103124865 tem uma cobrança antiga
-  (R$ 1.471,68) além da de out/26 (R$ 1.488,26): 2 × 1.471,68 = os R$ 2.943,36 que separam os
-  R$ 9.722,18 do card dos R$ 6.778,82 da linha. A regra do card (cobrança até o mês, "não pegue mês
+  VCG o card tem 6 Faturadas e a linha 5, porque a 109000038 (implantada em 02/10) só tem cobrança
+  de ANTES de out/26 (R$ 1.471,68, nenhuma em out/26) e a 109000037 tem uma cobrança antiga
+  (R$ 1.471,68) além da de out/26 (R$ 1.488,26): 2 × 1.471,68 = os R$ 8.830,08 que separam os
+  R$ 29.166,54 do card dos R$ 20.336,46 da linha. A regra do card (cobrança até o mês, "não pegue mês
   posterior") conta a cobrança anterior de propósito. **Não dá para igualar o número sem mudar
   números validados**: em set/26 o valor das Faturadas do card (≈ R$ 25.250 na VCG, sem a Social) não
-  é o da cobrança do mês (R$ 24.782,40), e passar a linha para a base do card muda o total de set/26.
+  é o da cobrança do mês (R$ 74.347,20), e passar a linha para a base do card muda o total de set/26.
   Por isso o card **abre a diferença, SEMPRE** (`BilledByMonthChargeNote`, nas duas frentes e em
   qualquer mês, mesmo quando as bases coincidem; pedido do usuário, 09/10/2026: "Não mexa na regra mas
   o número fica estranho e tem que está explicando sempre"): "VCG: das 6, 5 cobradas em out/26 · 1
@@ -1610,10 +1628,10 @@ real" da caixa de troca vão ao servidor, veja "Trocar a matrícula provisória 
   "Faturadas × linha neste mês". Mudar a regra do card (a implantação cobrada só antes do mês deixar de
   ser Faturada e ir para o Backlog) é decisão do usuário, e ele disse para **não mexer na regra**.
   **Etiqueta "· N parcela(s)" do bloco "implantações de outros meses"** (pedido do usuário, 09/10/2026,
-  com "15 · R$ 429,85 · 4 parcela(s)" na VCG de out/26: "Essas 15 são todas parcelas, certo?" e "Pode
+  com "15 · R$ 1.289,55 · 4 parcela(s)" na VCG de out/26: "Essas 15 são todas parcelas, certo?" e "Pode
   mudar a etiqueta para contar todas"): conta as **matrículas com cobrança de valor de parcela** (menor
   que R$ 600 desde 14/10/2026; antes, menos da metade da mediana da cobrança cheia), **tenham ou não a implantação localizada nos arquivos**. Essa etiqueta saiu da tela com a árvore do faturamento (a classificação Parcela × Implantação a substituiu). Antes só contava
-  as sem implantação localizada (4), embora as 15 tivessem valor de parcela (R$ 429,85 ÷ 15 ≈ R$ 28,66,
+  as sem implantação localizada (4), embora as 15 tivessem valor de parcela (R$ 1.289,55 ÷ 15 ≈ R$ 28,66,
   perto de 1/48 de R$ 1.356). Só a VCG tem parcela (Serviços fica sem a etiqueta); nenhum valor nem a
   frente de nenhuma cobrança mudou. É a mesma conta por valor que a linha "neste mês" já usava
   (`billedThisMonthFrom`).
@@ -1693,7 +1711,7 @@ real" da caixa de troca vão ao servidor, veja "Trocar a matrícula provisória 
   Backlog, Venda + Tratativa e as caixinhas por tipo contra o número grande.
 - **Implantação**:
   - É uma Ligação de Água finalizada, contada por matrícula distinta. **A matrícula
-    duplicada com o mesmo serviço é desconsiderada** (a 103491697, executada em 21/09
+    duplicada com o mesmo serviço é desconsiderada** (a 109000058, executada em 21/09
     e em 23/09, conta uma vez: 211 execuções, 210 matrículas em Serviços); a nota embaixo da mini árvore
     diz isso e quantas repetidas houve no período, só quando há repetida (`duplicateImplantationsNote`).
     O usuário chegou a pedir para contá-la duas vezes e cancelou: segue uma vez.
@@ -1714,7 +1732,7 @@ real" da caixa de troca vão ao servidor, veja "Trocar a matrícula provisória 
     tem situação própria na contagem: Serviços → Backlog, VCG → Clientes sem
     cadastro. Essa marca (`__SERVICO_ADICIONAL`) é gravada em `normalizedRow`.
   - **Sub-categoria do Consulta Cliente** (pedido do usuário, 09/10/2026, com o cartão da
-    matrícula 103122641: "Essa matricula é na categoria CadUnico ou seja (Social) e não deveria estar
+    matrícula 109000024: "Essa matricula é na categoria CadUnico ou seja (Social) e não deveria estar
     como backlog"). Com a O.S. em "Residencial" e o Consulta Cliente em `CAD UNICO` a matrícula é Social
     (verificado com o código real); no painel do usuário ela aparecia no Backlog, então o registro
     lido não trazia a sub-categoria da lista. Três ajustes, **sem mudar a regra de Social**:
@@ -1723,7 +1741,7 @@ real" da caixa de troca vão ao servidor, veja "Trocar a matrícula provisória 
     veio. (2) A matrícula em **mais de um arquivo** do Consulta Cliente vale pelo **modificado por último**
     (como as atividades repetidas; no empate, a primeira linha, como era). (3) O cartão da "Revisão dos
     casos VCG sem faturamento" termina com **"Consulta Cliente: {sub-categoria | sem registro}"**, que
-    mostra o que o painel leu. **Não apurado**: qual dos dois motivos atingiu a 103122641 (não tenho a
+    mostra o que o painel leu. **Não apurado**: qual dos dois motivos atingiu a 109000024 (não tenho a
     pasta do usuário); em outubro, os 17 Social da exportação vinham todos da categoria Social da
     O.S., nenhum só do Consulta Cliente. Se o cartão ainda disser outra coisa que não `CAD UNICO`,
     o problema é o arquivo lido, não a regra.
@@ -1737,7 +1755,7 @@ real" da caixa de troca vão ao servidor, veja "Trocar a matrícula provisória 
     lendo o que é cad unico e bairro legal como social"): "IBGE" entrou em `NON_BILLING_SUB_CATEGORIES`, com qualquer número ou
     complemento. A categoria da O.S. e do Cadastro (vendas, implantações e termos) passou a usar a mesma lista
     (`isSocialCategory`), não só a palavra "SOCIAL". **Pendente**: as 24 matrículas do print dele (Leste, VCG, dez/26, todas "Com
-    serviço adicional", 101267006 a 103507520) têm o Status Social/Bairro Legal anotado por fora e o painel não as via como Social.
+    serviço adicional", 109000003 a 109000075) têm o Status Social/Bairro Legal anotado por fora e o painel não as via como Social.
     O Social já vem antes do serviço adicional, então o mais provável é o registro delas não estar no Consulta Cliente lido (o da
     Leste veio cortado em 100.000 linhas, até a 101.770.963) ou vir num formato não reconhecido. **Não apurado**: falta o arquivo.
   - **Variantes e códigos da sub-categoria Social (08/12/2026)** (pedido do usuário, com as telas do sistema "Utilização
@@ -1756,7 +1774,7 @@ real" da caixa de troca vão ao servidor, veja "Trocar a matrícula provisória 
     (a conta de `countImplantationSituations`) e não pelo status guardado. Pedido do usuário,
     09/10/2026: "Aqui está dizendo que tem três no backlog de serviços mas, no arquivo só tem duas".
     Causa: o arquivo filtrava `status === "Backlog"` e o card conta também a **"Com serviço
-    adicional" de Serviços** (a 103492132); na VCG o mesmo vale para o "Clientes sem cadastro" (as
+    adicional" de Serviços** (a 109000070); na VCG o mesmo vale para o "Clientes sem cadastro" (as
     "com serviço adicional" contam lá). A coluna `Situação` continua mostrando o status guardado
     ("Com serviço adicional"), então quem recebe o arquivo vê qual delas tem serviço adicional.
     **Quantidade do arquivo = número do card**; um teste confere. Ao mudar a situação de uma

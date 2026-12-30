@@ -37,12 +37,12 @@ const brl = (value) => value.toLocaleString("pt-BR", { style: "currency", curren
 
 // Os números do print de out/26.
 const OUT26 = {
-  appliedAndBilled: { count: 2, value: 7143.64, sameMonth: 2, otherMonth: 0, withoutDate: 0 },
+  appliedAndBilled: { count: 2, value: 21430.92, sameMonth: 2, otherMonth: 0, withoutDate: 0 },
   billedInPeriod: {
     count: 48,
-    value: 56597.39,
-    sameMonth: { count: 2, value: 7143.64 },
-    earlierMonths: { count: 46, value: 49453.75 },
+    value: 169792.17,
+    sameMonth: { count: 2, value: 21430.92 },
+    earlierMonths: { count: 46, value: 148361.25 },
     withoutApplication: { count: 0, value: 0 },
   },
 };
@@ -50,7 +50,7 @@ const OUT26 = {
 test("the tree of what was applied in the period and already billed has the same month and the other month", () => {
   const { appliedAndBilled } = plain(buildTermBillingTrees(OUT26));
   assert.equal(appliedAndBilled.label, "Aplicados no período e já faturados");
-  assert.deepEqual(appliedAndBilled.total, { count: 2, value: 7143.64 });
+  assert.deepEqual(appliedAndBilled.total, { count: 2, value: 21430.92 });
   assert.deepEqual(appliedAndBilled.branches.map((b) => [b.label, b.count, b.value]), [
     ["Mesmo mês", 2, null],
     ["Outro mês", 0, null],
@@ -61,12 +61,12 @@ test("the tree of what was applied in the period and already billed has the same
 test("the tree of the billing in the period has applied in the own month and in earlier months, each with its value", () => {
   const { billedInPeriod } = plain(buildTermBillingTrees(OUT26));
   assert.equal(billedInPeriod.label, "Faturamento ocorrido no período");
-  assert.deepEqual(billedInPeriod.total, { count: 48, value: 56597.39 });
+  assert.deepEqual(billedInPeriod.total, { count: 48, value: 169792.17 });
   assert.deepEqual(billedInPeriod.branches.map((b) => [b.label, b.count, b.value]), [
-    ["Aplicados no próprio mês", 2, 7143.64],
-    ["Aplicados em meses anteriores", 46, 49453.75],
+    ["Aplicados no próprio mês", 2, 21430.92],
+    ["Aplicados em meses anteriores", 46, 148361.25],
   ]);
-  // 2 + 46 = 48 e R$ 7.143,64 + R$ 49.453,75 = R$ 56.597,39, ao centavo.
+  // 2 + 46 = 48 e R$ 21.430,92 + R$ 148.361,25 = R$ 169.792,17, ao centavo.
   assert.equal(billedInPeriod.consistent, true);
   assert.equal(buildTermBillingTrees(OUT26).consistent, true);
 });
@@ -78,7 +78,7 @@ test("the 'without date' part only shows up when there is some, and the trees sa
       billedInPeriod: {
         ...OUT26.billedInPeriod,
         count: 49,
-        value: 56597.39 + 100,
+        value: 169792.17 + 100,
         withoutApplication: { count: 1, value: 100 },
       },
     }),
@@ -108,13 +108,13 @@ test("draws both trees like the billing tree of the implantations", () => {
   assert.match(verde, /Aplicados no período e já faturados/);
   assert.match(azul, /Faturamento ocorrido no período/);
   // O total de cada árvore: quantidade e valor, como no card.
-  assert.ok(verde.includes(brl(7143.64)));
-  assert.ok(azul.includes(brl(56597.39)));
+  assert.ok(verde.includes(brl(21430.92)));
+  assert.ok(azul.includes(brl(169792.17)));
   for (const numero of [">2<", ">0<"]) assert.ok(verde.includes(numero), numero);
   for (const numero of [">48<", ">2<", ">46<"]) assert.ok(azul.includes(numero), numero);
   // O faturamento ocorrido mostra o valor de cada parte; a coorte aplicada só tem o valor total.
   assert.equal((azul.match(/>Valor</g) ?? []).length, 2);
-  assert.ok(azul.includes(brl(49453.75)));
+  assert.ok(azul.includes(brl(148361.25)));
   assert.equal((verde.match(/>Valor</g) ?? []).length, 0);
   assert.match(verde, />Mesmo mês</);
   assert.match(verde, />Outro mês</);

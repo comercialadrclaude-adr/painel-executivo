@@ -97,9 +97,9 @@ export function reportData(overrides = {}) {
       terms: chart("Serviços", "VCG", [], { services: null, vcg: null, total: 354 / 22 }, 354),
     },
     billing: {
-      implantationValue: 204061.9,
+      implantationValue: 612185.7,
       implantationLaunches: 147,
-      termsValue: 533997.84,
+      termsValue: 1601993.52,
       termsCount: 180,
     },
     implantationFronts: [

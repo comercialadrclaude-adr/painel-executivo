@@ -5,10 +5,10 @@ import { appRow, loadDashboardHelpers } from "./support/dashboard-helpers.mjs";
 
 // Pedido do usuário (15/10/2026): "Reveja as vendas de outros canais pois, tem mais do que o painel está
 // mostrando", com quatro linhas de Atendimento (O.S. de loja executadas em out/26) coladas:
-//   103492196 · S.FCO.DO ITABAPOANA · 117007 - IMPLANTAÇÃO DE LIGAÇÃO DE ÁGUA 3/4" - TERRA
-//   103492143 · CANTAGALO           · 117002 - IMPLANTAÇÃO DE LIGAÇÃO DE ÁGUA 3/4" - ASFALTO
-//   103492140 · RIO BONITO          · 117007 - IMPLANTAÇÃO DE LIGAÇÃO DE ÁGUA 3/4" - TERRA
-//   103492132 · RIO BONITO          · 117002 - IMPLANTAÇÃO DE LIGAÇÃO DE ÁGUA 3/4" - ASFALTO
+//   109000073 · S.FCO.DO ITABAPOANA · 117007 - IMPLANTAÇÃO DE LIGAÇÃO DE ÁGUA 3/4" - TERRA
+//   109000072 · CANTAGALO           · 117002 - IMPLANTAÇÃO DE LIGAÇÃO DE ÁGUA 3/4" - ASFALTO
+//   109000071 · RIO BONITO          · 117007 - IMPLANTAÇÃO DE LIGAÇÃO DE ÁGUA 3/4" - TERRA
+//   109000070 · RIO BONITO          · 117002 - IMPLANTAÇÃO DE LIGAÇÃO DE ÁGUA 3/4" - ASFALTO
 // O painel mostrava 2: o 117007 (o par "TERRA" do 117002 "ASFALTO") não estava entre os serviços de Outros
 // canais, e as duas O.S. dele eram descartadas já na leitura do arquivo.
 
@@ -22,10 +22,10 @@ const h = loadDashboardHelpers(["isOtherChannelAttendanceRow", "uniqueRows", "at
 
 const linha = (extra = {}) =>
   appRow(h, {
-    "Nº LIGAÇÃO": "103492132",
+    "Nº LIGAÇÃO": "109000070",
     LOCALIDADE: "RIO BONITO",
     "DESCRIÇÃO DO SERVIÇO": '117002 - IMPLANTAÇÃO DE LIGAÇÃO DE ÁGUA 3/4" - ASFALTO',
-    "USUÁRIO EMITIU O.S.": "TIAGO RODRIGUES DA SILVA",
+    "USUÁRIO EMITIU O.S.": "ATENDENTE UM",
     OCORRENCIA_ENCERRAMENTO: "0-Executado",
     "DATA DE ENCERRAMENTO": "07/10/2026",
     ...extra,
@@ -34,10 +34,10 @@ const TERRA = '117007 - IMPLANTAÇÃO DE LIGAÇÃO DE ÁGUA 3/4" - TERRA';
 
 test("the four O.S. the user pasted all count as Outros canais, the two 117007 included", () => {
   const coladas = [
-    linha({ "Nº LIGAÇÃO": "103492196", LOCALIDADE: "S.FCO.DO ITABAPOANA", "DESCRIÇÃO DO SERVIÇO": TERRA, "USUÁRIO EMITIU O.S.": "ALESSANDRA SIMAO VIANA", "DATA DE ENCERRAMENTO": "09/10/2026" }),
-    linha({ "Nº LIGAÇÃO": "103492143", LOCALIDADE: "CANTAGALO", "USUÁRIO EMITIU O.S.": "MAYTE C. SILVA DE SANTANA" }),
-    linha({ "Nº LIGAÇÃO": "103492140", "DESCRIÇÃO DO SERVIÇO": TERRA, "USUÁRIO EMITIU O.S.": "AMANDA GUIMARAES CORREA" }),
-    linha({ "Nº LIGAÇÃO": "103492132" }),
+    linha({ "Nº LIGAÇÃO": "109000073", LOCALIDADE: "S.FCO.DO ITABAPOANA", "DESCRIÇÃO DO SERVIÇO": TERRA, "USUÁRIO EMITIU O.S.": "ATENDENTE DOIS", "DATA DE ENCERRAMENTO": "09/10/2026" }),
+    linha({ "Nº LIGAÇÃO": "109000072", LOCALIDADE: "CANTAGALO", "USUÁRIO EMITIU O.S.": "ATENDENTE TRES" }),
+    linha({ "Nº LIGAÇÃO": "109000071", "DESCRIÇÃO DO SERVIÇO": TERRA, "USUÁRIO EMITIU O.S.": "ATENDENTE QUATRO" }),
+    linha({ "Nº LIGAÇÃO": "109000070" }),
   ];
   assert.deepEqual(coladas.map((row) => h.isOtherChannelAttendanceRow(row)), [true, true, true, true]);
   // As quatro são matrículas diferentes: nenhuma é tirada como repetida.
@@ -60,7 +60,7 @@ test("the rest of the Outros canais rule is the same as before", () => {
   assert.equal(h.isOtherChannelAttendanceRow(linha({ OCORRENCIA_ENCERRAMENTO: "1-Cancelado" })), false);
   assert.equal(h.isOtherChannelAttendanceRow(linha({ "Nº LIGAÇÃO": "" })), false);
   assert.equal(h.isOtherChannelAttendanceRow(linha({ LOCALIDADE: "NITEROI" })), false);
-  for (const usuario of ["ELBA SILVA GREGORIO", "Beatriz Tavares Magalhaes", "YANDRA DA SILVA FLOR"])
+  for (const usuario of ["COLABORADOR LAGOS UM", "Colaborador Lagos Dois", "COLABORADOR LAGOS TRES"])
     assert.equal(h.isOtherChannelAttendanceRow(linha({ "USUÁRIO EMITIU O.S.": usuario, "DESCRIÇÃO DO SERVIÇO": TERRA })), false, usuario);
 });
 
@@ -81,26 +81,26 @@ test("the docs record the services of Outros canais, the 117007 included", () =>
   // Decisão do usuário (17/10/2026): o 117007 fica no painel mesmo que a medida do Power BI não o tenha.
   assert.match(claude, /Mantém o 117007 no painel/);
   assert.match(claude, /Não tire o 117007/);
-  // O "time externo" é quem não é Elba, Beatriz ou Yandra; a regra vale pelo usuário que emitiu a O.S.
+  // O "time externo" é quem não é Colaborador 1, Colaborador 2 ou Colaborador 3; a regra vale pelo usuário que emitiu a O.S.
   assert.match(claude, /Quem conta é o time externo, não o nosso/);
   assert.match(claude, /Não se exclui pelo USUÁRIO CONCLUIU O\.S\./);
 });
 
-test("the O.S. opened by store staff but concluded by Beatriz still count, the ones opened by her do not", () => {
-  const concluidaPelaBeatriz = linha({
-    "Nº LIGAÇÃO": "103492140",
+test("the O.S. opened by store staff but concluded by Colaborador 2 still count, the ones opened by her do not", () => {
+  const concluidaPeloColaborador2 = linha({
+    "Nº LIGAÇÃO": "109000071",
     "DESCRIÇÃO DO SERVIÇO": TERRA,
-    "USUÁRIO EMITIU O.S.": "AMANDA GUIMARAES CORREA",
-    "USUÁRIO ABRIU O.S.": "AMANDA GUIMARAES CORREA",
-    "USUÁRIO CONCLUIU O.S.": "BEATRIZ TAVARES MAGALHAES (BEATRIZ.MAGALHAES)",
+    "USUÁRIO EMITIU O.S.": "ATENDENTE QUATRO",
+    "USUÁRIO ABRIU O.S.": "ATENDENTE QUATRO",
+    "USUÁRIO CONCLUIU O.S.": "COLABORADOR LAGOS DOIS (COLABORADOR.DOIS)",
     "EXECUTADO POR": "ORACLE FIELD SERVICE",
   });
-  assert.equal(h.isOtherChannelAttendanceRow(concluidaPelaBeatriz), true);
-  const abertaPelaBeatriz = linha({
+  assert.equal(h.isOtherChannelAttendanceRow(concluidaPeloColaborador2), true);
+  const abertaPeloColaborador2 = linha({
     "DESCRIÇÃO DO SERVIÇO": TERRA,
-    "USUÁRIO EMITIU O.S.": "BEATRIZ TAVARES MAGALHAES",
-    "USUÁRIO ABRIU O.S.": "BEATRIZ TAVARES MAGALHAES",
-    "USUÁRIO CONCLUIU O.S.": "BEATRIZ TAVARES MAGALHAES (BEATRIZ.MAGALHAES)",
+    "USUÁRIO EMITIU O.S.": "COLABORADOR LAGOS DOIS",
+    "USUÁRIO ABRIU O.S.": "COLABORADOR LAGOS DOIS",
+    "USUÁRIO CONCLUIU O.S.": "COLABORADOR LAGOS DOIS (COLABORADOR.DOIS)",
   });
-  assert.equal(h.isOtherChannelAttendanceRow(abertaPelaBeatriz), false);
+  assert.equal(h.isOtherChannelAttendanceRow(abertaPeloColaborador2), false);
 });

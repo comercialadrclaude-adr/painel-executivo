@@ -166,6 +166,7 @@ import {
   type WithoutRegistrationSplit,
 } from "@/lib/base-implantation-bridge";
 import { groupTermsByServiceFront, isRecoveryTeam, termFrontForTeam } from "@/lib/service-fronts";
+import { codedKey } from "@/lib/coded-key";
 import { NON_BILLING_TERM_OS } from "@/lib/non-billing-terms";
 import {
   assignTermCharges,
@@ -690,11 +691,19 @@ const INTERIOR_CITY_ZONES = [
   { city: "S. Sebastião do Alto", zone: "17" },
 ];
 const INTERIOR_CITY_LABELS = INTERIOR_CITY_ZONES.map(({ city }) => city);
-const EXCLUDED_ATTENDANCE_USERS = [
-  "ELBA SILVA GREGORIO",
-  "BEATRIZ TAVARES MAGALHAES",
-  "YANDRA DA SILVA FLOR",
+// O nome da equipe não fica no código, só a chave embaralhada dele (lib/coded-key.ts). As três primeiras são os
+// colaboradores 1, 2 e 3; as três últimas, os nomes fictícios dos testes ("COLABORADOR LAGOS UM", "DOIS" e "TRES").
+const EXCLUDED_ATTENDANCE_USER_KEYS = [
+  "101b90e88d2982",
+  "372f10859b1dd",
+  "10a9359d15f709",
+  "105a8bb69592a5",
+  "2c69ab884f096",
+  "1768fb50d2d5c6",
 ];
+const EXCLUDED_ATTENDANCE_USERS = {
+  includes: (user: string) => EXCLUDED_ATTENDANCE_USER_KEYS.includes(codedKey(user)),
+};
 const VCG_TEAMS = [
   "RIOVCGVENIN-001",
   "RIOVCGVENIN-002",
@@ -2261,7 +2270,7 @@ function otherChannelAttendanceRow(
 ): boolean {
   return isExecutedAttendance(row) && otherChannelRequestRow(row, cityTest, excludeLagosTeam);
 }
-// Elba, Beatriz e Yandra são o time da Lagos que lança no sistema as vendas que as equipes de campo da Lagos já fizeram
+// Colaborador 1, Colaborador 2 e Colaborador 3 são o time da Lagos que lança no sistema as vendas que as equipes de campo da Lagos já fizeram
 // (contadas na Venda comercial e na Base Faturável), então o pedido emitido por elas fica fora da Venda Outros Canais da
 // Lagos. Na Leste a regra é outra (pedido do usuário, 10/12/2026: "tudo que não é venda do vcg naquele mesmo arquivo do
 // atendimento é venda de outros canais. Ou seja, lá só que venda ligação nova é o vcg ou a loja"): a venda VCG é o
@@ -2971,7 +2980,7 @@ const NON_BILLING_SUB_CATEGORIES = new Set([
 ]);
 // A mesma sub-categoria escrita de outro jeito ("CadUnico", "Cad. Único", "BaixaRenda")
 // vale como a da lista: a comparação ignora os espaços. Pedido do usuário, 09/10/2026: a
-// matrícula 103122641 "é na categoria CadUnico, ou seja, Social" e aparecia no Backlog.
+// matrícula 109000024 "é na categoria CadUnico, ou seja, Social" e aparecia no Backlog.
 // O que não está na lista segue como veio.
 // Pedido do usuário (08/12/2026, com as telas do sistema "Utilização (Sub-Categoria)": 272 "BAIRRO LEGAL - COMERCIAL" e
 // 607 "CAD UNICO"): "Revise! O que for cad unico também é social". A sub-categoria que TRAZ uma das sociais vale como ela,
@@ -3042,7 +3051,7 @@ type FaturableStatus =
 //   1. hidrômetro: o Consulta Cliente mostra medidor (a data "Instalado em" sozinha existe até em ligação
 //      inativa sem medidor, que ainda vai precisar de implantação de verdade);
 //   2. instalado ANTES da venda, com folga: mais de OWNER_CHANGE_MIN_AGE_DAYS dias antes do mês dela. Sem a
-//      folga, a ligação nova instalada no fim do mês anterior e vendida no dia seguinte (a 103121399, instalada
+//      folga, a ligação nova instalada no fim do mês anterior e vendida no dia seguinte (a 109000021, instalada
 //      em 31/08 e faturada em set/26) passaria por troca de titularidade e sairia da fila de cobrança;
 //   3. o nome mudou entre a rua e o Consulta: INCLUÍDO (a rua trouxe nome genérico, ou a resposta do Forms
 //      foi "Lote não cadastrado", e hoje o Consulta tem nome de verdade) ou MODIFICADO (a rua trouxe o nome
@@ -3055,7 +3064,7 @@ type OwnerChangeEvidence = {
   fieldName: string;
   consultaName: string;
 };
-// O mesmo nome escrito de outro jeito ("MARIA EUNICE RIBEIRO RODRIGUES" e "MARIA EUNICE RODRIGUES") não é
+// O mesmo nome escrito de outro jeito ("MARIA BETA GAMA DELTA" e "MARIA BETA DELTA") não é
 // outra pessoa: iguais, ou com pelo menos dois nomes em comum que cubram 60% do menor deles (sem DA, DE, DO).
 function sameCustomerName(a: unknown, b: unknown) {
   const tokens = (value: unknown) =>
@@ -3543,7 +3552,7 @@ function buildRealizedImplantationRecords(
                 // Ativa e com titular de verdade: nada ficou impeditivo, então o
                 // serviço adicional não a segura e ela segue como Backlog, pronta
                 // para cobrar (pedido do usuário, 20/10/2026, com a matrícula
-                // 102931617: "Porque esse cliente está como tratativa pendente se
+                // 109000015: "Porque esse cliente está como tratativa pendente se
                 // já está tudo certo com ele?" e "Essa não teve nenhum serviço que
                 // fosse impeditivo"). Em Serviços ele já era Backlog.
                 additionalServiceKeys.has(key) &&
@@ -4221,7 +4230,7 @@ function implantationMatricula(row: Row) {
   return connectionKey(val(row, "Matrícula", "Matricula"));
 }
 // A nota da árvore: a matrícula duplicada com o mesmo serviço é desconsiderada.
-// A mesma matrícula executada mais de uma vez (a 103491697 em 21/09 e em 23/09,
+// A mesma matrícula executada mais de uma vez (a 109000058 em 21/09 e em 23/09,
 // por exemplo) conta uma vez por frente; `executions` são as execuções finalizadas
 // e `matriculas` as matrículas distintas, que é o que se conta.
 type ImplantationDuplicates = {
@@ -4496,7 +4505,7 @@ function implantationTrailByConnection(
     }
     trails.set(connection, trail);
   });
-  // Pedido do usuário, 20/10/2026, com a matrícula 103122699 (venda de 14/10, Instalação de
+  // Pedido do usuário, 20/10/2026, com a matrícula 109000025 (venda de 14/10, Instalação de
   // HD executada em 15/10, ligação ainda Inativa): para a matrícula da venda faturável, a
   // Instalação de HD executada vale como implantação finalizada quando ela não tem nenhuma
   // Ligação de Água finalizada. Só a trilha do Backlog lê isso; a aba Implantações segue
@@ -4639,7 +4648,7 @@ function backlogReason(input: {
   connection?: string;
 }): BacklogReason {
   const { saleMonth, trail, situation, consulta } = input;
-  // Pedido do usuário, 23/10/2026 (103122847: "Esse teve implantação em 2023"; 103122699: "teve
+  // Pedido do usuário, 23/10/2026 (109000030: "Esse teve implantação em 2023"; 109000025: "teve
   // Instalação de HD e ainda está como pendente de implantação"): sem O.S. finalizada nos arquivos
   // lidos, a data de instalação do Consulta Cliente prova que a ligação foi instalada, e instalada
   // é implantada. A ligação provisória não entra (ela segue sem implantação).
@@ -4840,7 +4849,7 @@ function formType(row: Row) {
   const value = norm(raw);
   const id = text(row, "ID", "Número", "Numero");
   const matricula = formMatricula(row);
-  if (["14", "18"].includes(id) || ["103283264", "103283261"].includes(matricula))
+  if (["14", "18"].includes(id) || ["82c54bb73fdac", "128a7347299e48"].includes(codedKey(matricula)))
     return "Ajuste de Endereço";
   if (!value) return "";
   if (
@@ -7715,7 +7724,7 @@ function RegionDashboard({
         row,
       ]);
       // Índice auxiliar para detectar dígito verificador sobrando de um dos
-      // lados: "103122618" na atividade contra "1031226189" no faturamento.
+      // lados: "109000023" na atividade contra "1090000239" no faturamento.
       const trimmed = connection.slice(0, -1);
       if (trimmed)
         rawBillingByTrimmedConnection.set(trimmed, [
@@ -13973,7 +13982,7 @@ function RegionDashboard({
     // A lista é a MESMA que o card conta (`implantationSituationKey`): a implantação com
     // serviço adicional é Backlog em Serviços e Cliente sem cadastro na VCG, então tem de estar
     // no arquivo do card dela. Pedido do usuário, 09/10/2026: o card dizia 3 no Backlog de
-    // Serviços e o arquivo trazia 2 (faltava a com serviço adicional, a 103492132).
+    // Serviços e o arquivo trazia 2 (faltava a com serviço adicional, a 109000070).
     const situation = status === "Backlog" ? "backlog" : "withoutRegistration";
     const records = model.exportData.realizedBillingRecords
       .filter((record) => implantationSituationKey(record) === situation)

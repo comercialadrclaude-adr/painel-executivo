@@ -5,8 +5,8 @@ import { loadDashboardHelpers } from "./support/dashboard-helpers.mjs";
 
 // Pedido do usuário, 23/10/2026, com duas matrículas da Base Faturável de out/26 que apareciam em
 // "Pendente de Implantação":
-//   103122847 — "Esse teve implantação em 2023" (Consulta Cliente: Ativa, "LOTE NAO CADASTRADO", Instalado em 27/09/2023);
-//   103122699 — "teve Instalação de HD e ainda está como pendente de implantação" (Consulta Cliente: Inativa, titular
+//   109000030 — "Esse teve implantação em 2023" (Consulta Cliente: Ativa, "LOTE NAO CADASTRADO", Instalado em 27/09/2023);
+//   109000025 — "teve Instalação de HD e ainda está como pendente de implantação" (Consulta Cliente: Inativa, titular
 //               válido, Instalado em 15/10/2026 com medidor novo), mesmo caso da regra da Instalação de HD de 20/10.
 // Sem O.S. finalizada nos arquivos lidos, a data "Instalado em" do Consulta Cliente prova que a ligação foi instalada, e
 // instalada é implantada: a matrícula segue para Pendente de Tratativa ou Aguardando faturamento. A ligação PROVISÓRIA não
@@ -29,10 +29,10 @@ const consulta = (extra = {}) => ({
 const motivo = (entrada) =>
   plain(h.backlogReason({ saleMonth: "2026-10", trail: undefined, situation: null, consulta: undefined, ...entrada }));
 
-test("103122847: instalada em 2023 e ainda sem nome é Pendente de Tratativa, não de Implantação", () => {
+test("109000030: instalada em 2023 e ainda sem nome é Pendente de Tratativa, não de Implantação", () => {
   const m = motivo({
     consulta: consulta({ customerName: "LOTE NAO CADASTRADO", installedAt: new Date(2023, 8, 27) }),
-    connection: "103122847",
+    connection: "109000030",
   });
   assert.equal(m.stage, "pendingTreatment");
   assert.equal(m.key, "implantedNoRegistration");
@@ -48,14 +48,14 @@ test("instalada antes da venda, Ativa e com titular válido está pronta para fa
   assert.equal(m.key, "implantedAwaiting");
 });
 
-test("103122699: instalada (medidor novo) mas Inativa é Pendente de Tratativa mesmo sem a O.S. de HD nos arquivos", () => {
+test("109000025: instalada (medidor novo) mas Inativa é Pendente de Tratativa mesmo sem a O.S. de HD nos arquivos", () => {
   const m = motivo({
     consulta: consulta({
       connectionStatus: "INATIVA",
-      customerName: "LUCIANA BENVINDO MARTINS PINTO",
+      customerName: "PESSOA CODIGO QUATRO",
       installedAt: new Date(2026, 9, 15, 12, 3),
     }),
-    connection: "103122699",
+    connection: "109000025",
   });
   assert.equal(m.stage, "pendingTreatment");
   assert.equal(m.key, "implantedInactive");
@@ -98,7 +98,7 @@ test("a O.S. finalizada vale mais que a data do Consulta Cliente, e a prova diz 
 
 test("só o Backlog da venda faturável lê a data: Faturadas e Implantações seguem pela O.S. (nenhum número validado mudou)", () => {
   // A trilha (que alimenta "Faturada: onde está") não ganha a data do Consulta Cliente.
-  const trilhas = h.implantationTrailByConnection([], new Set(["103122847"]));
+  const trilhas = h.implantationTrailByConnection([], new Set(["109000030"]));
   assert.equal(trilhas.size, 0);
   const trecho = dashboard.slice(dashboard.indexOf("function implantationTrailByConnection("), dashboard.indexOf("// O Backlog da venda faturável se abre em três etapas"));
   assert.doesNotMatch(trecho, /installedAt/);
@@ -109,6 +109,6 @@ test("só o Backlog da venda faturável lê a data: Faturadas e Implantações s
 
 test("os documentos registram a regra", () => {
   assert.match(claude, /Instalado em.*vale como implantação|vale como implantação.*Instalado em/s);
-  assert.match(claude, /103122847/);
-  assert.match(readme, /103122847/);
+  assert.match(claude, /109000030/);
+  assert.match(readme, /109000030/);
 });

@@ -54,8 +54,8 @@ const term = (os, matricula, application, status = "Aguardando comparecimento", 
 });
 
 test("two terms on the same matrícula: only the newest one is the reincident, and the order says so", () => {
-  const antigo = term("100", "102.348.202", "2026-08-06", "Aguardando comparecimento", "Cortada");
-  const novo = term("200", "102348202", "2026-09-04", "Aguardando comparecimento", "Cortada");
+  const antigo = term("100", "109.000.007", "2026-08-06", "Aguardando comparecimento", "Cortada");
+  const novo = term("200", "109000007", "2026-09-04", "Aguardando comparecimento", "Cortada");
   const sozinho = term("300", "999", "2026-09-04");
   const itens = recurrentQueueItems([novo, sozinho, antigo], buildRecurrenceIndex([antigo, novo, sozinho]));
   // Os dois estão na fila, mas o aval é do mais novo: o antigo é a primeira ocorrência, não reincidência.
@@ -64,7 +64,7 @@ test("two terms on the same matrícula: only the newest one is the reincident, a
     [["200", 2, 2]],
   );
   // A matrícula é comparada só pelos dígitos (com ou sem pontos).
-  assert.equal(itens[0].entry.matricula, "102348202");
+  assert.equal(itens[0].entry.matricula, "109000007");
   // Chegando a ordem trocada (o mais novo primeiro na lista), o resultado é o mesmo.
   assert.deepEqual(
     plain(recurrentQueueItems([antigo, novo], buildRecurrenceIndex([novo, antigo])).map((item) => item.term.os)),

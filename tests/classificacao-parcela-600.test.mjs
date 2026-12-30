@@ -7,7 +7,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import ts from "typescript";
 
 // Pedido do usuário (14/10/2026), com os prints da árvore do faturamento da VCG ("Meses anteriores
-// 17 · R$ 517,69") e da tabela "Faturamento do período por mês de implantação" (jun/26 R$ 30,66;
+// 17 · R$ 1.553,07") e da tabela "Faturamento do período por mês de implantação" (jun/26 R$ 30,66;
 // "Implantação não localizada" 4 · R$ 133,99): "Vamos fazer uma classificação! Se o valor da
 // implantação for menor que R$ 600, entra como Parcela, acima desse valor entra como implantação
 // mesmo."
@@ -97,7 +97,7 @@ test("addKinds adds two parts (the total is this month + the other months)", () 
 });
 
 const VCG_OUT26 = {
-  // 17 matrículas de meses anteriores, todas de parcela (R$ 517,69), e 5 implantações cheias neste mês.
+  // 17 matrículas de meses anteriores, todas de parcela (R$ 1.553,07), e 5 implantações cheias neste mês.
   thisMonth: {
     connections: 5,
     value: 6778.8,
@@ -108,24 +108,24 @@ const VCG_OUT26 = {
   },
   otherMonths: {
     connections: 17,
-    value: 517.69,
+    value: 1553.07,
     kinds: {
       implantation: { connections: 0, value: 0 },
-      installment: { connections: 17, value: 517.69 },
+      installment: { connections: 17, value: 1553.07 },
     },
   },
-  total: { connections: 22, value: 7296.49 },
+  total: { connections: 22, value: 8331.87 },
 };
 const SERVICOS = {
-  thisMonth: { connections: 12, value: 17262.72 },
-  otherMonths: { connections: 5, value: 4592.94 },
-  total: { connections: 17, value: 21855.66 },
+  thisMonth: { connections: 12, value: 51788.16 },
+  otherMonths: { connections: 5, value: 13778.82 },
+  total: { connections: 17, value: 65566.98 },
 };
 
 test("the billing tree carries Implantação and Parcela under each part and checks they add up", () => {
   const arvore = plain(buildBillingTree({ services: SERVICOS, vcg: VCG_OUT26, allMonths: false }));
   const vcg = arvore.fronts.find((front) => front.key === "vcg");
-  assert.deepEqual(vcg.branches[1].kinds.installment, { connections: 17, value: 517.69 });
+  assert.deepEqual(vcg.branches[1].kinds.installment, { connections: 17, value: 1553.07 });
   assert.deepEqual(vcg.branches[0].kinds.implantation, { connections: 5, value: 6778.8 });
   assert.equal(vcg.consistent, true);
   // Sem a abertura (Serviços aqui), a árvore segue como era.
@@ -144,7 +144,7 @@ test("the billing tree carries Implantação and Parcela under each part and che
           ...VCG_OUT26.otherMonths,
           kinds: {
             implantation: { connections: 0, value: 0 },
-            installment: { connections: 16, value: 517.69 },
+            installment: { connections: 16, value: 1553.07 },
           },
         },
       },
@@ -163,7 +163,7 @@ test("the billing tree carries Implantação and Parcela under each part and che
           ...VCG_OUT26.otherMonths,
           kinds: {
             implantation: { connections: 0, value: 0 },
-            installment: { connections: 17, value: 517.7 },
+            installment: { connections: 17, value: 1553.08 },
           },
         },
       },
@@ -183,8 +183,8 @@ test("the tree on screen shows Implantação and Parcela under the Valor of each
   assert.match(html, /data-billing-kinds="otherMonths"/);
   assert.match(html, /data-billing-kind="installment"/);
   assert.match(html, /data-billing-kind="implantation"/);
-  // "Meses anteriores 17 · R$ 517,69": as 17 são Parcela, e Implantação fica em zero.
-  assert.match(texto, /Parcela 17 · R\$ 517,69/);
+  // "Meses anteriores 17 · R$ 1.553,07": as 17 são Parcela, e Implantação fica em zero.
+  assert.match(texto, /Parcela 17 · R\$ 1.553,07/);
   assert.match(texto, /Implantação 0 · R\$ 0,00/);
   assert.match(texto, /Implantação 5 · R\$ 6\.778,80/);
   // A árvore de Serviços, sem a abertura, não ganha as linhas.

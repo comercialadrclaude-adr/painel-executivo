@@ -78,7 +78,7 @@ test("Implantações: result, total billed value and the situation of the total"
     "*Meta:* 543",
     "*A Realizar:* 188 (34,6%)",
     // O faturamento é o valor TOTAL faturado, o mesmo cartão do PDF, sem a quantidade de lançamentos.
-    "*Valor total faturado:* R$ 204.061,90",
+    "*Valor total faturado:* R$ 612.185,70",
     // Só o total das frentes: 135 de 327 faturadas, 93 de 327 Social.
     "*Situação das implantações:* 135 faturadas (41,3%) · 93 Social (28,4%) · 82 sem cadastro",
   ]);
@@ -93,7 +93,7 @@ test("Termos: result and total billed value", () => {
     "*Total:* 384",
     "*Meta:* 354",
     "*A Realizar:* 0 (Meta atingida)",
-    "*Valor total faturado:* R$ 533.997,84",
+    "*Valor total faturado:* R$ 1.601.993,52",
   ]);
 });
 
@@ -107,7 +107,7 @@ test("the VCG block of the text, and the money values that carry the same number
   ]);
   // O PDF diz o mesmo nos valores e nas quantidades que ele traz; o bloco do VCG (1.069, 188...) saiu dos PDFs.
   const html = buildSummaryReportHtml(reportData(), "t").replace(/<[^>]+>/g, " ");
-  for (const value of ["R$ 204.061,90", "R$ 533.997,84", "34,6%", "41,3%", "28,4%"])
+  for (const value of ["R$ 612.185,70", "R$ 1.601.993,52", "34,6%", "41,3%", "28,4%"])
     assert.ok(html.replace(/\u00a0/g, " ").includes(value), `${value} deveria estar no PDF`);
   assert.doesNotMatch(html, /Cadastro e Venda VCG|O\.S\. percorridas/);
 });
