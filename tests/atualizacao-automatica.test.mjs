@@ -163,7 +163,7 @@ test("the automatic read needs the folder authorization, reads only a stable cha
   assert.match(bloco, /if \(autoSyncBusyRef\.current \|\| busyRef\.current\) return "deferred";/);
   assert.match(bloco, /document\.visibilityState !== "visible"\) return "deferred"/);
   // Só lê sozinho com a pasta guardada e autorizada; senão avisa que não dá (cai na faixa com clique).
-  assert.match(bloco, /handle\.queryPermission\?\.\(\{ mode: "read" \}\)/);
+  assert.match(bloco, /root\.queryPermission\?\.\(\{ mode: "read" \}\)/);
   assert.match(bloco, /permission !== "granted"/);
   assert.match(bloco, /setAutoSyncActive\(false\);\s*return "unavailable";/);
   // Mudança estável, e só então lê (o cache reaproveita o que não mudou).
@@ -224,7 +224,7 @@ test("the header says when the automatic update is on, and the banner explains t
   // Na abertura (desde 03/12/2026 a conferência é silenciosa e só lê se a pasta mudou).
   assert.match(dashboard, /setAutoSyncActive\(true\);\s*\/\/ Só lê se a pasta mudou/);
   // Desde a sincronização interrompível (30/11/2026) a lista de arquivos é lida antes, e a leitura pode ser interrompida.
-  assert.match(dashboard, /setAutoSyncActive\(true\);\s*setLoading\(true\);\s*const files = await collectDirectoryFiles\(handle, region\);[\s\S]{0,120}?await loadFiles\(files, \{\s*resetCache: selectedNewFolder,/);
+  assert.match(dashboard, /setAutoSyncActive\(true\);\s*setLoading\(true\);\s*const \{ handle, notice \} = await findPanelFolder\(root, true\);[\s\S]{0,160}?const files = await collectDirectoryFiles\(handle, region\);[\s\S]{0,120}?await loadFiles\(files, \{\s*rootName: handle\.name,/);
 });
 
 test("the docs record the automatic update and its limits", () => {

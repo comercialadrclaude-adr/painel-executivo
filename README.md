@@ -5,18 +5,24 @@ Dashboard HTML integrado para Venda, Implantação, Faturamento, Termos e Produt
 ## Como atualizar
 
 1. Abra o painel no Google Chrome ou Microsoft Edge.
-2. Na primeira utilização, clique em **Conectar pasta**.
-3. Escolha:
-
-```text
-C:\Users\SEU-USUARIO\OneDrive - AEGEA Saneamento e Participações S.A\Dashboard Executivo Interior
-```
-
-4. Autorize a leitura dos arquivos. A autorização fica gravada no navegador.
+2. Conecte a pasta uma vez na Central de links (veja abaixo). O painel acha nela a pasta **Painel Executivo Interior** ou **Dashboard Executivo Interior**.
+3. No aviso do navegador, escolha **Permitir em todas as visitas**. A autorização fica gravada no navegador.
+4. Abra o painel pelo link da Central: ele lê a pasta sozinho.
 5. Nas próximas vezes, clique apenas em **Atualizar dashboard** — ou nem isso: com a pasta já autorizada, o painel se atualiza sozinho (veja "Atualização automática", logo abaixo).
 6. Abra **Auditoria** e confirme quais bases foram reconhecidas.
 
 Os arquivos são processados apenas no navegador. Nenhuma planilha é enviada ao servidor.
+
+### Pasta conectada na Central de links
+
+O painel não tem botão de conectar pasta. A pasta é conectada uma vez, na [Central de links](https://comercialadrclaude-adr.github.io/Central-Comercial/), e vale para todos os painéis do mesmo endereço (Chrome ou Edge).
+
+- **Onde fica:** IndexedDB `aguas_central_pasta` (versão 1), loja `pasta`, chave `raiz`. Não mude esses nomes. A pasta que o painel guardava antes só é usada quando a Central não tem nenhuma.
+- **Qual pasta é lida:** a subpasta com "Painel Executivo" ou "Dashboard Executivo" no nome. A busca olha só o nome das pastas, até 3 níveis abaixo da conectada, e ignora as que começam com ponto. Sem achar, lê a pasta toda.
+- **Permissão:** com "Permitir em todas as visitas" a pasta abre sozinha. Sem isso, aparece o botão "Carregar a pasta", e o primeiro clique em qualquer lugar também carrega.
+- **Data embaixo do nome:** a data de modificação do arquivo mais recente entre os carregados.
+- **Pasta com nome novo:** o fechamento mensal guardado pelo nome antigo é copiado para o novo.
+- **Código:** `lib/pasta-do-painel.js`, igual em todos os repositórios de painéis (`lib/pasta-central.ts` só dá os tipos). Ao mudar, copie para os outros.
 
 ### Atualização automática
 
