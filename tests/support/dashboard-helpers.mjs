@@ -17,6 +17,17 @@ const region = source.slice(start, end);
 // O que as funções puras importam de lib/ (os imports ficam antes do trecho lido acima): a
 // classificação Parcela × Implantação de R$ 600, usada por billedThisMonthFrom.
 const billingKindSource = await readFile(new URL("../../lib/billing-kind.ts", import.meta.url), "utf8");
+const codedKeySource = await readFile(new URL("../../lib/coded-key.ts", import.meta.url), "utf8");
+export const codedKey = (() => {
+  const own = vm.createContext({ exports: {} });
+  vm.runInContext(
+    ts.transpileModule(codedKeySource, {
+      compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+    }).outputText,
+    own,
+  );
+  return own.exports.codedKey;
+})();
 const billingKind = (() => {
   const own = vm.createContext({ exports: {} });
   vm.runInContext(

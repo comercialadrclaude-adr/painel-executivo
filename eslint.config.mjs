@@ -10,6 +10,11 @@ const eslintConfig = defineConfig([
     // Default ignores of eslint-config-next:
     ".next/**",
     "out/**",
+    // Cópia compilada para o GitHub Pages (scripts/build-pages.mjs).
+    "_next/**",
+    "_not-found/**",
+    "vendor/**",
+    "sw.js",
     "public/vendor/**",
     "next-env.d.ts",
   ]),

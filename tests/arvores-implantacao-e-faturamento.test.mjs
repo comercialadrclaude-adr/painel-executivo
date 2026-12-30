@@ -86,31 +86,31 @@ test("the mini tree is drawn with the same tree view as the other trees and does
 
 const FATURAMENTO = {
   services: {
-    total: { connections: 17, value: 21855.66 },
-    thisMonth: { connections: 12, value: 17262.72 },
-    otherMonths: { connections: 5, value: 4592.94 },
+    total: { connections: 17, value: 65566.98 },
+    thisMonth: { connections: 12, value: 51788.16 },
+    otherMonths: { connections: 5, value: 13778.82 },
   },
   vcg: {
-    total: { connections: 20, value: 7208.67 },
-    thisMonth: { connections: 5, value: 6778.82 },
-    otherMonths: { connections: 15, value: 429.85 },
+    total: { connections: 20, value: 21626.01 },
+    thisMonth: { connections: 5, value: 20336.46 },
+    otherMonths: { connections: 15, value: 1289.55 },
   },
 };
 
 test("the billing tree has Total faturada → Neste mês and Meses anteriores, each one with its value", () => {
   const arvore = plain(buildBillingTree({ ...FATURAMENTO, allMonths: false }));
   assert.deepEqual(arvore.fronts.map((f) => [f.key, f.label, f.total.connections, f.total.value]), [
-    ["services", "Serviços", 17, 21855.66],
-    ["vcg", "VCG", 20, 7208.67],
+    ["services", "Serviços", 17, 65566.98],
+    ["vcg", "VCG", 20, 21626.01],
   ]);
   const [servicos, vcg] = arvore.fronts;
   assert.deepEqual(servicos.branches.map((b) => [b.label, b.connections, b.value]), [
-    ["Neste mês", 12, 17262.72],
-    ["Meses anteriores", 5, 4592.94],
+    ["Neste mês", 12, 51788.16],
+    ["Meses anteriores", 5, 13778.82],
   ]);
   assert.deepEqual(vcg.branches.map((b) => [b.label, b.connections, b.value]), [
-    ["Neste mês", 5, 6778.82],
-    ["Meses anteriores", 15, 429.85],
+    ["Neste mês", 5, 20336.46],
+    ["Meses anteriores", 15, 1289.55],
   ]);
   // Neste mês + meses anteriores = total, em quantidade e em valor, até o centavo.
   assert.equal(arvore.consistent, true);
@@ -144,7 +144,7 @@ test("the billing tree shows only the billing: no Social, Backlog or Sem cadastr
   assert.equal((html.match(/>Meses anteriores</g) ?? []).length, 2);
   assert.equal((html.match(/>Valor</g) ?? []).length, 4);
   // Os números e os valores de cada nó, como no print.
-  for (const valor of [21855.66, 17262.72, 4592.94, 7208.67, 6778.82, 429.85])
+  for (const valor of [65566.98, 51788.16, 13778.82, 21626.01, 20336.46, 1289.55])
     assert.ok(html.includes(brl(valor)), brl(valor));
   for (const numero of [">17<", ">12<", ">5<", ">20<", ">15<"]) assert.ok(html.includes(numero), numero);
   assert.doesNotMatch(html, /Social|Backlog|Sem cadastro|parcela/);

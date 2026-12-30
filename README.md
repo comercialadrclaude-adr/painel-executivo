@@ -210,14 +210,14 @@ mudou**: cada lado ganhou a abertura do que o outro conta, e as partes somam o n
 - A coluna **Nome válido** dos Excel de implantações passou a dizer o que a coluna `Cliente` mostra:
   "Sim" também quando o nome de verdade vem do Consulta Cliente. A situação não mudou.
 - O painel **"Faturamento dos termos"** (aba Termos) também é uma árvore, no mesmo desenho da do
-  faturamento das implantações: "Aplicados no período e já faturados" (2 · R$ 7.143,64 → mesmo mês 2,
-  outro mês 0) e "Faturamento ocorrido no período" (48 · R$ 56.597,39 → aplicados no próprio mês 2 · R$
-  7.143,64 e em meses anteriores 46 · R$ 49.453,75). Os números são os dos cards que as árvores
+  faturamento das implantações: "Aplicados no período e já faturados" (2 · R$ 21.430,92 → mesmo mês 2,
+  outro mês 0) e "Faturamento ocorrido no período" (48 · R$ 169.792,17 → aplicados no próprio mês 2 · R$
+  21.430,92 e em meses anteriores 46 · R$ 148.361,25). Os números são os dos cards que as árvores
   substituíram; a aba Conferências confere que as partes somam o total (em quantidade e em valor).
   No topo do painel há o card **"Total faturado de termos"** (pedido do usuário, 14/10/2026: "Coloque
   um card total faturado juntando tudo. Os do mês e os de outros meses."): o valor total faturado no
-  período em destaque (R$ 208.670,28), os termos faturados (74) e, embaixo, os aplicados no próprio mês
-  (6 · R$ 11.625,74) e os aplicados em meses anteriores (68 · R$ 197.044,54), que somam o total. É o
+  período em destaque (R$ 626.010,84), os termos faturados (74) e, embaixo, os aplicados no próprio mês
+  (6 · R$ 34.877,22) e os aplicados em meses anteriores (68 · R$ 591.133,62), que somam o total. É o
   mesmo total do card "Termos faturados no mês" do Resumo e do PDF; não soma a coorte "Aplicados no
   período e já faturados", que se sobrepõe a ele.
   A árvore **"Aplicados no período e já faturados" saiu da tela em 14/10/2026** (pedido do usuário:
@@ -660,7 +660,7 @@ faz o faturável passar a ter duas cidades — e a dedução automática de cida
   quantidade numa coluna à parte, separada por um traço ("Outros canais · fora do
   total"); o Total e a Meta continuam sendo só Comercial + Faturável.
 - Conta linhas da base Atendimento com ocorrência `0-Executado` e número de ligação preenchido.
-- Considera somente os dez serviços informados (os cinco de antes; o 117007, "3/4\" - TERRA", acrescentado em 15/10/2026 a pedido do usuário; e o 117071, 117099, 117090 e 117053, que a medida "Vendas Outros Canais" do Power BI do usuário já contava e o painel não, acrescentados em 17/10/2026), as 12 cidades e exclui Atendente A Silva Gregorio, Atendente de Teste e Atendente C da Silva Flor.
+- Considera somente os dez serviços informados (os cinco de antes; o 117007, "3/4\" - TERRA", acrescentado em 15/10/2026 a pedido do usuário; e o 117071, 117099, 117090 e 117053, que a medida "Vendas Outros Canais" do Power BI do usuário já contava e o painel não, acrescentados em 17/10/2026), as 12 cidades e exclui Atendente A, Atendente B e Atendente C.
 - A base Atendimento tem prioridade na identificação dos arquivos para não ser confundida com a base de Faturamento.
 - O leitor procura a base Atendimento em todas as abas do arquivo e aceita os códigos 117002, 117007, 117081, 117076, 117045, 117006, 117071, 117099, 117090 e 117053 mesmo quando a descrição tiver diferenças de pontuação (inclusive o hífen sem espaços, "117071-IMPLANTAÇÃO…").
 - Arquivos de Atendimento com centenas de milhares de linhas são adicionados sem expansão de argumentos, evitando o erro `Maximum call stack size exceeded`.
@@ -691,7 +691,7 @@ faz o faturável passar a ter duas cidades — e a dedução automática de cida
 - No arquivo de Serviços Avulsos, cada linha física de `LIG. AGUA` é um lançamento faturado independente. Matrículas repetidas são contadas e seus valores são somados, inclusive quando matrícula e valor são idênticos.
 - O card de faturamento mensal conta lançamentos com `Valor Parcela` maior que zero; não conta matrículas distintas.
 - No cruzamento operacional das implantações finalizadas, a matrícula continua representando uma única implantação. Quando houver vários lançamentos para ela, todos os valores são somados sem multiplicar a implantação.
-- Referência de agosto/2026: Serviços 97 faturadas, 73 não faturadas e R$ 139.573,44; VCG 11 faturadas, 11 não faturadas e R$ 14.002,56.
+- Referência de agosto/2026: Serviços 97 faturadas, 73 não faturadas e R$ 418.720,32; VCG 11 faturadas, 11 não faturadas e R$ 42.007,68.
 - O painel **Faturamento do período por mês de implantação** (aba Vendas e Implantação) abre o faturamento do período pela data da implantação de cada matrícula, com Serviços, VCG, matrículas, lançamentos e valor por mês. A cobrança sai pela referência de leitura, então um mês de faturamento mistura implantações do próprio mês com implantações anteriores faturadas só agora — sem essa separação, "faturadas" parece não bater com "implantadas". A mesma quebra vai para a aba `Faturamento_Por_Mes_Implantacao` do Excel.
 - **A cobrança só conta até o mês selecionado.** A situação das implantações de um mês (Faturadas, Backlog…) olha a cobrança das referências **até** ele, sem as posteriores (`billingReferenceCounts`, `billingThrough`). Uma implantação de 30/09 cobrada só na referência de out/26 não é Faturada em set/26: ela volta ao Backlog em setembro, e aparece em outubro como "implantação de outros meses". Assim, em set/26 as Faturadas, o faturamento do período e as "implantações de outros meses" fecham (Serviços 117 Faturadas + 2 de outros meses = 119 faturados no período). Em "todos os meses" não há corte. A coorte guardada de um mês fechado também respeita o corte (`closedImplantationStatus` com `billedLater`): uma Faturada guardada por cobrança posterior volta à situação do mês. **O card de Venda faturável ainda olha a cobrança de qualquer referência.**
 - **Como a tabela fecha com as Faturadas.** Abaixo da tabela, o painel mostra a conta de cada frente (`reconcileBilledWithPeriod`): "117 nesta tabela = 117 Faturadas", com "− N Social cobrada no mês (conta em Social)" quando a tabela conta uma Social que as Faturadas não contam, e "+ N com cobrança em referência posterior" quando há cobrança de outra base fora da tabela. Cada bloco de frente também traz o **total faturado no período** (o total da coluna da tabela) e de que ele é feito ("= 117 Faturadas + 2 de outros meses"; no VCG, "= 18 Faturadas + 1 Social (cobrada no mês) + 9 de outros meses").

@@ -4,7 +4,7 @@ import Script from "next/script";
 // Kept in sync with next.config.ts's basePath so the vendored script resolves
 // correctly both at the domain root and on a GitHub Pages project sub-path.
 const basePath = process.env.NEXT_BASE_PATH ?? "";
-const APP_BUILD = "2026-12-30-sem-dados-pessoais";
+const APP_BUILD = "2026-12-30-github-pages";
 
 export default function Home() {
   return (
@@ -18,7 +18,10 @@ export default function Home() {
             const version = "${APP_BUILD}";
             try {
               const offlineWorker = "${basePath}/sw.js";
-              if ("caches" in window) {
+              // No GitHub Pages o endereço é dividido com os outros painéis: ali só mexe no que é deste.
+              const ownOrigin = ${basePath === ""};
+              const ownScope = window.location.origin + "${basePath}/";
+              if (ownOrigin && "caches" in window) {
                 caches.keys().then((keys) =>
                   Promise.all(
                     keys
@@ -34,6 +37,7 @@ export default function Home() {
                     Promise.all(
                       items
                         .filter((item) => {
+                          if (!ownOrigin && !item.scope.startsWith(ownScope)) return false;
                           const worker = item.active || item.waiting || item.installing;
                           return !worker || new URL(worker.scriptURL).pathname !== offlineWorker;
                         })

@@ -230,7 +230,7 @@ test("counts an installment as billed, but never as a full charge", () => {
 });
 
 test("the Parcela × Implantação split of the other-months block counts every matrícula by value, found or not", async () => {
-  // Out/26 (print do usuário, 09/10/2026): VCG "15 · R$ 429,85 · 4 parcela(s)". Média de R$ 28,66 por
+  // Out/26 (print do usuário, 09/10/2026): VCG "15 · R$ 1.289,55 · 4 parcela(s)". Média de R$ 28,66 por
   // matrícula, perto de 1/48 de uma ligação cheia; as 4 eram só as sem implantação localizada, as outras 11
   // tinham a implantação achada (outro mês) e não eram marcadas. Pedido: "Pode mudar a etiqueta para contar todas".
   // Em 14/10/2026 a etiqueta virou a classificação do usuário: menor que R$ 600 é Parcela, de R$ 600

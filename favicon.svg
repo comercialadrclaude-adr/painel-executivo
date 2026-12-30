@@ -1,0 +1,6 @@
+<svg width="64" height="64" viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">
+<!-- Interior (padrão da empresa): "PI" na gota azul sobre fundo azul-marinho. -->
+<rect width="64" height="64" rx="14" fill="#102840"/>
+<path d="M32 7C32 7 13 29 13 41a19 19 0 0 0 38 0C51 29 32 7 32 7Z" fill="#176B9C"/>
+<text x="32" y="49" text-anchor="middle" font-family="Segoe UI, Arial, Helvetica, sans-serif" font-size="21" font-weight="700" fill="#FFFFFF">PI</text>
+</svg>

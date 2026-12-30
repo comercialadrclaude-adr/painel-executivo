@@ -47,9 +47,9 @@ test("puts the result and what is specific to each service in one block", () => 
   assert.equal((impl.match(/class="bill"/g) ?? []).length, 1);
   assert.equal((termos.match(/class="bill"/g) ?? []).length, 1);
   // O valor faturado de cada serviço fica no bloco dele, não num quadro à parte.
-  assert.match(textOf(block("Implantações")), /valor total faturado R\$\s204\.061,90/);
+  assert.match(textOf(block("Implantações")), /valor total faturado R\$\s612\.185,70/);
   assert.doesNotMatch(textOf(block("Implantações")), /Termos · valor total faturado/);
-  assert.match(textOf(block("Termos")), /valor total faturado R\$\s533\.997,84/);
+  assert.match(textOf(block("Termos")), /valor total faturado R\$\s1\.601\.993,52/);
   assert.doesNotMatch(html, /<h2>(Resultado|Evolução diária e meta|Faturamento)<\/h2>/);
 });
 
@@ -89,8 +89,8 @@ test("both PDFs have no daily matrices and no Cadastro e Venda VCG block, and th
     // O que fica de cada serviço segue: o Resultado, o faturamento, a situação das implantações e os termos por frente.
     assert.match(textOf(html), /Situação das implantações finalizadas/);
     assert.match(textOf(html), /Termos aplicados por frente de serviço/);
-    assert.match(textOf(html), /Implantações · valor total faturado R\$\s204\.061,90/);
-    assert.match(textOf(html), /Termos · valor total faturado R\$\s533\.997,84/);
+    assert.match(textOf(html), /Implantações · valor total faturado R\$\s612\.185,70/);
+    assert.match(textOf(html), /Termos · valor total faturado R\$\s1\.601\.993,52/);
   }
   // Os dados das matrizes e do VCG continuam em summaryReportData (o texto e o painel os usam), só não são desenhados.
   const texto = buildSummaryText(reportData()).toUpperCase();
@@ -203,8 +203,8 @@ test("leaves the opportunities block out of the PDF", () => {
 test("brings the total billed value, never the this-month slice", () => {
   const { buildSummaryReportHtml } = loadSummaryReport();
   const text = textOf(buildSummaryReportHtml(reportData(), "t"));
-  assert.match(text, /Implantações · valor total faturado R\$\s204\.061,90 147 lançamentos/);
-  assert.match(text, /Termos · valor total faturado R\$\s533\.997,84 180 termos faturados/);
+  assert.match(text, /Implantações · valor total faturado R\$\s612\.185,70 147 lançamentos/);
+  assert.match(text, /Termos · valor total faturado R\$\s1\.601\.993,52 180 termos faturados/);
   // Os termos trazem só o total: nada de "aplicados e já faturados", nem a
   // situação dos termos, nem previsão.
   assert.doesNotMatch(text, /já faturados|Situação dos termos|Aguardando|Previsão/);
@@ -219,11 +219,11 @@ test("highlights the billed value of each service in a card of the block's color
   // a quantidade de lançamentos / termos faturados à direita.
   assert.match(
     html,
-    /<div class="bill"><div class="bill-main"><span>Implantações · valor total faturado<\/span><strong>R\$\s204\.061,90<\/strong><\/div><div class="bill-count"><b>147<\/b><small>lançamentos<\/small><\/div><\/div>/,
+    /<div class="bill"><div class="bill-main"><span>Implantações · valor total faturado<\/span><strong>R\$\s612\.185,70<\/strong><\/div><div class="bill-count"><b>147<\/b><small>lançamentos<\/small><\/div><\/div>/,
   );
   assert.match(
     html,
-    /<div class="bill"><div class="bill-main"><span>Termos · valor total faturado<\/span><strong>R\$\s533\.997,84<\/strong><\/div><div class="bill-count"><b>180<\/b><small>termos faturados<\/small><\/div><\/div>/,
+    /<div class="bill"><div class="bill-main"><span>Termos · valor total faturado<\/span><strong>R\$\s1\.601\.993,52<\/strong><\/div><div class="bill-count"><b>180<\/b><small>termos faturados<\/small><\/div><\/div>/,
   );
   assert.match(html, /\.bill \{[^}]*border: 1px solid var\(--accent\)[^}]*border-left-width: 5px[^}]*background: var\(--band\)/);
   assert.match(html, /\.bill-main strong \{[^}]*font-size: 25px[^}]*color: var\(--accent\)/);
