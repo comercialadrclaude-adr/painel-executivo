@@ -42,7 +42,11 @@ Pedido do usuário (08/12/2026): "O painel está travando muito, será que é pr
 - **O que travava era a abertura do painel, não a troca de aba.** Medido com os dados da Leste de jan a nov/26: trocar de aba leva 0,2 a 0,5 s, mas abrir pela cópia guardada deixava a tela parada por blocos de 12 a 17 segundos (38 s até ficar pronto); um clique numa aba nesse meio-tempo só respondia depois. Quase metade desse tempo era uma única conta repetida milhões de vezes: padronizar textos (nomes de coluna, cidades, situações) sem acento e sem símbolo.
 - **Desde 08/12/2026 o painel guarda o resultado dessa padronização** e não a refaz para o mesmo texto. Nenhum número muda. Medido: abrir pela cópia **38 s → 12,8 s**; maior trava **17 s → 6,4 s**; ler a pasta inteira, de 123 s para 83 s de tela parada. No seu computador os tempos são outros, mas a proporção do ganho é parecida.
 - **Quando é normal demorar mais:** na primeira abertura depois de uma atualização que muda a forma de ler as planilhas (a pasta inteira é relida uma vez), e quando entra um arquivo novo na pasta (ele é lido uma vez; depois vem da cópia).
-- **O que ainda pesa** (melhorias possíveis, ainda não feitas): a leitura das planilhas roda junto com a tela (ao ler um arquivo novo, a tela ainda para alguns segundos), e as duas regiões (Interior e Leste) ficam carregadas juntas, o que dobra a memória usada.
+- **Leitura mais rápida (31/12/2026)**, pedido do usuário: "otimizar o máximo possível o carregamento dos arquivos". Nenhum número muda: as linhas lidas foram comparadas uma a uma com as da leitura antiga.
+  - As colunas que o painel já descartava (o export de Atividades tem ~179 e ele usa umas 60) saem do arquivo **antes** de a planilha ser aberta (`lib/planilha-enxuta.ts`).
+  - A leitura roda **em segundo plano** (`worker/leitor.ts`, publicado como `leitor.worker.js`), em até 3 arquivos ao mesmo tempo, conforme o processador. A tela não trava. Se o leitor não abrir, a página lê como antes.
+  - A **Leste aproveita** o que o Interior já leu nas pastas Faturamento, Atendimento e Termos, e vice-versa.
+  - Medido com uma pasta sintética, com 1 leitor: Interior **47 s → 18 s**, Leste **31 s → 6 s**, tela parada **47 s → 3 s**.
 - **Confira a pasta:** arquivos muito grandes, como o "Atividades-INT-LESTE_Não agendado" (151 MB) ou o "Anual Field Leste" (303 MB), não devem ficar nela.
 
 ### Trocar a matrícula provisória pela real

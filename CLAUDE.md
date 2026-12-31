@@ -1280,6 +1280,16 @@ real" da caixa de troca vão ao servidor, veja "Trocar a matrícula provisória 
   (`carryClosedImplantationSnapshots`). A data embaixo do nome (`#dadosAtualizados`, `store.newestFile`) é a do arquivo reconhecido
   modificado por último; "Atualizado em…" continua sendo a hora da leitura. Onde este arquivo fala em "Conectar pasta" ou "Trocar
   pasta", leia como histórico.
+- **Leitura mais rápida (31/12/2026)** (pedido do usuário: "otimizar o máximo possível o carregamento dos arquivos"). Três mudanças,
+  **sem mudar nenhuma linha lida** (sem novo `PARSER_VERSION`): (1) `lib/planilha-enxuta.ts` tira do .xlsx e do .csv, antes do
+  SheetJS, as colunas que `normalizedRow` não olha; quem diz quais são é **`isReadColumn`** (`app/dashboard-client.tsx`): **se
+  `normalizedRow` passar a olhar outra coluna, ponha-a ali**, senão ela some antes da leitura (um teste confere). As 31 primeiras
+  linhas (`HEADER_SEARCH_ROWS`) e a linha que só tem valor em coluna descartada ficam inteiras; formato inesperado segue inteiro pelo
+  SheetJS; as Metas não são enxugadas. (2) A `parseSelectedFile` roda em segundo plano em `worker/leitor.ts`, que
+  `scripts/build-reader.mjs` compila para `public/leitor.worker.js` (sai junto no `npm run build` e no `build:pages`; não edite à
+  mão). Ele importa o `dashboard-client.tsx` sem as telas: **`parseSelectedFile` não pode usar `window` nem React**. `lib/leitores.ts`
+  cuida da fila (até 3 leitores, metade dos processadores) e, se um falha ou é de outra versão, a página lê o arquivo. (3) A região
+  aproveita o arquivo que a outra já leu (`getFilesReadByOtherRegion`), então **a leitura não pode depender da região**.
 ## Siglas e nomes
 
 - **VCG = "Vem Com A Gente"**: um **projeto de varredura da Águas do Rio que visa levar saneamento

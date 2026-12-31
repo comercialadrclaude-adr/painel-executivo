@@ -201,6 +201,8 @@ import {
 } from "@/lib/summary-report";
 import { buildSummaryText } from "@/lib/summary-text";
 import { PastaDoPainel, type DataArquivo } from "@/lib/pasta-central";
+import { readInParallel } from "@/lib/leitores";
+import { skippedColumns, slimCsv, slimXlsx } from "@/lib/planilha-enxuta";
 
 declare global {
   interface Window {
@@ -1237,6 +1239,27 @@ function isPaquetaTermRow(row: Record<string, unknown>, path: string) {
   if (distritoSeen) return distrito7;
   if (bairroSeen) return false;
   return isLesteFolderPath(path);
+}
+// A coluna que normalizedRow olha, guardando o valor ou só uma marca. As outras são tiradas do arquivo antes de ele ser aberto
+// (lib/planilha-enxuta.ts), para a leitura ser mais rápida. Se normalizedRow passar a olhar outra coluna, ela entra aqui: o teste
+// "a leitura enxuta dá as mesmas linhas" confere.
+function isReadColumn(header: string) {
+  const key = norm(header);
+  if (!key) return false;
+  const words = key.split(" ");
+  return (
+    NORMALIZED_ROW_KEEP_KEYS.has(key) ||
+    TERM_SERVICE_COLUMN_KEYS.has(key) ||
+    ADDITIONAL_SERVICE_COLUMN_KEYS.has(key) ||
+    SALE_ADDITIONAL_COLUMN_KEYS.has(key) ||
+    key === OBSERVATION_COLUMN_KEY ||
+    key === DEBTS_COLUMN_KEY ||
+    PAQUETA_BAIRRO_KEYS.has(key) ||
+    PAQUETA_CITY_KEYS.has(key) ||
+    TERM_ZONE_KEYS.has(key) ||
+    words.includes("BAIRRO") ||
+    words.includes("DISTRITO")
+  );
 }
 function normalizedRow(
   row: Record<string, unknown>,
@@ -2436,7 +2459,11 @@ function columnLetters(column: number) {
     letters = String.fromCharCode(65 + ((rest - 1) % 26)) + letters;
   return letters;
 }
+const HEADER_SEARCH_ROWS = 31; // o cabeçalho é procurado nestas linhas (INTACT_ROWS de lib/planilha-enxuta.ts)
 function tabSeparatedTextSheet(bytes: Uint8Array): Record<string, unknown> {
+  // As colunas lidas, achadas nas primeiras linhas; depois delas só o conteúdo dessas colunas vira célula. A linha que só tem
+  // valor em outra coluna fica inteira, porque conta no total da Auditoria.
+  const readColumns = new Set<number>();
   // Percorre o texto linha a linha, sem montar a lista de todas as linhas: o arquivo de Atendimento pode ter centenas
   // de milhares delas.
   const content = decodeSpreadsheetText(bytes);
@@ -2449,8 +2476,14 @@ function tabSeparatedTextSheet(bytes: Uint8Array): Record<string, unknown> {
   const write = (fields: string[]) => {
     if (fields.every((value) => value === "")) return;
     const suffix = String(row + 1);
+    if (row < HEADER_SEARCH_ROWS)
+      fields.forEach((value, column) => {
+        if (value !== "" && isReadColumn(value)) readColumns.add(column);
+      });
+    const slim =
+      row >= HEADER_SEARCH_ROWS && fields.some((value, column) => readColumns.has(column) && value.trim() !== "");
     fields.forEach((value, column) => {
-      if (value === "") return;
+      if (value === "" || (slim && !readColumns.has(column))) return;
       sheet[columnLetters(column) + suffix] = { t: "s", v: value };
       if (column > lastColumn) lastColumn = column;
     });
@@ -2525,11 +2558,18 @@ async function parseSelectedFile(
   try {
     const preserveCsvValues = /\.(csv|txt)$/i.test(file.name);
     let buffer: ArrayBuffer | null = await file.arrayBuffer();
-    let bytes: Uint8Array | null = new Uint8Array(buffer);
+    let bytes: Uint8Array<ArrayBuffer> | null = new Uint8Array(buffer);
     // O arquivo da Comissão (DIM PREVISTO) tem ~1 milhão de linhas vazias na aba COBRAR (42 MB): lido inteiro estourava a
     // memória da aba ("Out of Memory", 16/12/2026). Só as primeiras linhas têm dado (menos de 1.000), então a leitura para nelas.
     const isCommissionFile = isCommissionWorkbookPath(input.path, file.name);
     // O "Sheet1" é o nome que o SheetJS dava à aba de um arquivo em texto: a Auditoria segue dizendo "Aba Sheet1".
+    // Sem as colunas que a leitura descarta (lib/planilha-enxuta.ts). As Metas guardam todas; null = o arquivo segue inteiro.
+    const slim = isGoalsFile || isTabSeparatedAttendanceText(file.name, bytes)
+      ? null
+      : preserveCsvValues
+        ? slimCsv(bytes, isReadColumn)
+        : await slimXlsx(bytes, isReadColumn);
+    if (slim) buffer = slim.buffer.byteLength === slim.length ? slim.buffer : slim.slice().buffer;
     const wb = isTabSeparatedAttendanceText(file.name, bytes)
       ? { SheetNames: ["Sheet1"], Sheets: { Sheet1: tabSeparatedTextSheet(bytes) } }
       : XLSX.read(buffer, {
@@ -2595,6 +2635,9 @@ async function parseSelectedFile(
                 };
           })()
         : null;
+      // O sheet_to_json pula as colunas que normalizedRow não olha (uma chave a menos por linha e por coluna).
+      const skipped = !isGoalsFile && sheetRange ? skippedColumns(sheet, sheetRange, isReadColumn) : null;
+      if (skipped) (sheet as Record<string, unknown>)["!cols"] = skipped;
       // Walks a range in a single pass, dropping each raw SheetJS row as
       // soon as it has been normalized and letting `keep` discard rows the
       // dashboard would never use anyway. The previous version chained
@@ -2614,6 +2657,7 @@ async function parseSelectedFile(
           defval: null,
           raw: true,
           range,
+          skipHidden: Boolean(skipped),
         });
         const rows: Row[] = [];
         let total = 0;
@@ -2645,7 +2689,7 @@ async function parseSelectedFile(
       let recognizedHeaderRow = -1;
       let firstNonEmptyHeaderRow = -1;
       let bestGoalHeaderScore = -1;
-      for (let headerRow = 0; headerRow <= 30; headerRow += 1) {
+      for (let headerRow = 0; headerRow < HEADER_SEARCH_ROWS; headerRow += 1) {
         // classifyRows only looks at the first 25 rows, and the term-folder
         // ratio check just needs a representative slice, so a bounded
         // sample is enough to pick the header row here. Parsing the whole
@@ -5411,6 +5455,38 @@ async function getCachedDashboard(region: RegionId) {
   db.close();
   return result;
 }
+// O arquivo que a outra região já leu (as pastas Faturamento, Atendimento e Termos valem para as duas): a leitura não depende
+// da região, então a cópia dela serve e o arquivo não é lido de novo.
+async function getFilesReadByOtherRegion(region: RegionId, inputs: SelectedFile[]) {
+  const found = new Map<string, CachedFileData>();
+  if (!inputs.length) return found;
+  const db = await openFolderDb(regionCacheDb(region === "leste" ? "lagos" : "leste"));
+  try {
+    const store = db.transaction(FILE_CACHE_STORE, "readonly").objectStore(FILE_CACHE_STORE);
+    await Promise.all(
+      inputs.map(
+        ({ path, file }) =>
+          new Promise<void>((resolve) => {
+            const request = store.get(path);
+            request.onerror = () => resolve();
+            request.onsuccess = () => {
+              const cached = request.result as CachedFileData | undefined;
+              if (
+                cached?.parserVersion === PARSER_VERSION &&
+                cached.size === file.size &&
+                cached.lastModified === file.lastModified
+              )
+                found.set(path, cached);
+              resolve();
+            };
+          }),
+      ),
+    );
+  } finally {
+    db.close();
+  }
+  return found;
+}
 async function syncDashboardCache({
   write,
   remove,
@@ -5445,14 +5521,14 @@ async function collectAllDirectoryFiles(
   directory: LocalDirectoryHandle,
   parentPath = "",
 ): Promise<SelectedFile[]> {
-  const files: SelectedFile[] = [];
+  // Os arquivos e as subpastas são abertos ao mesmo tempo, na ordem da listagem; o que não é planilha nem é aberto.
+  const found: Promise<SelectedFile[]>[] = [];
   for await (const entry of directory.values()) {
     const path = parentPath ? `${parentPath}/${entry.name}` : entry.name;
-    if (entry.kind === "file")
-      files.push({ file: await entry.getFile(), path });
-    else files.push(...(await collectAllDirectoryFiles(entry, path)));
+    if (entry.kind !== "file") found.push(collectAllDirectoryFiles(entry, path));
+    else if (isDataFileName(entry.name)) found.push(entry.getFile().then((file) => [{ file, path }]));
   }
-  return files;
+  return (await Promise.all(found)).flat();
 }
 // Os arquivos da pasta conectada que são da região na tela: o que está dentro de uma pasta "Leste" é só da Leste, e
 // o resto é da Lagos (lib/regions.ts). A leitura, a assinatura da atualização automática e o cache só veem estes.
@@ -5465,6 +5541,11 @@ async function collectDirectoryFiles(
     region,
     directory.name,
   );
+}
+// A biblioteca do Excel que a página já carregou (app/page.tsx), para os leitores em segundo plano.
+function spreadsheetLibraryUrl() {
+  const script = document.querySelector<HTMLScriptElement>('script[src*="xlsx.full.min.js"]');
+  return script?.src ?? new URL("vendor/xlsx.full.min.js", document.baseURI).href;
 }
 // A assinatura dos arquivos guardados na cópia: a mesma conta de folderSignature (caminho, tamanho e data), então
 // pasta sem mudança dá a mesma assinatura que a cópia e não é lida de novo.
@@ -6578,6 +6659,9 @@ function useRegionVisible(region: RegionId) {
     () => false,
   );
 }
+// Para o leitor em segundo plano (worker/leitor.ts).
+export { PARSER_VERSION, parseSelectedFile };
+
 export default function DashboardClient() {
   const region = useSyncExternalStore<RegionId | null>(
     subscribeRegion,
@@ -7011,41 +7095,65 @@ function RegionDashboard({
       // meanwhile disappeared from the folder.
       if (options.resetCache || existing.staleDropped)
         await flushCacheBatch([], [], true);
-      const nextFiles: CachedFileData[] = [];
+      const readFiles = new Map<string, CachedFileData>();
       let pendingWrite: CachedFileData[] = [];
       let reused = 0;
       let processed = 0;
-      for (const [index, input] of selected.entries()) {
-        if (cancelled()) return { ok: false, changed: false };
-        const cached = existingByPath.get(input.path);
-        const unchanged =
-          cached &&
-          cached.parserVersion === PARSER_VERSION &&
-          cached.size === input.file.size &&
-          cached.lastModified === input.file.lastModified;
-        if (unchanged) {
-          nextFiles.push(cached);
-          reused += 1;
-          continue;
-        }
-        // Shown during the automatic startup sync too, not just manual
-        // updates. It used to sit on "Verificando arquivos novos ou
-        // alterados..." for the whole run, so when a browser gave up
-        // mid-way there was no way — for the user or for anyone reading a
-        // screenshot of it — to tell which file it had reached.
-        setCacheStatus(
-          `Processando arquivo ${index + 1} de ${selected.length} · ${input.file.name}`,
-        );
-        const parsed = await parseSelectedFile(input, XLSX);
-        if (cancelled()) return { ok: false, changed: false };
-        nextFiles.push(parsed);
+      const keep = async (parsed: CachedFileData) => {
+        readFiles.set(parsed.path, parsed);
         pendingWrite.push(parsed);
-        processed += 1;
         if (pendingWrite.length >= CACHE_WRITE_BATCH_SIZE) {
-          await flushCacheBatch(pendingWrite, []);
+          const batch = pendingWrite;
           pendingWrite = [];
+          await flushCacheBatch(batch, []);
         }
+      };
+      const isSame = (cached: CachedFileData | undefined, { file }: SelectedFile) =>
+        cached?.parserVersion === PARSER_VERSION &&
+        cached.size === file.size &&
+        cached.lastModified === file.lastModified;
+      const changedFiles: SelectedFile[] = [];
+      for (const input of selected) {
+        const cached = existingByPath.get(input.path);
+        if (cached && isSame(cached, input)) {
+          readFiles.set(input.path, cached);
+          reused += 1;
+        } else changedFiles.push(input);
       }
+      const readElsewhere = options.resetCache
+        ? new Map<string, CachedFileData>()
+        : await getFilesReadByOtherRegion(region, changedFiles).catch(() => new Map<string, CachedFileData>());
+      for (const cached of readElsewhere.values()) {
+        await keep(cached);
+        reused += 1;
+      }
+      const toRead = changedFiles.filter(({ path }) => !readElsewhere.has(path));
+      if (cancelled()) return { ok: false, changed: false };
+      // Shown during the automatic startup sync too, not just manual
+      // updates: when a browser gives up mid-way, a screenshot tells which
+      // file it had reached.
+      let finished = 0;
+      const showProgress = (name: string) =>
+        setCacheStatus(`Processando arquivo ${Math.min(finished + 1, toRead.length)} de ${toRead.length} · ${name}`);
+      await readInParallel<SelectedFile, CachedFileData>({
+        inputs: toRead,
+        processors: navigator.hardwareConcurrency || 2,
+        library: spreadsheetLibraryUrl(),
+        version: PARSER_VERSION,
+        createWorker: () => new Worker(new URL("../leitor.worker.js", spreadsheetLibraryUrl())),
+        fallback: (input) => parseSelectedFile(input, XLSX),
+        started: ({ file }) => showProgress(file.name),
+        done: async (input, parsed) => {
+          finished += 1;
+          processed += 1;
+          await keep(parsed);
+          if (finished < toRead.length) showProgress(input.file.name);
+        },
+        cancelled,
+      });
+      if (cancelled()) return { ok: false, changed: false };
+      // Na ordem da pasta, como sempre: a ordem de leitura não muda nenhum resultado.
+      const nextFiles = selected.flatMap(({ path }) => readFiles.get(path) ?? []);
       const activePaths = new Set(nextFiles.map((cached) => cached.path));
       const removed = existing.files
         .filter((cached) => !activePaths.has(cached.path))
@@ -7071,7 +7179,7 @@ function RegionDashboard({
       // spike memory right when the "Verificando arquivos novos ou
       // alterados..." check runs, so skip the redundant render entirely
       // when there is truly nothing new to show.
-      const nothingChanged = processed === 0 && removed.length === 0;
+      const nothingChanged = processed === 0 && readElsewhere.size === 0 && removed.length === 0;
       if (!(options.existingCache && nothingChanged)) applyDataStore(next);
       setCacheStatus(
         processed
