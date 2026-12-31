@@ -4916,6 +4916,62 @@ function groupFaturableFormRows(rows: Row[]) {
 // Duas matrículas que o Forms trouxe com o tipo errado. Ficam só os códigos delas (attendanceUserCode), que precisam ser os
 // das matrículas de verdade para a regra valer (30/12/2026).
 const FORM_ADDRESS_FIX_CODES = ["mnh2inx6ek", "1fdwh6zxah4"];
+const NOT_FATURABLE_FORM_TYPE = "Não faturável";
+const UNPROVEN_REGISTRATION_FORM_TYPE = "Sem O.S. de venda ou cadastro";
+const UNPROVEN_REGISTRATION_FLAG = "__TRATATIVA_SEM_PROVA";
+// A O.S. que trouxe o cadastro completo: vistoria ou verificação cadastral FINALIZADA (302002, 202002, 202012).
+function isCadastralService(row: Row) {
+  const service = norm(
+    val(row, "Código/Descrição", "Codigo Descricao", "Serviço"),
+  );
+  return (
+    activityStatus(row) === "FINALIZADA" &&
+    (/^[123]020(02|12)\b/.test(service) ||
+      /\b(VISTORIA|VERIFICACAO)\b.*\b(CADASTRAL|RECADASTRO|RECADASTRAMENTO)\b/.test(service))
+  );
+}
+// Regra do usuário, 31/12/2026: "não houve nenhuma ordem de serviço que trouxesse venda ou cadastro completo via vistoria
+// cadastral ou verificação cadastral. Se não teve nenhum desses serviços e o nome não está válido, não pode estar como
+// backlog de faturáveis." A resposta do Forms sozinha não basta, e a implantação não substitui a O.S. Vale só para quem
+// cairia no Backlog (`settledConnections` = já cobradas e Sociais, que ficam). A matrícula que o Consulta Cliente não tem
+// (a provisória 926… ou fora da base carregada) continua contando: a falta do registro não prova que o nome é inválido.
+// Marca, em cópias, as respostas sem prova; `formType` lê a marca, então a regra vale em todas as contas.
+function markUnprovenRegistrations(
+  forms: Row[],
+  activities: Row[],
+  consultaByConnection: Map<string, ConsultaClienteRecord>,
+  settledConnections: Set<string>,
+) {
+  const candidates = new Set(
+    forms
+      .filter((row) => formType(row) === "Faturável")
+      .map(formMatricula)
+      .filter((connection) => {
+        const consulta = consultaByConnection.get(connection);
+        return (
+          Boolean(consulta) &&
+          !settledConnections.has(connection) &&
+          !NON_BILLING_SUB_CATEGORIES.has(consulta?.subCategory ?? "") &&
+          !isValidImplantationCustomerName(consulta?.customerName)
+        );
+      }),
+  );
+  if (!candidates.size) return forms;
+  activities.forEach((row) => {
+    const connection = activityFaturableConnection(row);
+    if (
+      candidates.has(connection) &&
+      (isVcgSale(row) || isCommercialSale(row) || isCadastralService(row))
+    )
+      candidates.delete(connection);
+  });
+  if (!candidates.size) return forms;
+  return forms.map((row) =>
+    candidates.has(formMatricula(row)) && formType(row) === "Faturável"
+      ? { ...row, [UNPROVEN_REGISTRATION_FLAG]: true }
+      : row,
+  );
+}
 function formType(row: Row) {
   const raw = text(
     row,
@@ -4934,6 +4990,9 @@ function formType(row: Row) {
   if (["14", "18"].includes(id) || FORM_ADDRESS_FIX_CODES.includes(attendanceUserCode(matricula)))
     return "Ajuste de Endereço";
   if (!value) return "";
+  // A resposta que NEGA a venda ("Não faturável", "Venda não factível") não é faturável (31/12/2026).
+  if (/\bNAO (E )?(FATURAVEL|FACT)|\bINFACT/.test(value)) return NOT_FATURABLE_FORM_TYPE;
+  if (row[UNPROVEN_REGISTRATION_FLAG]) return UNPROVEN_REGISTRATION_FORM_TYPE;
   if (
     value.includes("FATURAVEL") ||
     (value.includes("LOTE") && value.includes("NOVO CLIENTE")) ||
@@ -4976,6 +5035,8 @@ function formType(row: Row) {
 // (o Excel segue com cada uma).
 const KNOWN_FORM_TYPES = new Set([
   "Faturável",
+  NOT_FATURABLE_FORM_TYPE,
+  UNPROVEN_REGISTRATION_FORM_TYPE,
   "Ajuste de Endereço",
   "Ajuste de Contato",
   "Troca de Titularidade",
@@ -7707,7 +7768,6 @@ function RegionDashboard({
       dedupedActivities,
       desdobroConnections,
     );
-    const scopedForms = deduplicateForms(editedForms);
     const customerCandidatesByConnection = new Map<
       string,
       CustomerNameCandidate[]
@@ -7972,6 +8032,15 @@ function RegionDashboard({
     const billedEver = billedConnectionSet(
       serviceAvulsoByConnection,
       billingByFrontConnection,
+    );
+    const scopedForms = markUnprovenRegistrations(
+      deduplicateForms(editedForms),
+      scopedActivities,
+      consultaClienteByConnection,
+      new Set([
+        ...billedEver,
+        ...socialConnectionSet(scopedActivities, cadastroCategoryByConnection),
+      ]),
     );
     // As matrículas cobradas, mas só em referência posterior ao mês.
     const billedLaterThrough = (through: string) => {
@@ -13651,7 +13720,7 @@ function RegionDashboard({
           {
             Indicador: "Critério venda × tratativa cadastral",
             Valor:
-              "Venda = O.S. de venda VCG (313001) do Field ou resposta \"Venda factível\" do Forms. Tratativa cadastral = resposta \"Lote não cadastrado — novo cliente\" do Forms, sem venda em nenhuma das duas fontes. As duas somam o total e são as mesmas da coluna Tipo na aba de detalhe. Cada matrícula cai em exatamente uma caixinha (coluna Caixinha): Faturadas + Social + Troca de titularidade + Backlog = Venda, e o mesmo para a Tratativa cadastral. ",
+              "Venda = O.S. de venda VCG (313001) do Field ou resposta \"Venda factível\" do Forms. Tratativa cadastral = resposta \"Lote não cadastrado — novo cliente\" do Forms, sem venda em nenhuma das duas fontes; a resposta do Forms cuja matrícula não tem O.S. de venda nem de vistoria ou verificação cadastral finalizada, e está sem nome válido no Consulta Cliente, não conta no Backlog nem na Base (sem registro no Consulta Cliente, segue contando). As duas somam o total e são as mesmas da coluna Tipo na aba de detalhe. Cada matrícula cai em exatamente uma caixinha (coluna Caixinha): Faturadas + Social + Troca de titularidade + Backlog = Venda, e o mesmo para a Tratativa cadastral. ",
           },
           { Indicador: "Só no Forms", Valor: model.vcgFaturableFormsOnly },
           { Indicador: "Só no Field", Valor: model.vcgFaturableFieldOnly },
