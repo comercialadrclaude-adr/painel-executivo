@@ -71,6 +71,16 @@ test("a ligação provisória não prova implantação: segue Pendente de Implan
   assert.equal(m.implantedAt, undefined);
 });
 
+// Usuário, 31/12/2026: a venda com a ligação "Potencial" no Consulta Cliente é "Implantação Pendente".
+test("a ligação potencial não prova implantação, mesmo com data e hidrômetro; a O.S. finalizada prova", () => {
+  const potencial = consulta({ connectionStatus: "POTENCIAL", installedAt: new Date(2026, 9, 15), hasMeter: true });
+  const m = motivo({ consulta: potencial });
+  assert.equal(m.stage, "pendingImplantation");
+  assert.equal(m.implantedAt, undefined);
+  const comOs = motivo({ trail: { finalizedAt: new Date(2026, 9, 16), attempt: null }, consulta: potencial });
+  assert.equal(comOs.stage, "awaitingBilling");
+});
+
 // Correção do usuário, 31/12/2026: "só porque aparece uma data dizendo que foi instalado não basta para afirmar que
 // teve instalação. Tem que constar o número do hidrômetro também para essa afirmação."
 test("a data de instalação sem o número do hidrômetro não prova implantação", () => {

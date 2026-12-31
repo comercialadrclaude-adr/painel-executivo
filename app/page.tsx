@@ -4,7 +4,7 @@ import Script from "next/script";
 // Kept in sync with next.config.ts's basePath so the vendored script resolves
 // correctly both at the domain root and on a GitHub Pages project sub-path.
 const basePath = process.env.NEXT_BASE_PATH ?? "";
-const APP_BUILD = "2026-12-31-backlog-exige-os-ou-nome-valido";
+const APP_BUILD = "2026-12-31-ligacao-potencial-nao-e-implantada";
 
 export default function Home() {
   return (
