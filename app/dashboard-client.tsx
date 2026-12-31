@@ -4728,10 +4728,12 @@ function backlogReason(input: {
   // também o número do hidrômetro (hasMeter). Sem ele, a data não prova instalação nenhuma.
   const installedAt = consulta?.hasMeter ? consulta.installedAt : null;
   const finalizedAt = trail?.finalizedAt ?? null;
+  // Ligação PROVISÓRIA ou POTENCIAL ainda não existe de verdade: mesmo com data e hidrômetro, só a O.S. finalizada prova a
+  // implantação (usuário, 31/12/2026: venda com ligação Potencial é "Implantação Pendente").
   const installedByConsulta =
     !finalizedAt &&
     Boolean(installedAt) &&
-    consulta?.connectionStatus !== "PROVISORIA";
+    !["PROVISORIA", "POTENCIAL"].includes(consulta?.connectionStatus ?? "");
   const implantedAt = finalizedAt ?? (installedByConsulta ? installedAt : null);
   const implantedProof = finalizedAt
     ? trail?.finalizedByHd
