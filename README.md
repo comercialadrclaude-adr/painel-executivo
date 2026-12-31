@@ -185,6 +185,8 @@ partes que somam o total: **Venda** (a O.S. de venda VCG 313001 do Field ou a re
 `Tipo` da aba `Matriculas_Faturaveis` traz isso por matrícula. O Total de vendas
 continua somando o número grande inteiro.
 
+**Backlog de faturáveis exige O.S. ou nome válido (31/12/2026)** (regra do usuário: **"não houve nenhuma ordem de serviço que trouxesse venda ou cadastro completo via vistoria cadastral ou verificação cadastral. Se não teve nenhum desses serviços e o nome não está válido, não pode estar como backlog de faturáveis"**): a resposta faturável do Forms ("Venda factível" ou "Lote não cadastrado — novo cliente") cuja matrícula não tem, em nenhum mês, O.S. finalizada de venda nem de vistoria ou verificação cadastral (302002, 202002, 202012), **e** está sem nome válido no Consulta Cliente, sai do Backlog, da Base Faturável e do Total de vendas, nas duas regiões. A implantação não substitui a O.S. **Faturadas e Social não mudam.** Sem registro no Consulta Cliente (926… ou fora da base carregada) continua contando. No ranking do Forms ela aparece como "Sem O.S. de venda ou cadastro" (`markUnprovenRegistrations`, lido por `formType`). As respostas que negam a venda ("Não faturável", "Venda não factível", "Infactível") contavam como faturáveis por engano e viraram "Não faturável". Sem novo `PARSER_VERSION`.
+
 **Nenhum número fica solto.** Cada matrícula faturável, venda ou tratativa cadastral, cai
 em exatamente uma caixinha: **Faturadas** (já tem cobrança de ligação de água no Serviço
 Avulso ou no Faturamento Implantação), **Social** (a regra das Implantações) ou **Backlog**
