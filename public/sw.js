@@ -22,6 +22,7 @@ const PAGE_KEY = SCOPE_PATH;
 const ASSET_LIST_KEY = `${SCOPE_PATH}__painel-offline-arquivos`;
 const EXTRA_FILES = [
   "vendor/xlsx.full.min.js",
+  "leitor.worker.js",
   "favicon.svg",
   "favicon-leste.svg",
   "manifest.webmanifest",

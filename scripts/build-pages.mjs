@@ -3,12 +3,14 @@
 // /painel-executivo e copia o resultado para a raiz do repositório. Rode `npm run build:pages` e envie os arquivos
 // junto com toda mudança do painel: sem isso o link continua mostrando a versão anterior.
 import { execSync } from "node:child_process";
+import { buildReader } from "./build-reader.mjs";
 import { cp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 
 const root = new URL("../", import.meta.url);
 const LIST = new URL("pages-files.json", root);
 const basePath = process.env.NEXT_BASE_PATH ?? "/painel-executivo";
 
+await buildReader();
 execSync("npx next build", { cwd: root, stdio: "inherit", env: { ...process.env, NEXT_BASE_PATH: basePath } });
 
 // Só apaga o que este script copiou na vez anterior; `vendor` tem também um arquivo do código e fica.

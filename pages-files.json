@@ -16,6 +16,7 @@
   "icon-512.png",
   "index.html",
   "index.txt",
+  "leitor.worker.js",
   "manifest.webmanifest",
   "sw.js",
   "vendor"

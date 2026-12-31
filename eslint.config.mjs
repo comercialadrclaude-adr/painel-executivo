@@ -14,6 +14,8 @@ const eslintConfig = defineConfig([
     "_next/**",
     "_not-found/**",
     "vendor/**",
+    "leitor.worker.js",
+    "public/leitor.worker.js",
     "sw.js",
     "public/vendor/**",
     "next-env.d.ts",

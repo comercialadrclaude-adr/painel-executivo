@@ -362,7 +362,7 @@ test("flushes the IndexedDB cache in small batches while a folder loads", async 
     block,
     /if \(pendingWrite\.length >= CACHE_WRITE_BATCH_SIZE\)/,
   );
-  assert.match(block, /await flushCacheBatch\(pendingWrite, \[\]\);/);
+  assert.match(block, /await flushCacheBatch\(batch, \[\]\);/);
   // A reset must clear the store once, up front, before any batch is
   // written — never bundled into the final flush, or it would erase the
   // batches this same run already saved.
@@ -375,7 +375,7 @@ test("flushes the IndexedDB cache in small batches while a folder loads", async 
 
   // Whatever finished parsing before a crash must already be on disk, so a
   // retry resumes instead of reprocessing the whole folder from scratch.
-  assert.match(block, /nextFiles\.push\(parsed\);\s*pendingWrite\.push\(parsed\);/);
+  assert.match(block, /readFiles\.set\(parsed\.path, parsed\);\s*pendingWrite\.push\(parsed\);/);
 });
 
 test("reuses the mount effect's cache read instead of loading it twice on startup", async () => {
@@ -424,7 +424,7 @@ test("skips re-rendering the startup sync when nothing actually changed", async 
   // alterados..." check.
   assert.match(
     block,
-    /const nothingChanged = processed === 0 && removed\.length === 0/,
+    /const nothingChanged = processed === 0 && readElsewhere\.size === 0 && removed\.length === 0/,
   );
   assert.match(
     block,
