@@ -254,6 +254,7 @@ const consulta = (extra = {}) => ({
   city: "RIO BONITO",
   customerName: "MARIA DA SILVA",
   installedAt: null,
+  hasMeter: true,
   ...extra,
 });
 const motivo = (entrada) =>
