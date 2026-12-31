@@ -34,6 +34,7 @@ const consulta = (extra = {}) => ({
   city: "RIO BONITO",
   customerName: "MARIA DA SILVA",
   installedAt: null,
+  hasMeter: true,
   ...extra,
 });
 const motivo = (entrada) => plain(h.backlogReason({ saleMonth: "2026-09", trail: undefined, situation: null, consulta: undefined, ...entrada }));

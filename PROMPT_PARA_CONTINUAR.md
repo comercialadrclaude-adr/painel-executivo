@@ -130,7 +130,8 @@ Antes de alterar qualquer cálculo:
   executada vale como implantação finalizada só para a matrícula faturável sem Ligação de Água
   finalizada (20/10/2026); a aba Implantações não a conta. A data "Instalado em" do Consulta
   Cliente (ligação que não é provisória) também vale como implantação no Backlog da venda
-  faturável (23/10/2026, matrículas 109900030 e 109900025). Cada matrícula traz o motivo, cruzando com as O.S. de Ligação de Água de todos
+  faturável (23/10/2026, matrículas 109900030 e 109900025), **só com o N° do Medidor também
+  preenchido** (31/12/2026: a data sozinha não basta). Cada matrícula traz o motivo, cruzando com as O.S. de Ligação de Água de todos
   os meses lidos e com o Consulta Cliente. Lista recolhida nos dois cards e colunas
   `Situação do Backlog` e `Motivo de ainda não ter faturado` no Excel; o PDF e o texto não
   levam as etapas. Os cards não têm frases explicativas (o usuário mandou tirar).

@@ -4724,18 +4724,21 @@ function backlogReason(input: {
   // Instalação de HD e ainda está como pendente de implantação"): sem O.S. finalizada nos arquivos
   // lidos, a data de instalação do Consulta Cliente prova que a ligação foi instalada, e instalada
   // é implantada. A ligação provisória não entra (ela segue sem implantação).
+  // Correção do usuário, 31/12/2026: a data sozinha não basta; o Consulta Cliente tem de trazer
+  // também o número do hidrômetro (hasMeter). Sem ele, a data não prova instalação nenhuma.
+  const installedAt = consulta?.hasMeter ? consulta.installedAt : null;
   const finalizedAt = trail?.finalizedAt ?? null;
   const installedByConsulta =
     !finalizedAt &&
-    Boolean(consulta?.installedAt) &&
+    Boolean(installedAt) &&
     consulta?.connectionStatus !== "PROVISORIA";
-  const implantedAt = finalizedAt ?? (installedByConsulta ? consulta?.installedAt ?? null : null);
+  const implantedAt = finalizedAt ?? (installedByConsulta ? installedAt : null);
   const implantedProof = finalizedAt
     ? trail?.finalizedByHd
       ? "Instalação de HD executada"
       : "O.S. de Ligação de Água finalizada"
     : installedByConsulta
-      ? "Instalado em (Consulta Cliente)"
+      ? "Instalado em + N° do Medidor (Consulta Cliente)"
       : "";
   const reason = (key: BacklogReasonKey, detail: string): BacklogReason => {
     const info = BACKLOG_REASON_INFO.get(key);
@@ -4749,7 +4752,7 @@ function backlogReason(input: {
   };
   if (implantedAt) {
     const done = installedByConsulta
-      ? `Ligação instalada em ${dateLabel(implantedAt)} (Consulta Cliente; vale como implantação)`
+      ? `Ligação instalada em ${dateLabel(implantedAt)} (Consulta Cliente, com hidrômetro; vale como implantação)`
       : trail?.finalizedByHd
         ? `Instalação de HD executada em ${dateLabel(implantedAt)} (vale como implantação)`
         : `Implantação finalizada em ${dateLabel(implantedAt)}`;
@@ -4800,7 +4803,11 @@ function backlogReason(input: {
               : attempt.status.toLowerCase()
       } em ${dateLabel(attempt.date)}`
     : "";
-  const installedAt = consulta?.installedAt ?? null;
+  // A data sem hidrômetro não vale como instalação: o motivo só avisa que ela existe.
+  const dateWithoutMeter =
+    consulta?.installedAt && !consulta.hasMeter
+      ? ` O Consulta Cliente traz "Instalado em" ${dateLabel(consulta.installedAt)}, mas sem número de hidrômetro: não vale como implantação.`
+      : "";
   if (installedAt) {
     const saleStart = new Date(`${saleMonth}-01T00:00:00`);
     if (saleMonth && installedAt.getTime() < saleStart.getTime())
@@ -4824,15 +4831,15 @@ function backlogReason(input: {
           : attempt.status === "CANCELADA"
             ? "attemptCancelled"
             : "attemptOther";
-    return reason(key, `Implantação ${attemptText}; ainda não foi finalizada.`);
+    return reason(key, `Implantação ${attemptText}; ainda não foi finalizada.${dateWithoutMeter}`);
   }
   return reason(
     "noImplantation",
-    consulta?.connectionStatus === "PROVISORIA"
+    (consulta?.connectionStatus === "PROVISORIA"
       ? "Sem O.S. de implantação nos arquivos lidos; a ligação está provisória no Consulta Cliente."
       : input.connection && isProvisionalConnectionNumber(input.connection)
         ? "Matrícula provisória (não tem 9 dígitos começando em 1): a implantação sai com a matrícula definitiva, que ainda não aparece nos arquivos lidos."
-        : "Sem O.S. de Ligação de Água nos arquivos lidos para esta matrícula.",
+        : "Sem O.S. de Ligação de Água nos arquivos lidos para esta matrícula.") + dateWithoutMeter,
   );
 }
 // Quantas matrículas do Backlog caem em cada motivo, na ordem do card; só entram
@@ -13590,7 +13597,7 @@ function RegionDashboard({
           {
             Indicador: "Critério do Backlog",
             Valor:
-              "O Backlog se abre em três etapas, que o somam. Pendente de Implantação: não houve implantação (O.S. de Ligação de Água finalizada, Instalação de HD executada ou ligação instalada segundo o Consulta Cliente, em qualquer dos meses lidos); o motivo traz a última O.S. de implantação que não terminou (paralisada, encerrada com ocorrência ou cancelada); a ligação provisória não conta como instalada. Pendente de Tratativa: houve implantação finalizada, mas o cliente ainda está sem cadastro (nome genérico), a ligação está inativa ou provisória no Consulta Cliente ou, na VCG, a O.S. tem serviço adicional (a não ser que o Consulta Cliente mostre a ligação ativa e com titular válido). Aguardando faturamento: tudo certo para faturar, só falta a cobrança. A coluna Situação do Backlog, o Motivo e as colunas Implantação finalizada e Situação nas Implantações trazem isso por matrícula.",
+              "O Backlog se abre em três etapas, que o somam. Pendente de Implantação: não houve implantação (O.S. de Ligação de Água finalizada, Instalação de HD executada ou ligação instalada segundo o Consulta Cliente, com a data Instalado em e o N° do Medidor preenchidos, em qualquer dos meses lidos); o motivo traz a última O.S. de implantação que não terminou (paralisada, encerrada com ocorrência ou cancelada); a ligação provisória não conta como instalada. Pendente de Tratativa: houve implantação finalizada, mas o cliente ainda está sem cadastro (nome genérico), a ligação está inativa ou provisória no Consulta Cliente ou, na VCG, a O.S. tem serviço adicional (a não ser que o Consulta Cliente mostre a ligação ativa e com titular válido). Aguardando faturamento: tudo certo para faturar, só falta a cobrança. A coluna Situação do Backlog, o Motivo e as colunas Implantação finalizada e Situação nas Implantações trazem isso por matrícula.",
           },
           {
             Indicador: "Critério da situação",
@@ -13678,7 +13685,7 @@ function RegionDashboard({
                 ?.label ?? "")
             : "",
           Situação: record.status,
-          // No Backlog a implantação pode vir do Consulta Cliente (Instalado em), que a O.S. não traz.
+          // No Backlog a implantação pode vir do Consulta Cliente (Instalado em + N° do Medidor), que a O.S. não traz.
           "Implantação finalizada":
             record.implantationFinalizedAt || record.reason?.implantedAt ? "Sim" : "Não",
           "Data da implantação finalizada":

@@ -8,7 +8,7 @@ import { loadDashboardHelpers } from "./support/dashboard-helpers.mjs";
 //   109900030 — "Esse teve implantação em 2023" (Consulta Cliente: Ativa, "LOTE NAO CADASTRADO", Instalado em 27/09/2023);
 //   109900025 — "teve Instalação de HD e ainda está como pendente de implantação" (Consulta Cliente: Inativa, titular
 //               válido, Instalado em 15/10/2026 com medidor novo), mesmo caso da regra da Instalação de HD de 20/10.
-// Sem O.S. finalizada nos arquivos lidos, a data "Instalado em" do Consulta Cliente prova que a ligação foi instalada, e
+// Sem O.S. finalizada nos arquivos lidos, a data "Instalado em" com o N° do Medidor do Consulta Cliente prova que a ligação foi instalada, e
 // instalada é implantada: a matrícula segue para Pendente de Tratativa ou Aguardando faturamento. A ligação PROVISÓRIA não
 // entra (segue sem implantação). Só o Backlog da venda faturável lê isso; a aba Implantações e as Faturadas não mudam.
 
@@ -24,6 +24,7 @@ const consulta = (extra = {}) => ({
   city: "RIO BONITO",
   customerName: "MARIA DA SILVA",
   installedAt: null,
+  hasMeter: true,
   ...extra,
 });
 const motivo = (entrada) =>
@@ -36,9 +37,9 @@ test("109900030: instalada em 2023 e ainda sem nome é Pendente de Tratativa, n�
   });
   assert.equal(m.stage, "pendingTreatment");
   assert.equal(m.key, "implantedNoRegistration");
-  assert.match(m.detail, /Ligação instalada em 27\/09\/2023 \(Consulta Cliente; vale como implantação\)/);
+  assert.match(m.detail, /Ligação instalada em 27\/09\/2023 \(Consulta Cliente, com hidrômetro; vale como implantação\)/);
   assert.match(m.detail, /sem cadastro/);
-  assert.equal(m.implantedProof, "Instalado em (Consulta Cliente)");
+  assert.equal(m.implantedProof, "Instalado em + N° do Medidor (Consulta Cliente)");
   assert.equal(new Date(m.implantedAt).getFullYear(), 2023);
 });
 
@@ -59,7 +60,7 @@ test("109900025: instalada (medidor novo) mas Inativa é Pendente de Tratativa m
   });
   assert.equal(m.stage, "pendingTreatment");
   assert.equal(m.key, "implantedInactive");
-  assert.match(m.detail, /Ligação instalada em 15\/10\/2026 \(Consulta Cliente; vale como implantação\)/);
+  assert.match(m.detail, /Ligação instalada em 15\/10\/2026 \(Consulta Cliente, com hidrômetro; vale como implantação\)/);
   assert.match(m.detail, /inativa/);
 });
 
@@ -68,6 +69,37 @@ test("a ligação provisória não prova implantação: segue Pendente de Implan
   assert.equal(m.stage, "pendingImplantation");
   assert.equal(m.key, "installedNoOrder");
   assert.equal(m.implantedAt, undefined);
+});
+
+// Correção do usuário, 31/12/2026: "só porque aparece uma data dizendo que foi instalado não basta para afirmar que
+// teve instalação. Tem que constar o número do hidrômetro também para essa afirmação."
+test("a data de instalação sem o número do hidrômetro não prova implantação", () => {
+  const semHidrometro = { installedAt: new Date(2021, 9, 30), hasMeter: false };
+  for (const extra of [{}, { customerName: "LOTE NAO CADASTRADO" }, { connectionStatus: "INATIVA" }, { connectionStatus: "PROVISORIA" }]) {
+    const m = motivo({ consulta: consulta({ ...semHidrometro, ...extra }) });
+    assert.equal(m.stage, "pendingImplantation");
+    assert.equal(m.key, "noImplantation");
+    assert.equal(m.implantedAt, undefined);
+    assert.equal(m.implantedProof, undefined);
+    assert.match(m.detail, /"Instalado em" 30\/10\/2021, mas sem número de hidrômetro/);
+  }
+  const paralisada = motivo({
+    trail: { finalizedAt: null, attempt: { date: new Date(2026, 9, 5), status: "PARALISADA" } },
+    consulta: consulta(semHidrometro),
+  });
+  assert.equal(paralisada.key, "attemptPaused");
+  assert.match(paralisada.detail, /sem número de hidrômetro/);
+});
+
+test("sem hidrômetro no Consulta Cliente, a O.S. finalizada ou a Instalação de HD continuam valendo", () => {
+  for (const finalizedByHd of [false, true]) {
+    const m = motivo({
+      trail: { finalizedAt: new Date(2026, 9, 2), finalizedByHd, attempt: null },
+      consulta: consulta({ installedAt: new Date(2021, 9, 30), hasMeter: false }),
+    });
+    assert.equal(m.stage, "awaitingBilling");
+    assert.doesNotMatch(m.detail, /hidrômetro/);
+  }
 });
 
 test("sem data de instalação (ou sem registro no Consulta Cliente) nada muda: Pendente de Implantação", () => {

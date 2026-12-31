@@ -111,9 +111,10 @@ implantação de uma venda de setembro pode ser de outubro) e com o Consulta Cli
 - **Pendente de Implantação**: não houve implantação (Ligação de Água finalizada; ou, só
   para a matrícula da venda faturável, **Instalação de HD executada**: pedido do usuário,
   20/10/2026, a substituição de HD não vale e a aba Implantações não conta a Instalação de
-  HD; ou **a coluna "Instalado em" do Consulta Cliente preenchida**: pedido do usuário,
+  HD; ou **as colunas "Instalado em" e "N° do Medidor" do Consulta Cliente preenchidas**: pedido do usuário,
   23/10/2026, com a 109900030, "teve implantação em 2023", e a 109900025, "teve Instalação
-  de HD"). Ligação instalada é implantada, mesmo sem a O.S. nos arquivos lidos e mesmo que a
+  de HD", corrigido em 31/12/2026: **a data sozinha, sem o número do hidrômetro, não prova
+  instalação**). Ligação instalada é implantada, mesmo sem a O.S. nos arquivos lidos e mesmo que a
   instalação seja de antes do mês da venda; ela segue para Pendente de Tratativa ou
   Aguardando faturamento. O motivo diz a última O.S. de implantação que não terminou
   (paralisada, encerrada com ocorrência ou cancelada). **A ligação provisória no Consulta
@@ -121,7 +122,7 @@ implantação de uma venda de setembro pode ser de outubro) e com o Consulta Cli
   implantação sai com a matrícula definitiva. Sem nada disso, não há O.S. de Ligação de
   Água para a matrícula nos arquivos lidos. O Excel das faturáveis traz a "Prova da
   implantação (Backlog)": O.S. de Ligação de Água finalizada, Instalação de HD executada ou
-  Instalado em (Consulta Cliente).
+  Instalado em + N° do Medidor (Consulta Cliente).
 - **Pendente de Tratativa**: houve implantação finalizada, mas **falta nome de cliente
   válido**, ou a ligação está **inativa/desativada** ou **provisória** no Consulta Cliente.
   Na VCG, a implantação com serviço adicional também (nas Implantações ela conta em Clientes

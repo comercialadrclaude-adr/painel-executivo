@@ -1537,6 +1537,16 @@ real" da caixa de troca vão ao servidor, veja "Trocar a matrícula provisória 
   do Consulta Cliente quando é ela a prova. **Não apurado com a pasta do usuário** (não tenho as O.S. de out/26): não sei
   por que a O.S. de HD da 109900025 não foi reconhecida; com esta regra ela cai em Pendente de Tratativa de qualquer jeito.
   Se o usuário mandar a linha da O.S. de HD, vale conferir `isHdInstallation` (status `FINALIZADA`, descrição com "INSTALACAO DE HD").
+- **A data "Instalado em" só vale com o número do hidrômetro (31/12/2026)** (pedido do usuário, com uma matrícula do Excel das
+  faturáveis em Pendente de Tratativa, "Instalado em" de 2021 e sem implantação: **"só porque aparece uma data dizendo que foi
+  instalado não basta para afirmar que teve instalação. Tem que constar o número do hidrômetro também para essa afirmação."**).
+  Corrige a regra de 23/10/2026 logo acima: em `backlogReason` o Consulta Cliente só prova a implantação com **"Instalado em" E
+  "N° do Medidor"** preenchidos (`hasMeter`, o mesmo da Troca de titularidade) e ligação não provisória. **Data sem hidrômetro**:
+  a matrícula sem O.S. finalizada (nem HD) volta a **Pendente de Implantação** (o motivo da última O.S. que não terminou, ou "Sem
+  implantação"), e o detalhe do Excel avisa que há data sem hidrômetro; "Implantação finalizada" diz "Não". A prova no Excel se
+  chama "Instalado em + N° do Medidor (Consulta Cliente)". **Só muda a etapa dentro do Backlog**: o total dele, Faturadas,
+  Social, Troca de titularidade e a aba Implantações são os mesmos. Vale nas duas regiões. Sem novo `PARSER_VERSION` (o medidor
+  já era lido). **Não volte a aceitar a data sozinha.** Não conferido com a pasta real.
 - **Troca de titularidade (Base Faturável; pedido do usuário, 27/10/2026)**. O usuário mandou o `Consulta_Cliente_-_27.10.xlsx`
   (resumido, 12 cidades) e a ideia de usar a data de instalação e o hidrômetro do Consulta Cliente para classificar melhor
   as vendas pendentes; depois da minha análise, a regra dele: **"Se já houve implantação na matrícula antes da O.S., se o
